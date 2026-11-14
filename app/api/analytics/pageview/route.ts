@@ -1,12 +1,18 @@
-import { NextResponse } from 'next/server'
+import { NextRequest, NextResponse } from 'next/server'
 import { recordLiveVisit, recordPageview } from '@/lib/server/admin-metrics'
+import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 
 export const dynamic = 'force-dynamic'
 
-export async function POST(req: Request) {
+export async function POST(req: NextRequest) {
   try {
     const fetchSite = req.headers.get('sec-fetch-site')
     if (fetchSite && fetchSite !== 'same-origin' && fetchSite !== 'same-site' && fetchSite !== 'none') {
+      return new NextResponse(null, { status: 204 })
+    }
+
+    const ip = getClientIp(req)
+    if (await checkRateLimit('pageview', ip, 120, 60)) {
       return new NextResponse(null, { status: 204 })
     }
 

@@ -65,6 +65,26 @@ export async function getAdminFromRequest(
   return verifyAdminJwt(req.cookies.get(ADMIN_COOKIE)?.value)
 }
 
+export function isCrossSiteRequest(req: NextRequest): boolean {
+  const fetchSite = req.headers.get('sec-fetch-site')
+  if (fetchSite === 'cross-site') return true
+
+  const origin = req.headers.get('origin')
+  if (origin) {
+    const expectedHost = req.headers.get('host') || req.nextUrl.host
+    try {
+      const originHost = new URL(origin).host
+      if (expectedHost && originHost !== expectedHost) {
+        return true
+      }
+    } catch {
+      return true
+    }
+  }
+
+  return false
+}
+
 export function isAdminEnvConfigured(): boolean {
   return Boolean(
     process.env.AUTH_SECRET?.trim() &&

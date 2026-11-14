@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminFromRequest } from '@/lib/server/auth'
+import { getAdminFromRequest, isCrossSiteRequest } from '@/lib/server/auth'
 import { broadcastPush, isPushConfigured, type PushItem } from '@/lib/server/push'
 import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
 import { SEED_TOOLS } from '@/lib/seed/tools'
@@ -13,6 +13,9 @@ import { SEED_OFFERS } from '@/lib/seed/offers'
  * subscribers, one OS notification per item (max 3 per slice, 12 total).
  */
 export async function POST(req: NextRequest) {
+  if (isCrossSiteRequest(req)) {
+    return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403 })
+  }
   const admin = await getAdminFromRequest(req)
   if (!admin) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401 })

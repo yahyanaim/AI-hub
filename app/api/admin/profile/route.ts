@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminFromRequest } from '@/lib/server/auth'
+import { getAdminFromRequest, isCrossSiteRequest } from '@/lib/server/auth'
 import { getAdminProfile, saveAdminProfile } from '@/lib/server/admin-profile'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
@@ -15,6 +15,9 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (isCrossSiteRequest(req)) {
+    return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE_HEADERS })
+  }
   const admin = await getAdminFromRequest(req)
   if (!admin) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
