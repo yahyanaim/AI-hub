@@ -987,7 +987,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             <div className="space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs text-slate-400">
                 <span>{activeNav.group}</span>
-                <span>›</span>
+                <FacetedGlyph kind="chevron-right" className="h-2.5 w-2.5 opacity-60" />
                 <span className="font-medium text-slate-600 dark:text-slate-300">{activeNav.label}</span>
               </div>
               <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -1479,19 +1479,19 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                                         className="h-4 w-4 rounded border-slate-300 text-brand-orange accent-brand-orange"
                                       />
                                     </th>
-                                    <th className="px-3 py-3.5">
+                                    <th aria-sort={userSort.field === 'name' ? (userSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-3 py-3.5">
                                       <button type="button" onClick={() => toggleSort('name')} className="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200">
-                                        ACCOUNT <span className="text-[10px]">↕</span>
+                                        ACCOUNT <FacetedGlyph kind={userSort.field === 'name' ? (userSort.dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} className={cn('h-3 w-3', userSort.field !== 'name' && 'opacity-50')} />
                                       </button>
                                     </th>
-                                    <th className="px-4 py-3.5">
+                                    <th aria-sort={userSort.field === 'createdAt' ? (userSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-4 py-3.5">
                                       <button type="button" onClick={() => toggleSort('createdAt')} className="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200">
-                                        REGISTERED <span className="text-[10px]">↕</span>
+                                        REGISTERED <FacetedGlyph kind={userSort.field === 'createdAt' ? (userSort.dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} className={cn('h-3 w-3', userSort.field !== 'createdAt' && 'opacity-50')} />
                                       </button>
                                     </th>
-                                    <th className="px-4 py-3.5">
+                                    <th aria-sort={userSort.field === 'quota' ? (userSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-4 py-3.5">
                                       <button type="button" onClick={() => toggleSort('quota')} className="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200">
-                                        CV QUOTA <span className="text-[10px]">↕</span>
+                                        CV QUOTA <FacetedGlyph kind={userSort.field === 'quota' ? (userSort.dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} className={cn('h-3 w-3', userSort.field !== 'quota' && 'opacity-50')} />
                                       </button>
                                     </th>
                                     <th className="px-6 py-3.5 text-right">STATUS</th>
