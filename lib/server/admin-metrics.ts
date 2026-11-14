@@ -40,6 +40,9 @@ export const METRICS_STARTED_KEY = 'aihunt:metrics:started_at'
 export const METRICS_DAY_PREFIX = 'aihunt:metrics:d:'
 export const ACTIVE_HLL_PREFIX = 'aihunt:metrics:active:d:'
 export const PAGES_DAY_PREFIX = 'aihunt:metrics:pages:d:'
+export const LIVE_VISITORS_KEY = 'aihunt:metrics:live_visitors'
+export const TOTAL_VISITORS_HLL_KEY = 'aihunt:metrics:visitors:total'
+export const LIVE_WINDOW_MS = 5 * 60 * 1000
 export const USERS_INDEX_KEY = 'aihunt:users:index'
 
 const METRICS_TTL_SECONDS = 60 * 60 * 24 * 120 // 120 days
@@ -56,6 +59,8 @@ export type DailyMetricRow = Record<AdminMetricField, number> & {
 const memMetricsByDay = new Map<string, Partial<Record<AdminMetricField, number>>>()
 const memActiveByDay = new Map<string, Set<string>>()
 const memPagesByDay = new Map<string, Map<string, number>>()
+const memLiveVisitors = new Map<string, number>()
+const memTotalVisitors = new Set<string>()
 let memTrackingStartedAt: string | null = null
 
 export function utcDayKey(date = new Date()): string {
@@ -265,9 +270,78 @@ export async function getTopPages(
     .slice(0, limit)
 }
 
+export async function recordLiveVisit(
+  visitorToken: string,
+  rawPath: string,
+  date = new Date()
+): Promise<void> {
+  const cleanToken = visitorToken.trim().slice(0, 64)
+  if (!cleanToken) return
+  const path = normalizePagePath(rawPath)
+  const day = utcDayKey(date)
+  const nowMs = date.getTime()
+  const cutoffMs = nowMs - LIVE_WINDOW_MS
+
+  if (!isRedisConfigured()) {
+    if (!memTrackingStartedAt) memTrackingStartedAt = day
+    memLiveVisitors.set(cleanToken, nowMs)
+    for (const [k, ts] of memLiveVisitors.entries()) {
+      if (ts < cutoffMs) memLiveVisitors.delete(k)
+    }
+    memTotalVisitors.add(cleanToken)
+    const activeSet = memActiveByDay.get(day) ?? new Set<string>()
+    activeSet.add(cleanToken)
+    memActiveByDay.set(day, activeSet)
+    if (path) {
+      const entry = memMetricsByDay.get(day) ?? {}
+      entry.pageviews = (entry.pageviews ?? 0) + 1
+      memMetricsByDay.set(day, entry)
+      const pages = memPagesByDay.get(day) ?? new Map<string, number>()
+      pages.set(path, (pages.get(path) ?? 0) + 1)
+      memPagesByDay.set(day, pages)
+    }
+    return
+  }
+
+  const metricKey = `${METRICS_DAY_PREFIX}${day}`
+  const activeKey = `${ACTIVE_HLL_PREFIX}${day}`
+  const cmds: string[][] = [
+    ['SET', METRICS_STARTED_KEY, day, 'NX'],
+    ['ZADD', LIVE_VISITORS_KEY, String(nowMs), cleanToken],
+    ['ZREMRANGEBYSCORE', LIVE_VISITORS_KEY, '-inf', String(cutoffMs)],
+    ['EXPIRE', LIVE_VISITORS_KEY, '600'],
+    ['PFADD', TOTAL_VISITORS_HLL_KEY, cleanToken],
+    ['PFADD', activeKey, cleanToken],
+    ['EXPIRE', activeKey, String(METRICS_TTL_SECONDS)],
+  ]
+  if (path) {
+    const pagesKey = `${PAGES_DAY_PREFIX}${day}`
+    cmds.push(
+      ['HINCRBY', metricKey, 'pageviews', '1'],
+      ['EXPIRE', metricKey, String(METRICS_TTL_SECONDS)],
+      ['ZINCRBY', pagesKey, '1', path],
+      ['EXPIRE', pagesKey, String(PAGES_TTL_SECONDS)]
+    )
+  }
+  await redisPipeline(cmds).catch(() => null)
+}
+
+export function getMemVisitorCounts(now = new Date()): { liveNow: number; totalVisitors: number } {
+  const cutoffMs = now.getTime() - LIVE_WINDOW_MS
+  for (const [k, ts] of memLiveVisitors.entries()) {
+    if (ts < cutoffMs) memLiveVisitors.delete(k)
+  }
+  return {
+    liveNow: memLiveVisitors.size,
+    totalVisitors: memTotalVisitors.size,
+  }
+}
+
 export function __resetAdminMetricsForTests(): void {
   memMetricsByDay.clear()
   memActiveByDay.clear()
   memPagesByDay.clear()
+  memLiveVisitors.clear()
+  memTotalVisitors.clear()
   memTrackingStartedAt = null
 }

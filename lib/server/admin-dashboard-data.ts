@@ -9,10 +9,14 @@ import {
   buildEmptyDailyRow,
   getMemMetricsSnapshot,
   getMemTrackingStartedAt,
+  getMemVisitorCounts,
   getTopPages,
+  LIVE_VISITORS_KEY,
+  LIVE_WINDOW_MS,
   METRIC_FIELDS,
   METRICS_DAY_PREFIX,
   METRICS_STARTED_KEY,
+  TOTAL_VISITORS_HLL_KEY,
   type AdminMetricField,
   type DailyMetricRow,
 } from '@/lib/server/admin-metrics'
@@ -213,6 +217,8 @@ export async function buildAdminDashboardPayload(opts?: {
   let chatMonthlyUsed = 0
   let goalDailyUsed = 0
   let goalMonthlyUsed = 0
+  let liveNow = 0
+  let totalVisitors = 0
   let dau = 0
   let wau = 0
   let mau = 0
@@ -223,6 +229,9 @@ export async function buildAdminDashboardPayload(opts?: {
     trackingStartedAt = getMemTrackingStartedAt()
     const snap = getMemMetricsSnapshot(days)
     const prevSnap = getMemMetricsSnapshot(prevDays)
+    const vCounts = getMemVisitorCounts(now)
+    liveNow = vCounts.liveNow
+    totalVisitors = vCounts.totalVisitors
     series = snap.rows.map((r) => ({
       ...r,
       aiChatTotal: r.chat_ok + r.chat_err,
@@ -236,6 +245,7 @@ export async function buildAdminDashboardPayload(opts?: {
   } else {
     const last7Keys = buildDayList(now, 7).map((d) => `${ACTIVE_HLL_PREFIX}${d}`)
     const last30Keys = buildDayList(now, 30).map((d) => `${ACTIVE_HLL_PREFIX}${d}`)
+    const liveCutoffMs = String(now.getTime() - LIVE_WINDOW_MS)
     const cmds: string[][] = [
       ['PING'],
       ['GET', SIGNUP_COUNT_KEY],
@@ -254,6 +264,9 @@ export async function buildAdminDashboardPayload(opts?: {
       ['PFCOUNT', `${ACTIVE_HLL_PREFIX}${today}`],
       ['PFCOUNT', ...last7Keys],
       ['PFCOUNT', ...last30Keys],
+      ['ZREMRANGEBYSCORE', LIVE_VISITORS_KEY, '-inf', liveCutoffMs],
+      ['ZCARD', LIVE_VISITORS_KEY],
+      ['PFCOUNT', TOTAL_VISITORS_HLL_KEY],
     ]
     const hgetStart = cmds.length
     for (const d of prevDays) cmds.push(['HGETALL', `${METRICS_DAY_PREFIX}${d}`])
@@ -284,6 +297,8 @@ export async function buildAdminDashboardPayload(opts?: {
       dau = num(14)
       wau = num(15)
       mau = num(16)
+      liveNow = num(18)
+      totalVisitors = num(19)
 
       prevRows = prevDays.map((d, i) => {
         const row = buildEmptyDailyRow(d)
@@ -444,7 +459,8 @@ export async function buildAdminDashboardPayload(opts?: {
     overview: {
       totalRegisteredUsers: totalSignups,
       indexedAccountsCount: usersPage.total,
-      activeUsers: { dau, wau, mau },
+      totalVisitors,
+      activeUsers: { liveNow, dau, wau, mau },
       totals,
       previousTotals,
     },

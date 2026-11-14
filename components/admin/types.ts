@@ -85,7 +85,8 @@ export type AdminDashboardPayload = {
   overview: {
     totalRegisteredUsers: number
     indexedAccountsCount: number
-    activeUsers: { dau: number; wau: number; mau: number }
+    totalVisitors: number
+    activeUsers: { liveNow: number; dau: number; wau: number; mau: number }
     totals: PeriodTotals
     previousTotals: PeriodTotals | null
   }

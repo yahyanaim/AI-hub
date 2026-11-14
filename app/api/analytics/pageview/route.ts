@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { recordPageview } from '@/lib/server/admin-metrics'
+import { recordLiveVisit, recordPageview } from '@/lib/server/admin-metrics'
 
 export const dynamic = 'force-dynamic'
 
@@ -10,9 +10,12 @@ export async function POST(req: Request) {
       return new NextResponse(null, { status: 204 })
     }
 
-    const body = (await req.json().catch(() => null)) as { path?: unknown } | null
+    const body = (await req.json().catch(() => null)) as { path?: unknown; vid?: unknown } | null
     const path = typeof body?.path === 'string' ? body.path : ''
-    if (path) {
+    const vid = typeof body?.vid === 'string' ? body.vid : ''
+    if (vid) {
+      await recordLiveVisit(vid, path)
+    } else if (path) {
       await recordPageview(path)
     }
   } catch {

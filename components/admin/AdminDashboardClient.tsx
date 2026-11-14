@@ -828,18 +828,25 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                   <div className="space-y-6">
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
                       <KpiCard
-                        label="Total Registered Users"
-                        value={formatNumber(data.overview.totalRegisteredUsers)}
-                        sub="Lifetime Redis signup counter"
-                        icon="users"
+                        label="Live Visitors (5m)"
+                        value={formatNumber(data.overview.activeUsers.liveNow)}
+                        sub="Real-time active tabs in last 5 min"
+                        icon="activity"
+                        tone="emerald"
+                      />
+                      <KpiCard
+                        label="Total Unique Visitors"
+                        value={formatNumber(data.overview.totalVisitors)}
+                        sub={`Lifetime HLL · ${formatNumber(data.overview.totals.pageviews)} pageviews in window`}
+                        icon="trending"
                         tone="orange"
                       />
                       <KpiCard
-                        label="New Registrations"
-                        value={formatNumber(data.overview.totals.signups)}
-                        sub={`In selected ${data.range.daysCount}d window`}
+                        label="Total Registered Users"
+                        value={formatNumber(data.overview.totalRegisteredUsers)}
+                        sub={`${formatNumber(data.overview.totals.signups)} new in ${data.range.daysCount}d window`}
                         delta={pctDelta(data.overview.totals.signups, data.overview.previousTotals?.signups)}
-                        icon="trending"
+                        icon="users"
                         sparkline={sparklines.signups}
                       />
                       <KpiCard
@@ -942,11 +949,12 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                 {/* 2. ANALYTICS */}
                 {section === 'analytics' && (
                   <div className="space-y-6">
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                      <KpiCard label="Pageviews" value={formatNumber(data.overview.totals.pageviews)} sub="Privacy-safe Redis counter (no PII)" icon="trending" tone="orange" />
-                      <KpiCard label="DAU (Today)" value={formatNumber(data.overview.activeUsers.dau)} sub="Unique active actors today" icon="activity" tone="emerald" />
-                      <KpiCard label="WAU (7 Days)" value={formatNumber(data.overview.activeUsers.wau)} sub="Unique active actors (7d HLL)" icon="activity" />
-                      <KpiCard label="MAU (30 Days)" value={formatNumber(data.overview.activeUsers.mau)} sub="Unique active actors (30d HLL)" icon="activity" />
+                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
+                      <KpiCard label="Live Visitors (5m)" value={formatNumber(data.overview.activeUsers.liveNow)} sub="Active tabs right now" icon="activity" tone="emerald" />
+                      <KpiCard label="Total Visitors" value={formatNumber(data.overview.totalVisitors)} sub="All-time unique visitors (HLL)" icon="users" tone="orange" />
+                      <KpiCard label="Pageviews" value={formatNumber(data.overview.totals.pageviews)} sub="5-min throttled session pings" icon="trending" />
+                      <KpiCard label="DAU / WAU" value={`${formatNumber(data.overview.activeUsers.dau)} / ${formatNumber(data.overview.activeUsers.wau)}`} sub="Today & 7-day uniques" icon="activity" />
+                      <KpiCard label="MAU (30 Days)" value={formatNumber(data.overview.activeUsers.mau)} sub="30-day unique visitors (HLL)" icon="activity" />
                     </div>
                     <div className="grid gap-4 lg:grid-cols-2">
                       <BarTrendChart
