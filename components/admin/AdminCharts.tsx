@@ -307,10 +307,23 @@ export function LineTrendChart({
     return { x, y, v, date: String(visibleData[i]?.date ?? '') }
   })
 
-  const linePoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ')
-  const areaPoints =
+  // Smooth horizontal-tangent cubic Bezier curve (clamped so it never dips below baseline)
+  const smoothLinePath = (() => {
+    if (coords.length === 0) return ''
+    if (coords.length === 1) return `M ${coords[0]!.x.toFixed(1)},${coords[0]!.y.toFixed(1)}`
+    let d = `M ${coords[0]!.x.toFixed(1)},${coords[0]!.y.toFixed(1)}`
+    for (let i = 0; i < coords.length - 1; i++) {
+      const p0 = coords[i]!
+      const p1 = coords[i + 1]!
+      const cx = (p0.x + p1.x) / 2
+      d += ` C ${cx.toFixed(1)},${p0.y.toFixed(1)} ${cx.toFixed(1)},${p1.y.toFixed(1)} ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`
+    }
+    return d
+  })()
+
+  const smoothAreaPath =
     coords.length > 0
-      ? `${coords[0]!.x.toFixed(1)},${h - padY} ${linePoints} ${coords[coords.length - 1]!.x.toFixed(1)},${h - padY}`
+      ? `${smoothLinePath} L ${coords[coords.length - 1]!.x.toFixed(1)},${h - padY} L ${coords[0]!.x.toFixed(1)},${h - padY} Z`
       : ''
 
   const hovered = hoveredIdx !== null ? coords[hoveredIdx] : null
@@ -320,10 +333,15 @@ export function LineTrendChart({
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{title}</p>
-          <div className="mt-1 flex items-baseline gap-2.5">
+          <div className="mt-1 flex flex-wrap items-baseline gap-2.5">
             <span className="font-heading text-2xl font-bold tracking-tight text-slate-900 tabular-nums dark:text-white">
               {formatNumber(sumVal)}
             </span>
+            {sumVal > 0 && (
+              <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+                +{formatNumber(sumVal)} in {effectiveDays}d
+              </span>
+            )}
             {subtitle && <span className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</span>}
           </div>
         </div>
@@ -376,7 +394,7 @@ export function LineTrendChart({
             <svg viewBox={`0 0 ${w} ${h}`} className="h-44 w-full overflow-visible">
               <defs>
                 <linearGradient id="lineGradOrange" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#FF6B00" stopOpacity="0.22" />
+                  <stop offset="0%" stopColor="#FF6B00" stopOpacity="0.18" />
                   <stop offset="100%" stopColor="#FF6B00" stopOpacity="0" />
                 </linearGradient>
               </defs>
@@ -402,25 +420,38 @@ export function LineTrendChart({
                   y1={padY}
                   y2={h - padY}
                   stroke="currentColor"
+                  strokeDasharray="3 3"
                   className="text-slate-300 dark:text-white/25"
                 />
               )}
-              {areaPoints && <polygon points={areaPoints} fill="url(#lineGradOrange)" />}
-              <polyline
-                fill="none"
-                stroke="#FF6B00"
-                strokeWidth="2.5"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                points={linePoints}
-              />
+              {smoothAreaPath && <path d={smoothAreaPath} fill="url(#lineGradOrange)" />}
+              {smoothLinePath && (
+                <path
+                  d={smoothLinePath}
+                  fill="none"
+                  stroke="#FF6B00"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              )}
               {coords.map((c, idx) => (
                 <g key={c.date}>
+                  {c.v > 0 && visibleData.length <= 14 && (
+                    <text
+                      x={c.x}
+                      y={Math.max(10, c.y - 9)}
+                      textAnchor="middle"
+                      className="fill-slate-600 text-[10px] font-semibold tabular-nums dark:fill-slate-300"
+                    >
+                      {formatCompact(c.v)}
+                    </text>
+                  )}
                   <circle
                     cx={c.x}
                     cy={c.y}
-                    r={hoveredIdx === idx ? 5.5 : 3.2}
-                    fill={hoveredIdx === idx ? '#FF6B00' : '#ffffff'}
+                    r={hoveredIdx === idx ? 5.5 : c.v > 0 ? 3.8 : 2.5}
+                    fill={hoveredIdx === idx || c.v > 0 ? '#FF6B00' : '#ffffff'}
                     stroke="#FF6B00"
                     strokeWidth="2"
                   />
@@ -438,17 +469,26 @@ export function LineTrendChart({
             </svg>
           </div>
 
-          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
-            <span>{formatShortDate(String(visibleData[0]?.date ?? ''))}</span>
-            <span>{formatShortDate(String(visibleData[visibleData.length - 1]?.date ?? ''))}</span>
+          <div className="mt-2 flex items-center justify-between gap-1 pl-6 text-[10px] tabular-nums text-slate-400">
+            {visibleData.map((row, idx) => {
+              const show =
+                visibleData.length <= 14 ||
+                idx === 0 ||
+                idx === visibleData.length - 1 ||
+                idx % 5 === 0
+              return (
+                <span key={String(row.date)} className="truncate text-center">
+                  {show ? formatShortDate(String(row.date)) : ''}
+                </span>
+              )
+            })}
           </div>
 
-          {/* Reading insight strip (Nexora style) */}
-          <div className="mt-3 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2 text-[11px] text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
-            <strong className="text-slate-900 dark:text-white">Reading:</strong>{' '}
+          <p className="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
+            <span className="font-semibold text-slate-700 dark:text-slate-200">Reading:</span>{' '}
             Peak day {formatShortDate(String(visibleData[peakIdx]?.date ?? '—'))} ({formatNumber(values[peakIdx] ?? 0)}); lowest day{' '}
             {formatShortDate(String(visibleData[lowIdx]?.date ?? '—'))} ({formatNumber(values[lowIdx] ?? 0)}).
-          </div>
+          </p>
         </div>
       )}
     </div>

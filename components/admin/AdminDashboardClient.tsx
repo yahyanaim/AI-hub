@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { FacetedGlyph, type FacetedGlyphKind } from '@/components/ui/FacetedGlyph'
@@ -247,6 +247,8 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
   const [recoverPassword, setRecoverPassword] = useState('')
   const [recoverBusy, setRecoverBusy] = useState(false)
 
+  const hasUsersDataRef = useRef(false)
+
   const fetchDashboard = useCallback(
     async (opts?: { silent?: boolean }) => {
       if (opts?.silent) setRefreshing(true)
@@ -271,7 +273,11 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
         }
         const json = (await res.json()) as AdminDashboardPayload
         setData(json)
-        setUsersData((prev) => prev ?? json.usersPreview)
+        setUsersData((prev) => {
+          const next = prev ?? json.usersPreview
+          if (next) hasUsersDataRef.current = true
+          return next
+        })
       } catch {
         setError('Network error while loading dashboard.')
       } finally {
@@ -305,6 +311,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
         }
         if (res.ok) {
           const json = (await res.json()) as UsersPageResponse
+          hasUsersDataRef.current = true
           setUsersData(json)
         }
       } finally {
@@ -316,12 +323,12 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
 
   useEffect(() => {
     if (section !== 'users') return
-    if (usersQuery === '' && usersPage === 1 && usersData !== null) return
+    if (usersQuery === '' && usersPage === 1 && hasUsersDataRef.current) return
     const t = setTimeout(() => {
       void fetchUsers(usersQuery, usersPage)
-    }, 250)
+    }, 150)
     return () => clearTimeout(t)
-  }, [section, usersQuery, usersPage, usersData, fetchUsers])
+  }, [section, usersQuery, usersPage, fetchUsers])
 
   const exportSeriesCsv = () => {
     if (!data) return
