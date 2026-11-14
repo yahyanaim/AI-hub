@@ -9,6 +9,15 @@ function formatCompact(n: number): string {
   return String(n)
 }
 
+function formatShortDate(iso: string): string {
+  const parts = iso.split('-')
+  if (parts.length !== 3) return iso
+  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
+  const m = months[Number(parts[1]) - 1]
+  const d = Number(parts[2])
+  return m && d ? `${m} ${d}` : iso
+}
+
 export function MiniSparkline({
   values,
   strokeClass = 'stroke-brand-orange',
@@ -16,7 +25,8 @@ export function MiniSparkline({
   values: number[]
   strokeClass?: string
 }) {
-  if (values.length < 2) return null
+  const nonZeroCount = values.filter((v) => v > 0).length
+  if (values.length < 2 || nonZeroCount < 2) return null
   const max = Math.max(...values, 1)
   const min = Math.min(...values, 0)
   const span = Math.max(max - min, 1)
@@ -65,31 +75,70 @@ export function BarTrendChart({
   emptyLabel?: string
 }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
+  const firstActiveIdx = data.findIndex((row) =>
+    series.some((s) => (Number(row[s.key]) || 0) > 0)
+  )
+  const activeSpan = firstActiveIdx >= 0 ? data.length - firstActiveIdx : 0
+  const [windowDays, setWindowDays] = useState<7 | 14 | 30>(
+    activeSpan > 0 && activeSpan <= 7 ? 7 : activeSpan <= 14 ? 14 : 30
+  )
 
-  const totals = data.map((row) =>
+  const effectiveDays = Math.min(windowDays, data.length)
+  const visibleData = data.slice(Math.max(0, data.length - effectiveDays))
+
+  const totals = visibleData.map((row) =>
     series.reduce((sum, s) => sum + (Number(row[s.key]) || 0), 0)
   )
   const maxVal = Math.max(...totals, 0)
+  const sumAll = totals.reduce((a, b) => a + b, 0)
   const hasAny = maxVal > 0
-  const hovered = hoveredIdx !== null ? data[hoveredIdx] : null
+  const hovered = hoveredIdx !== null ? visibleData[hoveredIdx] : null
   const hoveredTotal = hoveredIdx !== null ? totals[hoveredIdx] ?? 0 : 0
   const yTicks = [maxVal, Math.round(maxVal * 0.66), Math.round(maxVal * 0.33), 0]
+  let peakIdx = 0
+  totals.forEach((v, i) => {
+    if (v >= (totals[peakIdx] ?? 0)) peakIdx = i
+  })
+  const activeDays = totals.filter((v) => v > 0).length
 
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">{title}</h3>
           {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          {series.map((s) => (
-            <span key={s.key} className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              <span className={cn('h-2.5 w-2.5 rounded-full', s.dotClass)} />
-              {s.label}
-            </span>
-          ))}
+          <div className="inline-flex items-center rounded-full border border-slate-200/80 bg-slate-50 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+            {([7, 14, 30] as const).map((days) => (
+              <button
+                key={days}
+                type="button"
+                onClick={() => {
+                  setWindowDays(days)
+                  setHoveredIdx(null)
+                }}
+                className={cn(
+                  'rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors',
+                  windowDays === days
+                    ? 'bg-brand-orange text-white shadow-sm'
+                    : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                )}
+              >
+                {days}d
+              </button>
+            ))}
+          </div>
         </div>
+      </div>
+
+      <div className="mb-4 flex flex-wrap items-center gap-4">
+        {series.map((s) => (
+          <span key={s.key} className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+            <span className={cn('h-2.5 w-2.5 rounded-full', s.dotClass)} />
+            {s.label}
+          </span>
+        ))}
       </div>
 
       {!hasAny ? (
@@ -122,17 +171,17 @@ export function BarTrendChart({
             </div>
           )}
 
-          <div className="relative flex h-48 gap-3 pt-5">
+          <div className="relative flex h-52 gap-3 pt-5">
             {/* Y-axis scale */}
-            <div className="flex h-full flex-col justify-between pb-1 text-right text-[10px] tabular-nums text-slate-400">
+            <div className="flex h-full flex-col justify-between pb-6 text-right text-[10px] tabular-nums text-slate-400">
               {yTicks.map((t, i) => (
                 <span key={i}>{formatCompact(t)}</span>
               ))}
             </div>
 
             {/* Gridlines + Bars */}
-            <div className="relative flex flex-1 items-end gap-1.5">
-              <div className="pointer-events-none absolute inset-0 flex flex-col justify-between">
+            <div className="relative flex flex-1 items-end gap-2">
+              <div className="pointer-events-none absolute inset-x-0 bottom-6 top-0 flex flex-col justify-between">
                 {[0, 1, 2, 3].map((line) => (
                   <div
                     key={line}
@@ -141,10 +190,15 @@ export function BarTrendChart({
                 ))}
               </div>
 
-              {data.map((row, idx) => {
+              {visibleData.map((row, idx) => {
                 const total = totals[idx] ?? 0
-                const pct = maxVal > 0 ? Math.max((total / maxVal) * 100, total > 0 ? 5 : 0) : 0
-                const showValueLabel = total > 0 && (data.length <= 16 || hoveredIdx === idx)
+                const pct = maxVal > 0 ? Math.max((total / maxVal) * 100, total > 0 ? 6 : 0) : 0
+                const showValueLabel = total > 0 && (visibleData.length <= 14 || hoveredIdx === idx)
+                const showXLabel =
+                  visibleData.length <= 14 ||
+                  idx === 0 ||
+                  idx === visibleData.length - 1 ||
+                  idx % 5 === 0
                 return (
                   <div
                     key={String(row.date)}
@@ -152,41 +206,50 @@ export function BarTrendChart({
                     onMouseLeave={() => setHoveredIdx(null)}
                     className="group relative z-10 flex h-full min-w-0 flex-1 flex-col items-center justify-end"
                   >
-                    {showValueLabel && (
-                      <span className="mb-1 text-[10px] font-medium tabular-nums text-slate-500 dark:text-slate-400">
-                        {formatCompact(total)}
-                      </span>
-                    )}
-                    <div
-                      style={{ height: `${pct}%` }}
-                      className={cn(
-                        'flex w-full max-w-[30px] flex-col-reverse overflow-hidden rounded-t-md transition-opacity',
-                        hoveredIdx !== null && hoveredIdx !== idx ? 'opacity-40' : 'opacity-100'
+                    <div className="flex w-full flex-1 flex-col items-center justify-end">
+                      {showValueLabel && (
+                        <span className="mb-1 text-[10px] font-semibold tabular-nums text-slate-600 dark:text-slate-300">
+                          {formatCompact(total)}
+                        </span>
                       )}
-                    >
-                      {series.map((s) => {
-                        const v = Number(row[s.key]) || 0
-                        if (v <= 0 || total <= 0) return null
-                        const segPct = (v / total) * 100
-                        return (
-                          <div
-                            key={s.key}
-                            style={{ height: `${segPct}%` }}
-                            className={cn('w-full border-t border-white/30 first:border-t-0 dark:border-black/20', s.colorClass)}
-                          />
-                        )
-                      })}
+                      {total > 0 ? (
+                        <div
+                          style={{ height: `${pct}%` }}
+                          className={cn(
+                            'flex w-full max-w-[44px] flex-col-reverse overflow-hidden rounded-t-lg transition-opacity',
+                            hoveredIdx !== null && hoveredIdx !== idx ? 'opacity-40' : 'opacity-100'
+                          )}
+                        >
+                          {series.map((s) => {
+                            const v = Number(row[s.key]) || 0
+                            if (v <= 0 || total <= 0) return null
+                            const segPct = (v / total) * 100
+                            return (
+                              <div
+                                key={s.key}
+                                style={{ height: `${segPct}%` }}
+                                className={cn('w-full border-t border-white/30 first:border-t-0 dark:border-black/20', s.colorClass)}
+                              />
+                            )
+                          })}
+                        </div>
+                      ) : (
+                        <div className="h-[2px] w-full max-w-[32px] rounded-full bg-slate-200/80 dark:bg-white/10" />
+                      )}
                     </div>
+                    <span className="mt-2 h-4 truncate text-[10px] tabular-nums text-slate-400">
+                      {showXLabel ? formatShortDate(String(row.date)) : ''}
+                    </span>
                   </div>
                 )
               })}
             </div>
           </div>
 
-          <div className="mt-2.5 flex items-center justify-between border-t border-slate-100 pt-2 text-[11px] text-slate-400 dark:border-white/10">
-            <span>{String(data[0]?.date ?? '')}</span>
-            <span>Peak: {formatNumber(maxVal)}</span>
-            <span>{String(data[data.length - 1]?.date ?? '')}</span>
+          <div className="mt-3 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2 text-[11px] text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
+            <strong className="text-slate-900 dark:text-white">Reading:</strong>{' '}
+            {formatNumber(sumAll)} total across {activeDays} active {activeDays === 1 ? 'day' : 'days'}; peak{' '}
+            {formatShortDate(String(visibleData[peakIdx]?.date ?? ''))} ({formatNumber(maxVal)}).
           </div>
         </div>
       )}
@@ -210,7 +273,15 @@ export function LineTrendChart({
   emptyLabel?: string
 }) {
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
-  const values = data.map((r) => Number(r[valueKey]) || 0)
+  const firstActiveIdx = data.findIndex((r) => (Number(r[valueKey]) || 0) > 0)
+  const activeSpan = firstActiveIdx >= 0 ? data.length - firstActiveIdx : 0
+  const [windowDays, setWindowDays] = useState<7 | 14 | 30>(
+    activeSpan > 0 && activeSpan <= 7 ? 7 : activeSpan <= 14 ? 14 : 30
+  )
+  const effectiveDays = Math.min(windowDays, data.length)
+  const visibleData = data.slice(Math.max(0, data.length - effectiveDays))
+
+  const values = visibleData.map((r) => Number(r[valueKey]) || 0)
   const maxVal = Math.max(...values, 0)
   const sumVal = values.reduce((a, b) => a + b, 0)
   const hasAny = maxVal > 0
@@ -233,7 +304,7 @@ export function LineTrendChart({
   const coords = values.map((v, i) => {
     const x = values.length <= 1 ? w / 2 : padX + (i / (values.length - 1)) * innerW
     const y = padY + innerH - (v / denom) * innerH
-    return { x, y, v, date: String(data[i]?.date ?? '') }
+    return { x, y, v, date: String(visibleData[i]?.date ?? '') }
   })
 
   const linePoints = coords.map((c) => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ')
@@ -256,9 +327,26 @@ export function LineTrendChart({
             {subtitle && <span className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</span>}
           </div>
         </div>
-        <span className="rounded-full bg-brand-orange/10 px-2.5 py-1 text-[11px] font-semibold text-brand-orange">
-          {data.length}d window
-        </span>
+        <div className="inline-flex items-center rounded-full border border-slate-200/80 bg-slate-50 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+          {([7, 14, 30] as const).map((days) => (
+            <button
+              key={days}
+              type="button"
+              onClick={() => {
+                setWindowDays(days)
+                setHoveredIdx(null)
+              }}
+              className={cn(
+                'rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors',
+                windowDays === days
+                  ? 'bg-brand-orange text-white shadow-sm'
+                  : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+              )}
+            >
+              {days}d
+            </button>
+          ))}
+        </div>
       </div>
 
       {!hasAny ? (
@@ -351,15 +439,15 @@ export function LineTrendChart({
           </div>
 
           <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400">
-            <span>{String(data[0]?.date ?? '')}</span>
-            <span>{String(data[data.length - 1]?.date ?? '')}</span>
+            <span>{formatShortDate(String(visibleData[0]?.date ?? ''))}</span>
+            <span>{formatShortDate(String(visibleData[visibleData.length - 1]?.date ?? ''))}</span>
           </div>
 
           {/* Reading insight strip (Nexora style) */}
           <div className="mt-3 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2 text-[11px] text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
             <strong className="text-slate-900 dark:text-white">Reading:</strong>{' '}
-            Peak day {String(data[peakIdx]?.date ?? '—')} ({formatNumber(values[peakIdx] ?? 0)}); lowest day{' '}
-            {String(data[lowIdx]?.date ?? '—')} ({formatNumber(values[lowIdx] ?? 0)}).
+            Peak day {formatShortDate(String(visibleData[peakIdx]?.date ?? '—'))} ({formatNumber(values[peakIdx] ?? 0)}); lowest day{' '}
+            {formatShortDate(String(visibleData[lowIdx]?.date ?? '—'))} ({formatNumber(values[lowIdx] ?? 0)}).
           </div>
         </div>
       )}
@@ -371,33 +459,101 @@ export function HorizontalBreakdown({
   title,
   subtitle,
   items,
+  variant = 'bars',
 }: {
   title: string
   subtitle?: string
   items: Array<{ label: string; value: number; max?: number; colorClass?: string }>
+  variant?: 'bars' | 'segmented'
 }) {
   const max = Math.max(...items.map((i) => i.max ?? i.value), 1)
+  const totalSum = items.reduce((acc, item) => acc + item.value, 0)
+
+  if (variant === 'segmented') {
+    const safeSum = Math.max(totalSum, 1)
+    return (
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 className="font-heading text-base font-semibold text-foreground">{title}</h3>
+            {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
+          </div>
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
+            {formatNumber(totalSum)} total
+          </span>
+        </div>
+
+        <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+          {items.map((item) => {
+            const share = totalSum > 0 ? (item.value / safeSum) * 100 : 0
+            if (share <= 0) return null
+            return (
+              <div
+                key={item.label}
+                style={{ width: `${share}%` }}
+                className={cn('h-full border-r border-white/40 last:border-r-0 dark:border-black/20', item.colorClass ?? 'bg-brand-orange')}
+              />
+            )
+          })}
+        </div>
+
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          {items.map((item) => {
+            const sharePct = totalSum > 0 ? Math.round((item.value / totalSum) * 100) : 0
+            return (
+              <div
+                key={item.label}
+                className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02]"
+              >
+                <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
+                  <span className={cn('h-2.5 w-2.5 rounded-full', item.colorClass ?? 'bg-brand-orange')} />
+                  <span className="truncate">{item.label}</span>
+                </div>
+                <div className="mt-1.5 flex items-baseline justify-between gap-2">
+                  <span className="font-heading text-xl font-bold tabular-nums text-slate-900 dark:text-white">
+                    {formatNumber(item.value)}
+                  </span>
+                  <span className="text-[11px] font-medium tabular-nums text-slate-400">
+                    {sharePct}%
+                  </span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    )
+  }
 
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
-      <div className="mb-4">
-        <h3 className="font-heading text-base font-semibold text-foreground">{title}</h3>
-        {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="font-heading text-base font-semibold text-foreground">{title}</h3>
+          {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
+        </div>
+        {totalSum > 0 && (
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-slate-500 dark:bg-white/10 dark:text-slate-300">
+            {formatNumber(totalSum)} total
+          </span>
+        )}
       </div>
       <div className="space-y-3">
         {items.map((item) => {
           const denom = item.max ?? max
           const pct = denom > 0 ? Math.min(100, Math.round((item.value / denom) * 100)) : 0
+          const share = totalSum > 0 && item.max === undefined ? Math.round((item.value / totalSum) * 100) : null
           return (
-            <div key={item.label} className="space-y-1">
-              <div className="flex items-center justify-between text-xs">
+            <div key={item.label} className="space-y-1.5">
+              <div className="flex items-center justify-between gap-3 text-xs">
                 <span className="truncate font-medium text-foreground">{item.label}</span>
                 <span className="shrink-0 tabular-nums text-muted-foreground">
-                  {formatNumber(item.value)}
+                  <strong className="font-semibold text-foreground">{formatNumber(item.value)}</strong>
                   {item.max !== undefined ? ` / ${formatNumber(item.max)}` : ''}
+                  {share !== null && item.value > 0 ? ` (${share}%)` : ''}
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-secondary">
+              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
                 <div
                   style={{ width: `${pct}%` }}
                   className={cn('h-full rounded-full transition-all', item.colorClass ?? 'bg-brand-orange')}

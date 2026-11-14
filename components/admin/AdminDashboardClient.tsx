@@ -186,7 +186,7 @@ function KpiCard({
               </span>
             </div>
           )}
-          <p className="text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">{sub}</p>
+          <p className="truncate text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">{sub}</p>
         </div>
         {sparkline && sparkline.length >= 2 && <MiniSparkline values={sparkline} />}
       </div>
@@ -1024,7 +1024,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                 {/* 1. OVERVIEW */}
                 {section === 'overview' && (
                   <div className="space-y-6">
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                       <KpiCard
                         label="Live Visitors (5m)"
                         value={formatNumber(data.overview.activeUsers.liveNow)}
@@ -1246,6 +1246,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                     <HorizontalBreakdown
                       title="Monthly CV Quota Consumption Distribution"
                       subtitle="Safe aggregate across indexed accounts"
+                      variant="segmented"
                       items={[
                         { label: '0 uploads used', value: data.cvQuotas.quotaDistribution.zero, colorClass: 'bg-slate-400' },
                         { label: '1–2 uploads used', value: data.cvQuotas.quotaDistribution.partial, colorClass: 'bg-brand-orange' },
