@@ -1922,6 +1922,116 @@ async function run() {
     }
   }
 
+  // Test: CV credit request creates a pending notification without auto-granting credits; only admin approval grants +10
+  {
+    __resetLocalQuotaStoreForTests()
+    try {
+      const now = new Date()
+      const { hmacIdentifier } = await import('../lib/server/visitor')
+      const { signUserSessionToken, USER_COOKIE } = await import('../lib/server/user-session')
+      const { signAdminJwt, ADMIN_COOKIE } = await import('../lib/server/auth')
+      const { POST: creditRequestPost } = await import('../app/api/cv-credit-request/route')
+      const { GET: adminCreditReqsGet, POST: adminCreditReqsPost } = await import(
+        '../app/api/admin/cv-credit-requests/route'
+      )
+
+      const userIdentity = {
+        ipHash: hmacIdentifier('ip', '198.51.100.222'),
+        deviceHash: hmacIdentifier('usr', 'manualcredituser'),
+        rawDeviceId: 'manualcredituser',
+        cookieTokenToSet: null,
+      }
+      for (let i = 0; i < 3; i++) {
+        await reserveCvMonthlyQuota(userIdentity, now)
+      }
+
+      // Unauthenticated request rejected with 401
+      const unauthReq = await creditRequestPost(
+        new NextRequest('http://localhost/api/cv-credit-request', {
+          method: 'POST',
+          headers: { 'x-vercel-forwarded-for': '198.51.100.222' },
+        })
+      )
+
+      // Signed-in user clicks "Get 10 more ATS CV credits for $5"
+      const userToken = signUserSessionToken('manualcredituser')
+      const userReq = await creditRequestPost(
+        new NextRequest('http://localhost/api/cv-credit-request', {
+          method: 'POST',
+          headers: {
+            'x-vercel-forwarded-for': '198.51.100.222',
+            cookie: `${USER_COOKIE}=${userToken}`,
+          },
+        })
+      )
+      const userReqBody = (await userReq.json()) as { ok?: boolean; id?: string }
+
+      // Credits MUST NOT be granted automatically
+      const statusBeforeAdmin = await getCvMonthlyQuotaStatus(userIdentity, now)
+
+      // Admin sees the pending request on the dashboard
+      const adminToken = await signAdminJwt()
+      const adminListRes = await adminCreditReqsGet(
+        new NextRequest('http://localhost/api/admin/cv-credit-requests', {
+          headers: { cookie: `${ADMIN_COOKIE}=${adminToken}` },
+        })
+      )
+      const adminListBody = (await adminListRes.json()) as {
+        requests?: Array<{ id: string; username: string | null; status: string }>
+      }
+      const pendingItem = adminListBody.requests?.find((r) => r.id === userReqBody.id)
+
+      // Admin manually approves the request from the dashboard
+      const approveRes = await adminCreditReqsPost(
+        new NextRequest('http://localhost/api/admin/cv-credit-requests', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            cookie: `${ADMIN_COOKIE}=${adminToken}`,
+          },
+          body: JSON.stringify({ id: userReqBody.id, action: 'approve' }),
+        })
+      )
+      const approveBody = (await approveRes.json()) as {
+        ok?: boolean
+        request?: { id: string; status: string }
+      }
+
+      // Now user has +10 credits
+      const statusAfterAdmin = await getCvMonthlyQuotaStatus(userIdentity, now)
+
+      check(
+        'cv-credit-request: manual admin approval required (no auto-grant)',
+        unauthReq.status === 401 &&
+          userReq.status === 200 &&
+          userReqBody.ok === true &&
+          typeof userReqBody.id === 'string' &&
+          statusBeforeAdmin.ok === true &&
+          statusBeforeAdmin.status.remaining === 0 &&
+          statusBeforeAdmin.status.limit === 3 &&
+          adminListRes.status === 200 &&
+          pendingItem?.username === 'manualcredituser' &&
+          pendingItem?.status === 'pending' &&
+          approveRes.status === 200 &&
+          approveBody.ok === true &&
+          approveBody.request?.status === 'approved' &&
+          statusAfterAdmin.ok === true &&
+          statusAfterAdmin.status.limit === 13 &&
+          statusAfterAdmin.status.remaining === 10,
+        {
+          unauthStatus: unauthReq.status,
+          userReqStatus: userReq.status,
+          statusBeforeAdmin: statusBeforeAdmin.ok ? statusBeforeAdmin.status : null,
+          pendingItem,
+          approveBody,
+          statusAfterAdmin: statusAfterAdmin.ok ? statusAfterAdmin.status : null,
+        }
+      )
+    } finally {
+      __resetLocalQuotaStoreForTests()
+    }
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`)
   if (failed > 0) process.exit(1)
 }

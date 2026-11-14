@@ -1310,7 +1310,7 @@ export default function ChatPage() {
   const [cvError, setCvError] = useState<string | null>(null)
   const [cvQuota, setCvQuota] = useState<{ limit: number; remaining: number; resetAt: string } | null>(null)
   const [creditReqBusy, setCreditReqBusy] = useState(false)
-  const [creditReqMsg, setCreditReqMsg] = useState<string | null>(null)
+  const [creditReqMsg, setCreditReqMsg] = useState<{ text: string; ok: boolean } | null>(null)
   const [chatLocked, setChatLocked] = useState(false)
   const [cvPhoto, setCvPhoto] = useState<string | null>(null)
   const cvInputRef = useRef<HTMLInputElement>(null)
@@ -1964,12 +1964,18 @@ export default function ChatPage() {
       const res = await fetch('/api/cv-credit-request', { method: 'POST' })
       const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null
       if (!res.ok || !data?.ok) {
-        setCreditReqMsg(data?.error || 'Could not send request. Please try again.')
+        setCreditReqMsg({
+          text: data?.error || 'Could not send request. Please try again.',
+          ok: false,
+        })
       } else {
-        setCreditReqMsg('Request sent to Admin! You will receive +10 ATS CV credits ($5 pack) once confirmed.')
+        setCreditReqMsg({
+          text: 'Request sent to Admin! You will receive +10 ATS CV credits ($5 pack) once manually approved.',
+          ok: true,
+        })
       }
     } catch {
-      setCreditReqMsg('Network error sending request.')
+      setCreditReqMsg({ text: 'Network error sending request.', ok: false })
     } finally {
       setCreditReqBusy(false)
     }
@@ -1997,8 +2003,14 @@ export default function ChatPage() {
         </button>
       </p>
       {creditReqMsg && (
-        <p className="mt-1 font-medium text-emerald-600 dark:text-emerald-400">
-          {creditReqMsg}
+        <p
+          className={
+            creditReqMsg.ok
+              ? 'mt-1 font-medium text-emerald-600 dark:text-emerald-400'
+              : 'mt-1 font-medium text-rose-600 dark:text-rose-400'
+          }
+        >
+          {creditReqMsg.text}
         </p>
       )}
     </div>

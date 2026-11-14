@@ -359,6 +359,34 @@ export function AdminDashboardClient({
     void fetchDashboard()
   }, [fetchDashboard, preset, customFrom, customTo])
 
+  useEffect(() => {
+    const pollCreditRequests = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      try {
+        const res = await fetch('/api/admin/cv-credit-requests', { cache: 'no-store' })
+        if (!res.ok) return
+        const reqJson = (await res.json()) as {
+          requests?: Array<{
+            id: string
+            username: string | null
+            displayName: string | null
+            createdAt: string
+            status: 'pending' | 'approved' | 'dismissed'
+          }>
+        }
+        if (Array.isArray(reqJson.requests)) {
+          setCreditRequests(reqJson.requests)
+        }
+      } catch {
+        // ignore transient poll errors
+      }
+    }
+    const timer = setInterval(() => {
+      void pollCreditRequests()
+    }, 15000)
+    return () => clearInterval(timer)
+  }, [])
+
   const fetchUsers = useCallback(
     async (q: string, page: number) => {
       setUsersLoading(true)
@@ -732,6 +760,18 @@ export function AdminDashboardClient({
                           setInspectedUser((prev) =>
                             prev ? { ...prev, cvMonthlyLimit: prev.cvMonthlyLimit + 10 } : prev
                           )
+                          setUsersData((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  users: prev.users.map((u) =>
+                                    u.username === inspectedUser.username
+                                      ? { ...u, cvMonthlyLimit: u.cvMonthlyLimit + 10 }
+                                      : u
+                                  ),
+                                }
+                              : prev
+                          )
                           setCreditFeedback({
                             text: `+10 CV ATS credits granted to @${inspectedUser.username} (bonus total: ${json.totalBonus ?? 10}).`,
                             ok: true,
@@ -1092,6 +1132,25 @@ export function AdminDashboardClient({
                                 setCreditRequests((prev) =>
                                   prev.map((x) => (x.id === reqItem.id ? { ...x, status: 'approved' } : x))
                                 )
+                                if (reqItem.username) {
+                                  setUsersData((prev) =>
+                                    prev
+                                      ? {
+                                          ...prev,
+                                          users: prev.users.map((u) =>
+                                            u.username === reqItem.username
+                                              ? { ...u, cvMonthlyLimit: u.cvMonthlyLimit + 10 }
+                                              : u
+                                          ),
+                                        }
+                                      : prev
+                                  )
+                                  setInspectedUser((prev) =>
+                                    prev && prev.username === reqItem.username
+                                      ? { ...prev, cvMonthlyLimit: prev.cvMonthlyLimit + 10 }
+                                      : prev
+                                  )
+                                }
                               }
                             } finally {
                               setResolvingCreditId(null)
