@@ -3,11 +3,7 @@
 import { useState, useRef, useEffect, useCallback } from 'react'
 import NextImage from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
-import {
-  Send, Loader2, SearchX, MessageSquare, Plus, Search, SquarePen,
-  PanelLeft, PanelLeftClose, Trash2, X, Paperclip, FileText, Download,
-  ListTree, Copy, Check, ImagePlus, Target, Pencil, Eye,
-} from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn } from '@/lib/utils'
 import { Markdown } from '@/components/ui/Markdown'
 import { Avatar } from '@/components/ui/Avatar'
@@ -1125,7 +1121,7 @@ function AtsCvPreview({
                 title="Remove photo"
                 className="absolute right-1 top-1 hidden rounded-full bg-black/65 p-1 text-white hover:bg-black group-hover:block"
               >
-                <X className="h-3 w-3" />
+                <FacetedGlyph kind="close" className="h-3 w-3" />
               </button>
             </>
           ) : (
@@ -1134,7 +1130,7 @@ function AtsCvPreview({
               onClick={onPickPhoto}
               className="flex h-full w-full flex-col items-center justify-center gap-1 border border-dashed border-neutral-300 text-[11px] font-medium text-neutral-400 transition-colors hover:border-[#7d929f] hover:text-[#7d929f]"
             >
-              <ImagePlus className="h-4 w-4" />
+              <FacetedGlyph kind="image-plus" className="h-4 w-4" />
               <span>Photo</span>
             </button>
           )}
@@ -1915,7 +1911,7 @@ export default function ChatPage() {
   const CvChip = cvName ? (
     <div className="mx-auto mb-2 w-full max-w-3xl space-y-2">
       <div className="flex w-full items-center gap-2 rounded-xl border border-border bg-muted/60 px-3 py-1.5 text-xs text-foreground">
-        <FileText className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+        <FacetedGlyph kind="file" className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
         <span className="truncate font-medium">{cvName}</span>
         <span className="ml-auto hidden shrink-0 text-muted-foreground sm:inline">attached · not stored</span>
         <button
@@ -1940,7 +1936,7 @@ export default function ChatPage() {
           )}
           title="Tailor your ATS CV keywords to a specific job offer"
         >
-          <Target className="h-3 w-3" />
+          <FacetedGlyph kind="target" className="h-3 w-3" />
           Tailor to Job
         </button>
         <button
@@ -1954,7 +1950,7 @@ export default function ChatPage() {
           className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:bg-muted"
           aria-label="Remove CV"
         >
-          <X className="h-3.5 w-3.5" />
+          <FacetedGlyph kind="close" className="h-3.5 w-3.5" />
         </button>
       </div>
       {jobOfferOpen && (
@@ -1992,7 +1988,7 @@ export default function ChatPage() {
               }}
               className="inline-flex items-center gap-1.5 rounded-full bg-brand-orange px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-600 disabled:opacity-40"
             >
-              <Target className="h-3.5 w-3.5" />
+              <FacetedGlyph onAccent kind="target" className="h-3.5 w-3.5" />
               Generate Tailored ATS CV
             </button>
           </div>
@@ -2020,14 +2016,14 @@ export default function ChatPage() {
 
   const CvErrorChip = cvError ? (
     <div className="mx-auto mb-2 flex w-full max-w-3xl items-center gap-2 rounded-xl bg-red-500/10 px-3 py-1.5 text-xs text-red-500">
-      <SearchX className="h-3.5 w-3.5 shrink-0" />
+      <FacetedGlyph kind="search-off" className="h-3.5 w-3.5 shrink-0" />
       <span className="truncate">{cvError}</span>
       <button
         onClick={() => setCvError(null)}
         className="ml-auto shrink-0 rounded-full p-0.5 hover:bg-red-500/10"
         aria-label="Dismiss"
       >
-        <X className="h-3.5 w-3.5" />
+        <FacetedGlyph kind="close" className="h-3.5 w-3.5" />
       </button>
     </div>
   ) : null
@@ -2040,7 +2036,7 @@ export default function ChatPage() {
         aria-label="New chat"
         title="New chat"
       >
-        <Plus className="h-4 w-4" />
+        <FacetedGlyph kind="plus" className="h-4 w-4" />
       </button>
       <input
         ref={cvInputRef}
@@ -2059,7 +2055,7 @@ export default function ChatPage() {
         aria-label="Attach CV"
         title="Attach CV (PDF or TXT) — parsed in memory, never stored"
       >
-        {cvBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}
+        {cvBusy ? <FacetedGlyph kind="spinner" className="h-4 w-4 animate-spin" /> : <FacetedGlyph kind="attachment" className="h-4 w-4" />}
       </button>
       <textarea
         ref={inputRef}
@@ -2081,7 +2077,7 @@ export default function ChatPage() {
         className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-orange text-white transition-colors hover:bg-orange-600 disabled:opacity-30"
         aria-label="Send"
       >
-        {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+        {loading ? <FacetedGlyph onAccent kind="spinner" className="h-4 w-4 animate-spin" /> : <FacetedGlyph onAccent kind="send" className="h-4 w-4" />}
       </button>
     </div>
   )
@@ -2108,7 +2104,7 @@ export default function ChatPage() {
           className="flex h-8 w-8 items-center justify-center rounded-lg text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
           aria-label="Toggle sidebar"
         >
-          {isMobile ? <X className="h-5 w-5" /> : sidebarOpen ? <PanelLeftClose className="h-5 w-5" /> : <PanelLeft className="h-5 w-5" />}
+          {isMobile ? <FacetedGlyph kind="close" className="h-5 w-5" /> : sidebarOpen ? <FacetedGlyph kind="panel-close" className="h-5 w-5" /> : <FacetedGlyph kind="panel" className="h-5 w-5" />}
         </button>
       </div>
 
@@ -2119,7 +2115,7 @@ export default function ChatPage() {
           title="New chat"
           className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.06]"
         >
-          <Plus className="h-4 w-4 shrink-0" />
+          <FacetedGlyph kind="plus" className="h-4 w-4 shrink-0" />
           New chat
         </button>
         <button
@@ -2127,7 +2123,7 @@ export default function ChatPage() {
           title="Search chats"
           className="flex w-full items-center gap-2 rounded-xl px-2.5 py-2 text-sm font-medium text-foreground transition-colors hover:bg-foreground/[0.06]"
         >
-          <Search className="h-4 w-4 shrink-0" />
+          <FacetedGlyph kind="search" className="h-4 w-4 shrink-0" />
           Search chats
         </button>
         {searchOpen && (
@@ -2166,7 +2162,7 @@ export default function ChatPage() {
               className="absolute right-1.5 hidden rounded p-1 text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground group-hover:block"
               aria-label="Delete chat"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <FacetedGlyph kind="trash" className="h-3.5 w-3.5" />
             </button>
           </div>
         ))}
@@ -2182,7 +2178,7 @@ export default function ChatPage() {
                   openDocId === d.id && 'bg-foreground/[0.08] font-medium text-foreground'
                 )}
               >
-                <FileText className="mr-2 h-4 w-4 shrink-0 text-brand-orange" />
+                <FacetedGlyph kind="file" className="mr-2 h-4 w-4 shrink-0 text-brand-orange" />
                 <button
                   onClick={() => {
                     setOpenDocId(d.id)
@@ -2201,7 +2197,7 @@ export default function ChatPage() {
                   className="absolute right-1.5 hidden rounded p-1 text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground group-hover:block"
                   aria-label="Delete document"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <FacetedGlyph kind="trash" className="h-3.5 w-3.5" />
                 </button>
               </div>
             ))}
@@ -2280,7 +2276,7 @@ export default function ChatPage() {
       <div className="flex h-dvh items-center justify-center bg-background px-4">
         <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-xl">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-orange/10">
-            <MessageSquare className="h-6 w-6 text-brand-orange" />
+            <FacetedGlyph kind="message" className="h-6 w-6 text-brand-orange" />
           </div>
           <h1 className="text-center text-lg font-bold text-foreground">
             {signupMode === 'signup' ? 'Create your account' : 'Sign in to AI Hunt'}
@@ -2383,7 +2379,7 @@ export default function ChatPage() {
             aria-label="Open sidebar"
             title="Open sidebar"
           >
-            <PanelLeft className="h-5 w-5" />
+            <FacetedGlyph kind="panel" className="h-5 w-5" />
           </button>
           <button
             onClick={newChat}
@@ -2391,7 +2387,7 @@ export default function ChatPage() {
             aria-label="New chat"
             title="New chat"
           >
-            <Plus className="h-5 w-5" />
+            <FacetedGlyph kind="plus" className="h-5 w-5" />
           </button>
           <button
             onClick={() => {
@@ -2402,7 +2398,7 @@ export default function ChatPage() {
             aria-label="Search chats"
             title="Search chats"
           >
-            <Search className="h-5 w-5" />
+            <FacetedGlyph kind="search" className="h-5 w-5" />
           </button>
           {username && (
             <button
@@ -2427,7 +2423,7 @@ export default function ChatPage() {
                 className="mr-1 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
                 aria-label="Open sidebar"
               >
-                <PanelLeft className="h-5 w-5" />
+                <FacetedGlyph kind="panel" className="h-5 w-5" />
               </button>
             )}
             {/* When the sidebar is minimized the badge lives in the header;
@@ -2444,7 +2440,7 @@ export default function ChatPage() {
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"
               aria-label="New chat"
             >
-              <SquarePen className="h-5 w-5" />
+              <FacetedGlyph kind="edit" className="h-5 w-5" />
             </button>
           )}
         </header>
@@ -2479,7 +2475,7 @@ export default function ChatPage() {
                         <NextImage src="/chatbot-mascot.svg" alt="" width={32} height={32} unoptimized className="mt-0.5 h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
                         <div className="min-w-0 flex-1 pt-0.5">
                           {msg.content === '' && loading ? (
-                            <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                            <FacetedGlyph kind="spinner" className="h-4 w-4 animate-spin text-muted-foreground" />
                           ) : (
                             <>
                               <Markdown className="text-[15px] sm:text-sm">{docBody ? msg.content.replace(ROADMAP_FENCE, '') : msg.content}</Markdown>
@@ -2493,7 +2489,7 @@ export default function ChatPage() {
                                   className="mt-3 flex w-full items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 text-left text-sm transition-colors hover:border-brand-orange/50 hover:bg-muted/70"
                                 >
                                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-orange/10">
-                                    <FileText className="h-4 w-4 text-brand-orange" />
+                                    <FacetedGlyph kind="file" className="h-4 w-4 text-brand-orange" />
                                   </span>
                                   <span className="min-w-0 flex-1">
                                     <span className="block truncate font-medium text-foreground">{docTitleFrom(docBody)}</span>
@@ -2517,13 +2513,13 @@ export default function ChatPage() {
                   <div className="mb-6 flex gap-2.5 sm:mb-7 sm:gap-3">
                     <NextImage src="/chatbot-mascot.svg" alt="" width={32} height={32} unoptimized className="h-7 w-7 shrink-0 sm:h-8 sm:w-8" />
                     <div className="pt-2">
-                      <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                      <FacetedGlyph kind="spinner" className="h-4 w-4 animate-spin text-muted-foreground" />
                     </div>
                   </div>
                 )}
                 {error && !loading && (
                   <div className="mb-5 flex items-center gap-2 rounded-xl bg-red-500/10 px-4 py-2.5 text-sm text-red-500">
-                    <SearchX className="h-4 w-4 shrink-0" />
+                    <FacetedGlyph kind="search-off" className="h-4 w-4 shrink-0" />
                     <span>{error}</span>
                   </div>
                 )}
@@ -2582,7 +2578,7 @@ export default function ChatPage() {
                 className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                 aria-label="Close document"
               >
-                <X className="h-4 w-4" />
+                <FacetedGlyph kind="close" className="h-4 w-4" />
               </button>
             </div>
             <div ref={docScrollRef} className="relative flex-1 overflow-y-auto bg-white">
@@ -2656,7 +2652,7 @@ export default function ChatPage() {
                       tocOpen && 'bg-foreground/[0.08] text-foreground'
                     )}
                   >
-                    <ListTree className="h-4 w-4" />
+                    <FacetedGlyph kind="tree" className="h-4 w-4" />
                     Contents
                   </button>
                   <button
@@ -2670,7 +2666,7 @@ export default function ChatPage() {
                     )}
                     title={editingDoc ? 'Return to formatted CV preview' : 'Edit CV text directly'}
                   >
-                    {editingDoc ? <Eye className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
+                    {editingDoc ? <FacetedGlyph kind="eye" className="h-4 w-4" /> : <FacetedGlyph kind="edit" className="h-4 w-4" />}
                     {editingDoc ? 'Preview' : 'Edit'}
                   </button>
                   {/ats/i.test(openDoc.title) && (
@@ -2679,7 +2675,7 @@ export default function ChatPage() {
                       className="flex items-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-medium text-foreground/90 transition-colors hover:bg-foreground/[0.06]"
                       title="Add or change portrait photo on CV"
                     >
-                      <ImagePlus className="h-4 w-4" />
+                      <FacetedGlyph kind="image-plus" className="h-4 w-4" />
                       {cvPhoto ? 'Change photo' : 'Photo'}
                     </button>
                   )}
@@ -2687,7 +2683,7 @@ export default function ChatPage() {
                     onClick={copyDoc}
                     className="flex items-center gap-1.5 rounded-full px-3 py-2 text-[12.5px] font-medium text-foreground/90 transition-colors hover:bg-foreground/[0.06]"
                   >
-                    {copied ? <Check className="h-4 w-4 text-green-600" /> : <Copy className="h-4 w-4" />}
+                    {copied ? <FacetedGlyph kind="check" className="h-4 w-4 text-green-600" /> : <FacetedGlyph kind="copy" className="h-4 w-4" />}
                     {copied ? 'Copied' : 'Copy'}
                   </button>
                   <button
@@ -2695,7 +2691,7 @@ export default function ChatPage() {
                     disabled={exportingPdf}
                     className="flex items-center gap-1.5 rounded-full bg-brand-orange px-3.5 py-2 text-[12.5px] font-semibold text-white transition-colors hover:bg-orange-600 disabled:opacity-70"
                   >
-                    {exportingPdf ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                    {exportingPdf ? <FacetedGlyph onAccent kind="spinner" className="h-4 w-4 animate-spin" /> : <FacetedGlyph onAccent kind="download" className="h-4 w-4" />}
                     PDF
                   </button>
                   {tocOpen && (

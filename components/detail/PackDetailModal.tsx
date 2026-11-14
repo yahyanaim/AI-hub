@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import Image from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, ExternalLink, Download } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import type { DevTool } from '@/types'
 
 const INSTALL_LINKS: Record<string, string> = {
@@ -291,7 +291,7 @@ export function PackDetailModal({ pack, onClose }: PackDetailModalProps) {
               className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               aria-label="Close"
             >
-              <X className="h-4 w-4" />
+              <FacetedGlyph kind="close" className="h-4 w-4" />
             </button>
 
             {/* Header */}
@@ -367,7 +367,7 @@ export function PackDetailModal({ pack, onClose }: PackDetailModalProps) {
                             rel="noopener noreferrer"
                             className="flex shrink-0 items-center gap-1 rounded-md px-2.5 py-1 text-xs font-medium text-brand-orange transition-colors hover:bg-brand-orange/10"
                           >
-                            <Download className="h-3 w-3" />
+                            <FacetedGlyph kind="download" className="h-3 w-3" />
                             Install
                           </a>
                         )}
@@ -399,7 +399,7 @@ export function PackDetailModal({ pack, onClose }: PackDetailModalProps) {
                 rel="noopener noreferrer"
                 className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-orange px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
               >
-                <ExternalLink className="h-4 w-4" />
+                <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
                 Get started
               </a>
             </div>

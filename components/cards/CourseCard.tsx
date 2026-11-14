@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ExternalLink, Clock, BookOpen, Download, Award } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { Logo } from '@/components/ui/Logo'
 import { Avatar } from '@/components/ui/Avatar'
 import { CategoryBadge, PricingBadge, RecodedBadge, DatacampBadge, isCourseraFreeWithRecoded, isDatacampFreeWithPlan } from '@/components/ui/Badges'
@@ -48,11 +48,11 @@ export function CourseCard({ course, className }: { course: Course; className?: 
           </p>
           <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
-              <Clock className="h-3.5 w-3.5" />
+              <FacetedGlyph kind="clock" className="h-3.5 w-3.5" />
               {course.duration}
             </span>
             <span className="flex items-center gap-1">
-              <BookOpen className="h-3.5 w-3.5" />
+              <FacetedGlyph kind="book" className="h-3.5 w-3.5" />
               {course.roadmap.length} steps
             </span>
             <span className={cn(
@@ -78,7 +78,7 @@ export function CourseCard({ course, className }: { course: Course; className?: 
         {isDatacampFreeWithPlan(course.url) && <DatacampBadge />}
         {(course as unknown as { tags?: string[] }).tags?.includes('high-recommended') && (
           <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-600 ring-1 ring-red-500/20 dark:text-red-400">
-            <Award className="h-3 w-3" />
+            <FacetedGlyph kind="award" className="h-3 w-3" />
             High Recommended
           </span>
         )}
@@ -106,7 +106,7 @@ export function CourseCard({ course, className }: { course: Course; className?: 
             className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-brand-orange/10 px-2.5 py-1.5 text-xs font-semibold text-brand-orange transition-colors hover:bg-brand-orange/20"
           >
             Download Plan
-            <Download className="h-3 w-3" />
+            <FacetedGlyph kind="download" className="h-3 w-3" />
           </button>
           <div className="relative z-20">
             <BookmarkButton itemType="course" itemId={course.id} />

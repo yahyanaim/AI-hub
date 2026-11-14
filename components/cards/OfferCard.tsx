@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ExternalLink, ListChecks } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { OfferLogo } from '@/components/ui/OfferLogo'
 import { Avatar } from '@/components/ui/Avatar'
 import { CategoryBadge, PricingBadge, OfferUrgencyBadge, OfferDateBadge, HotBadge, isHotOffer } from '@/components/ui/Badges'
@@ -52,7 +52,7 @@ export function OfferCard({ offer, className, lang }: { offer: Offer; className?
           </p>
           <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
-              <ListChecks className="h-3.5 w-3.5" />
+              <FacetedGlyph kind="checklist" className="h-3.5 w-3.5" />
               {offer.steps.length} steps
               {offer.pages ? ` · ${offer.pages} pages` : ''}
               {hasAr && <span className="text-[10px] opacity-60">· مرّر للترجمة</span>}
@@ -108,7 +108,7 @@ export function OfferCard({ offer, className, lang }: { offer: Offer; className?
           {paid ? (
             <span className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-green-600/10 px-2.5 py-1.5 text-xs font-semibold text-green-700 dark:text-green-400">
               Get PDF
-              <ExternalLink className="h-3 w-3" />
+              <FacetedGlyph kind="external" className="h-3 w-3" />
             </span>
           ) : (
             <a
@@ -119,7 +119,7 @@ export function OfferCard({ offer, className, lang }: { offer: Offer; className?
               className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-brand-orange/10 px-2.5 py-1.5 text-xs font-semibold text-brand-orange transition-colors hover:bg-brand-orange/20"
             >
               Visit
-              <ExternalLink className="h-3 w-3" />
+              <FacetedGlyph kind="external" className="h-3 w-3" />
             </a>
           )}
           <div className="relative z-20">

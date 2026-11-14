@@ -1,6 +1,6 @@
 'use client'
 
-import { useId } from 'react'
+import { useId, type CSSProperties } from 'react'
 import { cn } from '@/lib/utils'
 
 // Filled silhouettes keep the folded-paper style legible at control sizes.
@@ -60,17 +60,44 @@ const SHAPES = {
   target: 'M12 0 20 3 24 12 20 21 12 24 4 21 0 12 4 3zM12 4 7 6 4 12 7 18 12 20 17 18 20 12 17 6zM12 8l4 2 1 4-4 3-4-1-2-4 2-3z',
   settings: 'M9 0h6l1 4 4-1 4 5-3 3 3 3-2 6-4-1-1 5H9l-1-4-4 1-4-5 3-3-3-3 2-6 4 1zM9 9l-1 3 1 3h6l1-3-1-3z',
   refresh: 'M12 1l6 2 3 3V1h4v12H13V9h6l-3-3-5-1-5 3-2 5 2 5 5 2 6-2 2-3 4 2-4 6-8 2-8-4-4-8 4-9z',
+  bookmark: 'M4 1h16v22l-8-6-8 6z',
+  'download': 'M9 0h6v12l4-4 4 4-11 11L1 12l4-4 4 4zM0 19h4v5H0zM20 19h4v5h-4zM0 21h24v3H0z',
+  'book': 'M0 2h9l3 3 3-3h9v19h-9l-3 3-3-3H0zm3 4v11h5l2 1V8L8 6zm11 2v10l2-1h5V6h-5z',
+  'graduation': 'M12 0 25 6l-13 7L-1 6zM4 12l8 4 8-4v7l-8 5-8-5zM22 9h3v12h-3z',
+  'award': 'M7 0h10l6 7-3 9-8 4-8-4-3-9zm5 4L7 7v5l5 4 5-4V7zM4 17l6 4-4 4H1zM20 17l-6 4 4 4h5z',
+  'checklist': 'M1 3l2-2 3 3-3 4-3-3zM9 2h15v4H9zM1 11l2-2 3 3-3 4-3-3zM9 10h15v4H9zM1 19l2-2 3 3-3 4-3-3zM9 18h15v4H9z',
+  'flame': 'M12 0l7 7-1 5 4-3 2 9-5 6H5l-5-6 3-9 3 4 2-6zm0 11-5 7 2 4h6l2-4z',
+  'infinity': 'M5 4h4l7 10h3l2-2-2-3h-3l-2 3-3-4 3-4h6l5 7-2 6-3 3h-5L8 10H5l-2 2 2 3h3l2-3 3 4-3 4H4l-5-7 2-6z',
+  'wrench': 'M15 0h6l-6 6 3 3 6-6v7l-5 5-6-1L4 24l-4-4 10-10-1-5z',
+  'repository': 'M2 1h20v19H7l-5 4zm4 4v11h12V5zM8 7h3v3H8zM13 7h3v3h-3zM8 12h8v2H8z',
+  'user': 'M9 0h6l4 4v6l-4 4H9l-4-4V4zM5 16h14l5 6v2H0v-2z',
+  'eye': 'M12 3l7 3 6 6-6 6-7 3-7-3-6-6 6-6zm0 4-5 5 5 5 5-5zm0 2 3 3-3 3-3-3z',
+  'eye-off': 'M1 0l23 21-3 3L0 3zM12 3l7 3 6 6-4 4-4-3 1-1-6-5-2 1-3-3zM3 8l4 3-1 1 6 5 2-1 4 3-6 2-7-3-6-6z',
+  'send': 'M0 0l25 12L0 24l4-10 12-2-12-2z',
+  'arrow-up': 'M10 24V9l-5 5-4-3L12 0l11 11-4 3-5-5v15z',
+  'arrow-down': 'M10 0v15l-5-5-4 3 11 11 11-11-4-3-5 5V0z',
+  'thumbs-up': 'M0 10h5v14H0zM7 10l6-10h4v9h5l3 4-3 11H7z',
+  'search-off': 'M9 0 3 2 0 8l2 7 6 3 6-1 7 7 3-3-7-7 1-6-3-6zm0 4 4 1 2 4-1 4-5 2-4-2-1-4 2-4zM5 6l2-2 6 7-2 2zM11 4l2 2-6 7-2-2z',
+  'panel': 'M0 1h24v22H0zm4 4v14h3V5zm7 0v14h9V5z',
+  'panel-close': 'M0 1h24v22H0zm4 4v14h3V5zm7 0v14h9V5zM17 7l3 3-3 3 2 2-5-5z',
+  'attachment': 'M15 0h5l4 4v6L11 24H5l-5-5v-6L13 0l3 3L4 15v3l3 2h2l11-12V6l-2-2h-2L7 14v2l2 1 9-10 3 3-11 11-6-3v-6z',
+  'edit': 'M17 0l7 7-15 15-9 2 2-9zm-2 6L6 16l2 2L18 8z',
+  'image-plus': 'M0 3h15v4H4v13h16v-8h4v12H0zM8 8l3 2-1 3-3-1zM5 19l6-5 4 3 3-3 4 6H5zM18 0h4v3h3v4h-3v3h-4V7h-3V3h3z',
+  'tree': 'M0 0h6v6H0zM2 7h3v4h5v3H2zM2 14h3v6h5v3H2zM12 9h12v6H12zM12 18h12v6H12z',
 } as const
 
 export type FacetedGlyphKind = keyof typeof SHAPES
 
-export function FacetedGlyph({ kind, size = 20, onAccent = false, className }: {
+export function FacetedGlyph({ kind, size = 20, onAccent = false, variant = 'filled', className, style }: {
   kind: FacetedGlyphKind
   size?: number
   onAccent?: boolean
+  variant?: 'filled' | 'outline'
   className?: string
+  style?: CSSProperties
 }) {
   const clipId = `facet-${useId().replace(/:/g, '')}`
+  const outlineId = `${clipId}-outline`
   return (
     <svg
       viewBox="-1 -1 26 26"
@@ -79,14 +106,23 @@ export function FacetedGlyph({ kind, size = 20, onAccent = false, className }: {
       aria-hidden="true"
       focusable="false"
       className={cn('shrink-0', className)}
+      style={style}
       fill="none"
     >
       <defs>
         <clipPath id={clipId}>
           <path d={SHAPES[kind]} clipRule={(kind === 'share' || kind === 'link') ? 'nonzero' : 'evenodd'} />
         </clipPath>
+        {variant === 'outline' && (
+          <mask id={outlineId} maskUnits="userSpaceOnUse" x={-2} y={-2} width={28} height={28}>
+            <path d={SHAPES[kind]} fill="none" stroke="white" strokeWidth={2.25} strokeLinejoin="miter" strokeMiterlimit={2} />
+          </mask>
+        )}
       </defs>
-      <g clipPath={`url(#${clipId})`}>
+      <g
+        clipPath={variant === 'filled' ? `url(#${clipId})` : undefined}
+        mask={variant === 'outline' ? `url(#${outlineId})` : undefined}
+      >
         <path d="M-1-1h26v26H-1z" fill={onAccent ? '#FFF4DF' : '#FF7900'} />
         <path d="m-1-1 15 1-5 14z" fill={onAccent ? '#FFFFFF' : '#FFD17A'} />
         <path d="m14 0 11 0-16 14z" fill={onAccent ? '#FFF9EE' : '#FFAB32'} />

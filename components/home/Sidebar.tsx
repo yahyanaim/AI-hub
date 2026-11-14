@@ -4,15 +4,7 @@ import { useMemo } from 'react'
 import Link from 'next/link'
 import { useApp } from '@/lib/store'
 import { TOOL_CATEGORY_LABELS } from '@/types'
-import {
-  Wrench,
-  Sparkles,
-  Github,
-  TrendingUp,
-  Flame,
-  Star,
-  ArrowUpRight,
-} from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 
 export function Sidebar() {
   const { tools } = useApp()
@@ -38,7 +30,7 @@ export function Sidebar() {
       {/* Categories */}
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <h3 className="mb-4 flex items-center gap-2 font-heading text-sm font-bold text-foreground">
-          <Wrench className="h-4 w-4 text-brand-orange" />
+          <FacetedGlyph kind="wrench" className="h-4 w-4 text-brand-orange" />
           Categories
         </h3>
         <div className="space-y-1">
@@ -51,7 +43,7 @@ export function Sidebar() {
               <span>{cat.label}</span>
               <div className="flex items-center gap-1.5">
                 <span className="text-xs text-muted-foreground/60">{cat.count}</span>
-                <ArrowUpRight className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                <FacetedGlyph kind="external" className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
               </div>
             </Link>
           ))}
@@ -61,7 +53,7 @@ export function Sidebar() {
       {/* Trending */}
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <h3 className="mb-4 flex items-center gap-2 font-heading text-sm font-bold text-foreground">
-          <TrendingUp className="h-4 w-4 text-brand-orange" />
+          <FacetedGlyph kind="trending" className="h-4 w-4 text-brand-orange" />
           Trending Tools
         </h3>
         <div className="space-y-3">
@@ -79,7 +71,7 @@ export function Sidebar() {
                 <p className="truncate text-xs text-muted-foreground">{tool.tagline}</p>
               </div>
               <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-                <Flame className="h-3 w-3 text-brand-orange" />
+                <FacetedGlyph kind="flame" className="h-3 w-3 text-brand-orange" />
                 {tool.upvotes}
               </div>
             </Link>
@@ -90,7 +82,7 @@ export function Sidebar() {
       {/* Quick Links */}
       <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
         <h3 className="mb-4 flex items-center gap-2 font-heading text-sm font-bold text-foreground">
-          <Sparkles className="h-4 w-4 text-brand-orange" />
+          <FacetedGlyph kind="sparkles" className="h-4 w-4 text-brand-orange" />
           Quick Links
         </h3>
         <div className="space-y-2">
@@ -98,14 +90,14 @@ export function Sidebar() {
             href="/submit"
             className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
-            <Star className="h-4 w-4 text-brand-orange" />
+            <FacetedGlyph kind="star" className="h-4 w-4 text-brand-orange" />
             Submit a Tool
           </Link>
           <Link
             href="/search"
             className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           >
-            <Github className="h-4 w-4 text-brand-orange" />
+            <FacetedGlyph kind="repository" className="h-4 w-4 text-brand-orange" />
             Browse Repos
           </Link>
         </div>

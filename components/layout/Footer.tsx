@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import Image from 'next/image'
-import { Github, Heart, Instagram, Facebook } from 'lucide-react'
+import { Github, Instagram, Facebook } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { NewsletterForm } from '@/components/layout/NewsletterForm'
 
 function XLogo({ className }: { className?: string }) {
@@ -100,7 +101,7 @@ export function Footer() {
             &copy; {new Date().getFullYear()} AI Hunt. Built for the AI community.
           </p>
           <span className="flex items-center gap-1.5 text-xs text-slate-500">
-            Made with <Heart className="h-3 w-3 fill-red-500 text-red-500" /> by Yahia Naim
+            Made with <FacetedGlyph kind="heart" className="h-3 w-3" /> by Yahia Naim
           </span>
         </div>
       </div>

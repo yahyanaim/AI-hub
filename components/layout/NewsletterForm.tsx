@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { Send, Check, AlertCircle, Loader2 } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 
 type Status = 'idle' | 'loading' | 'done' | 'error'
 
@@ -59,11 +59,11 @@ export function NewsletterForm({ dark = false }: { dark?: boolean }) {
           className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-orange px-5 text-sm font-semibold text-white transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
         >
           {status === 'loading' ? (
-            <Loader2 className="h-4 w-4 animate-spin" />
+            <FacetedGlyph onAccent kind="spinner" className="h-4 w-4 animate-spin" />
           ) : status === 'done' ? (
-            <Check className="h-4 w-4" />
+            <FacetedGlyph onAccent kind="check" className="h-4 w-4" />
           ) : (
-            <Send className="h-4 w-4" />
+            <FacetedGlyph onAccent kind="send" className="h-4 w-4" />
           )}
           {status === 'done' ? 'Subscribed' : 'Subscribe'}
         </button>
@@ -73,7 +73,7 @@ export function NewsletterForm({ dark = false }: { dark?: boolean }) {
           role={status === 'error' ? 'alert' : 'status'}
           className={`mt-2 flex items-center gap-1.5 text-xs ${status === 'error' ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'}`}
         >
-          {status === 'error' && <AlertCircle className="h-3.5 w-3.5" />}
+          {status === 'error' && <FacetedGlyph kind="alert" className="h-3.5 w-3.5" />}
           {message}
         </p>
       )}

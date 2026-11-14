@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { Copy, Check } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -59,7 +59,7 @@ export function CopyButton({
         )}
         aria-label={copied ? 'Copied' : label}
       >
-        {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+        {copied ? <FacetedGlyph kind="check" className="h-4 w-4" /> : <FacetedGlyph kind="copy" className="h-4 w-4" />}
         {copied ? 'Copied!' : label}
       </motion.button>
     )
@@ -78,7 +78,7 @@ export function CopyButton({
       )}
       aria-label={copied ? 'Copied' : label}
     >
-      {copied ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+      {copied ? <FacetedGlyph kind="check" className="h-4 w-4" /> : <FacetedGlyph kind="copy" className="h-4 w-4" />}
     </motion.button>
   )
 }

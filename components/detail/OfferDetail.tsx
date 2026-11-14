@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ExternalLink, ShieldCheck } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp } from '@/lib/store'
 import { OfferLogo } from '@/components/ui/OfferLogo'
 import { Avatar } from '@/components/ui/Avatar'
@@ -52,7 +52,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
                 className="inline-flex items-center gap-1.5 rounded-md bg-brand-orange px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-600"
               >
                 Visit offer
-                <ExternalLink className="h-3 w-3" />
+                <FacetedGlyph onAccent kind="external" className="h-3 w-3" />
               </a>
             </div>
             {submitter && (
@@ -71,7 +71,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
       {/* How to get it */}
       <div className="mt-6 rounded-xl border border-border bg-card p-5 md:p-6">
         <div className="mb-4 flex items-center gap-2">
-          <ShieldCheck className="h-5 w-5 text-brand-orange" />
+          <FacetedGlyph kind="shield-check" className="h-5 w-5 text-brand-orange" />
           <h2 className="font-heading text-xl font-bold">
             How to get it <span className="text-xs font-normal text-muted-foreground">· مرّر للترجمة</span>
           </h2>
@@ -113,7 +113,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
             className="inline-flex items-center gap-1.5 rounded-lg bg-brand-orange px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
           >
             Get this offer
-            <ExternalLink className="h-4 w-4" />
+            <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
           </a>
         </div>
       </div>

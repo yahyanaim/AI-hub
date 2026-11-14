@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
-import { X, Sparkles } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import Image from 'next/image'
 import { useApp } from '@/lib/store'
 
@@ -113,7 +113,7 @@ export function AuthModal() {
           className="absolute right-3 top-3 z-10 rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
           aria-label="Close"
         >
-          <X className="h-4 w-4" />
+          <FacetedGlyph kind="close" className="h-4 w-4" />
         </button>
 
         <div className="relative p-8">
@@ -187,7 +187,7 @@ export function AuthModal() {
               disabled={!username.trim() || password.length < 6 || submitting}
               className="btn-primary w-full"
             >
-              <Sparkles className="h-4 w-4" />
+              <FacetedGlyph onAccent kind="sparkles" className="h-4 w-4" />
               {submitting ? 'Please wait...' : mode === 'signup' ? 'Create account' : 'Sign in'}
             </button>
           </form>

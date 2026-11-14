@@ -1,6 +1,6 @@
 'use client'
 
-import { Star } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn } from '@/lib/utils'
 
 export function StarRating({
@@ -21,21 +21,18 @@ export function StarRating({
         const isHalf = i === full && hasHalf
         return (
           <span key={i} className="relative inline-block" style={{ width: size, height: size }}>
-            <Star
-              className="absolute inset-0 text-amber-300"
-              style={{ width: size, height: size, strokeWidth: 1.5 }}
-              fill="none"
+            <FacetedGlyph
+              kind="star"
+              size={size}
+              variant="outline"
+              className="absolute inset-0 opacity-40"
             />
             {(isFull || isHalf) && (
-              <Star
-                className="absolute inset-0 text-amber-400"
-                style={{
-                  width: size,
-                  height: size,
-                  strokeWidth: 1.5,
-                  clipPath: isHalf ? 'inset(0 50% 0 0)' : 'none',
-                }}
-                fill="currentColor"
+              <FacetedGlyph
+                kind="star"
+                size={size}
+                className="absolute inset-0"
+                style={{ clipPath: isHalf ? 'inset(0 50% 0 0)' : 'none' }}
               />
             )}
           </span>

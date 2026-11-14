@@ -1,12 +1,11 @@
 'use client'
 
-import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { AnimatePresence, motion } from 'framer-motion'
-import { X } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { SupportArt } from '@/components/ui/SupportArt'
 import {
   REFERRAL_MODAL_SESSION_KEY,
@@ -165,7 +164,7 @@ export function ReferralDonateModal() {
               aria-label="Dismiss"
               autoFocus
             >
-              <X className="h-4 w-4" />
+              <FacetedGlyph kind="close" className="h-4 w-4" />
             </button>
 
             <div className="relative p-8 text-center">

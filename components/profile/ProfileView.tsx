@@ -3,16 +3,8 @@
 import { notFound, useParams } from 'next/navigation'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import {
-  Wrench,
-  Github,
-  Star,
-  Bookmark,
-  ExternalLink,
-  Sparkles,
-  Flame,
-  BadgeCheck,
-} from 'lucide-react'
+import { Github } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp } from '@/lib/store'
 import { Avatar } from '@/components/ui/Avatar'
 import { ToolCard } from '@/components/cards/ToolCard'
@@ -114,7 +106,7 @@ function ContributionBanner({
       </svg>
       <div className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/50 to-transparent" />
       <div className="absolute left-5 top-4 flex items-center gap-1.5 rounded-full border border-zinc-300/70 bg-zinc-100/90 px-3 py-1 text-xs font-medium text-zinc-800 shadow-sm">
-        <Sparkles className="h-3.5 w-3.5 text-brand-orange" />
+        <FacetedGlyph kind="sparkles" className="h-3.5 w-3.5 text-brand-orange" />
         {formatNumber(contributions)} contributions
       </div>
       <div className="absolute bottom-3 right-5 flex items-center gap-2 rounded-full border border-zinc-300/60 bg-zinc-100/90 px-2.5 py-1 text-[10px] font-medium text-zinc-700">
@@ -213,7 +205,7 @@ export function ProfileView({ username }: { username: string }) {
                 title={user.signupNumber ? `Verified — member #${user.signupNumber}` : 'Verified — early member'}
                 className="inline-flex"
               >
-                <BadgeCheck className="h-5 w-5 fill-brand-orange stroke-white" />
+                <FacetedGlyph kind="check-circle" className="h-5 w-5" />
               </span>
             )}
           </div>
@@ -243,7 +235,7 @@ export function ProfileView({ username }: { username: string }) {
                 rel="noopener noreferrer"
                 className="flex items-center gap-1 text-accent hover:underline"
               >
-                <ExternalLink className="h-3 w-3" />
+                <FacetedGlyph kind="external" className="h-3 w-3" />
                 Website
               </a>
             )}
@@ -263,24 +255,24 @@ export function ProfileView({ username }: { username: string }) {
           {/* Twitter-style inline stats */}
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span className="flex items-center gap-1.5">
-              <Wrench className="h-3.5 w-3.5 text-brand-orange" />
+              <FacetedGlyph kind="wrench" className="h-3.5 w-3.5 text-brand-orange" />
               <b>{formatNumber(totalSubmitted)}</b>
               <span className="text-muted-foreground">Submitted</span>
             </span>
             <span className="flex items-center gap-1.5">
-              <Star className="h-3.5 w-3.5 text-brand-orange" />
+              <FacetedGlyph kind="star" className="h-3.5 w-3.5 text-brand-orange" />
               <b>{formatNumber(user.upvotedItems.length)}</b>
               <span className="text-muted-foreground">Upvoted</span>
             </span>
             {isOwn && (
               <span className="flex items-center gap-1.5">
-                <Bookmark className="h-3.5 w-3.5 text-brand-orange" />
+                <FacetedGlyph kind="bookmark" className="h-3.5 w-3.5 text-brand-orange" />
                 <b>{formatNumber(user.bookmarkedItems.length)}</b>
                 <span className="text-muted-foreground">Bookmarked</span>
               </span>
             )}
             <span className="flex items-center gap-1.5">
-              <Flame className="h-3.5 w-3.5 text-brand-orange" />
+              <FacetedGlyph kind="flame" className="h-3.5 w-3.5 text-brand-orange" />
               <span className="text-muted-foreground">{formatNumber(user.karma)} karma</span>
             </span>
           </div>

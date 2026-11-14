@@ -3,7 +3,6 @@
 import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
-import { Eye, EyeOff, Lock, Mail, Moon, ShieldCheck, Sun } from 'lucide-react'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn } from '@/lib/utils'
 
@@ -132,7 +131,7 @@ export function AdminLoginForm() {
               !isDark ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'text-slate-400 hover:text-slate-700'
             )}
           >
-            <Sun className="h-3.5 w-3.5" />
+            <FacetedGlyph kind="sun" className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
@@ -143,7 +142,7 @@ export function AdminLoginForm() {
               isDark ? 'bg-brand-orange text-white' : 'text-slate-400 hover:text-slate-700'
             )}
           >
-            <Moon className="h-3.5 w-3.5" />
+            <FacetedGlyph onAccent={isDark} kind="moon" className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
@@ -153,7 +152,7 @@ export function AdminLoginForm() {
         <div className="rounded-3xl border border-slate-200/80 bg-white p-7 shadow-[0_12px_40px_-12px_rgba(16,24,40,0.12)] sm:p-8 dark:border-white/10 dark:bg-[#13161E] dark:shadow-[0_12px_40px_-12px_rgba(0,0,0,0.5)]">
           <div className="mb-6 space-y-2">
             <div className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-              <ShieldCheck className="h-3.5 w-3.5" />
+              <FacetedGlyph kind="shield-check" className="h-3.5 w-3.5" />
               HttpOnly JWT · Private Console
             </div>
             <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
@@ -170,7 +169,7 @@ export function AdminLoginForm() {
                 Administrator Email
               </label>
               <div className="relative">
-                <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <FacetedGlyph kind="mail" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type="email"
                   autoComplete="email"
@@ -188,7 +187,7 @@ export function AdminLoginForm() {
                 Password
               </label>
               <div className="relative">
-                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+                <FacetedGlyph kind="lock" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
                 <input
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
@@ -204,7 +203,7 @@ export function AdminLoginForm() {
                   aria-label={showPassword ? 'Hide password' : 'Show password'}
                   className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
                 >
-                  {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  {showPassword ? <FacetedGlyph kind="eye-off" className="h-4 w-4" /> : <FacetedGlyph kind="eye" className="h-4 w-4" />}
                 </button>
               </div>
             </div>

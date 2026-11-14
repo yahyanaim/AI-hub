@@ -1,4 +1,4 @@
-import { GraduationCap, Timer, CalendarX2, Flame, Infinity as InfinityIcon } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn } from '@/lib/utils'
 import {
   PRICING_LABELS,
@@ -74,7 +74,7 @@ export function RecodedBadge({ className }: { className?: string }) {
       className={cn('inline-flex items-center gap-1 rounded-md bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-600 dark:text-blue-400', className)}
       title="Free with ReCoded"
     >
-      <GraduationCap className="h-3 w-3" />
+      <FacetedGlyph kind="graduation" className="h-3 w-3" />
       Free with ReCoded
     </span>
   )
@@ -92,7 +92,7 @@ export function DatacampBadge({ className }: { className?: string }) {
       className={cn('inline-flex items-center gap-1 rounded-md bg-teal-500/10 px-2 py-0.5 text-[11px] font-medium text-teal-600 dark:text-teal-400', className)}
       title="Free with DataCamp"
     >
-      <GraduationCap className="h-3 w-3" />
+      <FacetedGlyph kind="graduation" className="h-3 w-3" />
       Free with DataCamp
     </span>
   )
@@ -137,7 +137,7 @@ export function OfferUrgencyBadge({
         className={cn('inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400', className)}
         title="This offer is ongoing"
       >
-        <InfinityIcon className="h-3 w-3" />
+        <FacetedGlyph kind="infinity" className="h-3 w-3" />
         Ongoing
       </span>
     )
@@ -151,7 +151,7 @@ export function OfferUrgencyBadge({
         className={cn('inline-flex items-center gap-1 rounded-md bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:text-red-400', className)}
         title="This offer has ended"
       >
-        <CalendarX2 className="h-3 w-3" />
+        <FacetedGlyph kind="calendar" className="h-3 w-3" />
         Ended
       </span>
     )
@@ -169,7 +169,7 @@ export function OfferUrgencyBadge({
       className={cn('inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400', className)}
       title={label}
     >
-      <Timer className="h-3 w-3" />
+      <FacetedGlyph kind="clock" className="h-3 w-3" />
       {label}
     </span>
   )
@@ -192,7 +192,7 @@ export function OfferDateBadge({ endsAt, className }: { endsAt?: string; classNa
       className={cn('inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground', className)}
       title={`Offer valid until ${d.toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' })}`}
     >
-      <CalendarX2 className="h-3 w-3" />
+      <FacetedGlyph kind="calendar" className="h-3 w-3" />
       {label}
     </span>
   )
@@ -205,7 +205,7 @@ export function HotBadge({ className }: { className?: string }) {
       className={cn('inline-flex items-center gap-1 rounded-md bg-gradient-to-r from-red-500/20 to-orange-500/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400', className)}
       title="Hot offer - ending soon"
     >
-      <Flame className="h-3 w-3" />
+      <FacetedGlyph kind="flame" className="h-3 w-3" />
       Hot
     </span>
   )

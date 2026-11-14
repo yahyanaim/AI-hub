@@ -1,6 +1,6 @@
 'use client'
 
-import { MessageCircle, Lock, BadgeCheck, Star, BookOpen, ShieldCheck } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { OfferLogo } from '@/components/ui/OfferLogo'
 import { CategoryBadge, PricingBadge } from '@/components/ui/Badges'
 import { UpvoteButton } from '@/components/interactive/UpvoteButton'
@@ -37,14 +37,14 @@ export function GuideLanding({ offer }: { offer: Offer }) {
               </span>
               {typeof offer.rating === 'number' && (
                 <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600">
-                  <Star className="h-3.5 w-3.5 fill-current" />
+                  <FacetedGlyph kind="star" className="h-3.5 w-3.5" />
                   {offer.rating.toFixed(1)}
                   {offer.reviewsCount ? ` (${offer.reviewsCount} reviews)` : ''}
                 </span>
               )}
               {offer.pages && (
                 <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                  <BookOpen className="h-3.5 w-3.5" /> {offer.pages} pages
+                  <FacetedGlyph kind="book" className="h-3.5 w-3.5" /> {offer.pages} pages
                 </span>
               )}
               {offer.level && (
@@ -65,7 +65,7 @@ export function GuideLanding({ offer }: { offer: Offer }) {
               {offer.pricing && <PricingBadge pricing={offer.pricing} />}
               {offer.guarantee && (
                 <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
-                  <ShieldCheck className="h-3.5 w-3.5 text-green-600" /> {offer.guarantee}
+                  <FacetedGlyph kind="shield-check" className="h-3.5 w-3.5 text-green-600" /> {offer.guarantee}
                 </span>
               )}
             </div>
@@ -75,7 +75,7 @@ export function GuideLanding({ offer }: { offer: Offer }) {
               rel="noopener noreferrer"
               className="mt-5 inline-flex items-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-green-700"
             >
-              <MessageCircle className="h-4 w-4" />
+              <FacetedGlyph onAccent kind="message" className="h-4 w-4" />
               Order on WhatsApp: {price}
             </a>
           </div>
@@ -122,7 +122,7 @@ export function GuideLanding({ offer }: { offer: Offer }) {
           rel="noopener noreferrer"
           className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-lg bg-green-600 px-5 py-3 text-sm font-bold text-white transition-colors hover:bg-green-700"
         >
-          <MessageCircle className="h-4 w-4" />
+          <FacetedGlyph onAccent kind="message" className="h-4 w-4" />
           2. Send “Hi, I paid” + receipt on WhatsApp
         </a>
         <p className="mt-2 text-center text-xs text-muted-foreground">
@@ -134,7 +134,7 @@ export function GuideLanding({ offer }: { offer: Offer }) {
       {glimpseSteps.length > 0 && (
         <div className="mt-8 rounded-xl border border-border bg-card p-6 md:p-8">
           <div className="mb-2 flex items-center gap-2">
-            <BadgeCheck className="h-5 w-5 text-brand-orange" />
+            <FacetedGlyph kind="check-circle" className="h-5 w-5 text-brand-orange" />
             <h2 className="font-heading text-xl font-bold">Free glimpse: 1 chapter</h2>
           </div>
           {glimpseSteps.map((step, i) => (
@@ -160,7 +160,7 @@ export function GuideLanding({ offer }: { offer: Offer }) {
       {/* Locked */}
       <div className="mt-8 overflow-hidden rounded-xl border border-border bg-card p-6 md:p-8">
         <div className="flex items-center gap-2">
-          <Lock className="h-5 w-5 text-muted-foreground" />
+          <FacetedGlyph kind="lock" className="h-5 w-5 text-muted-foreground" />
           <h2 className="font-heading text-xl font-bold">Full {offer.pages ?? ''} pages locked</h2>
         </div>
         <div className="relative mt-4">
@@ -177,7 +177,7 @@ export function GuideLanding({ offer }: { offer: Offer }) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 rounded-lg bg-green-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-green-700"
             >
-              <MessageCircle className="h-4 w-4" />
+              <FacetedGlyph onAccent kind="message" className="h-4 w-4" />
               Unlock on WhatsApp: {price}
             </a>
           </div>
@@ -196,7 +196,7 @@ export function GuideLanding({ offer }: { offer: Offer }) {
           rel="noopener noreferrer"
           className="flex items-center justify-center gap-2 rounded-lg bg-green-600 px-4 py-3 text-sm font-bold text-white"
         >
-          <MessageCircle className="h-4 w-4" />
+          <FacetedGlyph onAccent kind="message" className="h-4 w-4" />
           Get the PDF: {price}
         </a>
       </div>

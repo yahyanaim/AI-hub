@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { MessageSquare, Send } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp } from '@/lib/store'
 import { Avatar } from '@/components/ui/Avatar'
 import { relativeTime } from '@/lib/utils'
@@ -25,7 +25,7 @@ export function CommentThread({ itemId }: { itemId: string }) {
   return (
     <div>
       <div className="mb-4 flex items-center gap-2">
-        <MessageSquare className="h-5 w-5 text-muted-foreground" />
+        <FacetedGlyph kind="message" className="h-5 w-5 text-muted-foreground" />
         <h3 className="font-heading text-lg font-semibold">
           Discussion
         </h3>
@@ -63,7 +63,7 @@ export function CommentThread({ itemId }: { itemId: string }) {
               disabled={!body.trim()}
               className="btn-primary"
             >
-              <Send className="h-4 w-4" />
+              <FacetedGlyph onAccent kind="send" className="h-4 w-4" />
               Comment
             </button>
           </div>

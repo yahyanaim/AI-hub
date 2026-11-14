@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { ExternalLink, Flame, Heart, TrendingUp, Trash2 } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { Logo } from '@/components/ui/Logo'
 import { Avatar } from '@/components/ui/Avatar'
 import { CategoryBadge, PricingBadge } from '@/components/ui/Badges'
@@ -60,7 +60,7 @@ export function DevToolCard({
             <h3 className="truncate font-heading text-base font-bold text-foreground transition-colors group-hover:text-brand-orange">
               {devtool.name}
             </h3>
-            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+            <FacetedGlyph kind="external" className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
           </div>
           {/* Star rating row */}
           <div className="mt-1 flex items-center gap-1.5">
@@ -78,7 +78,7 @@ export function DevToolCard({
               className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground opacity-0 transition-all hover:bg-red-500/10 hover:text-red-500 group-hover:opacity-100"
               aria-label="Delete dev tool"
             >
-              <Trash2 className="h-3.5 w-3.5" />
+              <FacetedGlyph kind="trash" className="h-3.5 w-3.5" />
             </button>
           )}
           <BookmarkButton itemType="devtool" itemId={devtool.id} />
@@ -117,7 +117,7 @@ export function DevToolCard({
           )}
         </div>
         <div className="flex items-center gap-1.5 rounded-full bg-brand-orange/8 px-2.5 py-1">
-          <Heart className="h-3.5 w-3.5 fill-brand-orange text-brand-orange" />
+          <FacetedGlyph kind="heart" className="h-3.5 w-3.5 text-brand-orange" />
           <span className="text-xs font-semibold text-brand-orange">
             {formatNumber(devtool.upvotes)}
           </span>

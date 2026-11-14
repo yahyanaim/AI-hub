@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Star, ArrowUpRight, Download } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import Link from 'next/link'
 import { useApp } from '@/lib/store'
 import { Logo } from '@/components/ui/Logo'
@@ -64,7 +64,7 @@ export function ToolDetailModal() {
               className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               aria-label="Close"
             >
-              <X className="h-4 w-4" />
+              <FacetedGlyph kind="close" className="h-4 w-4" />
             </button>
 
             {/* Header */}
@@ -117,7 +117,7 @@ export function ToolDetailModal() {
               {/* Stats row */}
               <div className="mt-5 flex items-center gap-4 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1">
-                  <Star className="h-3.5 w-3.5" />
+                  <FacetedGlyph kind="star" className="h-3.5 w-3.5" />
                   {ratingFor(tool.upvotes, tool.bookmarks).toFixed(1)}
                 </span>
                 <span>{formatNumber(tool.upvotes)} upvotes</span>
@@ -139,7 +139,7 @@ export function ToolDetailModal() {
                   aria-label="Download skill as markdown file"
                 >
                   Download .md
-                  <Download className="h-4 w-4" />
+                  <FacetedGlyph onAccent kind="download" className="h-4 w-4" />
                 </a>
               ) : (
                 <a
@@ -149,7 +149,7 @@ export function ToolDetailModal() {
                   className="inline-flex items-center gap-1.5 rounded-lg bg-brand-orange px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
                 >
                   Visit
-                  <ArrowUpRight className="h-4 w-4" />
+                  <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
                 </a>
               )}
             </div>

@@ -2,7 +2,7 @@
 
 import Image from 'next/image'
 import { motion } from 'framer-motion'
-import { Heart, ExternalLink } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn, formatNumber } from '@/lib/utils'
 import type { DevTool } from '@/types'
 
@@ -155,7 +155,7 @@ export function StarterPackCard({
             <h3 className="truncate font-heading text-base font-bold text-foreground transition-colors group-hover:text-brand-orange">
               {devtool.name}
             </h3>
-            <ExternalLink className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
+            <FacetedGlyph kind="external" className="h-3.5 w-3.5 shrink-0 text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100" />
           </div>
           <p className="mt-0.5 text-xs font-medium text-brand-orange">Starter Pack</p>
         </div>
@@ -215,7 +215,7 @@ export function StarterPackCard({
       {/* Footer */}
       <div className="mt-auto flex items-center justify-between border-t border-border/50 pt-3">
         <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          <Heart className="h-3.5 w-3.5 fill-brand-orange text-brand-orange" />
+          <FacetedGlyph kind="heart" className="h-3.5 w-3.5 text-brand-orange" />
           <span className="font-semibold text-brand-orange">{formatNumber(devtool.upvotes)}</span>
         </div>
         <div className="rounded-lg bg-brand-orange px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-600">

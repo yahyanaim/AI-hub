@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Flame, Clock, BookOpen, Download, ArrowUpRight } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import Link from 'next/link'
 import { useApp } from '@/lib/store'
 import { Logo } from '@/components/ui/Logo'
@@ -68,7 +68,7 @@ export function CourseDetailModal() {
               className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               aria-label="Close"
             >
-              <X className="h-4 w-4" />
+              <FacetedGlyph kind="close" className="h-4 w-4" />
             </button>
 
             <div className="flex items-start gap-4 px-6 pb-0 pt-6">
@@ -96,7 +96,7 @@ export function CourseDetailModal() {
                   className="mt-1 inline-flex items-center gap-0.5 text-xs font-medium text-muted-foreground transition-colors hover:text-brand-orange"
                 >
                   View full page
-                  <ArrowUpRight className="h-3 w-3" />
+                  <FacetedGlyph kind="external" className="h-3 w-3" />
                 </Link>
                 <p className="mt-0.5 text-xs text-muted-foreground">
                   {course.tagline}
@@ -136,7 +136,7 @@ export function CourseDetailModal() {
                   {course.difficulty}
                 </span>
                 <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                  <Clock className="h-3 w-3" />
+                  <FacetedGlyph kind="clock" className="h-3 w-3" />
                   {course.duration}
                 </span>
               </div>
@@ -147,7 +147,7 @@ export function CourseDetailModal() {
 
               <div className="mb-5">
                 <h3 className="mb-3 flex items-center gap-1.5 text-sm font-semibold text-foreground">
-                  <BookOpen className="h-4 w-4" />
+                  <FacetedGlyph kind="book" className="h-4 w-4" />
                   Roadmap ({course.roadmap.length} steps)
                 </h3>
                 <div className="relative">
@@ -189,7 +189,7 @@ export function CourseDetailModal() {
 
               <div className="flex items-center gap-4 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1">
-                  <Flame className="h-3.5 w-3.5 text-brand-orange" />
+                  <FacetedGlyph kind="flame" className="h-3.5 w-3.5 text-brand-orange" />
                   {formatNumber(course.upvotes)} upvotes
                 </span>
                 <span>{course.roadmap.length} steps</span>
@@ -206,7 +206,7 @@ export function CourseDetailModal() {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-brand-orange px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-600 md:px-4 md:py-2 md:text-sm"
               >
                 Download Plan
-                <Download className="h-3.5 w-3.5 md:h-4 md:w-4" />
+                <FacetedGlyph onAccent kind="download" className="h-3.5 w-3.5 md:h-4 md:w-4" />
               </button>
             </div>
           </motion.div>
@@ -253,7 +253,7 @@ export function CourseDetail({ slug, initial }: { slug: string; initial?: Course
                 {course.difficulty}
               </span>
               <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                <Clock className="h-3 w-3" />
+                <FacetedGlyph kind="clock" className="h-3 w-3" />
                 {course.duration}
               </span>
             </div>
@@ -271,7 +271,7 @@ export function CourseDetail({ slug, initial }: { slug: string; initial?: Course
 
         <div className="mt-8">
           <h2 className="mb-4 flex items-center gap-2 font-heading text-xl font-bold">
-            <BookOpen className="h-5 w-5 text-brand-orange" />
+            <FacetedGlyph kind="book" className="h-5 w-5 text-brand-orange" />
             Roadmap ({course.roadmap.length} steps)
           </h2>
           <div className="relative">
@@ -319,7 +319,7 @@ export function CourseDetail({ slug, initial }: { slug: string; initial?: Course
             className="inline-flex items-center gap-1.5 rounded-lg bg-brand-orange px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-600 md:px-4 md:py-2 md:text-sm"
           >
             Download Plan
-            <Download className="h-3.5 w-3.5 md:h-4 md:w-4" />
+            <FacetedGlyph onAccent kind="download" className="h-3.5 w-3.5 md:h-4 md:w-4" />
           </button>
         </div>
       </div>

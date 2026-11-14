@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { ArrowBigUp, ThumbsUp } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn, formatNumber } from '@/lib/utils'
 import { useApp } from '@/lib/store'
 import type { ItemType } from '@/types'
@@ -58,7 +58,7 @@ export function UpvoteButton({
           animate={active ? { scale: [1, 1.3, 1] } : { scale: 1 }}
           transition={{ duration: 0.3 }}
         >
-          <ThumbsUp className="h-4 w-4" fill={active ? 'currentColor' : 'none'} />
+          <FacetedGlyph kind="thumbs-up" className="h-4 w-4" variant={active ? 'filled' : 'outline'} />
         </motion.span>
         {formatNumber(count)}
       </motion.button>
@@ -82,7 +82,7 @@ export function UpvoteButton({
         animate={active ? { scale: [1, 1.3, 1] } : { scale: 1 }}
         transition={{ duration: 0.3 }}
       >
-        <ArrowBigUp className="h-4 w-4" fill={active ? 'currentColor' : 'none'} />
+        <FacetedGlyph kind="arrow-up" className="h-4 w-4" variant={active ? 'filled' : 'outline'} />
       </motion.span>
       <span className="text-xs font-semibold">{formatNumber(count)}</span>
     </motion.button>

@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { ShieldCheck, LogOut, Loader2, Megaphone, Lock, Unlock, KeyRound } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn, formatNumber } from '@/lib/utils'
 
 /**
@@ -222,7 +222,7 @@ export function AdminBadge({
           className="inline-flex items-center gap-1.5 rounded-full bg-brand-orange px-3 py-1 text-xs font-semibold text-white shadow-sm"
           title="Total signups — only visible to the admin"
         >
-          <ShieldCheck className="h-3.5 w-3.5" />
+          <FacetedGlyph kind="shield-check" className="h-3.5 w-3.5" />
           {count === null ? '…' : formatNumber(count)}{' '}
           {count === 1 ? 'signup' : 'signups'}
         </motion.span>
@@ -232,7 +232,7 @@ export function AdminBadge({
         className="inline-flex items-center gap-1 text-xs text-muted-foreground transition-colors hover:text-foreground"
         title="End admin session"
       >
-        <LogOut className="h-3.5 w-3.5" />
+        <FacetedGlyph kind="logout" className="h-3.5 w-3.5" />
         Log out
       </button>
       <button
@@ -242,9 +242,9 @@ export function AdminBadge({
         title="Send the newest tools as a push notification to all subscribers"
       >
         {pushState === 'sending' ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <FacetedGlyph kind="spinner" className="h-3.5 w-3.5 animate-spin" />
         ) : (
-          <Megaphone className="h-3.5 w-3.5" />
+          <FacetedGlyph kind="megaphone" className="h-3.5 w-3.5" />
         )}
         Push new tools
       </button>
@@ -260,11 +260,11 @@ export function AdminBadge({
         title={chatLocked ? 'Unlock AI chat for visitors' : 'Lock AI chat for all visitors'}
       >
         {chatLockPending ? (
-          <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          <FacetedGlyph kind="spinner" className="h-3.5 w-3.5 animate-spin" />
         ) : chatLocked ? (
-          <Unlock className="h-3.5 w-3.5" />
+          <FacetedGlyph kind="unlock" className="h-3.5 w-3.5" />
         ) : (
-          <Lock className="h-3.5 w-3.5" />
+          <FacetedGlyph kind="lock" className="h-3.5 w-3.5" />
         )}
         {chatLocked ? 'Unlock Chat' : 'Lock Chat'}
       </button>
@@ -278,7 +278,7 @@ export function AdminBadge({
           className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-600 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400"
           title="One-time password setup for your yahianaim user account"
         >
-          <KeyRound className="h-3.5 w-3.5" />
+          <FacetedGlyph kind="key" className="h-3.5 w-3.5" />
           Set yahianaim password
         </button>
       )}

@@ -3,15 +3,7 @@
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
 import { motion } from 'framer-motion'
-import {
-  ExternalLink,
-  ChevronLeft,
-  Share2,
-  MessageSquare,
-  Sparkles,
-  Trash2,
-  Download,
-} from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp } from '@/lib/store'
 import { useRouter } from 'next/navigation'
 import { Logo } from '@/components/ui/Logo'
@@ -79,7 +71,7 @@ export function ToolDetail({
         href="/tools"
         className="mb-6 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-muted-foreground"
       >
-        <ChevronLeft className="h-4 w-4" />
+        <FacetedGlyph kind="chevron-left" className="h-4 w-4" />
         All tools
       </Link>
 
@@ -94,7 +86,7 @@ export function ToolDetail({
               </h1>
               {tool.featured && (
                 <span className="inline-flex items-center gap-1 rounded-full bg-brand-orange px-3 py-1 text-xs font-bold uppercase tracking-wider text-white shadow-md">
-                  <Sparkles className="h-3 w-3" />
+                  <FacetedGlyph onAccent kind="sparkles" className="h-3 w-3" />
                   Featured
                 </span>
               )}
@@ -146,7 +138,7 @@ export function ToolDetail({
                 className="btn-primary"
                 aria-label="Download skill as markdown file"
               >
-                <Download className="h-4 w-4" />
+                <FacetedGlyph onAccent kind="download" className="h-4 w-4" />
                 Download .md
               </a>
             ) : (
@@ -156,12 +148,12 @@ export function ToolDetail({
                 rel="noopener noreferrer"
                 className="btn-primary"
               >
-                <ExternalLink className="h-4 w-4" />
+                <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
                 Visit
               </a>
             )}
             <button onClick={share} className="btn-secondary" aria-label="Share">
-              <Share2 className="h-4 w-4" />
+              <FacetedGlyph kind="share" className="h-4 w-4" />
             </button>
             {currentUser?.id === tool.submittedBy && (
               <button
@@ -174,7 +166,7 @@ export function ToolDetail({
                 className="btn-secondary text-red-500 hover:border-red-500/30 hover:bg-red-500/10"
                 aria-label="Delete tool"
               >
-                <Trash2 className="h-4 w-4" />
+                <FacetedGlyph kind="trash" className="h-4 w-4" />
               </button>
             )}
           </div>

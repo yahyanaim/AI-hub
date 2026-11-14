@@ -2,7 +2,7 @@
 
 import { useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { X, Star, ArrowUpRight, Trash2 } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import Link from 'next/link'
 import { useApp } from '@/lib/store'
 import { useRouter } from 'next/navigation'
@@ -63,7 +63,7 @@ export function RepoDetailModal() {
               className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
               aria-label="Close"
             >
-              <X className="h-4 w-4" />
+              <FacetedGlyph kind="close" className="h-4 w-4" />
             </button>
 
             <div className="flex items-start gap-4 px-6 pb-0 pt-6">
@@ -110,7 +110,7 @@ export function RepoDetailModal() {
 
               <div className="mt-5 flex items-center gap-4 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1">
-                  <Star className="h-3.5 w-3.5" />
+                  <FacetedGlyph kind="star" className="h-3.5 w-3.5" />
                   {ratingFor(repo.upvotes, repo.bookmarks).toFixed(1)}
                 </span>
                 <span>{formatNumber(repo.upvotes)} upvotes</span>
@@ -134,7 +134,7 @@ export function RepoDetailModal() {
                     className="btn-secondary text-red-500 hover:border-red-500/30 hover:bg-red-500/10"
                     aria-label="Delete repo"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <FacetedGlyph kind="trash" className="h-4 w-4" />
                   </button>
                 )}
               </div>
@@ -145,7 +145,7 @@ export function RepoDetailModal() {
                 className="inline-flex items-center gap-1.5 rounded-lg bg-brand-orange px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
               >
                 Visit
-                <ArrowUpRight className="h-4 w-4" />
+                <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
               </a>
             </div>
           </motion.div>
@@ -204,7 +204,7 @@ export function RepoDetail({ slug, initial }: { slug: string; initial?: Repo }) 
             className="btn-primary"
           >
             Visit site
-            <ArrowUpRight className="h-4 w-4" />
+            <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
           </a>
           {currentUser?.id === repo.submittedBy && (
             <button
@@ -217,7 +217,7 @@ export function RepoDetail({ slug, initial }: { slug: string; initial?: Repo }) 
               className="btn-secondary text-red-500 hover:border-red-500/30 hover:bg-red-500/10"
               aria-label="Delete repo"
             >
-              <Trash2 className="h-4 w-4" />
+              <FacetedGlyph kind="trash" className="h-4 w-4" />
             </button>
           )}
         </div>

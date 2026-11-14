@@ -1,7 +1,7 @@
 'use client'
 
 import { motion } from 'framer-motion'
-import { Bookmark } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn } from '@/lib/utils'
 import { useApp } from '@/lib/store'
 import type { ItemType } from '@/types'
@@ -42,14 +42,14 @@ export function BookmarkButton({
         className={cn(
           'inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors',
           active
-            ? 'border-[#7c3aed]/40 bg-[#7c3aed]/10 text-[#7c3aed]'
-            : 'border-border bg-secondary text-muted-foreground hover:border-[#7c3aed]/40 hover:text-[#7c3aed]',
+            ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
+            : 'border-border bg-secondary text-muted-foreground hover:border-brand-orange/40 hover:text-brand-orange',
           className
         )}
         aria-pressed={active}
         aria-label={active ? 'Remove bookmark' : 'Bookmark'}
       >
-        <Bookmark className="h-4 w-4" fill={active ? 'currentColor' : 'none'} />
+        <FacetedGlyph kind="bookmark" className="h-4 w-4" variant={active ? 'filled' : 'outline'} />
         {active ? 'Saved' : 'Save'}
       </motion.button>
     )
@@ -60,8 +60,8 @@ export function BookmarkButton({
       onClick={handleClick}
       whileTap={{ scale: 0.9 }}
       className={cn(
-        'rounded-lg border border-border bg-card p-1.5 text-muted-foreground shadow-sm transition-colors hover:border-[#7c3aed]/40 hover:text-[#7c3aed]',
-        active && 'border-[#7c3aed]/40 text-[#7c3aed]',
+        'rounded-lg border border-border bg-card p-1.5 text-muted-foreground shadow-sm transition-colors hover:border-brand-orange/40 hover:text-brand-orange',
+        active && 'border-brand-orange/40 text-brand-orange',
         className
       )}
       aria-pressed={active}
@@ -72,7 +72,7 @@ export function BookmarkButton({
         animate={active ? { scale: [1, 1.2, 1] } : { scale: 1 }}
         transition={{ duration: 0.25 }}
       >
-        <Bookmark className="h-4 w-4" fill={active ? 'currentColor' : 'none'} />
+        <FacetedGlyph kind="bookmark" className="h-4 w-4" variant={active ? 'filled' : 'outline'} />
       </motion.span>
     </motion.button>
   )

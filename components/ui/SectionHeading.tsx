@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowRight } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn } from '@/lib/utils'
 
 interface SectionHeadingProps {
@@ -45,7 +45,7 @@ export function SectionHeading({
           className="group flex shrink-0 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-accent"
         >
           {hrefLabel}
-          <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          <FacetedGlyph kind="arrow" className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
         </Link>
       )}
     </div>

@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
-import { ArrowDown, ArrowUp, Loader2, Sparkles } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import type { GoalItemKind } from '@/lib/goal-finder'
 import { CLIENT_TIMEOUT_MS } from '@/lib/goal-timeouts'
 import { ToolCard } from '@/components/cards/ToolCard'
@@ -266,9 +266,7 @@ export function GoalFinder() {
             aria-hidden="true"
             className="mt-0.5 grid h-[18px] w-[18px] shrink-0 place-items-center rounded border border-input bg-card transition-colors peer-checked:border-brand-orange peer-checked:bg-brand-orange peer-focus-visible:outline-2 peer-focus-visible:outline-brand-orange [&>svg]:hidden peer-checked:[&>svg]:block"
           >
-            <svg viewBox="0 0 10 10" className="h-2.5 w-2.5 fill-none stroke-white stroke-2">
-              <path d="M1.5 5.5l2.5 2.5 4.5-6" />
-            </svg>
+            <FacetedGlyph kind="check" onAccent className="h-2.5 w-2.5" />
           </span>
           <span>
             Show only tools with a free plan
@@ -296,7 +294,7 @@ export function GoalFinder() {
           {searching ? (
             <div role="status" aria-label="Searching tools">
               <div className="flex items-center justify-center gap-2 py-2">
-                <Loader2 className="h-5 w-5 animate-spin text-brand-orange" />
+                <FacetedGlyph kind="spinner" className="h-5 w-5 animate-spin text-brand-orange" />
                 <p className="font-heading text-lg font-semibold">
                   Searching the catalogue…
                 </p>
@@ -336,7 +334,7 @@ export function GoalFinder() {
               matches.length ? (
                 <>
                   <span className="inline-flex items-center gap-1 font-semibold text-brand-orange">
-                    <Sparkles className="h-3 w-3" /> AI-ranked
+                    <FacetedGlyph kind="sparkles" className="h-3 w-3" /> AI-ranked
                   </span>{' '}
                   from real catalogue entries — every pick links to a published
                   detail page. No generated claims.
@@ -416,9 +414,9 @@ export function GoalFinder() {
                       >
                         {pct}%
                         {pct >= 20 ? (
-                          <ArrowUp className="h-3 w-3" />
+                          <FacetedGlyph kind="arrow-up" className="h-3 w-3" />
                         ) : (
-                          <ArrowDown className="h-3 w-3" />
+                          <FacetedGlyph kind="arrow-down" className="h-3 w-3" />
                         )}
                       </span>
                       <span>{note}</span>
