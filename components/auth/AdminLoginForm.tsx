@@ -102,12 +102,12 @@ export function AdminLoginForm() {
       {/* Top bar */}
       <div className="relative mx-auto flex w-full max-w-5xl items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <span className="inline-flex h-10 w-10 items-center justify-center overflow-hidden">
+          <span className="inline-flex h-14 w-14 items-center justify-center overflow-hidden">
             <Image
               src="/logo.png"
               alt="AIhubtools"
-              width={40}
-              height={40}
+              width={56}
+              height={56}
               className="h-full w-full object-contain"
               priority
             />

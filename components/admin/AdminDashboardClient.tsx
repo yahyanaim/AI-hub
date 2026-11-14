@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { FacetedGlyph, type FacetedGlyphKind } from '@/components/ui/FacetedGlyph'
+import { FruitAvatar } from '@/components/ui/FruitAvatar'
 import { cn, formatNumber } from '@/lib/utils'
 import { BarTrendChart, HorizontalBreakdown, LineTrendChart, MiniSparkline } from '@/components/admin/AdminCharts'
 import type {
@@ -500,12 +501,12 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             <FacetedGlyph kind="menu" className="h-4 w-4" />
           </button>
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-10 w-10 items-center justify-center overflow-hidden">
+            <span className="inline-flex h-14 w-14 items-center justify-center overflow-hidden">
               <Image
                 src="/logo.png"
                 alt="AIhubtools"
-                width={40}
-                height={40}
+                width={56}
+                height={56}
                 className="h-full w-full object-contain"
                 priority
               />
@@ -568,9 +569,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             </button>
           </div>
           <div className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200/80 bg-white pl-1.5 pr-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
-            <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-brand-orange/15 text-xs font-bold text-brand-orange">
-              {adminName.slice(0, 1).toUpperCase()}
-            </span>
+            <FruitAvatar name={adminName} size={28} className="rounded-full" />
             <span className="hidden text-xs font-semibold text-slate-700 sm:inline dark:text-slate-200">
               {adminName}
             </span>
@@ -1253,11 +1252,6 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                                       const maxed = u.cvUsedThisMonth >= u.cvMonthlyLimit
                                       const partial = u.cvUsedThisMonth > 0 && !maxed
                                       const isSelected = selectedUsers.includes(u.username)
-                                      const initials = (u.displayName || u.username)
-                                        .split(/\s+/)
-                                        .slice(0, 2)
-                                        .map((p) => p[0]?.toUpperCase() ?? '')
-                                        .join('') || 'U'
                                       return (
                                         <tr
                                           key={u.username}
@@ -1279,8 +1273,12 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                                           </td>
                                           <td className="px-3 py-3.5">
                                             <div className="flex items-center gap-3">
-                                              <div className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">
-                                                {initials}
+                                              <div className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center">
+                                                <FruitAvatar
+                                                  name={u.displayName || u.username}
+                                                  size={36}
+                                                  className="rounded-full"
+                                                />
                                                 <span
                                                   className={cn(
                                                     'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-[#13161E]',
