@@ -1,10 +1,52 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isCrossSiteRequest } from '@/lib/server/auth'
-import { createCvCreditRequest } from '@/lib/server/cv-credit-requests'
+import {
+  createCvCreditRequest,
+  type CvCreditReceipt,
+} from '@/lib/server/cv-credit-requests'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import { getUserSessionFromRequest } from '@/lib/server/user-session'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
+const MAX_RECEIPT_BYTES = 2 * 1024 * 1024 // 2 MB
+
+function detectReceiptMime(buf: Buffer): string | null {
+  if (buf.length < 12) return null
+  // PNG: 89 50 4E 47 0D 0A 1A 0A
+  if (
+    buf[0] === 0x89 &&
+    buf[1] === 0x50 &&
+    buf[2] === 0x4e &&
+    buf[3] === 0x47 &&
+    buf[4] === 0x0d &&
+    buf[5] === 0x0a &&
+    buf[6] === 0x1a &&
+    buf[7] === 0x0a
+  ) {
+    return 'image/png'
+  }
+  // JPEG: FF D8 FF
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) {
+    return 'image/jpeg'
+  }
+  // WEBP: RIFF....WEBP
+  if (
+    buf.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buf.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp'
+  }
+  // PDF: %PDF-
+  if (buf.subarray(0, 5).toString('ascii') === '%PDF-') {
+    return 'application/pdf'
+  }
+  return null
+}
+
+function sanitizeFilename(name: string): string {
+  const base = name.replace(/[/\\]+/g, '_').replace(/[^\w.\- ]+/g, '_').trim()
+  return (base || 'receipt').slice(0, 80)
+}
 
 export async function POST(req: NextRequest) {
   if (isCrossSiteRequest(req)) {
@@ -27,9 +69,61 @@ export async function POST(req: NextRequest) {
     )
   }
 
+  let receipt: CvCreditReceipt | null = null
+  let note: string | null = null
+
+  const contentType = req.headers.get('content-type') || ''
+  if (contentType.includes('multipart/form-data')) {
+    let form: FormData
+    try {
+      form = await req.formData()
+    } catch {
+      return NextResponse.json(
+        { error: 'Invalid upload form. Please attach your payment receipt.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
+    }
+
+    const rawNote = form.get('note')
+    if (typeof rawNote === 'string' && rawNote.trim()) {
+      note = rawNote.trim().slice(0, 160)
+    }
+
+    const file = form.get('receipt')
+    if (!(file instanceof File) || file.size === 0) {
+      return NextResponse.json(
+        { error: 'Please attach your payment receipt (PNG, JPG, WEBP, or PDF).' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
+    }
+    if (file.size > MAX_RECEIPT_BYTES) {
+      return NextResponse.json(
+        { error: 'Receipt file is too large (max 2 MB).' },
+        { status: 413, headers: NO_STORE_HEADERS }
+      )
+    }
+
+    const buf = Buffer.from(await file.arrayBuffer())
+    const detectedMime = detectReceiptMime(buf)
+    if (!detectedMime) {
+      return NextResponse.json(
+        { error: 'Unsupported receipt format. Please upload a PNG, JPG, WEBP, or PDF.' },
+        { status: 415, headers: NO_STORE_HEADERS }
+      )
+    }
+
+    receipt = {
+      mime: detectedMime,
+      name: sanitizeFilename(file.name),
+      base64: buf.toString('base64'),
+    }
+  }
+
   const res = await createCvCreditRequest({
     username: user.username,
     displayName: user.username,
+    note,
+    receipt,
   })
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: 503, headers: NO_STORE_HEADERS })

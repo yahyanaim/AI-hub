@@ -1311,6 +1311,12 @@ export default function ChatPage() {
   const [cvQuota, setCvQuota] = useState<{ limit: number; remaining: number; resetAt: string } | null>(null)
   const [creditReqBusy, setCreditReqBusy] = useState(false)
   const [creditReqMsg, setCreditReqMsg] = useState<{ text: string; ok: boolean } | null>(null)
+  const [creditModalOpen, setCreditModalOpen] = useState(false)
+  const [receiptFile, setReceiptFile] = useState<File | null>(null)
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null)
+  const [receiptNote, setReceiptNote] = useState('')
+  const [receiptModalError, setReceiptModalError] = useState<string | null>(null)
+  const [copiedPayNumber, setCopiedPayNumber] = useState(false)
   const [chatLocked, setChatLocked] = useState(false)
   const [cvPhoto, setCvPhoto] = useState<string | null>(null)
   const cvInputRef = useRef<HTMLInputElement>(null)
@@ -1956,26 +1962,75 @@ export default function ChatPage() {
     ? new Date(cvQuota.resetAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
     : null
 
-  const requestExtraCvCredits = async () => {
+  const closeCreditModal = () => {
     if (creditReqBusy) return
+    setCreditModalOpen(false)
+    setReceiptModalError(null)
+  }
+
+  const openCreditModal = () => {
+    setReceiptModalError(null)
+    setCreditModalOpen(true)
+  }
+
+  const handleReceiptFileChange = (file: File | null) => {
+    setReceiptModalError(null)
+    if (receiptPreviewUrl) {
+      URL.revokeObjectURL(receiptPreviewUrl)
+      setReceiptPreviewUrl(null)
+    }
+    if (!file) {
+      setReceiptFile(null)
+      return
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setReceiptFile(null)
+      setReceiptModalError('Receipt file is too large (max 2 MB).')
+      return
+    }
+    setReceiptFile(file)
+    if (file.type.startsWith('image/')) {
+      setReceiptPreviewUrl(URL.createObjectURL(file))
+    }
+  }
+
+  const submitCreditReceipt = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (creditReqBusy) return
+    if (!username) {
+      setReceiptModalError('Please sign in first so we can add +10 CV credits to your account.')
+      return
+    }
+    if (!receiptFile) {
+      setReceiptModalError('Please attach your payment receipt (PNG, JPG, WEBP, or PDF).')
+      return
+    }
     setCreditReqBusy(true)
+    setReceiptModalError(null)
     setCreditReqMsg(null)
     try {
-      const res = await fetch('/api/cv-credit-request', { method: 'POST' })
+      const form = new FormData()
+      form.append('receipt', receiptFile)
+      if (receiptNote.trim()) {
+        form.append('note', receiptNote.trim())
+      }
+      const res = await fetch('/api/cv-credit-request', { method: 'POST', body: form })
       const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null
       if (!res.ok || !data?.ok) {
-        setCreditReqMsg({
-          text: data?.error || 'Could not send request. Please try again.',
-          ok: false,
-        })
+        setReceiptModalError(data?.error || 'Could not send receipt. Please try again.')
       } else {
+        if (receiptPreviewUrl) URL.revokeObjectURL(receiptPreviewUrl)
+        setReceiptFile(null)
+        setReceiptPreviewUrl(null)
+        setReceiptNote('')
+        setCreditModalOpen(false)
         setCreditReqMsg({
-          text: 'Request sent to Admin! You will receive +10 ATS CV credits ($5 pack) once manually approved.',
+          text: 'Payment receipt sent to Admin! +10 ATS CV credits ($5 pack) will be added once verified.',
           ok: true,
         })
       }
     } catch {
-      setCreditReqMsg({ text: 'Network error sending request.', ok: false })
+      setReceiptModalError('Network error sending receipt.')
     } finally {
       setCreditReqBusy(false)
     }
@@ -1995,11 +2050,11 @@ export default function ChatPage() {
         {' · '}
         <button
           type="button"
-          onClick={() => void requestExtraCvCredits()}
+          onClick={openCreditModal}
           disabled={creditReqBusy}
           className="font-medium text-brand-orange underline-offset-2 hover:underline disabled:opacity-50"
         >
-          {creditReqBusy ? 'Sending request…' : 'Get 10 more ATS CV credits for $5'}
+          {creditReqBusy ? 'Sending receipt…' : 'Get 10 more ATS CV credits for $5'}
         </button>
       </p>
       {creditReqMsg && (
@@ -2725,6 +2780,147 @@ export default function ChatPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {creditModalOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="cv-credit-modal-title"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-xs"
+          onClick={closeCreditModal}
+          onKeyDown={(e) => {
+            if (e.key === 'Escape') closeCreditModal()
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h2 id="cv-credit-modal-title" className="font-heading text-base font-semibold text-foreground">
+                  Get +10 ATS CV Credits ($5)
+                </h2>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Send the $5 payment to the number below, then attach your payment receipt for manual verification.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={closeCreditModal}
+                disabled={creditReqBusy}
+                aria-label="Close modal"
+                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+              >
+                <FacetedGlyph kind="close" className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="mt-4 rounded-xl border border-brand-orange/30 bg-brand-orange/10 p-3.5">
+              <div className="text-[11px] font-medium uppercase tracking-wide text-brand-orange">
+                Payment Number
+              </div>
+              <div className="mt-1 flex items-center justify-between gap-2">
+                <span className="font-mono text-lg font-bold tracking-wider text-foreground">
+                  0625889397
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void navigator.clipboard?.writeText('0625889397')
+                    setCopiedPayNumber(true)
+                    setTimeout(() => setCopiedPayNumber(false), 2000)
+                  }}
+                  className="rounded-lg border border-brand-orange/40 bg-background px-2.5 py-1 text-xs font-medium text-brand-orange hover:bg-brand-orange/10"
+                >
+                  {copiedPayNumber ? 'Copied!' : 'Copy'}
+                </button>
+              </div>
+            </div>
+
+            {!username && (
+              <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+                Please sign in first so we know which account to credit once your receipt is verified.
+              </div>
+            )}
+
+            <form onSubmit={submitCreditReceipt} className="mt-4 space-y-3">
+              <div>
+                <label className="block text-xs font-medium text-foreground">
+                  Payment Receipt (Reçu) <span className="text-rose-500">*</span>
+                </label>
+                <label className="mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/40 px-4 py-4 text-center transition-colors hover:border-brand-orange/60 hover:bg-muted/70">
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,application/pdf"
+                    className="hidden"
+                    onChange={(e) => handleReceiptFileChange(e.target.files?.[0] ?? null)}
+                  />
+                  {receiptPreviewUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={receiptPreviewUrl}
+                      alt="Payment receipt preview"
+                      className="max-h-40 rounded-lg object-contain"
+                    />
+                  ) : receiptFile ? (
+                    <span className="text-xs font-medium text-foreground">{receiptFile.name}</span>
+                  ) : (
+                    <>
+                      <FacetedGlyph kind="file" className="h-5 w-5 text-muted-foreground" />
+                      <span className="mt-1.5 text-xs font-medium text-foreground">
+                        Click to upload receipt screenshot or PDF
+                      </span>
+                      <span className="mt-0.5 text-[11px] text-muted-foreground">
+                        PNG, JPG, WEBP, or PDF (max 2 MB)
+                      </span>
+                    </>
+                  )}
+                </label>
+              </div>
+
+              <div>
+                <label htmlFor="cv-receipt-note" className="block text-xs font-medium text-foreground">
+                  Sender Name / Reference (optional)
+                </label>
+                <input
+                  id="cv-receipt-note"
+                  type="text"
+                  maxLength={160}
+                  value={receiptNote}
+                  onChange={(e) => setReceiptNote(e.target.value)}
+                  placeholder="e.g. Sent from Ahmed · Ref #1234"
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-orange focus:outline-none"
+                />
+              </div>
+
+              {receiptModalError && (
+                <p className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                  {receiptModalError}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={closeCreditModal}
+                  disabled={creditReqBusy}
+                  className="rounded-xl border border-border px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={creditReqBusy || !username || !receiptFile}
+                  className="btn-primary px-4 py-2 text-xs disabled:opacity-50"
+                >
+                  {creditReqBusy ? 'Sending Receipt…' : 'Send Payment Receipt'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

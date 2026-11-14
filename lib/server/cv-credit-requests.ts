@@ -8,11 +8,24 @@ export type CvCreditRequest = {
   displayName: string | null
   createdAt: string
   status: 'pending' | 'approved' | 'dismissed'
+  note?: string | null
+  hasReceipt?: boolean
+  receiptMime?: string | null
+  receiptName?: string | null
+}
+
+export type CvCreditReceipt = {
+  mime: string
+  name: string
+  base64: string
 }
 
 const CREDIT_REQUESTS_KEY = 'aihunt:admin:cv_credit_requests'
+const RECEIPT_KEY_PREFIX = 'aihunt:admin:cv_credit_receipt:'
+const RECEIPT_TTL_SECONDS = 60 * 60 * 24 * 30 // 30 days
 const MAX_REQUESTS = 50
 let memCreditRequests: CvCreditRequest[] = []
+const memReceipts = new Map<string, CvCreditReceipt>()
 
 async function readAll(): Promise<CvCreditRequest[]> {
   if (isRedisConfigured()) {
@@ -40,25 +53,95 @@ async function writeAll(items: CvCreditRequest[]): Promise<boolean> {
   return true
 }
 
+async function saveReceipt(id: string, receipt: CvCreditReceipt): Promise<boolean> {
+  if (isRedisConfigured()) {
+    const res = await redisCommand<string>([
+      'SET',
+      `${RECEIPT_KEY_PREFIX}${id}`,
+      JSON.stringify(receipt),
+      'EX',
+      String(RECEIPT_TTL_SECONDS),
+    ])
+    return res !== null
+  }
+  memReceipts.set(id, receipt)
+  return true
+}
+
+export async function getCvCreditReceipt(id: string): Promise<CvCreditReceipt | null> {
+  if (!/^[a-f0-9]{8,32}$/.test(id)) return null
+  if (isRedisConfigured()) {
+    const raw = await redisCommand<string>(['GET', `${RECEIPT_KEY_PREFIX}${id}`])
+    if (typeof raw === 'string' && raw.trim()) {
+      try {
+        const parsed = JSON.parse(raw) as CvCreditReceipt
+        if (parsed && typeof parsed.base64 === 'string' && typeof parsed.mime === 'string') {
+          return parsed
+        }
+      } catch {
+        return null
+      }
+    }
+    return null
+  }
+  return memReceipts.get(id) ?? null
+}
+
 export async function createCvCreditRequest(input: {
   username: string | null
   displayName: string | null
+  note?: string | null
+  receipt?: CvCreditReceipt | null
 }): Promise<{ ok: true; item: CvCreditRequest } | { ok: false; error: string }> {
   const all = await readAll()
-  // Avoid duplicate pending request from the same signed-in username
+  const cleanNote = input.note ? input.note.trim().slice(0, 160) : null
+
+  // If the same signed-in user already has a pending request, update it when a new receipt/note is provided
   if (input.username) {
-    const existing = all.find((r) => r.status === 'pending' && r.username === input.username)
-    if (existing) {
-      return { ok: true, item: existing }
+    const existingIdx = all.findIndex((r) => r.status === 'pending' && r.username === input.username)
+    if (existingIdx !== -1) {
+      const existing = all[existingIdx]!
+      if (input.receipt) {
+        const saved = await saveReceipt(existing.id, input.receipt)
+        if (!saved) {
+          return { ok: false, error: 'Could not store payment receipt.' }
+        }
+      }
+      const updated: CvCreditRequest = {
+        ...existing,
+        createdAt: new Date().toISOString(),
+        note: cleanNote ?? existing.note ?? null,
+        hasReceipt: Boolean(input.receipt) || Boolean(existing.hasReceipt),
+        receiptMime: input.receipt?.mime ?? existing.receiptMime ?? null,
+        receiptName: input.receipt?.name ?? existing.receiptName ?? null,
+      }
+      const nextAll = [updated, ...all.filter((_, idx) => idx !== existingIdx)]
+      const ok = await writeAll(nextAll)
+      if (!ok) {
+        return { ok: false, error: 'Could not update credit request.' }
+      }
+      return { ok: true, item: updated }
+    }
+  }
+
+  const id = randomBytes(8).toString('hex')
+  if (input.receipt) {
+    const saved = await saveReceipt(id, input.receipt)
+    if (!saved) {
+      return { ok: false, error: 'Could not store payment receipt.' }
     }
   }
 
   const item: CvCreditRequest = {
-    id: randomBytes(8).toString('hex'),
+    id,
     username: input.username,
     displayName: input.displayName,
     createdAt: new Date().toISOString(),
     status: 'pending',
+    note: cleanNote,
+    hasReceipt: Boolean(input.receipt),
+    receiptMime: input.receipt?.mime ?? null,
+    receiptName: input.receipt?.name ?? null,
   }
 
   const ok = await writeAll([item, ...all])

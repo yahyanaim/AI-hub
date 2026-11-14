@@ -276,8 +276,20 @@ export function AdminDashboardClient({
       displayName: string | null
       createdAt: string
       status: 'pending' | 'approved' | 'dismissed'
+      note?: string | null
+      hasReceipt?: boolean
+      receiptMime?: string | null
+      receiptName?: string | null
     }>
   >([])
+  const [previewReceiptReq, setPreviewReceiptReq] = useState<{
+    id: string
+    username: string | null
+    displayName: string | null
+    note?: string | null
+    receiptMime?: string | null
+    receiptName?: string | null
+  } | null>(null)
   const [resolvingCreditId, setResolvingCreditId] = useState<string | null>(null)
   const [creditBusy, setCreditBusy] = useState(false)
   const [creditFeedback, setCreditFeedback] = useState<{ text: string; ok: boolean } | null>(null)
@@ -584,6 +596,74 @@ export function AdminDashboardClient({
 
   return (
     <div className="min-h-screen bg-[#F5F6FA] text-slate-900 dark:bg-[#0B0D12] dark:text-slate-100">
+      {/* Receipt Preview Modal */}
+      {previewReceiptReq && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
+          onClick={() => setPreviewReceiptReq(null)}
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#13161E]"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                  Payment Receipt · @{previewReceiptReq.username || previewReceiptReq.displayName || 'user'}
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  {previewReceiptReq.receiptName || 'Payment receipt'}
+                  {previewReceiptReq.note ? ` · ${previewReceiptReq.note}` : ''}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPreviewReceiptReq(null)}
+                aria-label="Close receipt preview"
+                className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100 dark:hover:bg-white/10"
+              >
+                <FacetedGlyph kind="close" className="h-4 w-4" />
+              </button>
+            </div>
+            <div className="mt-4 flex max-h-[60vh] items-center justify-center overflow-auto rounded-xl border border-slate-200 bg-slate-50 p-2 dark:border-white/10 dark:bg-[#0B0D12]">
+              {previewReceiptReq.receiptMime === 'application/pdf' ? (
+                <iframe
+                  title="Payment receipt PDF"
+                  src={`/api/admin/cv-credit-requests/receipt?id=${encodeURIComponent(previewReceiptReq.id)}`}
+                  className="h-[52vh] w-full rounded-lg"
+                />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={`/api/admin/cv-credit-requests/receipt?id=${encodeURIComponent(previewReceiptReq.id)}`}
+                  alt="Payment receipt"
+                  className="max-h-[55vh] rounded-lg object-contain"
+                />
+              )}
+            </div>
+            <div className="mt-4 flex items-center justify-between gap-2">
+              <a
+                href={`/api/admin/cv-credit-requests/receipt?id=${encodeURIComponent(previewReceiptReq.id)}`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-xs font-medium text-brand-orange hover:underline"
+              >
+                Open in new tab
+              </a>
+              <button
+                type="button"
+                onClick={() => setPreviewReceiptReq(null)}
+                className="rounded-xl border border-slate-200 px-3.5 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/10"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Confirmation dialog */}
       {confirmAction && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
@@ -1113,10 +1193,29 @@ export function AdminDashboardClient({
                           </p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
                             Requested +10 CV ATS credits ($5) · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
+                            {reqItem.note ? ` · Note: ${reqItem.note}` : ''}
                           </p>
                         </div>
                       </div>
                       <div className="flex items-center gap-2">
+                        {reqItem.hasReceipt && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              setPreviewReceiptReq({
+                                id: reqItem.id,
+                                username: reqItem.username,
+                                displayName: reqItem.displayName,
+                                note: reqItem.note,
+                                receiptMime: reqItem.receiptMime,
+                                receiptName: reqItem.receiptName,
+                              })
+                            }
+                            className="rounded-lg border border-brand-orange/40 bg-white px-2.5 py-1.5 text-[11px] font-medium text-brand-orange hover:bg-brand-orange/10 dark:bg-[#13161E]"
+                          >
+                            View Receipt
+                          </button>
+                        )}
                         <button
                           type="button"
                           disabled={resolvingCreditId === reqItem.id}

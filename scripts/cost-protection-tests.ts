@@ -2000,8 +2000,48 @@ async function run() {
       // Now user has +10 credits
       const statusAfterAdmin = await getCvMonthlyQuotaStatus(userIdentity, now)
 
+      // Test receipt upload (valid PNG + spoofed executable) and admin receipt download
+      const { GET: adminReceiptGet } = await import('../app/api/admin/cv-credit-requests/receipt/route')
+      const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d])
+      const validForm = new FormData()
+      validForm.append('receipt', new File([fakePng], 'recu.png', { type: 'image/png' }))
+      validForm.append('note', 'Paid to 0625889397')
+      const receiptUploadRes = await creditRequestPost(
+        new NextRequest('http://localhost/api/cv-credit-request', {
+          method: 'POST',
+          headers: {
+            'x-vercel-forwarded-for': '198.51.100.223',
+            cookie: `${USER_COOKIE}=${userToken}`,
+          },
+          body: validForm,
+        })
+      )
+      const receiptUploadBody = (await receiptUploadRes.json()) as { ok?: boolean; id?: string }
+
+      const spoofForm = new FormData()
+      spoofForm.append('receipt', new File([Buffer.from('not-a-real-image-at-all')], 'evil.png', { type: 'image/png' }))
+      const spoofRes = await creditRequestPost(
+        new NextRequest('http://localhost/api/cv-credit-request', {
+          method: 'POST',
+          headers: {
+            'x-vercel-forwarded-for': '198.51.100.224',
+            cookie: `${USER_COOKIE}=${userToken}`,
+          },
+          body: spoofForm,
+        })
+      )
+
+      const unauthReceiptGet = await adminReceiptGet(
+        new NextRequest(`http://localhost/api/admin/cv-credit-requests/receipt?id=${receiptUploadBody.id || ''}`)
+      )
+      const authReceiptGet = await adminReceiptGet(
+        new NextRequest(`http://localhost/api/admin/cv-credit-requests/receipt?id=${receiptUploadBody.id || ''}`, {
+          headers: { cookie: `${ADMIN_COOKIE}=${adminToken}` },
+        })
+      )
+
       check(
-        'cv-credit-request: manual admin approval required (no auto-grant)',
+        'cv-credit-request: manual admin approval required (no auto-grant) & receipt verified',
         unauthReq.status === 401 &&
           userReq.status === 200 &&
           userReqBody.ok === true &&
@@ -2017,7 +2057,13 @@ async function run() {
           approveBody.request?.status === 'approved' &&
           statusAfterAdmin.ok === true &&
           statusAfterAdmin.status.limit === 13 &&
-          statusAfterAdmin.status.remaining === 10,
+          statusAfterAdmin.status.remaining === 10 &&
+          receiptUploadRes.status === 200 &&
+          receiptUploadBody.ok === true &&
+          spoofRes.status === 415 &&
+          unauthReceiptGet.status === 401 &&
+          authReceiptGet.status === 200 &&
+          authReceiptGet.headers.get('content-type') === 'image/png',
         {
           unauthStatus: unauthReq.status,
           userReqStatus: userReq.status,
@@ -2025,6 +2071,10 @@ async function run() {
           pendingItem,
           approveBody,
           statusAfterAdmin: statusAfterAdmin.ok ? statusAfterAdmin.status : null,
+          receiptUploadStatus: receiptUploadRes.status,
+          spoofStatus: spoofRes.status,
+          unauthReceiptStatus: unauthReceiptGet.status,
+          authReceiptStatus: authReceiptGet.status,
         }
       )
     } finally {
