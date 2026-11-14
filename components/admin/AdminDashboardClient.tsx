@@ -232,6 +232,8 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
   const [deploymentsPage, setDeploymentsPage] = useState(1)
   const [selectedUsers, setSelectedUsers] = useState<string[]>([])
   const [inspectedUser, setInspectedUser] = useState<SafeUserSummary | null>(null)
+  const [creditBusy, setCreditBusy] = useState(false)
+  const [creditFeedback, setCreditFeedback] = useState<{ text: string; ok: boolean } | null>(null)
   const [dismissedBanner, setDismissedBanner] = useState(false)
   const [userSort, setUserSort] = useState<{ field: 'name' | 'createdAt' | 'quota'; dir: 'asc' | 'desc' }>({
     field: 'createdAt',
@@ -629,6 +631,59 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                         })
                       : 'Unknown'}
                   </div>
+                </div>
+
+                <div className="rounded-xl border border-brand-orange/25 bg-brand-orange/5 p-4 dark:border-brand-orange/30 dark:bg-brand-orange/10">
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                    Extra CV ATS Credits ($5 Pack)
+                  </div>
+                  <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
+                    Grant +10 extra CV ATS generations to @{inspectedUser.username} for this month.
+                  </p>
+                  <button
+                    type="button"
+                    disabled={creditBusy}
+                    onClick={async () => {
+                      setCreditBusy(true)
+                      setCreditFeedback(null)
+                      try {
+                        const res = await fetch('/api/admin/cv-credits', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ username: inspectedUser.username, credits: 10 }),
+                        })
+                        const json = (await res.json()) as { ok?: boolean; error?: string; totalBonus?: number }
+                        if (!res.ok || !json.ok) {
+                          setCreditFeedback({ text: json.error || 'Failed to grant credits.', ok: false })
+                        } else {
+                          setInspectedUser((prev) =>
+                            prev ? { ...prev, cvMonthlyLimit: prev.cvMonthlyLimit + 10 } : prev
+                          )
+                          setCreditFeedback({
+                            text: `+10 CV ATS credits granted to @${inspectedUser.username} (bonus total: ${json.totalBonus ?? 10}).`,
+                            ok: true,
+                          })
+                        }
+                      } catch {
+                        setCreditFeedback({ text: 'Network error granting credits.', ok: false })
+                      } finally {
+                        setCreditBusy(false)
+                      }
+                    }}
+                    className="btn-primary mt-3 w-full py-2 text-xs"
+                  >
+                    {creditBusy ? 'Granting…' : 'Grant +10 CV ATS Credits ($5)'}
+                  </button>
+                  {creditFeedback && (
+                    <p
+                      className={cn(
+                        'mt-2 text-[11px] font-medium',
+                        creditFeedback.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                      )}
+                    >
+                      {creditFeedback.text}
+                    </p>
+                  )}
                 </div>
               </div>
             </div>

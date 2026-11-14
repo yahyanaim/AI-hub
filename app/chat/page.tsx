@@ -1725,7 +1725,7 @@ export default function ChatPage() {
       return
     }
     if (cvQuota && cvQuota.remaining <= 0) {
-      setCvError('Monthly CV limit reached. Try again next month.')
+      setCvError('Monthly CV limit reached. Need more? Get 10 more ATS CV credits for $5 via Support.')
       return
     }
     const lower = file.name.toLowerCase()
@@ -2009,8 +2009,15 @@ export default function ChatPage() {
     <p className="mt-1 text-center text-[11px] text-muted-foreground">
       {cvQuota.remaining > 0
         ? `${cvQuota.remaining} CV ${cvQuota.remaining === 1 ? 'upload' : 'uploads'} remaining this month`
-        : 'Monthly CV limit reached. Try again next month.'}
+        : 'Monthly CV limit reached.'}
       {cvResetLabel ? ` · Resets ${cvResetLabel} (UTC)` : ''}
+      {' · '}
+      <a
+        href="/support"
+        className="font-medium text-brand-orange underline-offset-2 hover:underline"
+      >
+        Get 10 more ATS CV credits for $5
+      </a>
     </p>
   ) : null
 

@@ -30,6 +30,7 @@ import {
   atomicCheckAndIncr,
   commitCvMonthlyQuota,
   getCvMonthlyQuotaStatus,
+  grantCvBonusCredits,
   nextUtcMonthResetIso,
   recoverExpiredCvReservations,
   refundCvMonthlyQuota,
@@ -1875,6 +1876,49 @@ async function run() {
       __resetLocalQuotaStoreForTests()
       if (prevGlobalCv === undefined) delete process.env.CV_GLOBAL_MONTHLY_LIMIT
       else process.env.CV_GLOBAL_MONTHLY_LIMIT = prevGlobalCv
+    }
+  }
+
+  // Test: Bonus CV credits (+10 pack) increases a signed-in user's monthly CV quota
+  {
+    __resetLocalQuotaStoreForTests()
+    try {
+      const now = new Date('2026-11-14T12:00:00Z')
+      const { hmacIdentifier } = await import('../lib/server/visitor')
+      const userIdentity = {
+        ipHash: hmacIdentifier('ip', '198.51.100.210'),
+        deviceHash: hmacIdentifier('usr', 'bonususer'),
+        rawDeviceId: 'bonususer',
+        cookieTokenToSet: null,
+      }
+
+      for (let i = 0; i < 3; i++) {
+        await reserveCvMonthlyQuota(userIdentity, now)
+      }
+      const blockedAtBase = await reserveCvMonthlyQuota(userIdentity, now)
+      const granted = await grantCvBonusCredits('bonususer', 10, now)
+      const statusAfterGrant = await getCvMonthlyQuotaStatus(userIdentity, now)
+      const allowedAfterGrant = await reserveCvMonthlyQuota(userIdentity, now)
+
+      check(
+        'cv-bonus-credits: granting +10 credits unlocks 10 more CV generations for the user',
+        blockedAtBase.ok === false &&
+          granted.ok === true &&
+          granted.totalBonus === 10 &&
+          statusAfterGrant.ok === true &&
+          statusAfterGrant.status.limit === 13 &&
+          statusAfterGrant.status.remaining === 10 &&
+          allowedAfterGrant.ok === true &&
+          allowedAfterGrant.remaining === 9,
+        {
+          blockedAtBaseOk: blockedAtBase.ok,
+          granted,
+          statusAfterGrant: statusAfterGrant.ok ? statusAfterGrant.status : null,
+          allowedAfterGrant,
+        }
+      )
+    } finally {
+      __resetLocalQuotaStoreForTests()
     }
   }
 

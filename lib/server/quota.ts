@@ -2,7 +2,7 @@ import 'server-only'
 import { randomBytes } from 'node:crypto'
 import { isFailClosedMode, isRedisConfigured, redisCommand, redisEval, redisPipeline } from '@/lib/server/redis'
 import { getBudgetConfig, isAiEmergencyDisabled } from '@/lib/server/budget-config'
-import type { VisitorIdentity } from '@/lib/server/visitor'
+import { hmacIdentifier, type VisitorIdentity } from '@/lib/server/visitor'
 
 export type QuotaWindowSpec = {
   key: string
@@ -256,7 +256,7 @@ end
 return recovered
 `
 
-// KEYS = [ipKey, devKey, globalKey, reservationKey, pendingKey]
+// KEYS = [ipKey, devKey, globalKey, bonusKey, reservationKey, pendingKey]
 // ARGV = [ipLimit, ipTtl, devLimit, devTtl, globalLimit, globalTtl, resTtl, resValue, nowMs, staleAtMs, reservationId, resPrefix]
 export const LUA_CV_RESERVE = `
 local ipLimit = tonumber(ARGV[1])
@@ -273,9 +273,9 @@ local reservationId = ARGV[11]
 local resPrefix = ARGV[12]
 
 -- Bounded lazy recovery of expired/abandoned reservations before checking limits
-local staleIds = redis.call('ZRANGEBYSCORE', KEYS[5], '-inf', nowMs, 'LIMIT', 0, 10)
+local staleIds = redis.call('ZRANGEBYSCORE', KEYS[6], '-inf', nowMs, 'LIMIT', 0, 10)
 for _, resId in ipairs(staleIds) do
-  if redis.call('ZREM', KEYS[5], resId) == 1 then
+  if redis.call('ZREM', KEYS[6], resId) == 1 then
     local oldKey = resPrefix .. resId
     local meta = redis.call('GET', oldKey)
     redis.call('DEL', oldKey)
@@ -297,15 +297,19 @@ for _, resId in ipairs(staleIds) do
   end
 end
 
+local bonus = math.max(0, tonumber(redis.call('GET', KEYS[4]) or '0'))
+local effectiveDevLimit = devLimit + bonus
+local effectiveIpLimit = math.max(ipLimit, effectiveDevLimit)
+
 local ipCur = tonumber(redis.call('GET', KEYS[1]) or '0')
-if ipCur >= ipLimit then
+if ipCur >= effectiveIpLimit then
   local ttl = redis.call('TTL', KEYS[1])
   if ttl < 1 then ttl = ipTtl end
   return {0, 1, ttl}
 end
 
 local devCur = tonumber(redis.call('GET', KEYS[2]) or '0')
-if devCur >= devLimit then
+if devCur >= effectiveDevLimit then
   local ttl = redis.call('TTL', KEYS[2])
   if ttl < 1 then ttl = devTtl end
   return {0, 2, ttl}
@@ -327,11 +331,11 @@ if nextDev == 1 then redis.call('EXPIRE', KEYS[2], devTtl) end
 local nextGlobal = redis.call('INCR', KEYS[3])
 if nextGlobal == 1 then redis.call('EXPIRE', KEYS[3], globalTtl) end
 
-redis.call('SET', KEYS[4], resValue, 'EX', resTtl)
-redis.call('ZADD', KEYS[5], staleAtMs, reservationId)
+redis.call('SET', KEYS[5], resValue, 'EX', resTtl)
+redis.call('ZADD', KEYS[6], staleAtMs, reservationId)
 
-local remIp = math.max(0, ipLimit - nextIp)
-local remDev = math.max(0, devLimit - nextDev)
+local remIp = math.max(0, effectiveIpLimit - nextIp)
+local remDev = math.max(0, effectiveDevLimit - nextDev)
 local remGlobal = math.max(0, globalLimit - nextGlobal)
 return {1, math.min(remIp, remDev, remGlobal)}
 `
@@ -573,6 +577,41 @@ export function cvGlobalQuotaKey(now = new Date()): string {
   return `aihunt:cv:m:${utcMonthKey(now)}:global`
 }
 
+export function cvBonusQuotaKey(deviceHash: string, now = new Date()): string {
+  return `aihunt:cv:m:${utcMonthKey(now)}:bonus:${deviceHash}`
+}
+
+export async function grantCvBonusCredits(
+  username: string,
+  credits = 10,
+  now = new Date()
+): Promise<{ ok: true; totalBonus: number } | { ok: false; error: string }> {
+  const cleanUser = username.trim().toLowerCase()
+  if (!cleanUser) return { ok: false, error: 'Username is required.' }
+  const amount = Math.max(1, Math.min(100, Math.floor(credits)))
+  const deviceHash = hmacIdentifier('usr', cleanUser)
+  const key = cvBonusQuotaKey(deviceHash, now)
+  const ttl = secondsUntilNextUtcMonth(now) + 3600
+
+  if (isRedisConfigured()) {
+    const res = await redisCommand<number>(['INCRBY', key, String(amount)])
+    if (typeof res === 'number') {
+      await redisCommand(['EXPIRE', key, String(ttl)])
+      return { ok: true, totalBonus: res }
+    }
+    if (isFailClosedMode()) {
+      return { ok: false, error: 'Quota service is temporarily unavailable.' }
+    }
+  } else if (isFailClosedMode()) {
+    return { ok: false, error: 'Quota service is not configured.' }
+  }
+
+  const nowMs = now.getTime()
+  const nextVal = memGet(key, nowMs) + amount
+  memStore.set(key, { count: nextVal, expiresAt: nowMs + ttl * 1000 })
+  return { ok: true, totalBonus: nextVal }
+}
+
 function cvReservationKey(reservationId: string): string {
   return `${CV_RES_PREFIX}${reservationId}`
 }
@@ -645,7 +684,8 @@ export async function getCvMonthlyQuotaStatus(
   const { cvMonthlyLimit, cvIpMonthlyLimit, cvGlobalMonthlyLimit } = getBudgetConfig()
   const [ipKey, devKey] = cvQuotaKeys(identity, now)
   const globalKey = cvGlobalQuotaKey(now)
-  const keys = [ipKey, devKey, globalKey]
+  const bonusKey = cvBonusQuotaKey(identity.deviceHash, now)
+  const keys = [ipKey, devKey, globalKey, bonusKey]
   const resetAt = nextUtcMonthResetIso(now)
 
   if (isRedisConfigured()) {
@@ -654,14 +694,17 @@ export async function getCvMonthlyQuotaStatus(
       const ipUsed = Math.max(0, Number(res[0]?.result ?? 0) || 0)
       const devUsed = Math.max(0, Number(res[1]?.result ?? 0) || 0)
       const globalUsed = Math.max(0, Number(res[2]?.result ?? 0) || 0)
+      const bonusCredits = Math.max(0, Number(res[3]?.result ?? 0) || 0)
+      const effectiveDevLimit = cvMonthlyLimit + bonusCredits
+      const effectiveIpLimit = Math.max(cvIpMonthlyLimit, effectiveDevLimit)
       return {
         ok: true,
         status: computeEffectiveCvStatus(
           ipUsed,
           devUsed,
           globalUsed,
-          cvMonthlyLimit,
-          cvIpMonthlyLimit,
+          effectiveDevLimit,
+          effectiveIpLimit,
           cvGlobalMonthlyLimit,
           resetAt
         ),
@@ -678,14 +721,17 @@ export async function getCvMonthlyQuotaStatus(
   const ipUsed = memGet(ipKey, nowMs)
   const devUsed = memGet(devKey, nowMs)
   const globalUsed = memGet(globalKey, nowMs)
+  const bonusCredits = memGet(bonusKey, nowMs)
+  const effectiveDevLimit = cvMonthlyLimit + bonusCredits
+  const effectiveIpLimit = Math.max(cvIpMonthlyLimit, effectiveDevLimit)
   return {
     ok: true,
     status: computeEffectiveCvStatus(
       ipUsed,
       devUsed,
       globalUsed,
-      cvMonthlyLimit,
-      cvIpMonthlyLimit,
+      effectiveDevLimit,
+      effectiveIpLimit,
       cvGlobalMonthlyLimit,
       resetAt
     ),
@@ -701,6 +747,7 @@ export async function reserveCvMonthlyQuota(
   const ttl = secondsUntilNextUtcMonth(now) + 3600
   const [ipKey, devKey] = cvQuotaKeys(identity, now)
   const globalKey = cvGlobalQuotaKey(now)
+  const bonusKey = cvBonusQuotaKey(identity.deviceHash, now)
   const reservationId = randomBytes(12).toString('hex')
   const resKey = cvReservationKey(reservationId)
   const nowMs = now.getTime()
@@ -710,7 +757,7 @@ export async function reserveCvMonthlyQuota(
   if (isRedisConfigured()) {
     const res = await redisEval<[number, number, number?]>(
       LUA_CV_RESERVE,
-      [ipKey, devKey, globalKey, resKey, CV_PENDING_ZSET],
+      [ipKey, devKey, globalKey, bonusKey, resKey, CV_PENDING_ZSET],
       [
         cvIpMonthlyLimit,
         ttl,
@@ -751,10 +798,13 @@ export async function reserveCvMonthlyQuota(
   }
 
   memRecoverExpiredCvReservations(nowMs, 10)
+  const bonusCredits = memGet(bonusKey, nowMs)
+  const effectiveDevLimit = cvMonthlyLimit + bonusCredits
+  const effectiveIpLimit = Math.max(cvIpMonthlyLimit, effectiveDevLimit)
   const check = memCheckAndIncr(
     [
-      { key: ipKey, limit: cvIpMonthlyLimit, ttlSeconds: ttl },
-      { key: devKey, limit: cvMonthlyLimit, ttlSeconds: ttl },
+      { key: ipKey, limit: effectiveIpLimit, ttlSeconds: ttl },
+      { key: devKey, limit: effectiveDevLimit, ttlSeconds: ttl },
       { key: globalKey, limit: cvGlobalMonthlyLimit, ttlSeconds: ttl },
     ],
     nowMs
