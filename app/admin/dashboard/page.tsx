@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import { cookies } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { ADMIN_COOKIE, verifyAdminJwt } from '@/lib/server/auth'
+import { getAdminProfile } from '@/lib/server/admin-profile'
 import { AdminDashboardClient } from '@/components/admin/AdminDashboardClient'
 
 export const dynamic = 'force-dynamic'
@@ -20,5 +21,13 @@ export default async function AdminDashboardPage() {
     redirect('/admin/login')
   }
 
-  return <AdminDashboardClient adminName={admin.name} />
+  const profile = await getAdminProfile(admin.name)
+
+  return (
+    <AdminDashboardClient
+      adminName={profile.displayName}
+      adminRoleTitle={profile.roleTitle}
+      initialSection="overview"
+    />
+  )
 }

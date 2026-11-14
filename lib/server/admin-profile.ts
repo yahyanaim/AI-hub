@@ -1,0 +1,73 @@
+import 'server-only'
+import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
+
+export type AdminProfile = {
+  displayName: string
+  roleTitle: string
+  updatedAt: string
+}
+
+const ADMIN_PROFILE_KEY = 'aihunt:admin:profile'
+
+let memAdminProfile: AdminProfile | null = null
+
+export async function getAdminProfile(fallbackName: string): Promise<AdminProfile> {
+  const fallback: AdminProfile = {
+    displayName: fallbackName || 'Admin',
+    roleTitle: 'Platform Owner',
+    updatedAt: '',
+  }
+
+  if (isRedisConfigured()) {
+    const res = await redisCommand<string>(['GET', ADMIN_PROFILE_KEY])
+    if (typeof res === 'string' && res.trim()) {
+      try {
+        const parsed = JSON.parse(res) as Partial<AdminProfile>
+        return {
+          displayName:
+            typeof parsed.displayName === 'string' && parsed.displayName.trim()
+              ? parsed.displayName.trim()
+              : fallback.displayName,
+          roleTitle:
+            typeof parsed.roleTitle === 'string' && parsed.roleTitle.trim()
+              ? parsed.roleTitle.trim()
+              : fallback.roleTitle,
+          updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
+        }
+      } catch {
+        return fallback
+      }
+    }
+    return fallback
+  }
+
+  return memAdminProfile ?? fallback
+}
+
+export async function saveAdminProfile(input: {
+  displayName: string
+  roleTitle: string
+}): Promise<{ ok: true; profile: AdminProfile } | { ok: false; error: string }> {
+  const displayName = input.displayName.trim().slice(0, 60)
+  const roleTitle = input.roleTitle.trim().slice(0, 60) || 'Platform Owner'
+  if (!displayName) {
+    return { ok: false, error: 'Display name is required.' }
+  }
+
+  const profile: AdminProfile = {
+    displayName,
+    roleTitle,
+    updatedAt: new Date().toISOString(),
+  }
+
+  if (isRedisConfigured()) {
+    const res = await redisCommand<string>(['SET', ADMIN_PROFILE_KEY, JSON.stringify(profile)])
+    if (res === null) {
+      return { ok: false, error: 'Could not save admin profile to Redis.' }
+    }
+    return { ok: true, profile }
+  }
+
+  memAdminProfile = profile
+  return { ok: true, profile }
+}

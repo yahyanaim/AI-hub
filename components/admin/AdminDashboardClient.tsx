@@ -194,13 +194,50 @@ function KpiCard({
   )
 }
 
-export function AdminDashboardClient({ adminName }: { adminName: string }) {
+export function AdminDashboardClient({
+  adminName,
+  adminRoleTitle = 'Platform Owner',
+  initialSection = 'overview',
+}: {
+  adminName: string
+  adminRoleTitle?: string
+  initialSection?: AdminSectionId
+}) {
   const router = useRouter()
-  const [section, setSection] = useState<AdminSectionId>('overview')
+  const [section, setSection] = useState<AdminSectionId>(initialSection)
+  const [profileName, setProfileName] = useState(adminName)
+  const [profileRoleTitle, setProfileRoleTitle] = useState(adminRoleTitle)
+  const [editDisplayName, setEditDisplayName] = useState(adminName)
+  const [editRoleTitle, setEditRoleTitle] = useState(adminRoleTitle)
+  const [profileBusy, setProfileBusy] = useState(false)
+  const [profileFeedback, setProfileFeedback] = useState<{ text: string; ok: boolean } | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [showHowItWorks, setShowHowItWorks] = useState(false)
   const [isDark, setIsDark] = useState(false)
   const [quotaFilter, setQuotaFilter] = useState<'all' | 'zero' | 'partial' | 'maxed'>('all')
+
+  const navigateSection = useCallback((next: AdminSectionId) => {
+    setSection(next)
+    if (typeof window !== 'undefined') {
+      const targetUrl = next === 'overview' ? '/admin/dashboard' : `/admin/dashboard/${next}`
+      if (window.location.pathname !== targetUrl) {
+        window.history.pushState({ section: next }, '', targetUrl)
+      }
+    }
+  }, [])
+
+  useEffect(() => {
+    const onPopState = () => {
+      const path = window.location.pathname
+      const seg = path.startsWith('/admin/dashboard/')
+        ? (path.replace('/admin/dashboard/', '').split('/')[0] as AdminSectionId)
+        : 'overview'
+      const valid = NAV_ITEMS.some((item) => item.id === seg)
+      setSection(valid ? seg : 'overview')
+    }
+    window.addEventListener('popstate', onPopState)
+    return () => window.removeEventListener('popstate', onPopState)
+  }, [])
 
   useEffect(() => {
     setIsDark(document.documentElement.classList.contains('dark'))
@@ -470,7 +507,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             key={item.id}
             type="button"
             onClick={() => {
-              setSection(item.id)
+              navigateSection(item.id)
               setMobileOpen(false)
             }}
             className={cn(
@@ -744,7 +781,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
               <button
                 key={g.label}
                 type="button"
-                onClick={() => setSection(g.defaultSection)}
+                onClick={() => navigateSection(g.defaultSection)}
                 className={cn(
                   'rounded-full px-4 py-1.5 text-xs font-semibold transition-all',
                   isActiveGroup
@@ -772,7 +809,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             </button>
             <button
               type="button"
-              onClick={() => setSection('users')}
+              onClick={() => navigateSection('users')}
               title="Search users"
               className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10"
             >
@@ -780,7 +817,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             </button>
             <button
               type="button"
-              onClick={() => setSection('security')}
+              onClick={() => navigateSection('security')}
               title="Security alerts"
               className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10"
             >
@@ -788,9 +825,9 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             </button>
           </div>
           <div className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200/80 bg-white pl-1.5 pr-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
-            <FruitAvatar name={adminName} size={28} className="rounded-full" />
+            <FruitAvatar name={profileName} size={28} className="rounded-full" />
             <span className="hidden text-xs font-semibold text-slate-700 sm:inline dark:text-slate-200">
-              {adminName}
+              {profileName}
             </span>
           </div>
         </div>
@@ -881,7 +918,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                 <button
                   key={item.id}
                   type="button"
-                  onClick={() => setSection(item.id)}
+                  onClick={() => navigateSection(item.id)}
                   title={item.label}
                   aria-label={item.label}
                   className={cn(
@@ -918,9 +955,9 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <FacetedGlyph kind="shield-check" className="h-4 w-4 text-slate-400" />
-              <span className="font-semibold text-slate-900 dark:text-white">{adminName}</span>
+              <span className="font-semibold text-slate-900 dark:text-white">{profileName}</span>
               <span className="rounded-full bg-brand-orange/12 px-2.5 py-0.5 text-[11px] font-semibold text-brand-orange">
-                Platform admin
+                {profileRoleTitle}
               </span>
               <span className="text-slate-300 dark:text-slate-600">·</span>
               <span className="text-slate-500 dark:text-slate-400">Environment</span>
@@ -2030,10 +2067,116 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                       </form>
                     )}
 
+                    <form
+                      onSubmit={async (e) => {
+                        e.preventDefault()
+                        setProfileBusy(true)
+                        setProfileFeedback(null)
+                        try {
+                          const res = await fetch('/api/admin/profile', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              displayName: editDisplayName,
+                              roleTitle: editRoleTitle,
+                            }),
+                          })
+                          const json = (await res.json()) as {
+                            ok?: boolean
+                            error?: string
+                            profile?: { displayName: string; roleTitle: string }
+                          }
+                          if (!res.ok || !json.ok || !json.profile) {
+                            setProfileFeedback({
+                              text: json.error || 'Could not save profile.',
+                              ok: false,
+                            })
+                          } else {
+                            setProfileName(json.profile.displayName)
+                            setProfileRoleTitle(json.profile.roleTitle)
+                            setEditDisplayName(json.profile.displayName)
+                            setEditRoleTitle(json.profile.roleTitle)
+                            setProfileFeedback({
+                              text: 'Admin profile updated.',
+                              ok: true,
+                            })
+                          }
+                        } catch {
+                          setProfileFeedback({
+                            text: 'Network error while saving profile.',
+                            ok: false,
+                          })
+                        } finally {
+                          setProfileBusy(false)
+                        }
+                      }}
+                      className="rounded-xl border border-border bg-card p-5 space-y-4 lg:col-span-2"
+                    >
+                      <div className="flex items-center gap-3">
+                        <FruitAvatar name={editDisplayName || profileName} size={44} />
+                        <div>
+                          <h3 className="font-heading text-sm font-semibold">Edit Admin Profile</h3>
+                          <p className="text-xs text-muted-foreground">
+                            Update your display name, fruit avatar seed, and role badge shown in the admin dashboard.
+                          </p>
+                        </div>
+                      </div>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            Display Name
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={editDisplayName}
+                            onChange={(e) => setEditDisplayName(e.target.value)}
+                            placeholder="Admin display name"
+                            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs outline-none focus:border-brand-orange"
+                            required
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            Role / Title
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={60}
+                            value={editRoleTitle}
+                            onChange={(e) => setEditRoleTitle(e.target.value)}
+                            placeholder="Platform Owner"
+                            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs outline-none focus:border-brand-orange"
+                          />
+                        </div>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-3">
+                        <button
+                          type="submit"
+                          disabled={profileBusy || !editDisplayName.trim()}
+                          className="btn-primary px-4 py-2 text-xs"
+                        >
+                          {profileBusy ? 'Saving…' : 'Save Profile'}
+                        </button>
+                        {profileFeedback && (
+                          <span
+                            className={cn(
+                              'text-xs font-medium',
+                              profileFeedback.ok
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-rose-600 dark:text-rose-400'
+                            )}
+                          >
+                            {profileFeedback.text}
+                          </span>
+                        )}
+                      </div>
+                    </form>
+
                     <div className="rounded-xl border border-border bg-card p-5 space-y-3">
                       <h3 className="font-heading text-sm font-semibold">Administrator Session</h3>
                       <p className="text-xs text-muted-foreground">
-                        Signed in as <strong>{adminName}</strong> via HttpOnly `aihunt_admin` JWT.
+                        Signed in as <strong>{profileName}</strong> via HttpOnly `aihunt_admin` JWT.
                       </p>
                       <button
                         type="button"
