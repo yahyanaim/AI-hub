@@ -1,5 +1,9 @@
 import 'server-only'
 import { randomBytes } from 'node:crypto'
+import {
+  CV_CREDIT_PURCHASE_MONTHLY_LIMIT,
+  reserveCvCreditPurchaseSlot,
+} from '@/lib/server/quota'
 import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
 
 export type CvCreditRequest = {
@@ -92,7 +96,7 @@ export async function createCvCreditRequest(input: {
   displayName: string | null
   note?: string | null
   receipt?: CvCreditReceipt | null
-}): Promise<{ ok: true; item: CvCreditRequest } | { ok: false; error: string }> {
+}): Promise<{ ok: true; item: CvCreditRequest } | { ok: false; error: string; status?: number }> {
   const all = await readAll()
   const cleanNote = input.note ? input.note.trim().slice(0, 160) : null
 
@@ -104,7 +108,7 @@ export async function createCvCreditRequest(input: {
       if (input.receipt) {
         const saved = await saveReceipt(existing.id, input.receipt)
         if (!saved) {
-          return { ok: false, error: 'Could not store payment receipt.' }
+          return { ok: false, error: 'Could not store payment receipt.', status: 503 }
         }
       }
       const updated: CvCreditRequest = {
@@ -118,9 +122,22 @@ export async function createCvCreditRequest(input: {
       const nextAll = [updated, ...all.filter((_, idx) => idx !== existingIdx)]
       const ok = await writeAll(nextAll)
       if (!ok) {
-        return { ok: false, error: 'Could not update credit request.' }
+        return { ok: false, error: 'Could not update credit request.', status: 503 }
       }
       return { ok: true, item: updated }
+    }
+
+    // Enforce max 3 credit purchase requests per user per UTC month
+    const slot = await reserveCvCreditPurchaseSlot(input.username)
+    if (!slot.ok) {
+      if (slot.unavailable) {
+        return { ok: false, error: 'Credit request service is temporarily unavailable.', status: 503 }
+      }
+      return {
+        ok: false,
+        error: `Monthly limit reached: you can only buy extra CV credits ${CV_CREDIT_PURCHASE_MONTHLY_LIMIT} times per month.`,
+        status: 429,
+      }
     }
   }
 
@@ -128,7 +145,7 @@ export async function createCvCreditRequest(input: {
   if (input.receipt) {
     const saved = await saveReceipt(id, input.receipt)
     if (!saved) {
-      return { ok: false, error: 'Could not store payment receipt.' }
+      return { ok: false, error: 'Could not store payment receipt.', status: 503 }
     }
   }
 
@@ -146,7 +163,7 @@ export async function createCvCreditRequest(input: {
 
   const ok = await writeAll([item, ...all])
   if (!ok) {
-    return { ok: false, error: 'Could not store credit request.' }
+    return { ok: false, error: 'Could not store credit request.', status: 503 }
   }
   return { ok: true, item }
 }

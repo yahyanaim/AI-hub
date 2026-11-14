@@ -612,6 +612,48 @@ export async function grantCvBonusCredits(
   return { ok: true, totalBonus: nextVal }
 }
 
+export const CV_CREDIT_PURCHASE_MONTHLY_LIMIT = 3
+
+export function cvCreditPurchaseKey(username: string, now = new Date()): string {
+  const cleanUser = username.trim().toLowerCase()
+  return `aihunt:cv:m:${utcMonthKey(now)}:credit_buy:${hmacIdentifier('usr', cleanUser)}`
+}
+
+export async function getCvCreditPurchaseStatus(
+  username: string,
+  now = new Date()
+): Promise<{ limit: number; used: number; remaining: number; resetAt: string }> {
+  const key = cvCreditPurchaseKey(username, now)
+  let used = 0
+  if (isRedisConfigured()) {
+    const raw = await redisCommand<string | number>(['GET', key])
+    used = Math.max(0, Number(raw ?? 0) || 0)
+  } else {
+    used = memGet(key, now.getTime())
+  }
+  return {
+    limit: CV_CREDIT_PURCHASE_MONTHLY_LIMIT,
+    used,
+    remaining: Math.max(0, CV_CREDIT_PURCHASE_MONTHLY_LIMIT - used),
+    resetAt: nextUtcMonthResetIso(now),
+  }
+}
+
+export async function reserveCvCreditPurchaseSlot(
+  username: string,
+  now = new Date()
+): Promise<QuotaCheckResult> {
+  const key = cvCreditPurchaseKey(username, now)
+  const ttlSeconds = secondsUntilNextUtcMonth(now) + 3600
+  return atomicCheckAndIncr([
+    {
+      key,
+      limit: CV_CREDIT_PURCHASE_MONTHLY_LIMIT,
+      ttlSeconds,
+    },
+  ])
+}
+
 function cvReservationKey(reservationId: string): string {
   return `${CV_RES_PREFIX}${reservationId}`
 }

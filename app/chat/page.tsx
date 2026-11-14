@@ -1317,6 +1317,12 @@ export default function ChatPage() {
   const [receiptNote, setReceiptNote] = useState('')
   const [receiptModalError, setReceiptModalError] = useState<string | null>(null)
   const [copiedPayNumber, setCopiedPayNumber] = useState(false)
+  const [creditPurchaseQuota, setCreditPurchaseQuota] = useState<{
+    limit: number
+    used: number
+    remaining: number
+    resetAt: string
+  } | null>(null)
   const [chatLocked, setChatLocked] = useState(false)
   const [cvPhoto, setCvPhoto] = useState<string | null>(null)
   const cvInputRef = useRef<HTMLInputElement>(null)
@@ -1971,6 +1977,21 @@ export default function ChatPage() {
   const openCreditModal = () => {
     setReceiptModalError(null)
     setCreditModalOpen(true)
+    if (username) {
+      fetch('/api/cv-credit-request', { cache: 'no-store' })
+        .then((r) => (r.ok ? r.json() : null))
+        .then((d: { ok?: boolean; limit?: number; used?: number; remaining?: number; resetAt?: string } | null) => {
+          if (d?.ok && typeof d.limit === 'number' && typeof d.remaining === 'number' && typeof d.used === 'number') {
+            setCreditPurchaseQuota({
+              limit: d.limit,
+              used: d.used,
+              remaining: d.remaining,
+              resetAt: d.resetAt || '',
+            })
+          }
+        })
+        .catch(() => {})
+    }
   }
 
   const handleReceiptFileChange = (file: File | null) => {
@@ -2015,7 +2036,14 @@ export default function ChatPage() {
         form.append('note', receiptNote.trim())
       }
       const res = await fetch('/api/cv-credit-request', { method: 'POST', body: form })
-      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean
+        error?: string
+        purchaseQuota?: { limit: number; used: number; remaining: number; resetAt: string }
+      } | null
+      if (data?.purchaseQuota) {
+        setCreditPurchaseQuota(data.purchaseQuota)
+      }
       if (!res.ok || !data?.ok) {
         setReceiptModalError(data?.error || 'Could not send receipt. Please try again.')
       } else {
@@ -2844,6 +2872,20 @@ export default function ChatPage() {
               </div>
             )}
 
+            {username && creditPurchaseQuota && (
+              <div
+                className={
+                  creditPurchaseQuota.remaining <= 0
+                    ? 'mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300'
+                    : 'mt-3 rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground'
+                }
+              >
+                {creditPurchaseQuota.remaining <= 0
+                  ? `Monthly limit reached (${creditPurchaseQuota.used}/${creditPurchaseQuota.limit} purchases used this month). Resets next month (UTC).`
+                  : `Credit purchases remaining this month: ${creditPurchaseQuota.remaining} / ${creditPurchaseQuota.limit}`}
+              </div>
+            )}
+
             <form onSubmit={submitCreditReceipt} className="mt-4 space-y-3">
               <div>
                 <label className="block text-xs font-medium text-foreground">
@@ -2911,7 +2953,12 @@ export default function ChatPage() {
                 </button>
                 <button
                   type="submit"
-                  disabled={creditReqBusy || !username || !receiptFile}
+                  disabled={
+                    creditReqBusy ||
+                    !username ||
+                    !receiptFile ||
+                    (creditPurchaseQuota !== null && creditPurchaseQuota.remaining <= 0)
+                  }
                   className="btn-primary px-4 py-2 text-xs disabled:opacity-50"
                 >
                   {creditReqBusy ? 'Sending Receipt…' : 'Send Payment Receipt'}

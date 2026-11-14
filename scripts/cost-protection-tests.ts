@@ -2082,6 +2082,82 @@ async function run() {
     }
   }
 
+  // Test: User can buy/request CV credits at most 3 times per UTC month
+  {
+    __resetLocalQuotaStoreForTests()
+    try {
+      const { signUserSessionToken, USER_COOKIE } = await import('../lib/server/user-session')
+      const { signAdminJwt, ADMIN_COOKIE } = await import('../lib/server/auth')
+      const { GET: creditReqGet, POST: creditReqPost } = await import('../app/api/cv-credit-request/route')
+      const { POST: adminCreditReqsPost } = await import('../app/api/admin/cv-credit-requests/route')
+
+      const userToken = signUserSessionToken('limitbuyuser')
+      const adminToken = await signAdminJwt()
+
+      const statuses: number[] = []
+      for (let i = 0; i < 3; i++) {
+        const res = await creditReqPost(
+          new NextRequest('http://localhost/api/cv-credit-request', {
+            method: 'POST',
+            headers: {
+              'x-vercel-forwarded-for': `198.51.100.${230 + i}`,
+              cookie: `${USER_COOKIE}=${userToken}`,
+            },
+          })
+        )
+        statuses.push(res.status)
+        const body = (await res.json()) as { id?: string }
+        if (body.id) {
+          await adminCreditReqsPost(
+            new NextRequest('http://localhost/api/admin/cv-credit-requests', {
+              method: 'POST',
+              headers: {
+                'content-type': 'application/json',
+                cookie: `${ADMIN_COOKIE}=${adminToken}`,
+              },
+              body: JSON.stringify({ id: body.id, action: 'approve' }),
+            })
+          )
+        }
+      }
+
+      const fourthRes = await creditReqPost(
+        new NextRequest('http://localhost/api/cv-credit-request', {
+          method: 'POST',
+          headers: {
+            'x-vercel-forwarded-for': '198.51.100.235',
+            cookie: `${USER_COOKIE}=${userToken}`,
+          },
+        })
+      )
+
+      const statusRes = await creditReqGet(
+        new NextRequest('http://localhost/api/cv-credit-request', {
+          headers: { cookie: `${USER_COOKIE}=${userToken}` },
+        })
+      )
+      const statusBody = (await statusRes.json()) as {
+        ok?: boolean
+        limit?: number
+        used?: number
+        remaining?: number
+      }
+
+      check(
+        'cv-credit-request: enforces max 3 credit purchases per month per user',
+        statuses.every((s) => s === 200) &&
+          fourthRes.status === 429 &&
+          statusRes.status === 200 &&
+          statusBody.limit === 3 &&
+          statusBody.used === 3 &&
+          statusBody.remaining === 0,
+        { statuses, fourthStatus: fourthRes.status, statusBody }
+      )
+    } finally {
+      __resetLocalQuotaStoreForTests()
+    }
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`)
   if (failed > 0) process.exit(1)
 }

@@ -4,11 +4,21 @@ import {
   createCvCreditRequest,
   type CvCreditReceipt,
 } from '@/lib/server/cv-credit-requests'
+import { getCvCreditPurchaseStatus } from '@/lib/server/quota'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import { getUserSessionFromRequest } from '@/lib/server/user-session'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024 // 2 MB
+
+export async function GET(req: NextRequest) {
+  const user = getUserSessionFromRequest(req)
+  if (!user) {
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
+  }
+  const purchaseQuota = await getCvCreditPurchaseStatus(user.username)
+  return NextResponse.json({ ok: true, ...purchaseQuota }, { headers: NO_STORE_HEADERS })
+}
 
 function detectReceiptMime(buf: Buffer): string | null {
   if (buf.length < 12) return null
@@ -126,8 +136,9 @@ export async function POST(req: NextRequest) {
     receipt,
   })
   if (!res.ok) {
-    return NextResponse.json({ error: res.error }, { status: 503, headers: NO_STORE_HEADERS })
+    return NextResponse.json({ error: res.error }, { status: res.status ?? 503, headers: NO_STORE_HEADERS })
   }
 
-  return NextResponse.json({ ok: true, id: res.item.id }, { headers: NO_STORE_HEADERS })
+  const purchaseQuota = await getCvCreditPurchaseStatus(user.username)
+  return NextResponse.json({ ok: true, id: res.item.id, purchaseQuota }, { headers: NO_STORE_HEADERS })
 }
