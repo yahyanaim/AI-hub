@@ -5,7 +5,8 @@ import {
   recordAdminMetric,
   USERS_INDEX_KEY,
 } from '@/lib/server/admin-metrics'
-import { utcMonthKey } from '@/lib/server/quota'
+import { cvBonusQuotaKey, utcMonthKey } from '@/lib/server/quota'
+import { hmacIdentifier } from '@/lib/server/visitor'
 import {
   isFailClosedMode,
   isRedisConfigured,
@@ -416,8 +417,10 @@ export async function listSafeUsersPage(opts?: {
 
   const cmds: string[][] = []
   for (const u of usernames) {
+    const devHash = hmacIdentifier('usr', u)
     cmds.push(['GET', `${USER_KEY_PREFIX}${u}`])
-    cmds.push(['GET', `aihunt:cv:m:${month}:usr:${u}`])
+    cmds.push(['GET', `aihunt:cv:m:${month}:dev:${devHash}`])
+    cmds.push(['GET', cvBonusQuotaKey(devHash)])
   }
   const pipe = await redisPipeline(cmds)
   const summaries: SafeUserSummary[] = []
@@ -426,8 +429,9 @@ export async function listSafeUsersPage(opts?: {
 
   if (pipe.length > 0) {
     for (let i = 0; i < usernames.length; i++) {
-      const rawUser = pipe[i * 2]?.result
-      const rawCv = pipe[i * 2 + 1]?.result
+      const rawUser = pipe[i * 3]?.result
+      const rawCv = pipe[i * 3 + 1]?.result
+      const rawBonus = pipe[i * 3 + 2]?.result
       if (typeof rawUser !== 'string') continue
       try {
         const parsed = JSON.parse(rawUser) as Partial<StoredUser>
@@ -438,9 +442,11 @@ export async function listSafeUsersPage(opts?: {
             : uname
         const createdAt = typeof parsed.createdAt === 'string' ? parsed.createdAt : ''
         const cvUsed = Math.max(0, Number.parseInt(String(rawCv ?? '0'), 10) || 0)
+        const bonusCredits = Math.max(0, Number.parseInt(String(rawBonus ?? '0'), 10) || 0)
+        const effectiveLimit = cvLimit + bonusCredits
 
         if (cvUsed <= 0) quotaDistribution.zero++
-        else if (cvUsed >= cvLimit) quotaDistribution.maxed++
+        else if (cvUsed >= effectiveLimit) quotaDistribution.maxed++
         else quotaDistribution.partial++
 
         if ((!zRes.ok || !zRes.result?.length) && uname) {
@@ -453,7 +459,7 @@ export async function listSafeUsersPage(opts?: {
             displayName,
             createdAt,
             cvUsedThisMonth: cvUsed,
-            cvMonthlyLimit: cvLimit,
+            cvMonthlyLimit: effectiveLimit,
           })
         }
       } catch {
