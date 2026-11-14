@@ -441,9 +441,9 @@ export function CommandPalette() {
               if (query.trim()) addRecentSearch(query.trim())
               setPaletteOpen(false)
             }}
-            className="hover:text-foreground"
+            className="inline-flex items-center gap-1 hover:text-foreground"
           >
-            Advanced search →
+            Advanced search <FacetedGlyph kind="arrow" className="h-3 w-3" />
           </Link>
         </div>
       </div>

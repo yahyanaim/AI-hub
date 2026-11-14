@@ -84,9 +84,9 @@ export function CourseDetailModal() {
                       target="_blank"
                       rel="noopener noreferrer"
                       onClick={(e) => e.stopPropagation()}
-                      className="shrink-0 text-xs font-medium text-brand-orange hover:underline"
+                      className="inline-flex shrink-0 items-center gap-1 text-xs font-medium text-brand-orange hover:underline"
                     >
-                      Visit course →
+                      Visit course <FacetedGlyph kind="external" className="h-3 w-3" />
                     </a>
                   )}
                 </div>

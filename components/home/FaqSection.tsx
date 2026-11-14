@@ -81,7 +81,7 @@ export function FaqSection() {
               rel="noreferrer"
               className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-brand-orange px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-orange-600 hover:shadow-lg active:scale-[0.98]"
             >
-              <FacetedGlyph kind="calendar" className="size-4" />
+              <FacetedGlyph kind="calendar" onAccent className="size-4" />
               Book a Call
             </a>
             <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">
@@ -97,9 +97,10 @@ export function FaqSection() {
             </h3>
             <a
               href={CONSULT_MAILTO}
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-brand-orange/40 bg-white px-5 py-2.5 text-sm font-semibold text-brand-orange shadow-sm transition-all hover:bg-brand-orange hover:text-white hover:shadow-md active:scale-[0.98] dark:bg-card"
+              className="group/email mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-brand-orange/40 bg-white px-5 py-2.5 text-sm font-semibold text-brand-orange shadow-sm transition-all hover:bg-brand-orange hover:text-white hover:shadow-md active:scale-[0.98] dark:bg-card"
             >
-              <FacetedGlyph kind="mail" className="size-4" />
+              <FacetedGlyph kind="mail" className="size-4 group-hover/email:hidden" />
+              <FacetedGlyph kind="mail" onAccent className="hidden size-4 group-hover/email:block" />
               Email Me
             </a>
           </div>
@@ -116,7 +117,7 @@ export function FaqSection() {
                 <span className="flex items-center justify-between gap-4">
                   {faq.q}
                   <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-brand-orange/30 bg-white text-base font-normal text-brand-orange shadow-sm transition-transform group-open:rotate-45 dark:border-border dark:bg-background dark:text-muted-foreground">
-                    +
+                    <FacetedGlyph kind="plus" className="size-3" />
                   </span>
                 </span>
               </summary>
