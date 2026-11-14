@@ -8,11 +8,11 @@ import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd } from '@/lib/seo'
 import { isPaidGuide, GUIDES_ENABLED } from '@/lib/guides'
 import { SITE_URL, resolveOgImage } from '@/lib/site'
 
+export const dynamicParams = true
+export const revalidate = false
+
 export async function generateStaticParams() {
-  return SEED_OFFERS.map((offer) => ({
-    category: offer.category,
-    slug: offer.slug,
-  }))
+  return []
 }
 
 async function findOffer(category: string, slug: string) {

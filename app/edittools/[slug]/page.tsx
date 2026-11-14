@@ -6,8 +6,11 @@ import { safeJsonLd } from '@/lib/json-ld'
 import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd } from '@/lib/seo'
 import { SITE_URL, resolveOgImage } from '@/lib/site'
 
+export const dynamicParams = true
+export const revalidate = false
+
 export async function generateStaticParams() {
-  return SEED_REPOS.map((repo) => ({ slug: repo.slug }))
+  return []
 }
 
 export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {

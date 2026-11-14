@@ -6,11 +6,11 @@ import { safeJsonLd } from '@/lib/json-ld'
 import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd } from '@/lib/seo'
 import { SITE_URL, resolveOgImage } from '@/lib/site'
 
+export const dynamicParams = true
+export const revalidate = false
+
 export async function generateStaticParams() {
-  return SEED_TOOLS.map((tool) => ({
-    category: tool.category,
-    slug: tool.slug,
-  }))
+  return []
 }
 
 async function findTool(category: string, slug: string) {

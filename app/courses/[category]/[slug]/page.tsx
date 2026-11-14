@@ -8,8 +8,11 @@ import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd } from '@/lib/seo'
 
 const baseUrl = SITE_URL
 
+export const dynamicParams = true
+export const revalidate = false
+
 export function generateStaticParams() {
-  return SEED_COURSES.map((course) => ({ category: course.category, slug: course.slug }))
+  return []
 }
 
 export async function generateMetadata({ params }: { params: { category: string; slug: string } }): Promise<Metadata> {
