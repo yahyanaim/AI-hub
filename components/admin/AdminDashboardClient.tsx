@@ -1892,7 +1892,11 @@ export function AdminDashboardClient({
                                           </td>
                                           <td className="px-4 py-3.5 text-slate-600 tabular-nums dark:text-slate-300">
                                             <p className="font-medium">{u.createdAt ? u.createdAt.slice(0, 10) : '—'}</p>
-                                            <p className="text-[11px] text-slate-400">UTC</p>
+                                            <p className="text-[11px] text-slate-400">
+                                              {u.createdAt && !Number.isNaN(Date.parse(u.createdAt))
+                                                ? `${new Date(u.createdAt).toISOString().slice(11, 19)} UTC`
+                                                : 'UTC'}
+                                            </p>
                                           </td>
                                           <td className="px-4 py-3.5 tabular-nums">
                                             <p className="font-semibold text-slate-900 dark:text-white">
