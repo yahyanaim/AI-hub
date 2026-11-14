@@ -1317,6 +1317,7 @@ export default function ChatPage() {
   const [receiptNote, setReceiptNote] = useState('')
   const [receiptModalError, setReceiptModalError] = useState<string | null>(null)
   const [copiedPayNumber, setCopiedPayNumber] = useState(false)
+  const [lastCreditWaUrl, setLastCreditWaUrl] = useState<string | null>(null)
   const [creditPurchaseQuota, setCreditPurchaseQuota] = useState<{
     limit: number
     used: number
@@ -1994,7 +1995,7 @@ export default function ChatPage() {
     }
   }
 
-  const handleReceiptFileChange = (file: File | null) => {
+  const handleReceiptFileChange = async (file: File | null) => {
     setReceiptModalError(null)
     if (receiptPreviewUrl) {
       URL.revokeObjectURL(receiptPreviewUrl)
@@ -2004,14 +2005,22 @@ export default function ChatPage() {
       setReceiptFile(null)
       return
     }
-    if (file.size > 2 * 1024 * 1024) {
+    let processedFile = file
+    if (file.type.startsWith('image/') && file.size > 1024 * 1024) {
+      try {
+        processedFile = await compressReceiptImage(file)
+      } catch {
+        processedFile = file
+      }
+    }
+    if (processedFile.size > 2 * 1024 * 1024) {
       setReceiptFile(null)
       setReceiptModalError('Receipt file is too large (max 2 MB).')
       return
     }
-    setReceiptFile(file)
-    if (file.type.startsWith('image/')) {
-      setReceiptPreviewUrl(URL.createObjectURL(file))
+    setReceiptFile(processedFile)
+    if (processedFile.type.startsWith('image/')) {
+      setReceiptPreviewUrl(URL.createObjectURL(processedFile))
     }
   }
 
@@ -2029,6 +2038,7 @@ export default function ChatPage() {
     setCreditReqBusy(true)
     setReceiptModalError(null)
     setCreditReqMsg(null)
+    setLastCreditWaUrl(null)
     try {
       const form = new FormData()
       form.append('receipt', receiptFile)
@@ -2038,6 +2048,7 @@ export default function ChatPage() {
       const res = await fetch('/api/cv-credit-request', { method: 'POST', body: form })
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean
+        id?: string
         error?: string
         purchaseQuota?: { limit: number; used: number; remaining: number; resetAt: string }
       } | null
@@ -2047,13 +2058,26 @@ export default function ChatPage() {
       if (!res.ok || !data?.ok) {
         setReceiptModalError(data?.error || 'Could not send receipt. Please try again.')
       } else {
+        const waText = [
+          'Salam, I just sent $5 for +10 ATS CV credits.',
+          `Account: @${username}`,
+          receiptNote.trim() ? `Name/Ref: ${receiptNote.trim()}` : null,
+          data.id ? `Request ID: ${data.id}` : null,
+          '(Receipt uploaded on the website — I am also sending it here on WhatsApp.)',
+        ]
+          .filter(Boolean)
+          .join('\n')
+        const waUrl = `https://wa.me/212625889397?text=${encodeURIComponent(waText)}`
+        setLastCreditWaUrl(waUrl)
+        window.open(waUrl, '_blank', 'noopener,noreferrer')
+
         if (receiptPreviewUrl) URL.revokeObjectURL(receiptPreviewUrl)
         setReceiptFile(null)
         setReceiptPreviewUrl(null)
         setReceiptNote('')
         setCreditModalOpen(false)
         setCreditReqMsg({
-          text: 'Payment receipt sent to Admin! +10 ATS CV credits ($5 pack) will be added once verified.',
+          text: 'Receipt saved for Admin! Please also send the confirmation on WhatsApp (0625889397).',
           ok: true,
         })
       }
@@ -2094,6 +2118,19 @@ export default function ChatPage() {
           }
         >
           {creditReqMsg.text}
+          {creditReqMsg.ok && lastCreditWaUrl && (
+            <>
+              {' '}
+              <a
+                href={lastCreditWaUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline underline-offset-2 hover:text-emerald-500"
+              >
+                Open WhatsApp (0625889397)
+              </a>
+            </>
+          )}
         </p>
       )}
     </div>
@@ -2846,7 +2883,7 @@ export default function ChatPage() {
 
             <div className="mt-4 rounded-xl border border-brand-orange/30 bg-brand-orange/10 p-3.5">
               <div className="text-[11px] font-medium uppercase tracking-wide text-brand-orange">
-                Payment Number
+                WhatsApp &amp; Payment Number
               </div>
               <div className="mt-1 flex items-center justify-between gap-2">
                 <span className="font-mono text-lg font-bold tracking-wider text-foreground">
@@ -2896,7 +2933,9 @@ export default function ChatPage() {
                     type="file"
                     accept="image/png,image/jpeg,image/webp,application/pdf"
                     className="hidden"
-                    onChange={(e) => handleReceiptFileChange(e.target.files?.[0] ?? null)}
+                    onChange={(e) => {
+                      void handleReceiptFileChange(e.target.files?.[0] ?? null)
+                    }}
                   />
                   {receiptPreviewUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
@@ -2974,4 +3013,27 @@ export default function ChatPage() {
 
 function uuidShort(): string {
   return Math.random().toString(36).slice(2, 10)
+}
+
+async function compressReceiptImage(file: File): Promise<File> {
+  const bitmap = await createImageBitmap(file)
+  try {
+    const maxDim = 1400
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height))
+    const width = Math.max(1, Math.round(bitmap.width * scale))
+    const height = Math.max(1, Math.round(bitmap.height * scale))
+    const canvas = document.createElement('canvas')
+    canvas.width = width
+    canvas.height = height
+    const ctx = canvas.getContext('2d')
+    if (!ctx) return file
+    ctx.drawImage(bitmap, 0, 0, width, height)
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, 'image/jpeg', 0.82)
+    )
+    if (!blob || blob.size >= file.size) return file
+    return new File([blob], file.name.replace(/\.[^.]+$/, '.jpg'), { type: 'image/jpeg' })
+  } finally {
+    bitmap.close()
+  }
 }
