@@ -20,6 +20,7 @@ export function getBudgetConfig() {
 
     cvMonthlyLimit: envInt('CV_MONTHLY_LIMIT', 3),
     cvIpMonthlyLimit: envInt('CV_IP_MONTHLY_LIMIT', 12),
+    cvGlobalMonthlyLimit: envInt('CV_GLOBAL_MONTHLY_LIMIT', 500),
     cvAbusePerMinuteLimit: envInt('CV_ABUSE_PER_MINUTE_LIMIT', 10),
 
     chatPerMinuteLimit: envInt('CHAT_PER_MINUTE_LIMIT', 5),

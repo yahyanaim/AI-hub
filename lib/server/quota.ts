@@ -79,7 +79,7 @@ const memLeases = new Map<string, Map<string, number>>()
 // reservationId -> { ownerHash: string, keys: [string, string], staleAtMs: number, expiresAtMs: number }
 const memReservations = new Map<
   string,
-  { ownerHash: string; keys: [string, string]; staleAtMs: number; expiresAtMs: number }
+  { ownerHash: string; keys: string[]; staleAtMs: number; expiresAtMs: number }
 >()
 const MAX_MEM_KEYS = 10_000
 
@@ -236,14 +236,18 @@ for _, resId in ipairs(staleIds) do
     local meta = redis.call('GET', resKey)
     redis.call('DEL', resKey)
     if meta then
-      local _, ipKey, devKey = string.match(meta, '^([^|]+)|([^|]+)|([^|]+)$')
-      if ipKey then
+      local _, ipKey, devKey, globalKey = string.match(meta, '^([^|]+)|([^|]+)|([^|]+)|?(.*)$')
+      if ipKey and ipKey ~= '' then
         local c1 = tonumber(redis.call('GET', ipKey) or '0')
         if c1 > 0 then redis.call('DECR', ipKey) end
       end
-      if devKey then
+      if devKey and devKey ~= '' then
         local c2 = tonumber(redis.call('GET', devKey) or '0')
         if c2 > 0 then redis.call('DECR', devKey) end
+      end
+      if globalKey and globalKey ~= '' then
+        local c3 = tonumber(redis.call('GET', globalKey) or '0')
+        if c3 > 0 then redis.call('DECR', globalKey) end
       end
       recovered = recovered + 1
     end
@@ -252,36 +256,42 @@ end
 return recovered
 `
 
-// KEYS = [ipKey, devKey, reservationKey, pendingKey]
-// ARGV = [ipLimit, ipTtl, devLimit, devTtl, resTtl, resValue, nowMs, staleAtMs, reservationId, resPrefix]
+// KEYS = [ipKey, devKey, globalKey, reservationKey, pendingKey]
+// ARGV = [ipLimit, ipTtl, devLimit, devTtl, globalLimit, globalTtl, resTtl, resValue, nowMs, staleAtMs, reservationId, resPrefix]
 export const LUA_CV_RESERVE = `
 local ipLimit = tonumber(ARGV[1])
 local ipTtl = tonumber(ARGV[2])
 local devLimit = tonumber(ARGV[3])
 local devTtl = tonumber(ARGV[4])
-local resTtl = tonumber(ARGV[5])
-local resValue = ARGV[6]
-local nowMs = tonumber(ARGV[7])
-local staleAtMs = tonumber(ARGV[8])
-local reservationId = ARGV[9]
-local resPrefix = ARGV[10]
+local globalLimit = tonumber(ARGV[5])
+local globalTtl = tonumber(ARGV[6])
+local resTtl = tonumber(ARGV[7])
+local resValue = ARGV[8]
+local nowMs = tonumber(ARGV[9])
+local staleAtMs = tonumber(ARGV[10])
+local reservationId = ARGV[11]
+local resPrefix = ARGV[12]
 
 -- Bounded lazy recovery of expired/abandoned reservations before checking limits
-local staleIds = redis.call('ZRANGEBYSCORE', KEYS[4], '-inf', nowMs, 'LIMIT', 0, 10)
+local staleIds = redis.call('ZRANGEBYSCORE', KEYS[5], '-inf', nowMs, 'LIMIT', 0, 10)
 for _, resId in ipairs(staleIds) do
-  if redis.call('ZREM', KEYS[4], resId) == 1 then
+  if redis.call('ZREM', KEYS[5], resId) == 1 then
     local oldKey = resPrefix .. resId
     local meta = redis.call('GET', oldKey)
     redis.call('DEL', oldKey)
     if meta then
-      local _, oldIpKey, oldDevKey = string.match(meta, '^([^|]+)|([^|]+)|([^|]+)$')
-      if oldIpKey then
+      local _, oldIpKey, oldDevKey, oldGlobalKey = string.match(meta, '^([^|]+)|([^|]+)|([^|]+)|?(.*)$')
+      if oldIpKey and oldIpKey ~= '' then
         local c1 = tonumber(redis.call('GET', oldIpKey) or '0')
         if c1 > 0 then redis.call('DECR', oldIpKey) end
       end
-      if oldDevKey then
+      if oldDevKey and oldDevKey ~= '' then
         local c2 = tonumber(redis.call('GET', oldDevKey) or '0')
         if c2 > 0 then redis.call('DECR', oldDevKey) end
+      end
+      if oldGlobalKey and oldGlobalKey ~= '' then
+        local c3 = tonumber(redis.call('GET', oldGlobalKey) or '0')
+        if c3 > 0 then redis.call('DECR', oldGlobalKey) end
       end
     end
   end
@@ -301,18 +311,29 @@ if devCur >= devLimit then
   return {0, 2, ttl}
 end
 
+local globalCur = tonumber(redis.call('GET', KEYS[3]) or '0')
+if globalCur >= globalLimit then
+  local ttl = redis.call('TTL', KEYS[3])
+  if ttl < 1 then ttl = globalTtl end
+  return {0, 3, ttl}
+end
+
 local nextIp = redis.call('INCR', KEYS[1])
 if nextIp == 1 then redis.call('EXPIRE', KEYS[1], ipTtl) end
 
 local nextDev = redis.call('INCR', KEYS[2])
 if nextDev == 1 then redis.call('EXPIRE', KEYS[2], devTtl) end
 
-redis.call('SET', KEYS[3], resValue, 'EX', resTtl)
-redis.call('ZADD', KEYS[4], staleAtMs, reservationId)
+local nextGlobal = redis.call('INCR', KEYS[3])
+if nextGlobal == 1 then redis.call('EXPIRE', KEYS[3], globalTtl) end
+
+redis.call('SET', KEYS[4], resValue, 'EX', resTtl)
+redis.call('ZADD', KEYS[5], staleAtMs, reservationId)
 
 local remIp = math.max(0, ipLimit - nextIp)
 local remDev = math.max(0, devLimit - nextDev)
-return {1, math.min(remIp, remDev)}
+local remGlobal = math.max(0, globalLimit - nextGlobal)
+return {1, math.min(remIp, remDev, remGlobal)}
 `
 
 // KEYS = [reservationKey, pendingKey], ARGV = [reservationId, ownerHash]
@@ -343,20 +364,24 @@ if not meta then
   redis.call('ZREM', KEYS[2], reservationId)
   return 0
 end
-local storedOwner, ipKey, devKey = string.match(meta, '^([^|]+)|([^|]+)|([^|]+)$')
+local storedOwner, ipKey, devKey, globalKey = string.match(meta, '^([^|]+)|([^|]+)|([^|]+)|?(.*)$')
 if ownerHash ~= '' and storedOwner ~= ownerHash then
   return -1
 end
 local deleted = redis.call('DEL', KEYS[1])
 redis.call('ZREM', KEYS[2], reservationId)
 if deleted == 1 then
-  if ipKey then
+  if ipKey and ipKey ~= '' then
     local c1 = tonumber(redis.call('GET', ipKey) or '0')
     if c1 > 0 then redis.call('DECR', ipKey) end
   end
-  if devKey then
+  if devKey and devKey ~= '' then
     local c2 = tonumber(redis.call('GET', devKey) or '0')
     if c2 > 0 then redis.call('DECR', devKey) end
+  end
+  if globalKey and globalKey ~= '' then
+    local c3 = tonumber(redis.call('GET', globalKey) or '0')
+    if c3 > 0 then redis.call('DECR', globalKey) end
   end
 end
 return deleted
@@ -544,6 +569,10 @@ export function cvQuotaKeys(identity: VisitorIdentity, now = new Date()): [strin
   ]
 }
 
+export function cvGlobalQuotaKey(now = new Date()): string {
+  return `aihunt:cv:m:${utcMonthKey(now)}:global`
+}
+
 function cvReservationKey(reservationId: string): string {
   return `${CV_RES_PREFIX}${reservationId}`
 }
@@ -583,10 +612,19 @@ export async function recoverExpiredCvReservations(
   return { ok: true, recovered: memRecoverExpiredCvReservations(nowMs, limit) }
 }
 
-function computeEffectiveCvStatus(ipUsed: number, devUsed: number, cvMonthlyLimit: number, cvIpMonthlyLimit: number, resetAt: string): CvQuotaStatus {
+function computeEffectiveCvStatus(
+  ipUsed: number,
+  devUsed: number,
+  globalUsed: number,
+  cvMonthlyLimit: number,
+  cvIpMonthlyLimit: number,
+  cvGlobalMonthlyLimit: number,
+  resetAt: string
+): CvQuotaStatus {
   const devRemaining = Math.max(0, cvMonthlyLimit - devUsed)
   const ipRemaining = Math.max(0, cvIpMonthlyLimit - ipUsed)
-  const remaining = Math.min(devRemaining, ipRemaining)
+  const globalRemaining = Math.max(0, cvGlobalMonthlyLimit - globalUsed)
+  const remaining = Math.min(devRemaining, ipRemaining, globalRemaining)
   const used = Math.max(0, cvMonthlyLimit - remaining)
   return {
     limit: cvMonthlyLimit,
@@ -604,8 +642,10 @@ export async function getCvMonthlyQuotaStatus(
   const rec = await recoverExpiredCvReservations(now.getTime(), 10)
   if (!rec.ok) return rec
 
-  const { cvMonthlyLimit, cvIpMonthlyLimit } = getBudgetConfig()
-  const keys = cvQuotaKeys(identity, now)
+  const { cvMonthlyLimit, cvIpMonthlyLimit, cvGlobalMonthlyLimit } = getBudgetConfig()
+  const [ipKey, devKey] = cvQuotaKeys(identity, now)
+  const globalKey = cvGlobalQuotaKey(now)
+  const keys = [ipKey, devKey, globalKey]
   const resetAt = nextUtcMonthResetIso(now)
 
   if (isRedisConfigured()) {
@@ -613,9 +653,18 @@ export async function getCvMonthlyQuotaStatus(
     if (res.length === keys.length && res.every((r) => !r.error)) {
       const ipUsed = Math.max(0, Number(res[0]?.result ?? 0) || 0)
       const devUsed = Math.max(0, Number(res[1]?.result ?? 0) || 0)
+      const globalUsed = Math.max(0, Number(res[2]?.result ?? 0) || 0)
       return {
         ok: true,
-        status: computeEffectiveCvStatus(ipUsed, devUsed, cvMonthlyLimit, cvIpMonthlyLimit, resetAt),
+        status: computeEffectiveCvStatus(
+          ipUsed,
+          devUsed,
+          globalUsed,
+          cvMonthlyLimit,
+          cvIpMonthlyLimit,
+          cvGlobalMonthlyLimit,
+          resetAt
+        ),
       }
     }
     if (isFailClosedMode()) {
@@ -626,11 +675,20 @@ export async function getCvMonthlyQuotaStatus(
   }
 
   const nowMs = now.getTime()
-  const ipUsed = memGet(keys[0], nowMs)
-  const devUsed = memGet(keys[1], nowMs)
+  const ipUsed = memGet(ipKey, nowMs)
+  const devUsed = memGet(devKey, nowMs)
+  const globalUsed = memGet(globalKey, nowMs)
   return {
     ok: true,
-    status: computeEffectiveCvStatus(ipUsed, devUsed, cvMonthlyLimit, cvIpMonthlyLimit, resetAt),
+    status: computeEffectiveCvStatus(
+      ipUsed,
+      devUsed,
+      globalUsed,
+      cvMonthlyLimit,
+      cvIpMonthlyLimit,
+      cvGlobalMonthlyLimit,
+      resetAt
+    ),
   }
 }
 
@@ -639,23 +697,26 @@ export async function reserveCvMonthlyQuota(
   now = new Date(),
   staleMs = CV_RESERVATION_STALE_MS
 ): Promise<CvReserveResult> {
-  const { cvMonthlyLimit, cvIpMonthlyLimit } = getBudgetConfig()
+  const { cvMonthlyLimit, cvIpMonthlyLimit, cvGlobalMonthlyLimit } = getBudgetConfig()
   const ttl = secondsUntilNextUtcMonth(now) + 3600
   const [ipKey, devKey] = cvQuotaKeys(identity, now)
+  const globalKey = cvGlobalQuotaKey(now)
   const reservationId = randomBytes(12).toString('hex')
   const resKey = cvReservationKey(reservationId)
   const nowMs = now.getTime()
   const staleAtMs = nowMs + Math.max(1, staleMs)
-  const resValue = `${identity.deviceHash}|${ipKey}|${devKey}`
+  const resValue = `${identity.deviceHash}|${ipKey}|${devKey}|${globalKey}`
 
   if (isRedisConfigured()) {
     const res = await redisEval<[number, number, number?]>(
       LUA_CV_RESERVE,
-      [ipKey, devKey, resKey, CV_PENDING_ZSET],
+      [ipKey, devKey, globalKey, resKey, CV_PENDING_ZSET],
       [
         cvIpMonthlyLimit,
         ttl,
         cvMonthlyLimit,
+        ttl,
+        cvGlobalMonthlyLimit,
         ttl,
         ttl,
         resValue,
@@ -670,7 +731,7 @@ export async function reserveCvMonthlyQuota(
     }
     if (Array.isArray(res) && res[0] === 0) {
       const idx = Number(res[1] ?? 2)
-      const failedKey = idx === 1 ? ipKey : devKey
+      const failedKey = idx === 1 ? ipKey : idx === 3 ? globalKey : devKey
       const retryAfterSeconds = Math.max(1, Number(res[2] ?? ttl))
       return { ok: false, unavailable: false, retryAfterSeconds, failedKey }
     }
@@ -694,6 +755,7 @@ export async function reserveCvMonthlyQuota(
     [
       { key: ipKey, limit: cvIpMonthlyLimit, ttlSeconds: ttl },
       { key: devKey, limit: cvMonthlyLimit, ttlSeconds: ttl },
+      { key: globalKey, limit: cvGlobalMonthlyLimit, ttlSeconds: ttl },
     ],
     nowMs
   )
@@ -701,7 +763,7 @@ export async function reserveCvMonthlyQuota(
 
   memReservations.set(reservationId, {
     ownerHash: identity.deviceHash,
-    keys: [ipKey, devKey],
+    keys: [ipKey, devKey, globalKey],
     staleAtMs,
     expiresAtMs: nowMs + ttl * 1000,
   })

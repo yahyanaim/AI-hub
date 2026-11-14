@@ -175,12 +175,15 @@ export async function POST(request: Request) {
       }
       const resetAt = nextUtcMonthResetIso(now)
       const retryAfter = secondsUntilNextUtcMonth(now)
+      const isGlobalLimit = reservation.failedKey?.endsWith(':global')
       return respond(
         {
-          error: 'Monthly CV limit reached. Try again next month.',
+          error: isGlobalLimit
+            ? `Monthly global CV limit reached (${cfg.cvGlobalMonthlyLimit}/month). Try again next month.`
+            : 'Monthly CV limit reached. Try again next month.',
           quota: { limit: cfg.cvMonthlyLimit, remaining: 0, resetAt },
         },
-        429,
+        isGlobalLimit ? 503 : 429,
         {
           'Retry-After': String(retryAfter),
           'X-Quota-Limit': String(cfg.cvMonthlyLimit),

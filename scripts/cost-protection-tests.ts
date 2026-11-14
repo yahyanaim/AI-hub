@@ -1846,6 +1846,38 @@ async function run() {
     }
   }
 
+  // Test: Global monthly CV quota (default 500) caps total monthly CVs across all users/IPs & refunds cleanly
+  {
+    __resetLocalQuotaStoreForTests()
+    const prevGlobalCv = process.env.CV_GLOBAL_MONTHLY_LIMIT
+    process.env.CV_GLOBAL_MONTHLY_LIMIT = '1'
+    try {
+      const now = new Date('2026-11-14T12:00:00Z')
+      const userA = resolveVisitorIdentity(new Request('http://localhost/api/chat/cv', { headers: { 'x-vercel-forwarded-for': '198.51.100.201' } }))
+      const userB = resolveVisitorIdentity(new Request('http://localhost/api/chat/cv', { headers: { 'x-vercel-forwarded-for': '198.51.100.202' } }))
+
+      const r1 = await reserveCvMonthlyQuota(userA, now)
+      const r2Blocked = await reserveCvMonthlyQuota(userB, now)
+      const refunded = r1.ok ? await refundCvMonthlyQuota(userA, r1.reservationId, now) : false
+      const r3AfterRefund = await reserveCvMonthlyQuota(userB, now)
+
+      check(
+        'cv-global-monthly: caps total monthly CVs across distinct visitors & refunds cleanly',
+        r1.ok === true &&
+          r2Blocked.ok === false &&
+          !r2Blocked.unavailable &&
+          Boolean(r2Blocked.failedKey?.endsWith(':global')) &&
+          refunded === true &&
+          r3AfterRefund.ok === true,
+        { r1Ok: r1.ok, r2Blocked, refunded, r3Ok: r3AfterRefund.ok }
+      )
+    } finally {
+      __resetLocalQuotaStoreForTests()
+      if (prevGlobalCv === undefined) delete process.env.CV_GLOBAL_MONTHLY_LIMIT
+      else process.env.CV_GLOBAL_MONTHLY_LIMIT = prevGlobalCv
+    }
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`)
   if (failed > 0) process.exit(1)
 }
