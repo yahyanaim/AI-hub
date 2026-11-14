@@ -703,18 +703,15 @@ async function exportAtsPdf(body: string, title: string, photoDataUrl?: string |
       } else if (sec.kind === 'skills') {
         pdf.setFont(FONT, 'normal')
         pdf.setFontSize(9.6 * s)
-        const cols = 4
-        const colWidths = [0.31 * W, 0.27 * W, 0.24 * W, 0.155 * W]
-        for (let i = 0; i < sec.items.length; i += cols) {
-          let rowLines = 1
-          sec.items.slice(i, i + cols).forEach((it, cIdx) => {
-            rowLines = Math.max(rowLines, pdf.splitTextToSize(it, (colWidths[cIdx] ?? W / cols) - 4).length)
-          })
-          h += rowLines * 4.2 * s + 1.8 * s
-        }
+        const skillsText = sec.items.map((it) => `• ${it}`).join('   ')
+        const lines = pdf.splitTextToSize(skillsText, W) as string[]
+        h += lines.length * 4.5 * s
       } else if (sec.kind === 'languages' || sec.kind === 'hobbies') {
-        const rows = Math.ceil(sec.items.length / (sec.kind === 'hobbies' ? 4 : 3))
-        h += rows * 5.2 * s
+        pdf.setFont(FONT, 'normal')
+        pdf.setFontSize(9.6 * s)
+        const lineText = sec.items.join('  •  ')
+        const lines = pdf.splitTextToSize(lineText, W) as string[]
+        h += lines.length * 4.5 * s
       }
     })
     return h
@@ -726,7 +723,7 @@ async function exportAtsPdf(body: string, title: string, photoDataUrl?: string |
   for (let i = 0; i < 6; i++) {
     const needed = measureBody(s)
     if (needed <= availH) break
-    const next = Math.max(0.45, s * (availH / needed) * 0.985)
+    const next = Math.max(0.82, s * (availH / needed) * 0.985)
     if (Math.abs(next - s) < 0.003) break
     s = next
   }
@@ -743,24 +740,22 @@ async function exportAtsPdf(body: string, title: string, photoDataUrl?: string |
   const hx2 = hasPhoto ? 194.5 : 188
   const hcx = (hx1 + hx2) / 2
 
-  const drawCenteredTracked = (text: string, centerX: number, yPos: number, charSpace: number) => {
-    pdf.setCharSpace(charSpace)
-    const w = pdf.getTextWidth(text) + charSpace * Math.max(0, text.length - 1)
+  const drawCenteredTracked = (text: string, centerX: number, yPos: number) => {
+    const w = pdf.getTextWidth(text)
     pdf.text(text, centerX - w / 2, yPos)
-    pdf.setCharSpace(0)
   }
 
-  // PRÉNOM NOM (large uppercase LaTeX serif in slate blue-grey)
+  // PRÉNOM NOM (large uppercase LaTeX serif in slate blue-grey, charSpace=0 for 100% ATS text extraction)
   pdf.setFont(FONT, 'bold')
   pdf.setFontSize(24.5 * Math.max(s, 0.85))
   pdf.setTextColor(SLATE[0], SLATE[1], SLATE[2])
-  drawCenteredTracked(cv.name.toUpperCase(), hcx, 20, 0.75)
+  drawCenteredTracked(cv.name.toUpperCase(), hcx, 20)
 
   // INTITULÉ DU POSTE (uppercase subtitle above rule)
   pdf.setFont(FONT, 'normal')
   pdf.setFontSize(10.2 * Math.max(s, 0.85))
   pdf.setTextColor(BLACK[0], BLACK[1], BLACK[2])
-  drawCenteredTracked(cv.jobTitle.toUpperCase(), hcx, 27.5, 0.45)
+  drawCenteredTracked(cv.jobTitle.toUpperCase(), hcx, 27.5)
 
   // Black horizontal header rule
   pdf.setDrawColor(BLACK[0], BLACK[1], BLACK[2])
@@ -821,8 +816,13 @@ async function exportAtsPdf(body: string, title: string, photoDataUrl?: string |
   }
 
   let y = Math.max(startBodyY, contactEndY + 7.5)
-  // Always keep the ATS CV strictly on 1 page (auto-scaled above via `s`)
-  const ensure = (_h: number) => {}
+  // Keep readable font scale (>= 0.82) and paginate cleanly onto page 2 if needed
+  const ensure = (h: number) => {
+    if (y + h > 286) {
+      pdf.addPage()
+      y = 16
+    }
+  }
 
   for (let sIdx = 0; sIdx < cv.sections.length; sIdx++) {
     const sec = cv.sections[sIdx]!
@@ -830,13 +830,11 @@ async function exportAtsPdf(body: string, title: string, photoDataUrl?: string |
     if (sIdx > 0) y += 7.0 * s
     else y += 5.2 * s
 
-    // Section heading in uppercase slate blue-grey + crisp black full-width underline
+    // Section heading in uppercase slate blue-grey + crisp black full-width underline (charSpace=0 for ATS)
     pdf.setFont(FONT, 'bold')
     pdf.setFontSize(11.2 * s)
     pdf.setTextColor(SLATE[0], SLATE[1], SLATE[2])
-    pdf.setCharSpace(0.55)
     pdf.text(sec.title.toUpperCase(), M, y)
-    pdf.setCharSpace(0)
     y += 2.1 * s
     pdf.setDrawColor(BLACK[0], BLACK[1], BLACK[2])
     pdf.setLineWidth(0.45)
@@ -909,8 +907,7 @@ async function exportAtsPdf(body: string, title: string, photoDataUrl?: string |
             bArr.forEach((line, bIdx) => {
               ensure(4.5 * s)
               if (bIdx === 0) {
-                pdf.setFillColor(BLACK[0], BLACK[1], BLACK[2])
-                pdf.circle(M + 0.9, y - 1.05 * s, 0.52 * s, 'F')
+                pdf.text('•', M, y)
               }
               pdf.text(line, M + 3.4, y)
               y += 4.2 * s
@@ -993,68 +990,24 @@ async function exportAtsPdf(body: string, title: string, photoDataUrl?: string |
     } else if (sec.kind === 'skills') {
       pdf.setFont(FONT, 'normal')
       pdf.setFontSize(9.6 * s)
-      const cols = 4
-      const colOffsets = [0, 0.318 * W, 0.595 * W, 0.845 * W]
-      const colWidths = [0.31 * W, 0.27 * W, 0.24 * W, 0.155 * W]
-      for (let i = 0; i < sec.items.length; i += cols) {
-        const row = sec.items.slice(i, i + cols)
-        let rowLines = 1
-        const cells = row.map((it, cIdx) => {
-          pdf.setFont(FONT, 'normal')
-          pdf.setFontSize(9.6 * s)
-          const arr = pdf.splitTextToSize(it, (colWidths[cIdx] ?? W / cols) - 4) as string[]
-          rowLines = Math.max(rowLines, arr.length)
-          return arr
-        })
-        ensure(rowLines * 4.2 * s + 1.6 * s)
-        cells.forEach((cell, cIdx) => {
-          const cx = M + (colOffsets[cIdx] ?? cIdx * (W / cols))
-          pdf.setFillColor(BLACK[0], BLACK[1], BLACK[2])
-          pdf.circle(cx + 0.9, y - 1.05 * s, 0.52 * s, 'F')
-          pdf.setFont(FONT, 'normal')
-          pdf.setFontSize(9.6 * s)
-          pdf.setTextColor(BLACK[0], BLACK[1], BLACK[2])
-          pdf.text(cell, cx + 3.4, y)
-        })
-        y += rowLines * 4.2 * s + 1.8 * s
+      pdf.setTextColor(BLACK[0], BLACK[1], BLACK[2])
+      const skillsText = sec.items.map((it) => `• ${it}`).join('   ')
+      const skillLines = pdf.splitTextToSize(skillsText, W) as string[]
+      for (const sl of skillLines) {
+        ensure(4.6 * s)
+        pdf.text(sl, M, y)
+        y += 4.5 * s
       }
-    } else if (sec.kind === 'languages') {
+    } else if (sec.kind === 'languages' || sec.kind === 'hobbies') {
       pdf.setFont(FONT, 'normal')
       pdf.setFontSize(9.6 * s)
       pdf.setTextColor(BLACK[0], BLACK[1], BLACK[2])
-      for (let i = 0; i < sec.items.length; i += 3) {
-        const row = sec.items.slice(i, i + 3)
-        ensure(5.5 * s)
-        if (row.length === 3) {
-          pdf.text(row[0]!, M, y, { align: 'left' })
-          pdf.text(row[1]!, M + W / 2, y, { align: 'center' })
-          pdf.text(row[2]!, M + W, y, { align: 'right' })
-        } else if (row.length === 2) {
-          pdf.text(row[0]!, M, y, { align: 'left' })
-          pdf.text(row[1]!, M + W, y, { align: 'right' })
-        } else if (row[0]) {
-          pdf.text(row[0], M, y, { align: 'left' })
-        }
-        y += 5.2 * s
-      }
-    } else if (sec.kind === 'hobbies') {
-      pdf.setFont(FONT, 'normal')
-      pdf.setFontSize(9.6 * s)
-      const cols = Math.min(4, Math.max(1, sec.items.length))
-      const colW = W / cols
-      for (let i = 0; i < sec.items.length; i += 4) {
-        const row = sec.items.slice(i, i + 4)
-        ensure(5.2 * s)
-        row.forEach((it, cIdx) => {
-          const cx = M + cIdx * colW
-          pdf.setFillColor(BLACK[0], BLACK[1], BLACK[2])
-          pdf.circle(cx + 0.9, y - 1.05 * s, 0.52 * s, 'F')
-          pdf.setFont(FONT, 'normal')
-          pdf.setFontSize(9.6 * s)
-          pdf.setTextColor(BLACK[0], BLACK[1], BLACK[2])
-          pdf.text(it, cx + 3.4, y)
-        })
-        y += 5.2 * s
+      const lineText = sec.items.join('  •  ')
+      const lines = pdf.splitTextToSize(lineText, W) as string[]
+      for (const l of lines) {
+        ensure(4.6 * s)
+        pdf.text(l, M, y)
+        y += 4.5 * s
       }
     }
   }
