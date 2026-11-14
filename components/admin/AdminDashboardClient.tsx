@@ -228,6 +228,11 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
   const [usersLoading, setUsersLoading] = useState(false)
   const [analyticsPage, setAnalyticsPage] = useState(1)
   const [deploymentsPage, setDeploymentsPage] = useState(1)
+  const [selectedUsers, setSelectedUsers] = useState<string[]>([])
+  const [userSort, setUserSort] = useState<{ field: 'name' | 'createdAt' | 'quota'; dir: 'asc' | 'desc' }>({
+    field: 'createdAt',
+    dir: 'desc',
+  })
 
   // Admin control actions
   const [confirmAction, setConfirmAction] = useState<'chat-lock' | 'push-broadcast' | null>(null)
@@ -1042,126 +1047,300 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                       ]}
                     />
 
-                    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-white/10">
-                        <div>
-                          <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
-                            Registered Accounts
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Safe metadata only — hashes, salts, tokens, and IPs are never exposed.
-                          </p>
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2">
-                          <div className="relative w-full sm:w-64">
-                            <FacetedGlyph kind="search" className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                            <input
-                              type="search"
-                              value={usersQuery}
-                              onChange={(e) => {
-                                setUsersQuery(e.target.value)
-                                setUsersPage(1)
-                              }}
-                              placeholder="Search username or display name…"
-                              className="w-full rounded-full border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3.5 text-xs outline-none transition-colors focus:border-brand-orange focus:bg-white dark:border-white/10 dark:bg-white/5 dark:focus:bg-[#0B0D12]"
-                            />
-                          </div>
-                          <select
-                            value={quotaFilter}
-                            onChange={(e) => setQuotaFilter(e.target.value as typeof quotaFilter)}
-                            aria-label="Filter by CV quota status"
-                            className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 outline-none focus:border-brand-orange dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                    {/* Filter Pills matching Clients layout */}
+                    <div className="flex flex-wrap items-center gap-2">
+                      {[
+                        { id: 'all' as const, label: 'All', count: usersData?.total ?? data.usersPreview.total },
+                        { id: 'zero' as const, label: 'Available', count: data.cvQuotas.quotaDistribution.zero },
+                        { id: 'partial' as const, label: 'Active', count: data.cvQuotas.quotaDistribution.partial },
+                        { id: 'maxed' as const, label: 'Limit reached', count: data.cvQuotas.quotaDistribution.maxed },
+                      ].map((tab) => {
+                        const active = quotaFilter === tab.id
+                        return (
+                          <button
+                            key={tab.id}
+                            type="button"
+                            onClick={() => setQuotaFilter(tab.id)}
+                            className={cn(
+                              'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                              active
+                                ? 'border-brand-orange bg-brand-orange/10 text-brand-orange'
+                                : 'border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#13161E] dark:text-slate-300 dark:hover:bg-white/5'
+                            )}
                           >
-                            <option value="all">All quotas</option>
-                            <option value="zero">0 used</option>
-                            <option value="partial">1–2 used</option>
-                            <option value="maxed">3/3 maxed</option>
-                          </select>
-                        </div>
-                      </div>
+                            <span>{tab.label}</span>
+                            <span className="text-[11px] opacity-75">({formatNumber(tab.count)})</span>
+                          </button>
+                        )
+                      })}
+                    </div>
 
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                          <thead className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:border-white/10">
-                            <tr>
-                              <th className="px-6 py-3.5">Username</th>
-                              <th className="px-4 py-3.5">Display Name</th>
-                              <th className="px-4 py-3.5">Registered</th>
-                              <th className="px-4 py-3.5">CV Quota (UTC Month)</th>
-                              <th className="px-6 py-3.5 text-right">Status</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                            {(() => {
-                              const filteredUsers = (usersData?.users ?? []).filter((u) => {
-                                if (quotaFilter === 'zero') return u.cvUsedThisMonth === 0
-                                if (quotaFilter === 'partial') return u.cvUsedThisMonth > 0 && u.cvUsedThisMonth < u.cvMonthlyLimit
-                                if (quotaFilter === 'maxed') return u.cvUsedThisMonth >= u.cvMonthlyLimit
-                                return true
-                              })
-                              if (usersLoading) {
-                                return (
-                                  <tr>
-                                    <td colSpan={5} className="px-6 py-10 text-center text-slate-500">
-                                      Loading accounts…
-                                    </td>
-                                  </tr>
-                                )
-                              }
-                              if (filteredUsers.length === 0) {
-                                return (
-                                  <tr>
-                                    <td colSpan={5} className="px-6 py-10 text-center text-slate-500">
-                                      No matching accounts found.
-                                    </td>
-                                  </tr>
-                                )
-                              }
-                              return filteredUsers.map((u) => {
-                                const maxed = u.cvUsedThisMonth >= u.cvMonthlyLimit
-                                const partial = u.cvUsedThisMonth > 0 && !maxed
-                                return (
-                                  <tr key={u.username} className="transition-colors hover:bg-slate-50/80 dark:hover:bg-white/[0.03]">
-                                    <td className="px-6 py-3.5 font-mono text-xs font-semibold text-slate-900 dark:text-white">
-                                      @{u.username}
-                                    </td>
-                                    <td className="px-4 py-3.5 font-medium text-slate-700 dark:text-slate-200">{u.displayName}</td>
-                                    <td className="px-4 py-3.5 text-slate-500 tabular-nums dark:text-slate-400">
-                                      {u.createdAt ? u.createdAt.slice(0, 10) : '—'}
-                                    </td>
-                                    <td className="px-4 py-3.5 font-medium tabular-nums text-slate-700 dark:text-slate-200">
-                                      {u.cvUsedThisMonth} / {u.cvMonthlyLimit} uploads
-                                    </td>
-                                    <td className="px-6 py-3.5 text-right">
-                                      <span
-                                        className={cn(
-                                          'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                                          maxed
-                                            ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
-                                            : partial
-                                            ? 'bg-brand-orange/12 text-brand-orange'
-                                            : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
-                                        )}
-                                      >
-                                        {maxed ? 'Limit reached' : partial ? 'Active' : 'Available'}
-                                      </span>
-                                    </td>
-                                  </tr>
-                                )
-                              })
-                            })()}
-                          </tbody>
-                        </table>
-                      </div>
+                    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                      {(() => {
+                        const filteredUsers = (usersData?.users ?? [])
+                          .filter((u) => {
+                            if (quotaFilter === 'zero') return u.cvUsedThisMonth === 0
+                            if (quotaFilter === 'partial') return u.cvUsedThisMonth > 0 && u.cvUsedThisMonth < u.cvMonthlyLimit
+                            if (quotaFilter === 'maxed') return u.cvUsedThisMonth >= u.cvMonthlyLimit
+                            return true
+                          })
+                          .sort((a, b) => {
+                            const dir = userSort.dir === 'asc' ? 1 : -1
+                            if (userSort.field === 'name') {
+                              return a.displayName.localeCompare(b.displayName) * dir
+                            }
+                            if (userSort.field === 'quota') {
+                              return (a.cvUsedThisMonth - b.cvUsedThisMonth) * dir
+                            }
+                            return a.createdAt.localeCompare(b.createdAt) * dir
+                          })
 
-                      {usersData && (
-                        <TablePagination
-                          page={usersData.page}
-                          total={usersData.total}
-                          pageSize={usersData.limit}
-                          onPageChange={setUsersPage}
-                        />
-                      )}
+                        const visibleUsernames = filteredUsers.map((u) => u.username)
+                        const allVisibleSelected =
+                          visibleUsernames.length > 0 &&
+                          visibleUsernames.every((uname) => selectedUsers.includes(uname))
+
+                        const toggleSelectAll = () => {
+                          if (allVisibleSelected) {
+                            setSelectedUsers((prev) => prev.filter((id) => !visibleUsernames.includes(id)))
+                          } else {
+                            setSelectedUsers((prev) => Array.from(new Set([...prev, ...visibleUsernames])))
+                          }
+                        }
+
+                        const toggleUser = (username: string) => {
+                          setSelectedUsers((prev) =>
+                            prev.includes(username) ? prev.filter((id) => id !== username) : [...prev, username]
+                          )
+                        }
+
+                        const toggleSort = (field: 'name' | 'createdAt' | 'quota') => {
+                          setUserSort((prev) =>
+                            prev.field === field
+                              ? { field, dir: prev.dir === 'asc' ? 'desc' : 'asc' }
+                              : { field, dir: 'asc' }
+                          )
+                        }
+
+                        const exportSelectedCsv = () => {
+                          const rows = filteredUsers.filter((u) =>
+                            selectedUsers.length > 0 ? selectedUsers.includes(u.username) : true
+                          )
+                          const header = 'username,displayName,createdAt,cvUsedThisMonth,cvMonthlyLimit\n'
+                          const body = rows
+                            .map((r) =>
+                              [r.username, r.displayName, r.createdAt, r.cvUsedThisMonth, r.cvMonthlyLimit]
+                                .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+                                .join(',')
+                            )
+                            .join('\n')
+                          const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' })
+                          const url = URL.createObjectURL(blob)
+                          const a = document.createElement('a')
+                          a.href = url
+                          a.download = 'aihubtools-users.csv'
+                          a.click()
+                          URL.revokeObjectURL(url)
+                        }
+
+                        return (
+                          <>
+                            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-white/10">
+                              {selectedUsers.length > 0 ? (
+                                <div className="flex w-full flex-wrap items-center justify-between gap-3">
+                                  <span className="text-sm font-semibold text-slate-900 dark:text-white">
+                                    {selectedUsers.length} selected
+                                  </span>
+                                  <div className="flex items-center gap-2">
+                                    <button
+                                      type="button"
+                                      onClick={exportSelectedCsv}
+                                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                                    >
+                                      Export CSV
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => setSelectedUsers([])}
+                                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                                    >
+                                      Clear
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <>
+                                  <div>
+                                    <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                                      Registered Accounts
+                                    </h3>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                                      Safe metadata only — hashes, salts, tokens, and IPs are never exposed.
+                                    </p>
+                                  </div>
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <div className="relative w-full sm:w-64">
+                                      <FacetedGlyph kind="search" className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                                      <input
+                                        type="search"
+                                        value={usersQuery}
+                                        onChange={(e) => {
+                                          setUsersQuery(e.target.value)
+                                          setUsersPage(1)
+                                        }}
+                                        placeholder="Search username or display name…"
+                                        className="w-full rounded-full border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3.5 text-xs outline-none transition-colors focus:border-brand-orange focus:bg-white dark:border-white/10 dark:bg-white/5 dark:focus:bg-[#0B0D12]"
+                                      />
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={exportSelectedCsv}
+                                      className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                                    >
+                                      Export CSV
+                                    </button>
+                                  </div>
+                                </>
+                              )}
+                            </div>
+
+                            <div className="overflow-x-auto">
+                              <table className="w-full text-left text-xs">
+                                <thead className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:border-white/10">
+                                  <tr>
+                                    <th className="w-10 px-6 py-3.5">
+                                      <input
+                                        type="checkbox"
+                                        checked={allVisibleSelected}
+                                        onChange={toggleSelectAll}
+                                        aria-label="Select all visible accounts"
+                                        className="h-4 w-4 rounded border-slate-300 text-brand-orange accent-brand-orange"
+                                      />
+                                    </th>
+                                    <th className="px-3 py-3.5">
+                                      <button type="button" onClick={() => toggleSort('name')} className="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200">
+                                        ACCOUNT <span className="text-[10px]">↕</span>
+                                      </button>
+                                    </th>
+                                    <th className="px-4 py-3.5">
+                                      <button type="button" onClick={() => toggleSort('createdAt')} className="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200">
+                                        REGISTERED <span className="text-[10px]">↕</span>
+                                      </button>
+                                    </th>
+                                    <th className="px-4 py-3.5">
+                                      <button type="button" onClick={() => toggleSort('quota')} className="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200">
+                                        CV QUOTA <span className="text-[10px]">↕</span>
+                                      </button>
+                                    </th>
+                                    <th className="px-6 py-3.5 text-right">STATUS</th>
+                                  </tr>
+                                </thead>
+                                <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                                  {usersLoading ? (
+                                    <tr>
+                                      <td colSpan={5} className="px-6 py-10 text-center text-slate-500">
+                                        Loading accounts…
+                                      </td>
+                                    </tr>
+                                  ) : filteredUsers.length === 0 ? (
+                                    <tr>
+                                      <td colSpan={5} className="px-6 py-10 text-center text-slate-500">
+                                        No matching accounts found.
+                                      </td>
+                                    </tr>
+                                  ) : (
+                                    filteredUsers.map((u) => {
+                                      const maxed = u.cvUsedThisMonth >= u.cvMonthlyLimit
+                                      const partial = u.cvUsedThisMonth > 0 && !maxed
+                                      const isSelected = selectedUsers.includes(u.username)
+                                      const initials = (u.displayName || u.username)
+                                        .split(/\s+/)
+                                        .slice(0, 2)
+                                        .map((p) => p[0]?.toUpperCase() ?? '')
+                                        .join('') || 'U'
+                                      return (
+                                        <tr
+                                          key={u.username}
+                                          className={cn(
+                                            'transition-colors',
+                                            isSelected
+                                              ? 'bg-brand-orange/[0.06] dark:bg-brand-orange/[0.12]'
+                                              : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.03]'
+                                          )}
+                                        >
+                                          <td className="px-6 py-3.5">
+                                            <input
+                                              type="checkbox"
+                                              checked={isSelected}
+                                              onChange={() => toggleUser(u.username)}
+                                              aria-label={`Select ${u.username}`}
+                                              className="h-4 w-4 rounded border-slate-300 text-brand-orange accent-brand-orange"
+                                            />
+                                          </td>
+                                          <td className="px-3 py-3.5">
+                                            <div className="flex items-center gap-3">
+                                              <div className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-xs font-bold text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                                                {initials}
+                                                <span
+                                                  className={cn(
+                                                    'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-[#13161E]',
+                                                    maxed ? 'bg-rose-500' : partial ? 'bg-brand-orange' : 'bg-emerald-500'
+                                                  )}
+                                                />
+                                              </div>
+                                              <div className="min-w-0">
+                                                <p className="truncate font-semibold text-slate-900 dark:text-white">
+                                                  {u.displayName}
+                                                </p>
+                                                <p className="truncate font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                                                  @{u.username}
+                                                </p>
+                                              </div>
+                                            </div>
+                                          </td>
+                                          <td className="px-4 py-3.5 text-slate-600 tabular-nums dark:text-slate-300">
+                                            <p className="font-medium">{u.createdAt ? u.createdAt.slice(0, 10) : '—'}</p>
+                                            <p className="text-[11px] text-slate-400">UTC</p>
+                                          </td>
+                                          <td className="px-4 py-3.5 tabular-nums">
+                                            <p className="font-semibold text-slate-900 dark:text-white">
+                                              {u.cvUsedThisMonth} / {u.cvMonthlyLimit}
+                                            </p>
+                                            <p className="text-[11px] text-slate-400">Monthly CV uploads</p>
+                                          </td>
+                                          <td className="px-6 py-3.5 text-right">
+                                            <span
+                                              className={cn(
+                                                'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
+                                                maxed
+                                                  ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                                                  : partial
+                                                  ? 'bg-brand-orange/12 text-brand-orange'
+                                                  : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                                              )}
+                                            >
+                                              {maxed ? 'Limit reached' : partial ? 'Active' : 'Available'}
+                                            </span>
+                                          </td>
+                                        </tr>
+                                      )
+                                    })
+                                  )}
+                                </tbody>
+                              </table>
+                            </div>
+
+                            {usersData && (
+                              <TablePagination
+                                page={usersData.page}
+                                total={usersData.total}
+                                pageSize={usersData.limit}
+                                onPageChange={setUsersPage}
+                              />
+                            )}
+                          </>
+                        )
+                      })()}
                     </div>
                   </div>
                 )}
