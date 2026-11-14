@@ -45,7 +45,7 @@ function CopyRow({
           <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
             {label}
           </span>
-          <span className="block truncate font-mono text-xs font-medium text-foreground">
+          <span className="block truncate font-sans text-xs font-medium text-foreground">
             {value}
           </span>
         </span>

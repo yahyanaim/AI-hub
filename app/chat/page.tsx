@@ -2571,7 +2571,7 @@ export default function ChatPage() {
                     value={openDoc.body}
                     onChange={(e) => updateOpenDocBody(e.target.value)}
                     spellCheck={false}
-                    className="min-h-[68vh] w-full flex-1 resize-y rounded-xl border border-neutral-300 bg-white p-4 font-mono text-[13px] leading-relaxed text-neutral-900 outline-none focus:border-brand-orange"
+                    className="min-h-[68vh] w-full flex-1 resize-y rounded-xl border border-neutral-300 bg-white p-4 font-sans text-[13px] leading-relaxed text-neutral-900 outline-none focus:border-brand-orange"
                   />
                 </div>
               ) : /ats/i.test(openDoc.title) ? (

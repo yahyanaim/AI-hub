@@ -423,15 +423,15 @@ export function CommandPalette() {
         <div className="flex items-center justify-between border-t border-border px-4 py-2 text-xs text-muted-foreground">
           <div className="flex items-center gap-3">
             <span className="flex items-center gap-1">
-              <kbd className="rounded-sm border border-border bg-muted px-1 py-0.5 font-mono">↑↓</kbd>
+              <kbd className="rounded-sm border border-border bg-muted px-1 py-0.5 font-sans">↑↓</kbd>
               navigate
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="rounded-sm border border-border bg-muted px-1 py-0.5 font-mono">↵</kbd>
+              <kbd className="rounded-sm border border-border bg-muted px-1 py-0.5 font-sans">↵</kbd>
               open
             </span>
             <span className="flex items-center gap-1">
-              <kbd className="rounded-sm border border-border bg-muted px-1 py-0.5 font-mono">esc</kbd>
+              <kbd className="rounded-sm border border-border bg-muted px-1 py-0.5 font-sans">esc</kbd>
               close
             </span>
           </div>

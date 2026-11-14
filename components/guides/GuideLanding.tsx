@@ -110,7 +110,7 @@ export function GuideLanding({ offer }: { offer: Offer }) {
           <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             1. Pay to this RIB
           </p>
-          <p className="mt-1 font-mono text-sm font-bold text-foreground">{PAYMENT_RIB}</p>
+          <p className="mt-1 font-sans text-sm font-bold text-foreground">{PAYMENT_RIB}</p>
           <p className="mt-1 text-sm text-muted-foreground">
             Amount: <strong className="text-foreground">{price}</strong>. Keep the receipt screenshot.
           </p>
