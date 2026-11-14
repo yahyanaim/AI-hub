@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from 'next'
 import Script from 'next/script'
-import { Inter, Noto_Kufi_Arabic } from 'next/font/google'
-import { GeistSans } from 'geist/font/sans'
+import { Plus_Jakarta_Sans, Noto_Kufi_Arabic } from 'next/font/google'
 import './globals.css'
 import { AppProvider } from '@/lib/store'
 import { SITE_URL } from '@/lib/site'
@@ -20,9 +19,9 @@ import { PageviewTracker } from '@/components/analytics/PageviewTracker'
 import dynamic from 'next/dynamic'
 import { safeJsonLd } from '@/lib/json-ld'
 
-const inter = Inter({
+const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
-  variable: '--font-inter',
+  variable: '--font-jakarta',
   display: 'swap',
 })
 
@@ -31,8 +30,6 @@ const arabic = Noto_Kufi_Arabic({
   variable: '--font-arabic',
   display: 'swap',
 })
-
-const geist = GeistSans
 
 const baseUrl = SITE_URL
 
@@ -132,7 +129,7 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en" className={`${inter.variable} ${arabic.variable} ${geist.variable}`} suppressHydrationWarning>
+    <html lang="en" className={`${jakarta.variable} ${arabic.variable}`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{

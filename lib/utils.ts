@@ -103,7 +103,7 @@ export function escapeHtml(value: string): string {
 
 export function downloadRoadmapPlan(course: { name: string; slug: string; tagline?: string; duration: string; difficulty: string; category: string; pricing: string; roadmap: { title: string; duration: string; url?: string; topics: string[] }[] }) {
   const el = document.createElement('div')
-  el.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;background:#ffffff;padding:44px 48px;font-family:Inter,system-ui,sans-serif;color:#1e293b;line-height:1.5'
+  el.style.cssText = 'position:fixed;left:-9999px;top:0;width:800px;background:#ffffff;padding:44px 48px;font-family:var(--font-sans);color:#1e293b;line-height:1.5'
 
   const formatLabel = (s: string) => escapeHtml(s.charAt(0).toUpperCase() + s.slice(1).replace(/-/g, ' '))
   const esc = escapeHtml
