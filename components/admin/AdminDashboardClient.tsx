@@ -5,7 +5,7 @@ import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { FacetedGlyph, type FacetedGlyphKind } from '@/components/ui/FacetedGlyph'
 import { cn, formatNumber } from '@/lib/utils'
-import { BarTrendChart, HorizontalBreakdown, MiniSparkline } from '@/components/admin/AdminCharts'
+import { BarTrendChart, HorizontalBreakdown, LineTrendChart, MiniSparkline } from '@/components/admin/AdminCharts'
 import type {
   AdminDashboardPayload,
   AdminSectionId,
@@ -48,6 +48,76 @@ function pctDelta(current: number, prev: number | null | undefined): string | nu
   return `${pct > 0 ? '+' : ''}${pct}%`
 }
 
+function TablePagination({
+  page,
+  total,
+  pageSize,
+  onPageChange,
+}: {
+  page: number
+  total: number
+  pageSize: number
+  onPageChange: (next: number) => void
+}) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  if (total <= pageSize) return null
+
+  const start = (page - 1) * pageSize + 1
+  const end = Math.min(total, page * pageSize)
+
+  const pages: number[] = []
+  const minP = Math.max(1, page - 2)
+  const maxP = Math.min(totalPages, minP + 4)
+  for (let p = Math.max(1, maxP - 4); p <= maxP; p++) {
+    pages.push(p)
+  }
+
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-3.5 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
+      <span>
+        Showing <strong className="text-slate-800 dark:text-slate-200">{start}</strong>–
+        <strong className="text-slate-800 dark:text-slate-200">{end}</strong> of{' '}
+        <strong className="text-slate-800 dark:text-slate-200">{formatNumber(total)}</strong>
+      </span>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          disabled={page <= 1}
+          onClick={() => onPageChange(Math.max(1, page - 1))}
+          className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-200 px-3 font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+        >
+          <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
+          Prev
+        </button>
+        {pages.map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => onPageChange(p)}
+            className={cn(
+              'inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold transition-colors',
+              p === page
+                ? 'bg-brand-orange text-white shadow-xs'
+                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10'
+            )}
+          >
+            {p}
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={page >= totalPages}
+          onClick={() => onPageChange(Math.min(totalPages, page + 1))}
+          className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-200 px-3 font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+        >
+          Next
+          <FacetedGlyph kind="chevron-right" className="h-3.5 w-3.5" />
+        </button>
+      </div>
+    </div>
+  )
+}
+
 function KpiCard({
   label,
   value,
@@ -65,21 +135,30 @@ function KpiCard({
   sparkline?: number[]
   tone?: 'default' | 'orange' | 'emerald' | 'rose'
 }) {
+  const valueTone =
+    tone === 'orange'
+      ? 'text-brand-orange'
+      : tone === 'emerald'
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : tone === 'rose'
+      ? 'text-rose-600 dark:text-rose-400'
+      : 'text-slate-900 dark:text-white'
+
   const iconTone =
     tone === 'orange'
-      ? 'bg-brand-orange/12 text-brand-orange'
+      ? 'bg-brand-orange/10 text-brand-orange'
       : tone === 'emerald'
-      ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
       : tone === 'rose'
-      ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
-      : 'bg-secondary text-foreground'
+      ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400'
+      : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
 
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:border-slate-300/90 dark:border-white/10 dark:bg-[#13161E] dark:hover:border-white/20">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
-          <p className="mt-2 font-heading text-2xl font-bold tracking-tight text-slate-900 tabular-nums dark:text-white sm:text-[26px]">
+          <p className={cn('mt-2 font-heading text-2xl font-bold tracking-tight tabular-nums sm:text-[28px]', valueTone)}>
             {value}
           </p>
         </div>
@@ -87,23 +166,25 @@ function KpiCard({
           <FacetedGlyph kind={icon} className="h-4 w-4" />
         </span>
       </div>
-      <div className="mt-3 flex items-end justify-between gap-2">
-        <div className="min-w-0">
+      <div className="mt-2.5 flex items-end justify-between gap-2">
+        <div className="min-w-0 space-y-1">
           {delta && (
-            <span
-              className={cn(
-                'mr-1.5 inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums',
-                delta.startsWith('+')
-                  ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
-                  : delta.startsWith('-')
-                  ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
-                  : 'bg-secondary text-muted-foreground'
-              )}
-            >
-              {delta}
-            </span>
+            <div>
+              <span
+                className={cn(
+                  'inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums',
+                  delta.startsWith('+')
+                    ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                    : delta.startsWith('-')
+                    ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                    : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300'
+                )}
+              >
+                {delta} vs prev
+              </span>
+            </div>
           )}
-          <span className="text-[11px] text-slate-500 dark:text-slate-400">{sub}</span>
+          <p className="text-[11px] leading-relaxed text-slate-400 dark:text-slate-500">{sub}</p>
         </div>
         {sparkline && sparkline.length >= 2 && <MiniSparkline values={sparkline} />}
       </div>
@@ -140,11 +221,13 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  // Paginated users state
+  // Paginated tables state
   const [usersQuery, setUsersQuery] = useState('')
   const [usersPage, setUsersPage] = useState(1)
   const [usersData, setUsersData] = useState<UsersPageResponse | null>(null)
   const [usersLoading, setUsersLoading] = useState(false)
+  const [analyticsPage, setAnalyticsPage] = useState(1)
+  const [deploymentsPage, setDeploymentsPage] = useState(1)
 
   // Admin control actions
   const [confirmAction, setConfirmAction] = useState<'chat-lock' | 'push-broadcast' | null>(null)
@@ -811,13 +894,12 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                     </div>
 
                     <div className="grid gap-4 lg:grid-cols-2">
-                      <BarTrendChart
-                        title="User Registrations Over Time"
-                        subtitle="Daily new account signups"
+                      <LineTrendChart
+                        title="User Registrations Growth"
+                        subtitle="Total new signups in selected window"
                         data={data.series}
-                        series={[
-                          { key: 'signups', label: 'Signups', colorClass: 'bg-brand-orange', dotClass: 'bg-brand-orange' },
-                        ]}
+                        valueKey="signups"
+                        valueLabel="Signups"
                       />
                       <BarTrendChart
                         title="AI Usage Over Time"
@@ -907,7 +989,10 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                            {[...data.series].reverse().slice(0, 30).map((row) => (
+                            {[...data.series]
+                              .reverse()
+                              .slice((analyticsPage - 1) * 10, analyticsPage * 10)
+                              .map((row) => (
                               <tr key={row.date} className="transition-colors hover:bg-slate-50/80 dark:hover:bg-white/[0.03]">
                                 <td className="px-6 py-3.5 font-mono text-xs font-semibold text-slate-900 tabular-nums dark:text-white">
                                   {row.date}
@@ -928,6 +1013,12 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                           </tbody>
                         </table>
                       </div>
+                      <TablePagination
+                        page={analyticsPage}
+                        total={data.series.length}
+                        pageSize={10}
+                        onPageChange={setAnalyticsPage}
+                      />
                     </div>
                   </div>
                 )}
@@ -1063,30 +1154,13 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                         </table>
                       </div>
 
-                      {usersData && usersData.total > usersData.limit && (
-                        <div className="flex items-center justify-between border-t border-slate-100 px-6 py-3.5 text-xs text-slate-500 dark:border-white/10">
-                          <span>
-                            Page {usersData.page} of {Math.max(1, Math.ceil(usersData.total / usersData.limit))} ({formatNumber(usersData.total)} total)
-                          </span>
-                          <div className="flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              disabled={usersPage <= 1}
-                              onClick={() => setUsersPage((p) => Math.max(1, p - 1))}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 hover:bg-slate-50 disabled:opacity-40 dark:border-white/10 dark:hover:bg-white/5"
-                            >
-                              <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              disabled={usersPage >= Math.ceil(usersData.total / usersData.limit)}
-                              onClick={() => setUsersPage((p) => p + 1)}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 hover:bg-slate-50 disabled:opacity-40 dark:border-white/10 dark:hover:bg-white/5"
-                            >
-                              <FacetedGlyph kind="chevron-right" className="h-3.5 w-3.5" />
-                            </button>
-                          </div>
-                        </div>
+                      {usersData && (
+                        <TablePagination
+                          page={usersData.page}
+                          total={usersData.total}
+                          pageSize={usersData.limit}
+                          onPageChange={setUsersPage}
+                        />
                       )}
                     </div>
                   </div>
@@ -1266,7 +1340,9 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                              {data.infrastructure.vercel.recentDeployments.map((d) => (
+                              {data.infrastructure.vercel.recentDeployments
+                                .slice((deploymentsPage - 1) * 5, deploymentsPage * 5)
+                                .map((d) => (
                                 <tr key={d.uid} className="transition-colors hover:bg-slate-50/80 dark:hover:bg-white/[0.03]">
                                   <td className="px-6 py-3.5">
                                     <span className="font-mono text-xs font-semibold text-slate-900 dark:text-white">
@@ -1305,6 +1381,12 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                               ))}
                             </tbody>
                           </table>
+                          <TablePagination
+                            page={deploymentsPage}
+                            total={data.infrastructure.vercel.recentDeployments.length}
+                            pageSize={5}
+                            onPageChange={setDeploymentsPage}
+                          />
                         </div>
                       )}
                     </div>
