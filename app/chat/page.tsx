@@ -1309,6 +1309,8 @@ export default function ChatPage() {
   const [cvBusy, setCvBusy] = useState(false)
   const [cvError, setCvError] = useState<string | null>(null)
   const [cvQuota, setCvQuota] = useState<{ limit: number; remaining: number; resetAt: string } | null>(null)
+  const [creditReqBusy, setCreditReqBusy] = useState(false)
+  const [creditReqMsg, setCreditReqMsg] = useState<string | null>(null)
   const [chatLocked, setChatLocked] = useState(false)
   const [cvPhoto, setCvPhoto] = useState<string | null>(null)
   const cvInputRef = useRef<HTMLInputElement>(null)
@@ -1954,24 +1956,52 @@ export default function ChatPage() {
     ? new Date(cvQuota.resetAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
     : null
 
+  const requestExtraCvCredits = async () => {
+    if (creditReqBusy) return
+    setCreditReqBusy(true)
+    setCreditReqMsg(null)
+    try {
+      const res = await fetch('/api/cv-credit-request', { method: 'POST' })
+      const data = (await res.json().catch(() => null)) as { ok?: boolean; error?: string } | null
+      if (!res.ok || !data?.ok) {
+        setCreditReqMsg(data?.error || 'Could not send request. Please try again.')
+      } else {
+        setCreditReqMsg('Request sent to Admin! You will receive +10 ATS CV credits ($5 pack) once confirmed.')
+      }
+    } catch {
+      setCreditReqMsg('Network error sending request.')
+    } finally {
+      setCreditReqBusy(false)
+    }
+  }
+
   const CvQuotaNotice = chatLocked ? (
     <p className="mt-1 text-center text-[11px] font-medium text-amber-600 dark:text-amber-400">
       AI chat is temporarily locked by the administrator.
     </p>
   ) : cvQuota ? (
-    <p className="mt-1 text-center text-[11px] text-muted-foreground">
-      {cvQuota.remaining > 0
-        ? `${cvQuota.remaining} CV ${cvQuota.remaining === 1 ? 'upload' : 'uploads'} remaining this month`
-        : 'Monthly CV limit reached.'}
-      {cvResetLabel ? ` · Resets ${cvResetLabel} (UTC)` : ''}
-      {' · '}
-      <a
-        href="/support"
-        className="font-medium text-brand-orange underline-offset-2 hover:underline"
-      >
-        Get 10 more ATS CV credits for $5
-      </a>
-    </p>
+    <div className="mt-1 text-center text-[11px] text-muted-foreground">
+      <p>
+        {cvQuota.remaining > 0
+          ? `${cvQuota.remaining} CV ${cvQuota.remaining === 1 ? 'upload' : 'uploads'} remaining this month`
+          : 'Monthly CV limit reached.'}
+        {cvResetLabel ? ` · Resets ${cvResetLabel} (UTC)` : ''}
+        {' · '}
+        <button
+          type="button"
+          onClick={() => void requestExtraCvCredits()}
+          disabled={creditReqBusy}
+          className="font-medium text-brand-orange underline-offset-2 hover:underline disabled:opacity-50"
+        >
+          {creditReqBusy ? 'Sending request…' : 'Get 10 more ATS CV credits for $5'}
+        </button>
+      </p>
+      {creditReqMsg && (
+        <p className="mt-1 font-medium text-emerald-600 dark:text-emerald-400">
+          {creditReqMsg}
+        </p>
+      )}
+    </div>
   ) : null
 
   const CvErrorChip = cvError ? (

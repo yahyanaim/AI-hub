@@ -269,6 +269,16 @@ export function AdminDashboardClient({
   const [deploymentsPage, setDeploymentsPage] = useState(1)
   const [selectedUsers, setSelectedUsers] = useState<string[]>([])
   const [inspectedUser, setInspectedUser] = useState<SafeUserSummary | null>(null)
+  const [creditRequests, setCreditRequests] = useState<
+    Array<{
+      id: string
+      username: string | null
+      displayName: string | null
+      createdAt: string
+      status: 'pending' | 'approved' | 'dismissed'
+    }>
+  >([])
+  const [resolvingCreditId, setResolvingCreditId] = useState<string | null>(null)
   const [creditBusy, setCreditBusy] = useState(false)
   const [creditFeedback, setCreditFeedback] = useState<{ text: string; ok: boolean } | null>(null)
   const [dismissedBanner, setDismissedBanner] = useState(false)
@@ -297,9 +307,14 @@ export function AdminDashboardClient({
           params.set('from', customFrom)
           params.set('to', customTo)
         }
-        const res = await fetch(`/api/admin/dashboard?${params.toString()}`, {
-          cache: 'no-store',
-        })
+        const [res, reqsRes] = await Promise.all([
+          fetch(`/api/admin/dashboard?${params.toString()}`, {
+            cache: 'no-store',
+          }),
+          fetch('/api/admin/cv-credit-requests', {
+            cache: 'no-store',
+          }).catch(() => null),
+        ])
         if (res.status === 401) {
           router.replace('/admin/login')
           return
@@ -315,6 +330,20 @@ export function AdminDashboardClient({
           if (next) hasUsersDataRef.current = true
           return next
         })
+        if (reqsRes?.ok) {
+          const reqJson = (await reqsRes.json()) as {
+            requests?: Array<{
+              id: string
+              username: string | null
+              displayName: string | null
+              createdAt: string
+              status: 'pending' | 'approved' | 'dismissed'
+            }>
+          }
+          if (Array.isArray(reqJson.requests)) {
+            setCreditRequests(reqJson.requests)
+          }
+        }
       } catch {
         setError('Network error while loading dashboard.')
       } finally {
@@ -817,11 +846,16 @@ export function AdminDashboardClient({
             </button>
             <button
               type="button"
-              onClick={() => navigateSection('security')}
-              title="Security alerts"
-              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10"
+              onClick={() => navigateSection('users')}
+              title="CV credit & security alerts"
+              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10"
             >
               <FacetedGlyph kind="shield-alert" className="h-4 w-4" />
+              {creditRequests.some((r) => r.status === 'pending') && (
+                <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-orange px-1 text-[10px] font-bold text-white">
+                  {creditRequests.filter((r) => r.status === 'pending').length}
+                </span>
+              )}
             </button>
           </div>
           <div className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200/80 bg-white pl-1.5 pr-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
@@ -1003,6 +1037,100 @@ export function AdminDashboardClient({
               )}
             </div>
           </div>
+
+          {/* Pending CV Credit Requests ($5 / +10 Pack) */}
+          {creditRequests.some((r) => r.status === 'pending') && (
+            <div className="rounded-2xl border border-brand-orange/30 bg-brand-orange/5 p-4 dark:border-brand-orange/30 dark:bg-brand-orange/10">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <FacetedGlyph kind="file" className="h-4 w-4 text-brand-orange" />
+                  <h3 className="font-heading text-xs font-semibold text-slate-900 dark:text-white">
+                    CV ATS Credit Requests ($5 · +10 Credits)
+                  </h3>
+                  <span className="rounded-full bg-brand-orange px-2 py-0.5 text-[10px] font-bold text-white">
+                    {creditRequests.filter((r) => r.status === 'pending').length}
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-2">
+                {creditRequests
+                  .filter((r) => r.status === 'pending')
+                  .map((reqItem) => (
+                    <div
+                      key={reqItem.id}
+                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-[#13161E]"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <FruitAvatar name={reqItem.username || reqItem.displayName || 'guest'} size={28} />
+                        <div>
+                          <p className="font-medium text-slate-900 dark:text-white">
+                            {reqItem.displayName || reqItem.username || 'User'}
+                            {reqItem.username && (
+                              <span className="ml-1.5 font-mono text-[11px] text-slate-500">
+                                @{reqItem.username}
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                            Requested +10 CV ATS credits ($5) · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
+                          </p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={resolvingCreditId === reqItem.id}
+                          onClick={async () => {
+                            setResolvingCreditId(reqItem.id)
+                            try {
+                              const r = await fetch('/api/admin/cv-credit-requests', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ id: reqItem.id, action: 'approve' }),
+                              })
+                              if (r.ok) {
+                                setCreditRequests((prev) =>
+                                  prev.map((x) => (x.id === reqItem.id ? { ...x, status: 'approved' } : x))
+                                )
+                              }
+                            } finally {
+                              setResolvingCreditId(null)
+                            }
+                          }}
+                          className="btn-primary px-3 py-1.5 text-[11px]"
+                        >
+                          {resolvingCreditId === reqItem.id ? 'Granting…' : 'Approve +10 Credits'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={resolvingCreditId === reqItem.id}
+                          onClick={async () => {
+                            setResolvingCreditId(reqItem.id)
+                            try {
+                              const r = await fetch('/api/admin/cv-credit-requests', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({ id: reqItem.id, action: 'dismiss' }),
+                              })
+                              if (r.ok) {
+                                setCreditRequests((prev) =>
+                                  prev.map((x) => (x.id === reqItem.id ? { ...x, status: 'dismissed' } : x))
+                                )
+                              }
+                            } finally {
+                              setResolvingCreditId(null)
+                            }
+                          }}
+                          className="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+                        >
+                          Dismiss
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+              </div>
+            </div>
+          )}
 
           {/* Top Status Notice Banner (when AI Chat is locked or Emergency Disable is active) */}
           {!dismissedBanner && data && (data.controls.chatLocked || data.aiUsage.emergencyDisabled) && (
