@@ -11,6 +11,7 @@ import type {
   AdminDashboardPayload,
   AdminSectionId,
   DateRangePreset,
+  SafeUserSummary,
   UsersPageResponse,
 } from '@/components/admin/types'
 
@@ -230,6 +231,8 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
   const [analyticsPage, setAnalyticsPage] = useState(1)
   const [deploymentsPage, setDeploymentsPage] = useState(1)
   const [selectedUsers, setSelectedUsers] = useState<string[]>([])
+  const [inspectedUser, setInspectedUser] = useState<SafeUserSummary | null>(null)
+  const [dismissedBanner, setDismissedBanner] = useState(false)
   const [userSort, setUserSort] = useState<{ field: 'name' | 'createdAt' | 'quota'; dir: 'asc' | 'desc' }>({
     field: 'createdAt',
     dir: 'desc',
@@ -317,6 +320,34 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
     }, 250)
     return () => clearTimeout(t)
   }, [section, usersQuery, usersPage, usersData, fetchUsers])
+
+  const exportSeriesCsv = () => {
+    if (!data) return
+    const header = 'date,pageviews,dau,signups,aiChatTotal,goalMatchTotal,cv_ok,rl_429,bot_403,err_503\n'
+    const body = data.series
+      .map((r) =>
+        [r.date, r.pageviews, r.dau, r.signups, r.aiChatTotal, r.goalMatchTotal, r.cv_ok, r.rl_429, r.bot_403, r.err_503].join(',')
+      )
+      .join('\n')
+    const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `aihubtools-analytics-${data.range.from}-to-${data.range.to}.csv`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
+
+  const exportDashboardJson = () => {
+    if (!data) return
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `aihubtools-dashboard-${data.range.from}-to-${data.range.to}.json`
+    a.click()
+    URL.revokeObjectURL(url)
+  }
 
   const handleLogout = async () => {
     await fetch('/api/auth/admin-logout', { method: 'POST', cache: 'no-store' }).catch(() => {})
@@ -487,6 +518,131 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Slide-over User Detail Drawer */}
+      {inspectedUser && (
+        <div
+          className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm"
+          onClick={() => setInspectedUser(null)}
+        >
+          <aside
+            className="flex h-full w-full max-w-md flex-col justify-between overflow-y-auto border-l border-slate-200/80 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-[#13161E]"
+            onClick={(e) => e.stopPropagation()}
+            aria-label="User details"
+          >
+            <div>
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-white/10">
+                <div className="flex items-center gap-3">
+                  <FruitAvatar name={inspectedUser.username} size={48} />
+                  <div>
+                    <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                      {inspectedUser.displayName || inspectedUser.username}
+                    </h3>
+                    <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                      @{inspectedUser.username}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setInspectedUser(null)}
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-slate-200/80 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
+                  aria-label="Close user details"
+                >
+                  <FacetedGlyph kind="close" className="h-4 w-4" />
+                </button>
+              </div>
+
+              <div className="mt-5 space-y-4">
+                <div className="flex items-center justify-between rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02]">
+                  <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Account Status
+                  </span>
+                  <span
+                    className={cn(
+                      'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+                      inspectedUser.cvUsedThisMonth >= inspectedUser.cvMonthlyLimit
+                        ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    )}
+                  >
+                    {inspectedUser.cvUsedThisMonth >= inspectedUser.cvMonthlyLimit
+                      ? 'Quota Reached'
+                      : 'Active'}
+                  </span>
+                </div>
+
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.02]">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="font-medium text-slate-600 dark:text-slate-300">
+                      Monthly CV Analysis Quota
+                    </span>
+                    <span className="font-mono font-semibold text-slate-900 dark:text-white">
+                      {formatNumber(inspectedUser.cvUsedThisMonth)} /{' '}
+                      {formatNumber(inspectedUser.cvMonthlyLimit)}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                    <div
+                      className={cn(
+                        'h-full rounded-full transition-all',
+                        inspectedUser.cvUsedThisMonth >= inspectedUser.cvMonthlyLimit
+                          ? 'bg-amber-500'
+                          : 'bg-brand-orange'
+                      )}
+                      style={{
+                        width: `${Math.min(
+                          100,
+                          inspectedUser.cvMonthlyLimit > 0
+                            ? Math.round(
+                                (inspectedUser.cvUsedThisMonth / inspectedUser.cvMonthlyLimit) * 100
+                              )
+                            : 0
+                        )}%`,
+                      }}
+                    />
+                  </div>
+                  <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
+                    {inspectedUser.cvMonthlyLimit > 0
+                      ? `${Math.max(
+                          0,
+                          inspectedUser.cvMonthlyLimit - inspectedUser.cvUsedThisMonth
+                        )} analyses remaining this month`
+                      : 'No monthly CV quota configured'}
+                  </p>
+                </div>
+
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02]">
+                  <div className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                    Registered At
+                  </div>
+                  <div className="mt-1 font-mono text-xs text-slate-900 dark:text-white">
+                    {inspectedUser.createdAt
+                      ? new Date(inspectedUser.createdAt).toLocaleString('en-US', {
+                          year: 'numeric',
+                          month: 'short',
+                          day: '2-digit',
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })
+                      : 'Unknown'}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-6 border-t border-slate-200/80 pt-4 dark:border-white/10">
+              <button
+                type="button"
+                onClick={() => setInspectedUser(null)}
+                className="w-full rounded-xl border border-slate-200/80 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+              >
+                Close
+              </button>
+            </div>
+          </aside>
         </div>
       )}
 
@@ -749,6 +905,28 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
             </div>
           </div>
 
+          {/* Top Status Notice Banner (when AI Chat is locked or Emergency Disable is active) */}
+          {!dismissedBanner && data && (data.controls.chatLocked || data.aiUsage.emergencyDisabled) && (
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+              <div className="flex items-center gap-2">
+                <FacetedGlyph kind="alert" className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>
+                  {data.aiUsage.emergencyDisabled
+                    ? 'AI Emergency Disable is active (AI_EMERGENCY_DISABLE=true). All AI routes are returning HTTP 503.'
+                    : 'AI Chat is currently locked for all visitors (HTTP 423). Unlock it in Settings when ready.'}
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDismissedBanner(true)}
+                aria-label="Dismiss notice"
+                className="rounded-full p-1 hover:bg-amber-500/20"
+              >
+                <FacetedGlyph kind="close" className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          )}
+
           {/* Page Header Card */}
           <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-6 dark:border-white/10 dark:bg-[#13161E]">
             <div className="space-y-1.5">
@@ -782,15 +960,35 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
               </div>
             </div>
 
-            <button
-              type="button"
-              onClick={() => void fetchDashboard({ silent: true })}
-              disabled={refreshing}
-              className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-            >
-              <FacetedGlyph kind="refresh" className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
-              {refreshing ? 'Refreshing…' : 'Refresh metrics'}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {data && (
+                <>
+                  <button
+                    type="button"
+                    onClick={exportSeriesCsv}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                  >
+                    Export CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exportDashboardJson}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                  >
+                    Export JSON
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => void fetchDashboard({ silent: true })}
+                disabled={refreshing}
+                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+              >
+                <FacetedGlyph kind="refresh" className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
+                {refreshing ? 'Refreshing…' : 'Refresh metrics'}
+              </button>
+            </div>
           </div>
 
           {actionFeedback && (
@@ -1264,14 +1462,15 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                                       return (
                                         <tr
                                           key={u.username}
+                                          onClick={() => setInspectedUser(u)}
                                           className={cn(
-                                            'transition-colors',
+                                            'cursor-pointer transition-colors',
                                             isSelected
                                               ? 'bg-brand-orange/[0.06] dark:bg-brand-orange/[0.12]'
                                               : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.03]'
                                           )}
                                         >
-                                          <td className="px-6 py-3.5">
+                                          <td className="px-6 py-3.5" onClick={(e) => e.stopPropagation()}>
                                             <input
                                               type="checkbox"
                                               checked={isSelected}
@@ -1600,6 +1799,99 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                         { key: 'admin_unauth', label: '401 Admin Probe', colorClass: 'bg-slate-500', dotClass: 'bg-slate-500' },
                       ]}
                     />
+                    <div className="grid gap-4 lg:grid-cols-2">
+                      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                        <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                          System Health Checks
+                        </h3>
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          Live service and fail-closed guardrail readiness
+                        </p>
+                        <div className="mt-4 space-y-2.5 text-xs">
+                          {[
+                            {
+                              label: 'Upstash Redis',
+                              ok: data.infrastructure.redis.healthy,
+                              detail: data.infrastructure.redis.latencyMs !== null ? `${data.infrastructure.redis.latencyMs}ms PING` : 'Not configured',
+                            },
+                            {
+                              label: 'Fail-Closed Guard',
+                              ok: data.infrastructure.redis.failClosed,
+                              detail: data.infrastructure.redis.failClosed ? 'Enforced' : 'Memory fallback',
+                            },
+                            {
+                              label: 'AI Provider (NVIDIA NIM)',
+                              ok: data.infrastructure.aiProvider.configured,
+                              detail: data.infrastructure.aiProvider.configured ? 'Key present' : 'Missing key',
+                            },
+                            {
+                              label: 'AI Chat Access',
+                              ok: !data.controls.chatLocked && !data.aiUsage.emergencyDisabled,
+                              detail: data.aiUsage.emergencyDisabled ? 'Emergency 503' : data.controls.chatLocked ? 'Locked (423)' : 'Open',
+                            },
+                          ].map((chk) => (
+                            <div
+                              key={chk.label}
+                              className="flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5 dark:border-white/10"
+                            >
+                              <span className="font-medium text-slate-800 dark:text-slate-200">{chk.label}</span>
+                              <div className="flex items-center gap-2">
+                                <span className="text-slate-500 dark:text-slate-400">{chk.detail}</span>
+                                <span
+                                  className={cn(
+                                    'inline-flex rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                                    chk.ok
+                                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                                      : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                                  )}
+                                >
+                                  {chk.ok ? 'Healthy' : 'Attention'}
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                        <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                          Recent Protection Incidents
+                        </h3>
+                        <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          Days in selected window with 503, 429, or 403 rejections
+                        </p>
+                        <div className="mt-4 space-y-2 text-xs">
+                          {(() => {
+                            const incidentDays = [...data.series]
+                              .reverse()
+                              .filter((d) => d.err_503 + d.rl_429 + d.bot_403 > 0)
+                              .slice(0, 6)
+                            if (incidentDays.length === 0) {
+                              return (
+                                <p className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-slate-400 dark:border-white/10">
+                                  No protection incidents recorded in this window.
+                                </p>
+                              )
+                            }
+                            return incidentDays.map((d) => (
+                              <div
+                                key={d.date}
+                                className="flex items-center justify-between rounded-xl border border-slate-100 px-3.5 py-2.5 dark:border-white/10"
+                              >
+                                <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
+                                  {d.date}
+                                </span>
+                                <span className="tabular-nums text-slate-500 dark:text-slate-400">
+                                  429: <strong className="text-amber-600 dark:text-amber-400">{d.rl_429}</strong> · 403:{' '}
+                                  <strong className="text-rose-600 dark:text-rose-400">{d.bot_403}</strong> · 503:{' '}
+                                  <strong className="text-slate-700 dark:text-slate-200">{d.err_503}</strong>
+                                </span>
+                              </div>
+                            ))
+                          })()}
+                        </div>
+                      </div>
+                    </div>
                   </div>
                 )}
 
