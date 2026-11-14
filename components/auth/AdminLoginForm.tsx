@@ -77,7 +77,7 @@ export function AdminLoginForm() {
       router.replace('/admin/dashboard')
       router.refresh()
     } catch {
-      setError('Network error — please try again.')
+      setError('Network error. Please try again.')
     } finally {
       setSubmitting(false)
     }

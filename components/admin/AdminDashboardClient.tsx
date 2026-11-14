@@ -311,11 +311,12 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
 
   useEffect(() => {
     if (section !== 'users') return
+    if (usersQuery === '' && usersPage === 1 && usersData !== null) return
     const t = setTimeout(() => {
       void fetchUsers(usersQuery, usersPage)
-    }, 200)
+    }, 250)
     return () => clearTimeout(t)
-  }, [section, usersQuery, usersPage, fetchUsers])
+  }, [section, usersQuery, usersPage, usersData, fetchUsers])
 
   const handleLogout = async () => {
     await fetch('/api/auth/admin-logout', { method: 'POST', cache: 'no-store' }).catch(() => {})
@@ -1174,7 +1175,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                                       Registered Accounts
                                     </h3>
                                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                                      Safe metadata only — hashes, salts, tokens, and IPs are never exposed.
+                                      Safe metadata only. Hashes, salts, tokens, and IPs are never exposed.
                                     </p>
                                   </div>
                                   <div className="flex flex-wrap items-center gap-2">
@@ -1275,7 +1276,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                                             <div className="flex items-center gap-3">
                                               <div className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center">
                                                 <FruitAvatar
-                                                  name={u.displayName || u.username}
+                                                  name={u.username || u.displayName}
                                                   size={36}
                                                   className="rounded-full"
                                                 />
@@ -1582,7 +1583,7 @@ export function AdminDashboardClient({ adminName }: { adminName: string }) {
                     </div>
                     <BarTrendChart
                       title="Security & Protection Events Over Time"
-                      subtitle="Privacy-preserving aggregates only — zero raw IPs or credentials stored"
+                      subtitle="Privacy-preserving aggregates only. Zero raw IPs or credentials stored."
                       data={data.series}
                       series={[
                         { key: 'rl_429', label: '429 Rate Limit', colorClass: 'bg-amber-500', dotClass: 'bg-amber-500' },

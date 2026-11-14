@@ -367,7 +367,7 @@ export async function buildAdminDashboardPayload(opts?: {
   let billingApiConnected = vercelTokenPresent
   let billingNote = vercelTokenPresent
     ? 'Connected to Vercel REST API.'
-    : 'Not connected — add a read-only VERCEL_API_TOKEN env var to pull live Vercel deployments and Spend Management.'
+    : 'Not connected. Add a read-only VERCEL_API_TOKEN env var to pull live Vercel deployments and Spend Management.'
 
   if (vercelTokenPresent) {
     const headers = { Authorization: `Bearer ${vercelToken}` }
@@ -413,7 +413,7 @@ export async function buildAdminDashboardPayload(opts?: {
       })
     } else if (depRes) {
       billingApiConnected = false
-      billingNote = `Vercel API returned HTTP ${depRes.status} — verify VERCEL_API_TOKEN permissions.`
+      billingNote = `Vercel API returned HTTP ${depRes.status}. Verify VERCEL_API_TOKEN permissions.`
     }
 
     if (chargesRes?.ok) {
@@ -494,7 +494,7 @@ export async function buildAdminDashboardPayload(opts?: {
         configured: Boolean(process.env.NVIDIA_API_KEY?.trim()),
         provider: 'NVIDIA NIM',
         billingApiConnected: false,
-        billingNote: 'Not connected — NVIDIA NIM does not expose a live spend API; usage is tracked via request counters.',
+        billingNote: 'Not connected. NVIDIA NIM does not expose a live spend API; usage is tracked via request counters.',
       },
     },
     controls: {
