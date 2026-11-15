@@ -270,12 +270,25 @@ export function AdminDashboardClient({
   const [analyticsFilter, setAnalyticsFilter] = useState<'all' | 'anomalies'>('all')
   const [deploymentsPage, setDeploymentsPage] = useState(1)
   const [inspectedUser, setInspectedUser] = useState<SafeUserSummary | null>(null)
+  const [renderedUser, setRenderedUser] = useState<SafeUserSummary | null>(null)
+  const [userDrawerOpen, setUserDrawerOpen] = useState(false)
   const [editUserDisplayName, setEditUserDisplayName] = useState('')
   const [editUserEmail, setEditUserEmail] = useState('')
   const [userActionBusy, setUserActionBusy] = useState(false)
   const [userActionFeedback, setUserActionFeedback] = useState<{ text: string; ok: boolean } | null>(null)
   const [confirmDeleteUsername, setConfirmDeleteUsername] = useState<string | null>(null)
   const [copiedUserId, setCopiedUserId] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (inspectedUser) {
+      setRenderedUser(inspectedUser)
+      const raf = requestAnimationFrame(() => setUserDrawerOpen(true))
+      return () => cancelAnimationFrame(raf)
+    }
+    setUserDrawerOpen(false)
+    const timer = setTimeout(() => setRenderedUser(null), 220)
+    return () => clearTimeout(timer)
+  }, [inspectedUser])
 
   const openInspectUser = useCallback((u: SafeUserSummary) => {
     setInspectedUser(u)
@@ -910,30 +923,36 @@ export function AdminDashboardClient({
       )}
 
       {/* Floating Right-Side User Detail Drawer */}
-      {inspectedUser && (
+      {renderedUser && (
         <div
           role="dialog"
           aria-modal="true"
-          className="fixed inset-0 z-50 flex justify-end bg-black/40 p-3 backdrop-blur-sm sm:p-4"
+          className={cn(
+            'fixed inset-0 z-50 flex justify-end bg-black/40 p-3 backdrop-blur-sm transition-opacity duration-200 ease-out sm:p-4',
+            userDrawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+          )}
           onClick={() => setInspectedUser(null)}
         >
           <aside
-            className="flex h-full w-full max-w-md flex-col justify-between overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-[#13161E]"
+            className={cn(
+              'flex h-full w-full max-w-md flex-col justify-between overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xl transition-all duration-200 ease-out dark:border-white/10 dark:bg-[#13161E]',
+              userDrawerOpen ? 'translate-x-0 opacity-100' : 'translate-x-8 opacity-0'
+            )}
             onClick={(e) => e.stopPropagation()}
             aria-label="User details"
           >
             <div>
               <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-white/10">
                 <div className="flex items-center gap-3">
-                  <FruitAvatar name={inspectedUser.username} size={48} />
+                  <FruitAvatar name={renderedUser.username} size={48} />
                   <div>
                     <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
-                      {inspectedUser.displayName || inspectedUser.username}
+                      {renderedUser.displayName || renderedUser.username}
                     </h3>
                     <p className="font-sans text-xs text-slate-500 dark:text-slate-400">
-                      @{inspectedUser.username} ·{' '}
+                      @{renderedUser.username} ·{' '}
                       <span className="font-mono font-semibold text-brand-orange">
-                        {inspectedUser.userId || `AIH-${inspectedUser.username.slice(0, 6).toUpperCase()}`}
+                        {renderedUser.userId || `AIH-${renderedUser.username.slice(0, 6).toUpperCase()}`}
                       </span>
                     </p>
                   </div>
@@ -956,16 +975,16 @@ export function AdminDashboardClient({
                   <span
                     className={cn(
                       'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium',
-                      inspectedUser.disabled
+                      renderedUser.disabled
                         ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
-                        : inspectedUser.cvUsedThisMonth >= inspectedUser.cvMonthlyLimit
+                        : renderedUser.cvUsedThisMonth >= renderedUser.cvMonthlyLimit
                         ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                         : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                     )}
                   >
-                    {inspectedUser.disabled
+                    {renderedUser.disabled
                       ? 'Suspended'
-                      : inspectedUser.cvUsedThisMonth >= inspectedUser.cvMonthlyLimit
+                      : renderedUser.cvUsedThisMonth >= renderedUser.cvMonthlyLimit
                       ? 'Quota Reached'
                       : 'Active'}
                   </span>
@@ -977,24 +996,24 @@ export function AdminDashboardClient({
                       Monthly CV Analysis Quota
                     </span>
                     <span className="font-sans font-semibold text-slate-900 dark:text-white">
-                      {formatNumber(inspectedUser.cvUsedThisMonth)} /{' '}
-                      {formatNumber(inspectedUser.cvMonthlyLimit)}
+                      {formatNumber(renderedUser.cvUsedThisMonth)} /{' '}
+                      {formatNumber(renderedUser.cvMonthlyLimit)}
                     </span>
                   </div>
                   <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
                     <div
                       className={cn(
                         'h-full rounded-full transition-all',
-                        inspectedUser.cvUsedThisMonth >= inspectedUser.cvMonthlyLimit
+                        renderedUser.cvUsedThisMonth >= renderedUser.cvMonthlyLimit
                           ? 'bg-amber-500'
                           : 'bg-brand-orange'
                       )}
                       style={{
                         width: `${Math.min(
                           100,
-                          inspectedUser.cvMonthlyLimit > 0
+                          renderedUser.cvMonthlyLimit > 0
                             ? Math.round(
-                                (inspectedUser.cvUsedThisMonth / inspectedUser.cvMonthlyLimit) * 100
+                                (renderedUser.cvUsedThisMonth / renderedUser.cvMonthlyLimit) * 100
                               )
                             : 0
                         )}%`,
@@ -1002,10 +1021,10 @@ export function AdminDashboardClient({
                     />
                   </div>
                   <p className="mt-2 text-[11px] text-slate-500 dark:text-slate-400">
-                    {inspectedUser.cvMonthlyLimit > 0
+                    {renderedUser.cvMonthlyLimit > 0
                       ? `${Math.max(
                           0,
-                          inspectedUser.cvMonthlyLimit - inspectedUser.cvUsedThisMonth
+                          renderedUser.cvMonthlyLimit - renderedUser.cvUsedThisMonth
                         )} analyses remaining this month`
                       : 'No monthly CV quota configured'}
                   </p>
@@ -1016,8 +1035,8 @@ export function AdminDashboardClient({
                     Registered At
                   </div>
                   <div className="mt-1 font-sans text-xs text-slate-900 dark:text-white">
-                    {inspectedUser.createdAt
-                      ? new Date(inspectedUser.createdAt).toLocaleString('en-US', {
+                    {renderedUser.createdAt
+                      ? new Date(renderedUser.createdAt).toLocaleString('en-US', {
                           year: 'numeric',
                           month: 'short',
                           day: '2-digit',
@@ -1033,19 +1052,20 @@ export function AdminDashboardClient({
                     Extra CV ATS Credits ($5 Pack)
                   </div>
                   <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
-                    Grant +10 extra CV ATS generations to @{inspectedUser.username} for this month.
+                    Grant +10 extra CV ATS generations to @{renderedUser.username} for this month.
                   </p>
                   <button
                     type="button"
                     disabled={creditBusy}
                     onClick={async () => {
+                      const target = renderedUser
                       setCreditBusy(true)
                       setCreditFeedback(null)
                       try {
                         const res = await fetch('/api/admin/cv-credits', {
                           method: 'POST',
                           headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ username: inspectedUser.username, credits: 10 }),
+                          body: JSON.stringify({ username: target.username, credits: 10 }),
                         })
                         const json = (await res.json()) as { ok?: boolean; error?: string; totalBonus?: number }
                         if (!res.ok || !json.ok) {
@@ -1059,7 +1079,7 @@ export function AdminDashboardClient({
                               ? {
                                   ...prev,
                                   users: prev.users.map((u) =>
-                                    u.username === inspectedUser.username
+                                    u.username === target.username
                                       ? { ...u, cvMonthlyLimit: u.cvMonthlyLimit + 10 }
                                       : u
                                   ),
@@ -1067,7 +1087,7 @@ export function AdminDashboardClient({
                               : prev
                           )
                           setCreditFeedback({
-                            text: `+10 CV ATS credits granted to @${inspectedUser.username} (bonus total: ${json.totalBonus ?? 10}).`,
+                            text: `+10 CV ATS credits granted to @${target.username} (bonus total: ${json.totalBonus ?? 10}).`,
                             ok: true,
                           })
                         }
@@ -1177,13 +1197,13 @@ export function AdminDashboardClient({
                   </form>
                   <div className="mt-2.5 flex items-center justify-between gap-2">
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                      {inspectedUser.disabled ? 'Account login is currently blocked.' : 'Account can sign in normally.'}
+                      {renderedUser.disabled ? 'Account login is currently blocked.' : 'Account can sign in normally.'}
                     </span>
                     <button
                       type="button"
                       disabled={userActionBusy}
                       onClick={async () => {
-                        const target = inspectedUser
+                        const target = renderedUser
                         const nextDisabled = !target.disabled
                         setUserActionBusy(true)
                         setUserActionFeedback(null)
@@ -1222,12 +1242,12 @@ export function AdminDashboardClient({
                       }}
                       className={cn(
                         'shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50',
-                        inspectedUser.disabled
+                        renderedUser.disabled
                           ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
                           : 'border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 dark:text-rose-400'
                       )}
                     >
-                      {inspectedUser.disabled ? 'Reactivate' : 'Suspend'}
+                      {renderedUser.disabled ? 'Reactivate' : 'Suspend'}
                     </button>
                   </div>
                   {userActionFeedback && (
@@ -1248,8 +1268,8 @@ export function AdminDashboardClient({
               {(() => {
                 const targetEmail = (
                   editUserEmail.trim() ||
-                  inspectedUser.email ||
-                  (inspectedUser.username.includes('@') ? inspectedUser.username : '')
+                  renderedUser.email ||
+                  (renderedUser.username.includes('@') ? renderedUser.username : '')
                 ).trim()
                 if (!targetEmail) {
                   return (
@@ -1264,7 +1284,7 @@ export function AdminDashboardClient({
                 }
                 return (
                   <a
-                    href={`mailto:${targetEmail}?subject=${encodeURIComponent(`AIhubtools — Hello ${inspectedUser.displayName || inspectedUser.username}`)}&body=${encodeURIComponent(`Hi ${inspectedUser.displayName || inspectedUser.username},\n\n`)}`}
+                    href={`mailto:${targetEmail}?subject=${encodeURIComponent(`AIhubtools — Hello ${renderedUser.displayName || renderedUser.username}`)}&body=${encodeURIComponent(`Hi ${renderedUser.displayName || renderedUser.username},\n\n`)}`}
                     className="flex w-full items-center justify-center rounded-xl bg-brand-orange px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-orange/90"
                   >
                     Send Email to {targetEmail}
