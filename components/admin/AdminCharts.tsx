@@ -560,17 +560,17 @@ export function HorizontalBreakdown({
 
   if (variant === 'donut') {
     const safeSum = Math.max(totalSum, 1)
-    const radius = 54
-    const strokeWidth = 18
+    const radius = 66
+    const strokeWidth = 22
     const circumference = 2 * Math.PI * radius
     const activeItems = items.filter((item) => item.value > 0)
-    const gapLen = activeItems.length > 1 ? 14 : 0
+    const gapLen = activeItems.length > 1 ? Math.min(10, (circumference / activeItems.length) * 0.25) : 0
     let cumulativeOffset = 0
 
     const segments = activeItems.map((item) => {
       const share = item.value / safeSum
       const rawLen = share * circumference
-      const dashLen = Math.max(rawLen - gapLen, 4)
+      const dashLen = Math.max(rawLen - gapLen, 1.5)
       const dashOffset = -cumulativeOffset
       cumulativeOffset += rawLen
       return {
@@ -594,12 +594,12 @@ export function HorizontalBreakdown({
           </span>
         </div>
 
-        <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
-          <div className="relative flex h-40 w-40 shrink-0 items-center justify-center">
-            <svg viewBox="0 0 150 150" className="h-full w-full -rotate-90">
+        <div className="flex flex-col items-center gap-5">
+          <div className="relative flex h-52 w-52 shrink-0 items-center justify-center">
+            <svg viewBox="0 0 180 180" className="h-full w-full -rotate-90">
               <circle
-                cx="75"
-                cy="75"
+                cx="90"
+                cy="90"
                 r={radius}
                 fill="none"
                 stroke="currentColor"
@@ -609,8 +609,8 @@ export function HorizontalBreakdown({
               {segments.map((seg) => (
                 <circle
                   key={seg.label}
-                  cx="75"
-                  cy="75"
+                  cx="90"
+                  cy="90"
                   r={radius}
                   fill="none"
                   stroke={seg.color}
@@ -623,20 +623,20 @@ export function HorizontalBreakdown({
               ))}
             </svg>
             <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="font-heading text-2xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">
+              <span className="font-heading text-3xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">
                 {formatCompact(totalSum)}
               </span>
-              <span className="text-[11px] font-medium text-slate-400">Total</span>
+              <span className="text-xs font-medium text-slate-400">Total</span>
             </div>
           </div>
 
-          <div className="grid w-full flex-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+          <div className="grid w-full grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
             {items.map((item) => {
               const sharePct = totalSum > 0 ? Math.round((item.value / totalSum) * 100) : 0
               return (
                 <div
                   key={item.label}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/[0.02]"
+                  className="flex items-center justify-between gap-3 py-1"
                 >
                   <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
                     <span
@@ -646,7 +646,7 @@ export function HorizontalBreakdown({
                     <span className="truncate">{item.label}</span>
                   </div>
                   <div className="flex shrink-0 items-baseline gap-1.5">
-                    <span className="font-heading text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+                    <span className="font-heading text-xs font-bold tabular-nums text-slate-900 dark:text-white">
                       {formatNumber(item.value)}
                     </span>
                     <span className="text-[11px] font-medium tabular-nums text-slate-400">
