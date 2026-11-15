@@ -2503,17 +2503,19 @@ export default function ChatPage() {
   }
 
   const CvQuotaNotice = chatLocked ? (
-    <p className="mt-1 text-center text-[11px] font-medium text-amber-600 dark:text-amber-400">
+    <p className="mt-1.5 w-full text-center text-[11px] font-medium text-amber-600 dark:text-amber-400">
       AI chat is temporarily locked by the administrator.
     </p>
   ) : cvQuota ? (
-    <div className="mt-1 text-center text-[11px] text-muted-foreground">
-      <p>
-        {cvQuota.remaining > 0
-          ? `${cvQuota.remaining} CV ${cvQuota.remaining === 1 ? 'upload' : 'uploads'} remaining this month`
-          : 'Monthly CV limit reached.'}
-        {cvResetLabel ? ` · Resets ${cvResetLabel} (UTC)` : ''}
-        {' · '}
+    <div className="mt-1.5 flex w-full flex-col items-center text-center text-[11px] text-muted-foreground">
+      <p className="flex flex-wrap items-center justify-center gap-x-1.5 gap-y-0.5 text-center">
+        <span>
+          {cvQuota.remaining > 0
+            ? `${cvQuota.remaining} CV ${cvQuota.remaining === 1 ? 'upload' : 'uploads'} remaining this month`
+            : 'Monthly CV limit reached.'}
+        </span>
+        {cvResetLabel && <span>· Resets {cvResetLabel} (UTC)</span>}
+        <span>·</span>
         <button
           type="button"
           onClick={openCreditModal}
