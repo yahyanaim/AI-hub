@@ -2924,7 +2924,7 @@ export default function ChatPage() {
           }}
         >
           <div
-            className="w-full max-w-md rounded-2xl border border-border bg-card p-5 shadow-2xl"
+            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -2933,7 +2933,7 @@ export default function ChatPage() {
                   Get +10 ATS CV Credits ($5)
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Send the $5 payment to the number below, then attach your payment receipt for manual verification.
+                  Scan the CIH Bank QR code or pay to the number below, then attach your payment receipt.
                 </p>
               </div>
               <button
@@ -2947,7 +2947,25 @@ export default function ChatPage() {
               </button>
             </div>
 
-            <div className="mt-4 rounded-xl border border-brand-orange/30 bg-brand-orange/10 p-3.5">
+            <div className="mt-4 flex flex-col items-center rounded-xl border border-border bg-muted/30 p-3.5 text-center">
+              <div className="text-[11px] font-semibold uppercase tracking-wide text-foreground">
+                CIH Bank Account (Scan QR)
+              </div>
+              <div className="my-2.5 overflow-hidden rounded-xl bg-white p-2.5 shadow-sm ring-1 ring-black/5">
+                <NextImage
+                  src="/cih-qr.png"
+                  alt="CIH Bank Account QR Code"
+                  width={152}
+                  height={152}
+                  className="h-36 w-36 object-contain"
+                />
+              </div>
+              <p className="text-[11px] text-muted-foreground">
+                Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer $5 (50 MAD).
+              </p>
+            </div>
+
+            <div className="mt-3 rounded-xl border border-brand-orange/30 bg-brand-orange/10 p-3.5">
               <div className="text-[11px] font-medium uppercase tracking-wide text-brand-orange">
                 WhatsApp &amp; Payment Number
               </div>
