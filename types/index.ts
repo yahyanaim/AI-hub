@@ -107,6 +107,8 @@ export type EditToolCategory =
   | 'storage'
   | 'websites'
   | 'free-books'
+  | 'browsers'
+  | 'office'
   | 'other'
 
 export type Pricing = 'free' | 'freemium' | 'paid' | 'open-source'
@@ -466,6 +468,8 @@ export const REPO_CATEGORY_LABELS: Record<EditToolCategory, string> = {
   storage: 'Storage',
   websites: 'Websites',
   'free-books': 'Free Books',
+  browsers: 'Browsers',
+  office: 'Office',
   other: 'Other',
 }
 
