@@ -95,12 +95,13 @@ function TablePagination({
           <button
             key={p}
             type="button"
+            aria-current={p === page ? 'page' : undefined}
             onClick={() => onPageChange(p)}
             className={cn(
-              'inline-flex h-8 w-8 items-center justify-center rounded-full text-xs font-semibold transition-colors',
+              'inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-full text-xs font-semibold transition-colors',
               p === page
-                ? 'bg-brand-orange text-white shadow-xs'
-                : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10'
+                ? 'bg-brand-orange text-white shadow-sm'
+                : 'border border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300 dark:hover:bg-white/10'
             )}
           >
             {p}
@@ -362,12 +363,16 @@ export function AdminDashboardClient({
   const [recoverPassword, setRecoverPassword] = useState('')
   const [recoverBusy, setRecoverBusy] = useState(false)
 
-  const hasUsersDataRef = useRef(false)
+  const usersLoadedKeyRef = useRef<string | null>(null)
   const usersQueryRef = useRef(usersQuery)
   const usersPageRef = useRef(usersPage)
-  const fetchUsersRef = useRef<(q: string, page: number) => Promise<void>>(async () => {})
+  const quotaFilterRef = useRef(quotaFilter)
+  const fetchUsersRef = useRef<
+    (q: string, page: number, status?: 'all' | 'zero' | 'partial' | 'maxed') => Promise<void>
+  >(async () => {})
   usersQueryRef.current = usersQuery
   usersPageRef.current = usersPage
+  quotaFilterRef.current = quotaFilter
 
   const fetchDashboard = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -398,11 +403,11 @@ export function AdminDashboardClient({
         }
         const json = (await res.json()) as AdminDashboardPayload
         setData(json)
-        if (usersQueryRef.current === '' && usersPageRef.current === 1) {
-          if (json.usersPreview) hasUsersDataRef.current = true
+        if (usersQueryRef.current === '' && usersPageRef.current === 1 && quotaFilterRef.current === 'all') {
+          if (json.usersPreview) usersLoadedKeyRef.current = '|1|all|createdAt|desc'
           setUsersData(json.usersPreview)
         } else if (opts?.silent) {
-          void fetchUsersRef.current(usersQueryRef.current, usersPageRef.current)
+          void fetchUsersRef.current(usersQueryRef.current, usersPageRef.current, quotaFilterRef.current)
         }
         if (reqsRes?.ok) {
           const reqJson = (await reqsRes.json()) as {
@@ -560,7 +565,7 @@ export function AdminDashboardClient({
         }
         if (res.ok) {
           const json = (await res.json()) as UsersPageResponse
-          hasUsersDataRef.current = true
+          usersLoadedKeyRef.current = `${q}|${page}|${status}|${sortField}|${sortDir}`
           setUsersData(json)
         }
       } finally {
@@ -573,14 +578,8 @@ export function AdminDashboardClient({
 
   useEffect(() => {
     if (section !== 'users') return
-    if (
-      usersQuery === '' &&
-      usersPage === 1 &&
-      quotaFilter === 'all' &&
-      userSort.field === 'createdAt' &&
-      userSort.dir === 'desc' &&
-      hasUsersDataRef.current
-    ) {
+    const targetKey = `${usersQuery}|${usersPage}|${quotaFilter}|${userSort.field}|${userSort.dir}`
+    if (usersLoadedKeyRef.current === targetKey) {
       return
     }
     const t = setTimeout(() => {
@@ -2077,7 +2076,7 @@ export function AdminDashboardClient({
                   <div className="space-y-6">
                     <div className="grid gap-4 sm:grid-cols-3">
                       <KpiCard label="Total Signups Counter" value={formatNumber(data.overview.totalRegisteredUsers)} sub="Redis signup counter" icon="users" tone="orange" />
-                      <KpiCard label="Indexed Accounts" value={formatNumber(usersData?.total ?? data.usersPreview.total)} sub="Accounts in Redis index" icon="database" />
+                      <KpiCard label="Indexed Accounts" value={formatNumber(data.usersPreview.total)} sub="Accounts in Redis index" icon="database" />
                       <KpiCard label="Accounts at 3/3 CV Limit" value={formatNumber(data.cvQuotas.accountsAtLimit)} sub="Current UTC month" icon="file" tone="rose" />
                     </div>
 
@@ -2095,7 +2094,7 @@ export function AdminDashboardClient({
                     {/* Filter Pills matching Clients layout */}
                     <div className="flex flex-wrap items-center gap-2">
                       {[
-                        { id: 'all' as const, label: 'All', count: usersData?.total ?? data.usersPreview.total },
+                        { id: 'all' as const, label: 'All', count: data.usersPreview.total },
                         { id: 'zero' as const, label: 'Available', count: data.cvQuotas.quotaDistribution.zero },
                         { id: 'partial' as const, label: 'Active', count: data.cvQuotas.quotaDistribution.partial },
                         { id: 'maxed' as const, label: 'Limit reached', count: data.cvQuotas.quotaDistribution.maxed },
@@ -2390,7 +2389,7 @@ export function AdminDashboardClient({
 
                             {usersData && (
                               <TablePagination
-                                page={usersData.page}
+                                page={usersPage}
                                 total={usersData.total}
                                 pageSize={usersData.limit}
                                 onPageChange={setUsersPage}
