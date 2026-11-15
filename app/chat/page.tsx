@@ -1365,7 +1365,6 @@ export default function ChatPage() {
   const [receiptModalError, setReceiptModalError] = useState<string | null>(null)
   const [copiedPayNumber, setCopiedPayNumber] = useState(false)
   const [lastCreditWaUrl, setLastCreditWaUrl] = useState<string | null>(null)
-  const [lastCreditMailUrl, setLastCreditMailUrl] = useState<string | null>(null)
   const [pendingCreditReqId, setPendingCreditReqId] = useState<string | null>(null)
   const [creditApprovedToast, setCreditApprovedToast] = useState(false)
   const [creditPurchaseQuota, setCreditPurchaseQuota] = useState<{
@@ -2482,9 +2481,7 @@ export default function ChatPage() {
           .filter(Boolean)
           .join('\n')
         const waUrl = `https://wa.me/212625889397?text=${encodeURIComponent(waText)}`
-        const mailUrl = `mailto:yahyanaim2001@gmail.com?subject=${encodeURIComponent(`AIhubtools +10 CV Credits Receipt (@${username})`)}&body=${encodeURIComponent(waText)}`
         setLastCreditWaUrl(waUrl)
-        setLastCreditMailUrl(mailUrl)
         if (data.id) setPendingCreditReqId(data.id)
         window.open(waUrl, '_blank', 'noopener,noreferrer')
 
@@ -2545,17 +2542,6 @@ export default function ChatPage() {
                 className="underline underline-offset-2 hover:text-emerald-500"
               >
                 Open WhatsApp (0625889397)
-              </a>
-            </>
-          )}
-          {creditReqMsg.ok && lastCreditMailUrl && (
-            <>
-              {' · '}
-              <a
-                href={lastCreditMailUrl}
-                className="underline underline-offset-2 hover:text-emerald-500"
-              >
-                Send Email (yahyanaim2001@gmail.com)
               </a>
             </>
           )}
@@ -3406,23 +3392,6 @@ export default function ChatPage() {
               >
                 {copiedPayNumber ? 'Copied!' : 'Copy'}
               </button>
-            </div>
-
-            <div className="mt-2 flex items-center justify-between gap-2 rounded-xl border border-border bg-muted/40 px-3.5 py-2.5">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="whitespace-nowrap text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
-                  Email
-                </span>
-                <span className="truncate font-mono text-xs font-semibold text-foreground sm:text-sm">
-                  yahyanaim2001@gmail.com
-                </span>
-              </div>
-              <a
-                href={`mailto:yahyanaim2001@gmail.com?subject=${encodeURIComponent(`AIhubtools +10 CV Credits Receipt${username ? ` (@${username})` : ''}`)}&body=${encodeURIComponent(`Salam, I just sent $5 for +10 ATS CV credits.${username ? `\nAccount: @${username}` : ''}${receiptNote.trim() ? `\nName/Ref: ${receiptNote.trim()}` : ''}`)}`}
-                className="shrink-0 rounded-lg border border-border bg-background px-2.5 py-1 text-xs font-medium text-foreground hover:border-brand-orange/50 hover:text-brand-orange"
-              >
-                Send Email
-              </a>
             </div>
 
             {!username && (

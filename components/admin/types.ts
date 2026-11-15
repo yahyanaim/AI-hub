@@ -64,6 +64,7 @@ export type SafeUserSummary = {
   createdAt: string
   cvUsedThisMonth: number
   cvMonthlyLimit: number
+  disabled?: boolean
 }
 
 export type UsersPageResponse = {

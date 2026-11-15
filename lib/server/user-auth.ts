@@ -27,6 +27,7 @@ type StoredUser = {
   salt: string
   passwordHash: string
   createdAt: string
+  disabled?: boolean
 }
 
 const memUsers = new Map<string, StoredUser>()
@@ -222,6 +223,10 @@ export async function authenticateUser(
     return { ok: false, status: 401, error: 'Invalid username or password.' }
   }
 
+  if (record.disabled) {
+    return { ok: false, status: 403, error: 'Account is suspended by administrator.' }
+  }
+
   return { ok: true, user: { username: record.username, displayName: record.displayName } }
 }
 
@@ -348,6 +353,7 @@ export type SafeUserSummary = {
   createdAt: string
   cvUsedThisMonth: number
   cvMonthlyLimit: number
+  disabled?: boolean
 }
 
 export async function listSafeUsersPage(opts?: {
@@ -355,6 +361,9 @@ export async function listSafeUsersPage(opts?: {
   page?: number
   limit?: number
   cvMonthlyLimit?: number
+  status?: 'all' | 'zero' | 'partial' | 'maxed'
+  sort?: 'name' | 'createdAt' | 'quota'
+  dir?: 'asc' | 'desc'
 }): Promise<{
   users: SafeUserSummary[]
   total: number
@@ -366,6 +375,9 @@ export async function listSafeUsersPage(opts?: {
   const limit = Math.max(1, Math.min(50, opts?.limit ?? 20))
   const q = (opts?.query ?? '').trim().toLowerCase()
   const cvLimit = opts?.cvMonthlyLimit ?? 3
+  const statusFilter = opts?.status ?? 'all'
+  const sortField = opts?.sort ?? 'createdAt'
+  const sortDir = opts?.dir === 'asc' ? 1 : -1
   const month = utcMonthKey()
 
   if (!isRedisConfigured()) {
@@ -455,7 +467,15 @@ export async function listSafeUsersPage(opts?: {
         }
 
         const aihId = `AIH-${hmacIdentifier('usr', uname).slice(0, 6).toUpperCase()}`
-        if (!q || uname.includes(q) || displayName.toLowerCase().includes(q) || aihId.toLowerCase().includes(q)) {
+        const matchesQuery =
+          !q || uname.includes(q) || displayName.toLowerCase().includes(q) || aihId.toLowerCase().includes(q)
+        const matchesStatus =
+          statusFilter === 'all' ||
+          (statusFilter === 'zero' && cvUsed === 0) ||
+          (statusFilter === 'partial' && cvUsed > 0 && cvUsed < effectiveLimit) ||
+          (statusFilter === 'maxed' && cvUsed >= effectiveLimit)
+
+        if (matchesQuery && matchesStatus) {
           summaries.push({
             userId: aihId,
             username: uname,
@@ -463,6 +483,7 @@ export async function listSafeUsersPage(opts?: {
             createdAt,
             cvUsedThisMonth: cvUsed,
             cvMonthlyLimit: effectiveLimit,
+            disabled: Boolean(parsed.disabled),
           })
         }
       } catch {
@@ -475,7 +496,11 @@ export async function listSafeUsersPage(opts?: {
     void redisPipeline(zaddCmds).catch(() => null)
   }
 
-  summaries.sort((a, b) => (Date.parse(b.createdAt) || 0) - (Date.parse(a.createdAt) || 0))
+  summaries.sort((a, b) => {
+    if (sortField === 'name') return a.displayName.localeCompare(b.displayName) * sortDir
+    if (sortField === 'quota') return (a.cvUsedThisMonth - b.cvUsedThisMonth) * sortDir
+    return ((Date.parse(a.createdAt) || 0) - (Date.parse(b.createdAt) || 0)) * sortDir
+  })
   const total = summaries.length
   const users = summaries.slice((page - 1) * limit, page * limit)
   return { users, total, page, limit, quotaDistribution }
@@ -483,14 +508,15 @@ export async function listSafeUsersPage(opts?: {
 
 export async function updateUserByAdmin(input: {
   username: string
-  displayName: string
-}): Promise<{ ok: true; username: string; displayName: string } | { ok: false; error: string }> {
+  displayName?: string
+  disabled?: boolean
+}): Promise<{ ok: true; username: string; displayName: string; disabled: boolean } | { ok: false; error: string }> {
   const uname = normalizeUsername(input.username)
-  const displayName = input.displayName.trim().slice(0, 60)
+  const nextDisplayName = typeof input.displayName === 'string' ? input.displayName.trim().slice(0, 60) : undefined
   if (!uname || uname.length < 2) {
     return { ok: false, error: 'Invalid username.' }
   }
-  if (!displayName) {
+  if (nextDisplayName !== undefined && !nextDisplayName) {
     return { ok: false, error: 'Display name is required.' }
   }
 
@@ -502,12 +528,21 @@ export async function updateUserByAdmin(input: {
     }
     try {
       const parsed = JSON.parse(res.result) as StoredUser
-      const updated: StoredUser = { ...parsed, displayName }
+      const updated: StoredUser = {
+        ...parsed,
+        displayName: nextDisplayName ?? parsed.displayName,
+        disabled: typeof input.disabled === 'boolean' ? input.disabled : parsed.disabled,
+      }
       const saveRes = await redisCommandResult(['SET', key, JSON.stringify(updated)])
       if (!saveRes.ok) {
         return { ok: false, error: 'Failed to update user.' }
       }
-      return { ok: true, username: uname, displayName }
+      return {
+        ok: true,
+        username: uname,
+        displayName: updated.displayName,
+        disabled: Boolean(updated.disabled),
+      }
     } catch {
       return { ok: false, error: 'Corrupted user record.' }
     }
@@ -517,8 +552,18 @@ export async function updateUserByAdmin(input: {
   if (!mem) {
     return { ok: false, error: 'User not found.' }
   }
-  memUsers.set(uname, { ...mem, displayName })
-  return { ok: true, username: uname, displayName }
+  const updated: StoredUser = {
+    ...mem,
+    displayName: nextDisplayName ?? mem.displayName,
+    disabled: typeof input.disabled === 'boolean' ? input.disabled : mem.disabled,
+  }
+  memUsers.set(uname, updated)
+  return {
+    ok: true,
+    username: uname,
+    displayName: updated.displayName,
+    disabled: Boolean(updated.disabled),
+  }
 }
 
 export async function deleteUserByAdmin(

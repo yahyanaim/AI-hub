@@ -272,6 +272,7 @@ export function AdminDashboardClient({
   const [userActionBusy, setUserActionBusy] = useState(false)
   const [userActionFeedback, setUserActionFeedback] = useState<{ text: string; ok: boolean } | null>(null)
   const [confirmDeleteUsername, setConfirmDeleteUsername] = useState<string | null>(null)
+  const [copiedUserId, setCopiedUserId] = useState<string | null>(null)
 
   const openInspectUser = useCallback((u: SafeUserSummary) => {
     setInspectedUser(u)
@@ -531,13 +532,22 @@ export function AdminDashboardClient({
   }
 
   const fetchUsers = useCallback(
-    async (q: string, page: number) => {
+    async (
+      q: string,
+      page: number,
+      status: 'all' | 'zero' | 'partial' | 'maxed' = 'all',
+      sortField: 'name' | 'createdAt' | 'quota' = 'createdAt',
+      sortDir: 'asc' | 'desc' = 'desc'
+    ) => {
       setUsersLoading(true)
       try {
         const params = new URLSearchParams({
           q,
           page: String(page),
           limit: '15',
+          status,
+          sort: sortField,
+          dir: sortDir,
         })
         const res = await fetch(`/api/admin/users?${params.toString()}`, {
           cache: 'no-store',
@@ -561,12 +571,21 @@ export function AdminDashboardClient({
 
   useEffect(() => {
     if (section !== 'users') return
-    if (usersQuery === '' && usersPage === 1 && hasUsersDataRef.current) return
+    if (
+      usersQuery === '' &&
+      usersPage === 1 &&
+      quotaFilter === 'all' &&
+      userSort.field === 'createdAt' &&
+      userSort.dir === 'desc' &&
+      hasUsersDataRef.current
+    ) {
+      return
+    }
     const t = setTimeout(() => {
-      void fetchUsers(usersQuery, usersPage)
+      void fetchUsers(usersQuery, usersPage, quotaFilter, userSort.field, userSort.dir)
     }, 150)
     return () => clearTimeout(t)
-  }, [section, usersQuery, usersPage, fetchUsers])
+  }, [section, usersQuery, usersPage, quotaFilter, userSort, fetchUsers])
 
   const exportSeriesCsv = () => {
     if (!data) return
@@ -935,12 +954,16 @@ export function AdminDashboardClient({
                   <span
                     className={cn(
                       'inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium',
-                      inspectedUser.cvUsedThisMonth >= inspectedUser.cvMonthlyLimit
+                      inspectedUser.disabled
+                        ? 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+                        : inspectedUser.cvUsedThisMonth >= inspectedUser.cvMonthlyLimit
                         ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
                         : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                     )}
                   >
-                    {inspectedUser.cvUsedThisMonth >= inspectedUser.cvMonthlyLimit
+                    {inspectedUser.disabled
+                      ? 'Suspended'
+                      : inspectedUser.cvUsedThisMonth >= inspectedUser.cvMonthlyLimit
                       ? 'Quota Reached'
                       : 'Active'}
                   </span>
@@ -1129,6 +1152,61 @@ export function AdminDashboardClient({
                       {userActionBusy ? 'Saving…' : 'Update'}
                     </button>
                   </form>
+                  <div className="mt-2.5 flex items-center justify-between gap-2">
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {inspectedUser.disabled ? 'Account login is currently blocked.' : 'Account can sign in normally.'}
+                    </span>
+                    <button
+                      type="button"
+                      disabled={userActionBusy}
+                      onClick={async () => {
+                        const target = inspectedUser
+                        const nextDisabled = !target.disabled
+                        setUserActionBusy(true)
+                        setUserActionFeedback(null)
+                        try {
+                          const res = await fetch('/api/admin/users', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ username: target.username, disabled: nextDisabled }),
+                          })
+                          const json = (await res.json()) as { ok?: boolean; disabled?: boolean; error?: string }
+                          if (!res.ok || !json.ok) {
+                            setUserActionFeedback({ text: json.error || 'Failed to update status.', ok: false })
+                          } else {
+                            const finalDisabled = Boolean(json.disabled)
+                            setInspectedUser((prev) => (prev ? { ...prev, disabled: finalDisabled } : prev))
+                            setUsersData((prev) =>
+                              prev
+                                ? {
+                                    ...prev,
+                                    users: prev.users.map((u) =>
+                                      u.username === target.username ? { ...u, disabled: finalDisabled } : u
+                                    ),
+                                  }
+                                : prev
+                            )
+                            setUserActionFeedback({
+                              text: finalDisabled ? 'Account suspended.' : 'Account reactivated.',
+                              ok: true,
+                            })
+                          }
+                        } catch {
+                          setUserActionFeedback({ text: 'Network error updating status.', ok: false })
+                        } finally {
+                          setUserActionBusy(false)
+                        }
+                      }}
+                      className={cn(
+                        'shrink-0 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-50',
+                        inspectedUser.disabled
+                          ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
+                          : 'border-rose-500/30 bg-rose-500/10 text-rose-600 hover:bg-rose-500/20 dark:text-rose-400'
+                      )}
+                    >
+                      {inspectedUser.disabled ? 'Reactivate' : 'Suspend'}
+                    </button>
+                  </div>
                   {userActionFeedback && (
                     <p
                       className={cn(
@@ -2002,7 +2080,10 @@ export function AdminDashboardClient({
                           <button
                             key={tab.id}
                             type="button"
-                            onClick={() => setQuotaFilter(tab.id)}
+                            onClick={() => {
+                              setQuotaFilter(tab.id)
+                              setUsersPage(1)
+                            }}
                             className={cn(
                               'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
                               active
@@ -2148,14 +2229,31 @@ export function AdminDashboardClient({
                                       const maxed = u.cvUsedThisMonth >= u.cvMonthlyLimit
                                       const partial = u.cvUsedThisMonth > 0 && !maxed
                                       const aihId = u.userId || `AIH-${u.username.slice(0, 6).toUpperCase()}`
+                                      const hasPendingReceipt = creditRequests.some(
+                                        (r) =>
+                                          r.status === 'pending' &&
+                                          r.username?.toLowerCase() === u.username.toLowerCase()
+                                      )
+                                      const bonusCredits = Math.max(0, u.cvMonthlyLimit - 3)
                                       return (
                                         <tr
                                           key={u.username}
                                           onClick={() => openInspectUser(u)}
                                           className="cursor-pointer transition-colors hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                                         >
-                                          <td className="px-6 py-3.5 font-mono text-[11px] font-semibold text-brand-orange whitespace-nowrap">
-                                            {aihId}
+                                          <td
+                                            className="px-6 py-3.5 whitespace-nowrap"
+                                            onClick={(e) => {
+                                              e.stopPropagation()
+                                              void navigator.clipboard?.writeText(aihId)
+                                              setCopiedUserId(aihId)
+                                              setTimeout(() => setCopiedUserId((prev) => (prev === aihId ? null : prev)), 1500)
+                                            }}
+                                            title="Click to copy ID"
+                                          >
+                                            <span className="inline-flex items-center gap-1 rounded-md border border-brand-orange/25 bg-brand-orange/5 px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-orange transition-colors hover:bg-brand-orange/15">
+                                              {copiedUserId === aihId ? 'Copied!' : aihId}
+                                            </span>
                                           </td>
                                           <td className="px-3 py-3.5">
                                             <div className="flex items-center gap-3">
@@ -2168,14 +2266,21 @@ export function AdminDashboardClient({
                                                 <span
                                                   className={cn(
                                                     'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-white dark:border-[#13161E]',
-                                                    maxed ? 'bg-rose-500' : partial ? 'bg-brand-orange' : 'bg-emerald-500'
+                                                    u.disabled ? 'bg-slate-400' : maxed ? 'bg-rose-500' : partial ? 'bg-brand-orange' : 'bg-emerald-500'
                                                   )}
                                                 />
                                               </div>
                                               <div className="min-w-0">
-                                                <p className="truncate font-semibold text-slate-900 dark:text-white">
-                                                  {u.displayName}
-                                                </p>
+                                                <div className="flex items-center gap-1.5">
+                                                  <p className="truncate font-semibold text-slate-900 dark:text-white">
+                                                    {u.displayName}
+                                                  </p>
+                                                  {hasPendingReceipt && (
+                                                    <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                                                      Pending $5
+                                                    </span>
+                                                  )}
+                                                </div>
                                                 <p className="truncate font-sans text-[11px] text-slate-500 dark:text-slate-400">
                                                   @{u.username}
                                                 </p>
@@ -2191,23 +2296,32 @@ export function AdminDashboardClient({
                                             </p>
                                           </td>
                                           <td className="px-4 py-3.5 tabular-nums">
-                                            <p className="font-semibold text-slate-900 dark:text-white">
-                                              {u.cvUsedThisMonth} / {u.cvMonthlyLimit}
-                                            </p>
+                                            <div className="flex items-center gap-1.5">
+                                              <p className="font-semibold text-slate-900 dark:text-white">
+                                                {u.cvUsedThisMonth} / {u.cvMonthlyLimit}
+                                              </p>
+                                              {bonusCredits > 0 && (
+                                                <span className="rounded-full bg-brand-orange/12 px-1.5 py-0.5 text-[10px] font-semibold text-brand-orange">
+                                                  +{bonusCredits} Bonus
+                                                </span>
+                                              )}
+                                            </div>
                                             <p className="text-[11px] text-slate-400">Monthly CV uploads</p>
                                           </td>
                                           <td className="px-4 py-3.5 text-right">
                                             <span
                                               className={cn(
                                                 'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                                                maxed
+                                                u.disabled
+                                                  ? 'bg-slate-500/15 text-slate-600 dark:text-slate-300'
+                                                  : maxed
                                                   ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
                                                   : partial
                                                   ? 'bg-brand-orange/12 text-brand-orange'
                                                   : 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
                                               )}
                                             >
-                                              {maxed ? 'Limit reached' : partial ? 'Active' : 'Available'}
+                                              {u.disabled ? 'Suspended' : maxed ? 'Limit reached' : partial ? 'Active' : 'Available'}
                                             </span>
                                           </td>
                                           <td className="px-6 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
