@@ -1126,33 +1126,6 @@ export function AdminDashboardClient({
                       {userActionBusy ? 'Saving…' : 'Update'}
                     </button>
                   </form>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    <a
-                      href={`mailto:yahyanaim2001@gmail.com?subject=${encodeURIComponent(`AIhubtools Account: @${inspectedUser.username}`)}&body=${encodeURIComponent(`Account: @${inspectedUser.username}\nDisplay Name: ${inspectedUser.displayName}\nCV Quota: ${inspectedUser.cvUsedThisMonth}/${inspectedUser.cvMonthlyLimit}`)}`}
-                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-orange/50 hover:text-brand-orange dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
-                    >
-                      Send Email (yahyanaim2001@gmail.com)
-                    </a>
-                    {confirmDeleteUsername === inspectedUser.username ? (
-                      <button
-                        type="button"
-                        disabled={userActionBusy}
-                        onClick={() => void handleDeleteUser(inspectedUser.username)}
-                        className="inline-flex items-center rounded-lg border border-rose-500/40 bg-rose-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-600 disabled:opacity-50"
-                      >
-                        {userActionBusy ? 'Deleting…' : 'Confirm Delete'}
-                      </button>
-                    ) : (
-                      <button
-                        type="button"
-                        disabled={userActionBusy}
-                        onClick={() => setConfirmDeleteUsername(inspectedUser.username)}
-                        className="inline-flex items-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-500/20 dark:text-rose-400"
-                      >
-                        Delete User
-                      </button>
-                    )}
-                  </div>
                   {userActionFeedback && (
                     <p
                       className={cn(
@@ -2152,15 +2125,15 @@ export function AdminDashboardClient({
                                     <button
                                       type="button"
                                       onClick={exportSelectedCsv}
-                                      className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                                      className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
                                     >
                                       Export CSV
                                     </button>
                                     <a
                                       href={`mailto:yahyanaim2001@gmail.com?subject=${encodeURIComponent('AIhubtools Users Report')}&body=${encodeURIComponent(`Total accounts: ${usersData?.total ?? filteredUsers.length}`)}`}
-                                      className="rounded-full border border-brand-orange/40 bg-brand-orange/10 px-3.5 py-2 text-xs font-semibold text-brand-orange hover:bg-brand-orange/20"
+                                      className="inline-flex items-center gap-1.5 rounded-lg bg-brand-orange px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-orange/90"
                                     >
-                                      Send Email (yahyanaim2001@gmail.com)
+                                      Send Email
                                     </a>
                                   </div>
                                 </>
@@ -2295,31 +2268,35 @@ export function AdminDashboardClient({
                                               <button
                                                 type="button"
                                                 onClick={() => openInspectUser(u)}
-                                                className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-brand-orange/50 hover:text-brand-orange dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                                                className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors hover:border-brand-orange/50 hover:text-brand-orange dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
                                               >
                                                 Edit
                                               </button>
-                                              <a
-                                                href={`mailto:yahyanaim2001@gmail.com?subject=${encodeURIComponent(`AIhubtools User: @${u.username}`)}&body=${encodeURIComponent(`Account: @${u.username}\nDisplay Name: ${u.displayName}\nCV Quota: ${u.cvUsedThisMonth}/${u.cvMonthlyLimit}`)}`}
-                                                className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-brand-orange/50 hover:text-brand-orange dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
-                                              >
-                                                Email
-                                              </a>
                                               {confirmDeleteUsername === u.username ? (
-                                                <button
-                                                  type="button"
-                                                  disabled={userActionBusy}
-                                                  onClick={() => void handleDeleteUser(u.username)}
-                                                  className="inline-flex items-center rounded-full border border-rose-500 bg-rose-500 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-600 disabled:opacity-50"
-                                                >
-                                                  Confirm
-                                                </button>
+                                                <>
+                                                  <button
+                                                    type="button"
+                                                    disabled={userActionBusy}
+                                                    onClick={() => void handleDeleteUser(u.username)}
+                                                    className="inline-flex items-center rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
+                                                  >
+                                                    {userActionBusy ? '…' : 'Confirm'}
+                                                  </button>
+                                                  <button
+                                                    type="button"
+                                                    disabled={userActionBusy}
+                                                    onClick={() => setConfirmDeleteUsername(null)}
+                                                    className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                                                  >
+                                                    Cancel
+                                                  </button>
+                                                </>
                                               ) : (
                                                 <button
                                                   type="button"
                                                   disabled={userActionBusy}
                                                   onClick={() => setConfirmDeleteUsername(u.username)}
-                                                  className="inline-flex items-center rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-500/20 dark:text-rose-400"
+                                                  className="inline-flex items-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 transition-colors hover:bg-rose-500/20 dark:text-rose-400"
                                                 >
                                                   Delete
                                                 </button>
