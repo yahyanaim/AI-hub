@@ -18,6 +18,34 @@ function formatShortDate(iso: string): string {
   return m && d ? `${m} ${d}` : iso
 }
 
+function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
+  if (points.length === 0) return ''
+  if (points.length === 1) return `M ${points[0]!.x.toFixed(1)},${points[0]!.y.toFixed(1)}`
+  let d = `M ${points[0]!.x.toFixed(1)},${points[0]!.y.toFixed(1)}`
+  for (let i = 0; i < points.length - 1; i++) {
+    const p0 = points[i]!
+    const p1 = points[i + 1]!
+    const cx = (p0.x + p1.x) / 2
+    d += ` C ${cx.toFixed(1)},${p0.y.toFixed(1)} ${cx.toFixed(1)},${p1.y.toFixed(1)} ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`
+  }
+  return d
+}
+
+function resolveColorHex(token?: string): string {
+  if (!token) return '#FF6B00'
+  if (token.includes('brand-orange') || token.includes('orange')) return '#FF6B00'
+  if (token.includes('indigo')) return '#6366F1'
+  if (token.includes('emerald') || token.includes('green')) return '#10B981'
+  if (token.includes('rose') || token.includes('red')) return '#F43F5E'
+  if (token.includes('amber') || token.includes('yellow')) return '#F59E0B'
+  if (token.includes('sky') || token.includes('blue')) return '#0EA5E9'
+  if (token.includes('violet') || token.includes('purple')) return '#8B5CF6'
+  if (token.includes('slate-900') || token.includes('zinc-900') || token.includes('black')) return '#1E293B'
+  if (token.includes('slate-400') || token.includes('slate-300')) return '#94A3B8'
+  if (token.includes('slate')) return '#64748B'
+  return '#FF6B00'
+}
+
 export function MiniSparkline({
   values,
   strokeClass = 'stroke-brand-orange',
@@ -89,17 +117,56 @@ export function BarTrendChart({
   const totals = visibleData.map((row) =>
     series.reduce((sum, s) => sum + (Number(row[s.key]) || 0), 0)
   )
+  const maxSeriesVal = Math.max(
+    ...visibleData.flatMap((row) => series.map((s) => Number(row[s.key]) || 0)),
+    0
+  )
   const maxVal = Math.max(...totals, 0)
   const sumAll = totals.reduce((a, b) => a + b, 0)
-  const hasAny = maxVal > 0
+  const hasAny = maxSeriesVal > 0
   const hovered = hoveredIdx !== null ? visibleData[hoveredIdx] : null
   const hoveredTotal = hoveredIdx !== null ? totals[hoveredIdx] ?? 0 : 0
-  const yTicks = [maxVal, Math.round(maxVal * 0.66), Math.round(maxVal * 0.33), 0]
+  const scaleMax = Math.max(maxSeriesVal, 1)
+  const yTicks = [maxSeriesVal, Math.round(maxSeriesVal * 0.66), Math.round(maxSeriesVal * 0.33), 0]
   let peakIdx = 0
   totals.forEach((v, i) => {
     if (v >= (totals[peakIdx] ?? 0)) peakIdx = i
   })
   const activeDays = totals.filter((v) => v > 0).length
+
+  const svgW = 560
+  const svgH = 190
+  const padX = 14
+  const padY = 14
+  const innerW = svgW - padX * 2
+  const innerH = svgH - padY * 2
+
+  const xAt = (idx: number) =>
+    visibleData.length <= 1
+      ? svgW / 2
+      : padX + (idx / (visibleData.length - 1)) * innerW
+
+  const yAt = (v: number) => padY + innerH - (v / scaleMax) * innerH
+
+  const seriesPaths = series.map((s) => {
+    const color = resolveColorHex(s.colorClass || s.dotClass)
+    const points = visibleData.map((row, idx) => {
+      const v = Number(row[s.key]) || 0
+      return { x: xAt(idx), y: yAt(v), v }
+    })
+    return {
+      ...s,
+      color,
+      points,
+      linePath: buildSmoothPath(points),
+    }
+  })
+
+  const primarySeries = seriesPaths[0]
+  const primaryAreaPath =
+    primarySeries && primarySeries.points.length > 0
+      ? `${primarySeries.linePath} L ${primarySeries.points[primarySeries.points.length - 1]!.x.toFixed(1)},${svgH - padY} L ${primarySeries.points[0]!.x.toFixed(1)},${svgH - padY} Z`
+      : ''
 
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
@@ -171,78 +238,117 @@ export function BarTrendChart({
             </div>
           )}
 
-          <div className="relative flex h-52 gap-3 pt-5">
+          <div className="relative flex items-stretch gap-3 pt-2">
             {/* Y-axis scale */}
-            <div className="flex h-full flex-col justify-between pb-6 text-right text-[10px] tabular-nums text-slate-400">
+            <div className="flex flex-col justify-between py-3 text-right text-[10px] tabular-nums text-slate-400">
               {yTicks.map((t, i) => (
                 <span key={i}>{formatCompact(t)}</span>
               ))}
             </div>
 
-            {/* Gridlines + Bars */}
-            <div className="relative flex flex-1 items-end gap-2">
-              <div className="pointer-events-none absolute inset-x-0 bottom-6 top-0 flex flex-col justify-between">
-                {[0, 1, 2, 3].map((line) => (
-                  <div
-                    key={line}
-                    className="w-full border-b border-dashed border-slate-200/75 dark:border-white/10"
+            {/* Smooth Multi-Series Curves (WebPulse style) */}
+            <div className="relative flex-1">
+              <svg viewBox={`0 0 ${svgW} ${svgH}`} className="h-48 w-full overflow-visible">
+                <defs>
+                  {primarySeries && (
+                    <linearGradient id="multiLineGradPrimary" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor={primarySeries.color} stopOpacity="0.16" />
+                      <stop offset="100%" stopColor={primarySeries.color} stopOpacity="0" />
+                    </linearGradient>
+                  )}
+                </defs>
+
+                {[0, 0.33, 0.66, 1].map((ratio, i) => {
+                  const gy = padY + innerH * ratio
+                  return (
+                    <line
+                      key={i}
+                      x1={padX}
+                      x2={svgW - padX}
+                      y1={gy}
+                      y2={gy}
+                      stroke="currentColor"
+                      strokeDasharray="4 4"
+                      className="text-slate-200/80 dark:text-white/10"
+                    />
+                  )
+                })}
+
+                {hoveredIdx !== null && (
+                  <line
+                    x1={xAt(hoveredIdx)}
+                    x2={xAt(hoveredIdx)}
+                    y1={padY}
+                    y2={svgH - padY}
+                    stroke="currentColor"
+                    strokeDasharray="3 3"
+                    className="text-slate-300 dark:text-white/25"
+                  />
+                )}
+
+                {primaryAreaPath && (
+                  <path d={primaryAreaPath} fill="url(#multiLineGradPrimary)" />
+                )}
+
+                {seriesPaths.map((sp) => (
+                  <path
+                    key={sp.key}
+                    d={sp.linePath}
+                    fill="none"
+                    stroke={sp.color}
+                    strokeWidth="2.5"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                   />
                 ))}
-              </div>
 
-              {visibleData.map((row, idx) => {
-                const total = totals[idx] ?? 0
-                const pct = maxVal > 0 ? Math.max((total / maxVal) * 100, total > 0 ? 6 : 0) : 0
-                const showValueLabel = total > 0 && (visibleData.length <= 14 || hoveredIdx === idx)
-                const showXLabel =
-                  visibleData.length <= 14 ||
-                  idx === 0 ||
-                  idx === visibleData.length - 1 ||
-                  idx % 5 === 0
-                return (
-                  <div
+                {hoveredIdx !== null &&
+                  seriesPaths.map((sp) => {
+                    const pt = sp.points[hoveredIdx]
+                    if (!pt) return null
+                    return (
+                      <g key={`${sp.key}-dot`}>
+                        <circle cx={pt.x} cy={pt.y} r="9" fill={sp.color} fillOpacity="0.16" />
+                        <circle
+                          cx={pt.x}
+                          cy={pt.y}
+                          r="4.5"
+                          fill="#ffffff"
+                          stroke={sp.color}
+                          strokeWidth="2.5"
+                        />
+                      </g>
+                    )
+                  })}
+
+                {visibleData.map((row, idx) => (
+                  <rect
                     key={String(row.date)}
+                    x={xAt(idx) - Math.max(innerW / Math.max(visibleData.length * 2, 2), 8)}
+                    y={0}
+                    width={Math.max(innerW / Math.max(visibleData.length, 1), 16)}
+                    height={svgH}
+                    fill="transparent"
                     onMouseEnter={() => setHoveredIdx(idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
-                    className="group relative z-10 flex h-full min-w-0 flex-1 flex-col items-center justify-end"
-                  >
-                    <div className="flex w-full flex-1 flex-col items-center justify-end">
-                      {showValueLabel && (
-                        <span className="mb-1 text-[10px] font-semibold tabular-nums text-slate-600 dark:text-slate-300">
-                          {formatCompact(total)}
-                        </span>
-                      )}
-                      {total > 0 ? (
-                        <div
-                          style={{ height: `${pct}%` }}
-                          className={cn(
-                            'flex w-full max-w-[44px] flex-col-reverse overflow-hidden rounded-t-lg transition-opacity',
-                            hoveredIdx !== null && hoveredIdx !== idx ? 'opacity-40' : 'opacity-100'
-                          )}
-                        >
-                          {series.map((s) => {
-                            const v = Number(row[s.key]) || 0
-                            if (v <= 0 || total <= 0) return null
-                            const segPct = (v / total) * 100
-                            return (
-                              <div
-                                key={s.key}
-                                style={{ height: `${segPct}%` }}
-                                className={cn('w-full border-t border-white/30 first:border-t-0 dark:border-black/20', s.colorClass)}
-                              />
-                            )
-                          })}
-                        </div>
-                      ) : (
-                        <div className="h-[2px] w-full max-w-[32px] rounded-full bg-slate-200/80 dark:bg-white/10" />
-                      )}
-                    </div>
-                    <span className="mt-2 h-4 truncate text-[10px] tabular-nums text-slate-400">
+                  />
+                ))}
+              </svg>
+
+              <div className="mt-2 flex items-center justify-between gap-1 text-[10px] tabular-nums text-slate-400">
+                {visibleData.map((row, idx) => {
+                  const showXLabel =
+                    visibleData.length <= 14 ||
+                    idx === 0 ||
+                    idx === visibleData.length - 1 ||
+                    idx % 5 === 0
+                  return (
+                    <span key={String(row.date)} className="truncate text-center">
                       {showXLabel ? formatShortDate(String(row.date)) : ''}
                     </span>
-                  </div>
-                )
-              })}
+                  )
+                })}
+              </div>
             </div>
           </div>
 
@@ -308,18 +414,9 @@ export function LineTrendChart({
   })
 
   // Smooth horizontal-tangent cubic Bezier curve (clamped so it never dips below baseline)
-  const smoothLinePath = (() => {
-    if (coords.length === 0) return ''
-    if (coords.length === 1) return `M ${coords[0]!.x.toFixed(1)},${coords[0]!.y.toFixed(1)}`
-    let d = `M ${coords[0]!.x.toFixed(1)},${coords[0]!.y.toFixed(1)}`
-    for (let i = 0; i < coords.length - 1; i++) {
-      const p0 = coords[i]!
-      const p1 = coords[i + 1]!
-      const cx = (p0.x + p1.x) / 2
-      d += ` C ${cx.toFixed(1)},${p0.y.toFixed(1)} ${cx.toFixed(1)},${p1.y.toFixed(1)} ${p1.x.toFixed(1)},${p1.y.toFixed(1)}`
-    }
-    return d
-  })()
+  const smoothLinePath = buildSmoothPath(coords)
+  const peakCoord = values[peakIdx] && values[peakIdx]! > 0 ? coords[peakIdx] : undefined
+  const peakBandW = Math.min(Math.max(innerW / Math.max(coords.length, 1), 22), 36)
 
   const smoothAreaPath =
     coords.length > 0
@@ -394,8 +491,12 @@ export function LineTrendChart({
             <svg viewBox={`0 0 ${w} ${h}`} className="h-44 w-full overflow-visible">
               <defs>
                 <linearGradient id="lineGradOrange" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#FF6B00" stopOpacity="0.18" />
+                  <stop offset="0%" stopColor="#FF6B00" stopOpacity="0.22" />
                   <stop offset="100%" stopColor="#FF6B00" stopOpacity="0" />
+                </linearGradient>
+                <linearGradient id="peakBandOrange" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stopColor="#FF6B00" stopOpacity="0.34" />
+                  <stop offset="100%" stopColor="#FF6B00" stopOpacity="0.03" />
                 </linearGradient>
               </defs>
               {[0, 0.5, 1].map((ratio, i) => {
@@ -413,6 +514,16 @@ export function LineTrendChart({
                   />
                 )
               })}
+              {peakCoord && (
+                <rect
+                  x={peakCoord.x - peakBandW / 2}
+                  y={peakCoord.y}
+                  width={peakBandW}
+                  height={Math.max(h - padY - peakCoord.y, 0)}
+                  rx={8}
+                  fill="url(#peakBandOrange)"
+                />
+              )}
               {hovered && (
                 <line
                   x1={hovered.x}
@@ -435,37 +546,53 @@ export function LineTrendChart({
                   strokeLinejoin="round"
                 />
               )}
-              {coords.map((c, idx) => (
-                <g key={c.date}>
-                  {c.v > 0 && visibleData.length <= 14 && (
-                    <text
-                      x={c.x}
-                      y={Math.max(10, c.y - 9)}
-                      textAnchor="middle"
-                      className="fill-slate-600 text-[10px] font-semibold tabular-nums dark:fill-slate-300"
-                    >
-                      {formatCompact(c.v)}
-                    </text>
-                  )}
-                  <circle
-                    cx={c.x}
-                    cy={c.y}
-                    r={hoveredIdx === idx ? 5.5 : c.v > 0 ? 3.8 : 2.5}
-                    fill={hoveredIdx === idx || c.v > 0 ? '#FF6B00' : '#ffffff'}
-                    stroke="#FF6B00"
-                    strokeWidth="2"
-                  />
+              {peakCoord && (
+                <g className="pointer-events-none">
                   <rect
-                    x={c.x - Math.max(innerW / Math.max(coords.length * 2, 2), 6)}
-                    y={0}
-                    width={Math.max(innerW / Math.max(coords.length, 1), 12)}
-                    height={h}
-                    fill="transparent"
-                    onMouseEnter={() => setHoveredIdx(idx)}
-                    onMouseLeave={() => setHoveredIdx(null)}
+                    x={Math.min(Math.max(peakCoord.x - 26, 2), w - 54)}
+                    y={Math.max(peakCoord.y - 26, -12)}
+                    width={52}
+                    height={20}
+                    rx={10}
+                    fill="#FF6B00"
                   />
+                  <text
+                    x={Math.min(Math.max(peakCoord.x, 28), w - 28)}
+                    y={Math.max(peakCoord.y - 12.5, 1.5)}
+                    textAnchor="middle"
+                    className="fill-white text-[10px] font-semibold tabular-nums"
+                  >
+                    ↑ {formatCompact(peakCoord.v)}
+                  </text>
                 </g>
-              ))}
+              )}
+              {coords.map((c, idx) => {
+                const isPeak = peakCoord && idx === peakIdx
+                const isHovered = hoveredIdx === idx
+                return (
+                  <g key={c.date}>
+                    {(isHovered || isPeak || (c.v > 0 && visibleData.length <= 14)) && (
+                      <circle
+                        cx={c.x}
+                        cy={c.y}
+                        r={isHovered ? 5.5 : isPeak ? 4.5 : 3.2}
+                        fill={isPeak || isHovered ? '#ffffff' : '#FF6B00'}
+                        stroke="#FF6B00"
+                        strokeWidth="2.2"
+                      />
+                    )}
+                    <rect
+                      x={c.x - Math.max(innerW / Math.max(coords.length * 2, 2), 6)}
+                      y={0}
+                      width={Math.max(innerW / Math.max(coords.length, 1), 12)}
+                      height={h}
+                      fill="transparent"
+                      onMouseEnter={() => setHoveredIdx(idx)}
+                      onMouseLeave={() => setHoveredIdx(null)}
+                    />
+                  </g>
+                )
+              })}
             </svg>
           </div>
 
@@ -511,6 +638,28 @@ export function HorizontalBreakdown({
 
   if (variant === 'segmented') {
     const safeSum = Math.max(totalSum, 1)
+    const radius = 54
+    const strokeWidth = 18
+    const circumference = 2 * Math.PI * radius
+    const activeItems = items.filter((item) => item.value > 0)
+    const gapLen = activeItems.length > 1 ? 14 : 0
+    let cumulativeOffset = 0
+
+    const segments = activeItems.map((item) => {
+      const share = item.value / safeSum
+      const rawLen = share * circumference
+      const dashLen = Math.max(rawLen - gapLen, 4)
+      const dashOffset = -cumulativeOffset
+      cumulativeOffset += rawLen
+      return {
+        ...item,
+        color: resolveColorHex(item.colorClass),
+        sharePct: Math.round(share * 100),
+        dashLen,
+        dashOffset,
+      }
+    })
+
     return (
       <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
@@ -523,43 +672,70 @@ export function HorizontalBreakdown({
           </span>
         </div>
 
-        <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
-          {items.map((item) => {
-            const share = totalSum > 0 ? (item.value / safeSum) * 100 : 0
-            if (share <= 0) return null
-            return (
-              <div
-                key={item.label}
-                style={{ width: `${share}%` }}
-                className={cn('h-full border-r border-white/40 last:border-r-0 dark:border-black/20', item.colorClass ?? 'bg-brand-orange')}
+        <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+          {/* WebPulse-style Rounded-Cap Segmented Donut Ring */}
+          <div className="relative flex h-40 w-40 shrink-0 items-center justify-center">
+            <svg viewBox="0 0 150 150" className="h-full w-full -rotate-90">
+              <circle
+                cx="75"
+                cy="75"
+                r={radius}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={strokeWidth}
+                className="text-slate-100 dark:text-white/10"
               />
-            )
-          })}
-        </div>
+              {segments.map((seg) => (
+                <circle
+                  key={seg.label}
+                  cx="75"
+                  cy="75"
+                  r={radius}
+                  fill="none"
+                  stroke={seg.color}
+                  strokeWidth={strokeWidth}
+                  strokeLinecap="round"
+                  strokeDasharray={`${seg.dashLen} ${circumference}`}
+                  strokeDashoffset={seg.dashOffset}
+                  className="transition-all duration-300"
+                />
+              ))}
+            </svg>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span className="font-heading text-2xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">
+                {formatCompact(totalSum)}
+              </span>
+              <span className="text-[11px] font-medium text-slate-400">Total</span>
+            </div>
+          </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          {items.map((item) => {
-            const sharePct = totalSum > 0 ? Math.round((item.value / totalSum) * 100) : 0
-            return (
-              <div
-                key={item.label}
-                className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02]"
-              >
-                <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                  <span className={cn('h-2.5 w-2.5 rounded-full', item.colorClass ?? 'bg-brand-orange')} />
-                  <span className="truncate">{item.label}</span>
+          <div className="grid w-full flex-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            {items.map((item) => {
+              const sharePct = totalSum > 0 ? Math.round((item.value / totalSum) * 100) : 0
+              return (
+                <div
+                  key={item.label}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/[0.02]"
+                >
+                  <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                    <span
+                      style={{ backgroundColor: resolveColorHex(item.colorClass) }}
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </div>
+                  <div className="flex shrink-0 items-baseline gap-1.5">
+                    <span className="font-heading text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+                      {formatNumber(item.value)}
+                    </span>
+                    <span className="text-[11px] font-medium tabular-nums text-slate-400">
+                      {sharePct}%
+                    </span>
+                  </div>
                 </div>
-                <div className="mt-1.5 flex items-baseline justify-between gap-2">
-                  <span className="font-heading text-xl font-bold tabular-nums text-slate-900 dark:text-white">
-                    {formatNumber(item.value)}
-                  </span>
-                  <span className="text-[11px] font-medium tabular-nums text-slate-400">
-                    {sharePct}%
-                  </span>
-                </div>
-              </div>
-            )
-          })}
+              )
+            })}
+          </div>
         </div>
       </div>
     )
