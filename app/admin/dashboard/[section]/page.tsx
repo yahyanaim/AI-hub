@@ -49,7 +49,6 @@ export default async function AdminDashboardSectionPage({
     <AdminDashboardClient
       adminName={profile.displayName}
       adminRoleTitle={profile.roleTitle}
-      adminPhone={profile.phone}
       initialSection={rawSection}
     />
   )

@@ -3372,26 +3372,26 @@ export default function ChatPage() {
               </p>
             </div>
 
-            <div className="mt-3 rounded-xl border border-brand-orange/30 bg-brand-orange/10 p-3.5">
-              <div className="text-[11px] font-medium uppercase tracking-wide text-brand-orange">
-                WhatsApp &amp; Payment Number
-              </div>
-              <div className="mt-1 flex items-center justify-between gap-2">
-                <span className="font-mono text-lg font-bold tracking-wider text-foreground">
-                  0625889397
+            <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-brand-orange/30 bg-brand-orange/10 px-3.5 py-2.5">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="whitespace-nowrap text-[11px] font-medium uppercase tracking-wide text-brand-orange">
+                  WhatsApp
                 </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void navigator.clipboard?.writeText('0625889397')
-                    setCopiedPayNumber(true)
-                    setTimeout(() => setCopiedPayNumber(false), 2000)
-                  }}
-                  className="rounded-lg border border-brand-orange/40 bg-background px-2.5 py-1 text-xs font-medium text-brand-orange hover:bg-brand-orange/10"
-                >
-                  {copiedPayNumber ? 'Copied!' : 'Copy'}
-                </button>
+                <span className="whitespace-nowrap font-mono text-sm font-bold tracking-wide text-foreground sm:text-base">
+                  +212 0625889397
+                </span>
               </div>
+              <button
+                type="button"
+                onClick={() => {
+                  void navigator.clipboard?.writeText('+212 0625889397')
+                  setCopiedPayNumber(true)
+                  setTimeout(() => setCopiedPayNumber(false), 2000)
+                }}
+                className="shrink-0 rounded-lg border border-brand-orange/40 bg-background px-2.5 py-1 text-xs font-medium text-brand-orange hover:bg-brand-orange/10"
+              >
+                {copiedPayNumber ? 'Copied!' : 'Copy'}
+              </button>
             </div>
 
             {!username && (
