@@ -1,4 +1,5 @@
 import 'server-only'
+import { gunzipSync, gzipSync } from 'node:zlib'
 import { isFailClosedMode, isRedisConfigured, redisCommand } from '@/lib/server/redis'
 import { hmacIdentifier } from '@/lib/server/visitor'
 
@@ -22,20 +23,31 @@ export type SyncedChatDoc = {
 }
 
 export type SyncedChatHistory = {
+  rev: number
   sessions: SyncedChatSession[]
   docs: SyncedChatDoc[]
   activeId: string
   updatedAt: number
 }
 
+export type ChatHistoryPatchInput = {
+  baseRev?: number
+  upsertSessions?: unknown[]
+  deleteSessionIds?: unknown[]
+  upsertDocs?: unknown[]
+  deleteDocIds?: unknown[]
+  activeId?: string
+}
+
 const CHAT_SYNC_PREFIX = 'aihunt:chat_sync:'
 const CHAT_SYNC_TTL_SECONDS = 60 * 60 * 24 * 90 // 90 days
+const GZ_PREFIX = 'gz:'
 const MAX_SESSIONS = 40
 const MAX_DOCS = 30
 const MAX_MESSAGES_PER_SESSION = 120
-const MAX_PAYLOAD_BYTES = 1_500_000 // 1.5 MB cap per user
+const MAX_PAYLOAD_BYTES = 1_000_000 // 1 MB uncompressed cap per user
 
-const memChatSync = new Map<string, SyncedChatHistory>()
+const memChatSync = new Map<string, string>()
 
 export function __resetChatSyncForTests(): void {
   memChatSync.clear()
@@ -45,20 +57,15 @@ function chatSyncKey(username: string): string {
   return `${CHAT_SYNC_PREFIX}${hmacIdentifier('usr', username.trim().toLowerCase())}`
 }
 
-export function sanitizeChatHistoryPayload(raw: unknown): SyncedChatHistory | null {
-  if (!raw || typeof raw !== 'object') return null
-  const obj = raw as Record<string, unknown>
-
-  const sessionsRaw = Array.isArray(obj.sessions) ? obj.sessions : []
-  const docsRaw = Array.isArray(obj.docs) ? obj.docs : []
-
-  const sessions: SyncedChatSession[] = []
-  for (const s of sessionsRaw.slice(0, MAX_SESSIONS)) {
+function sanitizeSessions(rawList: unknown[]): SyncedChatSession[] {
+  const out: SyncedChatSession[] = []
+  for (const s of rawList.slice(0, MAX_SESSIONS)) {
     if (!s || typeof s !== 'object') continue
     const sr = s as Record<string, unknown>
     if (typeof sr.id !== 'string' || !sr.id.trim() || sr.id === 'greet') continue
     const title = typeof sr.title === 'string' ? sr.title.slice(0, 200) : 'New chat'
-    const updatedAt = typeof sr.updatedAt === 'number' && Number.isFinite(sr.updatedAt) ? sr.updatedAt : Date.now()
+    const updatedAt =
+      typeof sr.updatedAt === 'number' && Number.isFinite(sr.updatedAt) ? sr.updatedAt : Date.now()
     const msgsRaw = Array.isArray(sr.messages) ? sr.messages : []
     const messages: SyncedChatMessage[] = []
     for (const m of msgsRaw.slice(-MAX_MESSAGES_PER_SESSION)) {
@@ -68,35 +75,128 @@ export function sanitizeChatHistoryPayload(raw: unknown): SyncedChatHistory | nu
         messages.push({ role: mr.role, content: mr.content.slice(0, 60_000) })
       }
     }
-    sessions.push({
+    out.push({
       id: sr.id.slice(0, 80),
       title,
       updatedAt,
       messages,
     })
   }
+  return out
+}
 
-  const docs: SyncedChatDoc[] = []
-  for (const d of docsRaw.slice(0, MAX_DOCS)) {
+function sanitizeDocs(rawList: unknown[]): SyncedChatDoc[] {
+  const out: SyncedChatDoc[] = []
+  for (const d of rawList.slice(0, MAX_DOCS)) {
     if (!d || typeof d !== 'object') continue
     const dr = d as Record<string, unknown>
     if (typeof dr.id !== 'string' || !dr.id.trim() || typeof dr.body !== 'string') continue
-    docs.push({
+    out.push({
       id: dr.id.slice(0, 80),
       title: typeof dr.title === 'string' ? dr.title.slice(0, 200) : 'Document',
       body: dr.body.slice(0, 120_000),
-      createdAt: typeof dr.createdAt === 'number' && Number.isFinite(dr.createdAt) ? dr.createdAt : Date.now(),
+      createdAt:
+        typeof dr.createdAt === 'number' && Number.isFinite(dr.createdAt) ? dr.createdAt : Date.now(),
     })
   }
+  return out
+}
 
+function encodeStoredHistory(history: SyncedChatHistory): {
+  encoded: string
+  rawBytes: number
+  storedBytes: number
+} {
+  const json = JSON.stringify(history)
+  const rawBytes = Buffer.byteLength(json, 'utf8')
+  const gz = gzipSync(Buffer.from(json, 'utf8'))
+  const gzEncoded = `${GZ_PREFIX}${gz.toString('base64')}`
+  const encoded = gzEncoded.length < json.length ? gzEncoded : json
+  return {
+    encoded,
+    rawBytes,
+    storedBytes: Buffer.byteLength(encoded, 'utf8'),
+  }
+}
+
+function decodeStoredHistory(raw: string): SyncedChatHistory | null {
+  try {
+    const jsonStr = raw.startsWith(GZ_PREFIX)
+      ? gunzipSync(Buffer.from(raw.slice(GZ_PREFIX.length), 'base64')).toString('utf8')
+      : raw
+    const parsed = JSON.parse(jsonStr) as Partial<SyncedChatHistory>
+    if (!parsed || !Array.isArray(parsed.sessions) || !Array.isArray(parsed.docs)) {
+      return null
+    }
+    return {
+      rev: typeof parsed.rev === 'number' && Number.isFinite(parsed.rev) ? parsed.rev : 0,
+      sessions: parsed.sessions,
+      docs: parsed.docs,
+      activeId: typeof parsed.activeId === 'string' ? parsed.activeId : 'greet',
+      updatedAt:
+        typeof parsed.updatedAt === 'number' && Number.isFinite(parsed.updatedAt)
+          ? parsed.updatedAt
+          : 0,
+    }
+  } catch {
+    return null
+  }
+}
+
+export function sanitizeChatHistoryPayload(raw: unknown): SyncedChatHistory | null {
+  if (!raw || typeof raw !== 'object') return null
+  const obj = raw as Record<string, unknown>
+
+  const sessions = sanitizeSessions(Array.isArray(obj.sessions) ? obj.sessions : [])
+  const docs = sanitizeDocs(Array.isArray(obj.docs) ? obj.docs : [])
   const activeId = typeof obj.activeId === 'string' ? obj.activeId.slice(0, 80) : 'greet'
+  const rev = typeof obj.rev === 'number' && Number.isFinite(obj.rev) && obj.rev >= 0 ? Math.floor(obj.rev) : 0
   const updatedAt = Date.now()
 
-  const result: SyncedChatHistory = { sessions, docs, activeId, updatedAt }
+  const result: SyncedChatHistory = { rev, sessions, docs, activeId, updatedAt }
   if (Buffer.byteLength(JSON.stringify(result), 'utf8') > MAX_PAYLOAD_BYTES) {
     return null
   }
   return result
+}
+
+function mergeSessions(
+  base: SyncedChatSession[],
+  incoming: SyncedChatSession[],
+  deleteIds: Set<string>
+): SyncedChatSession[] {
+  const map = new Map<string, SyncedChatSession>()
+  for (const s of base) {
+    if (!deleteIds.has(s.id)) map.set(s.id, s)
+  }
+  for (const s of incoming) {
+    if (deleteIds.has(s.id)) continue
+    const prev = map.get(s.id)
+    if (!prev || s.updatedAt >= prev.updatedAt) {
+      map.set(s.id, s)
+    }
+  }
+  return Array.from(map.values())
+    .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+    .slice(0, MAX_SESSIONS)
+}
+
+function mergeDocs(
+  base: SyncedChatDoc[],
+  incoming: SyncedChatDoc[],
+  deleteIds: Set<string>
+): SyncedChatDoc[] {
+  const map = new Map<string, SyncedChatDoc>()
+  for (const d of base) {
+    if (!deleteIds.has(d.id)) map.set(d.id, d)
+  }
+  for (const d of incoming) {
+    if (deleteIds.has(d.id)) continue
+    map.set(d.id, d)
+  }
+  return Array.from(map.values())
+    .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+    .slice(0, MAX_DOCS)
 }
 
 export async function getUserChatHistory(username: string): Promise<SyncedChatHistory | null> {
@@ -104,49 +204,159 @@ export async function getUserChatHistory(username: string): Promise<SyncedChatHi
   if (isRedisConfigured()) {
     const raw = await redisCommand<string>(['GET', key])
     if (typeof raw === 'string' && raw.trim()) {
-      try {
-        const parsed = JSON.parse(raw) as SyncedChatHistory
-        if (parsed && Array.isArray(parsed.sessions) && Array.isArray(parsed.docs)) {
-          return parsed
-        }
-      } catch {
-        return null
-      }
+      return decodeStoredHistory(raw)
     }
     return null
   }
   if (isFailClosedMode()) return null
-  return memChatSync.get(key) ?? null
+  const memRaw = memChatSync.get(key)
+  return memRaw ? decodeStoredHistory(memRaw) : null
 }
 
-export async function saveUserChatHistory(
-  username: string,
+async function persistEncodedHistory(
+  key: string,
   history: SyncedChatHistory
-): Promise<{ ok: true; updatedAt: number } | { ok: false; error: string }> {
-  const key = chatSyncKey(username)
-  const serialized = JSON.stringify(history)
-  if (Buffer.byteLength(serialized, 'utf8') > MAX_PAYLOAD_BYTES) {
-    return { ok: false, error: 'Chat history exceeds maximum sync size.' }
+): Promise<
+  | { ok: true; rev: number; updatedAt: number; rawBytes: number; storedBytes: number }
+  | { ok: false; error: string; status: number }
+> {
+  const { encoded, rawBytes, storedBytes } = encodeStoredHistory(history)
+  if (rawBytes > MAX_PAYLOAD_BYTES) {
+    return { ok: false, error: 'Chat history exceeds maximum sync size.', status: 413 }
   }
 
   if (isRedisConfigured()) {
     const res = await redisCommand<string>([
       'SET',
       key,
-      serialized,
+      encoded,
       'EX',
       String(CHAT_SYNC_TTL_SECONDS),
     ])
     if (res !== null) {
-      return { ok: true, updatedAt: history.updatedAt }
+      return { ok: true, rev: history.rev, updatedAt: history.updatedAt, rawBytes, storedBytes }
     }
     if (isFailClosedMode()) {
-      return { ok: false, error: 'Chat sync service is temporarily unavailable.' }
+      return { ok: false, error: 'Chat sync service is temporarily unavailable.', status: 503 }
     }
   } else if (isFailClosedMode()) {
-    return { ok: false, error: 'Chat sync service is not configured.' }
+    return { ok: false, error: 'Chat sync service is not configured.', status: 503 }
   }
 
-  memChatSync.set(key, history)
-  return { ok: true, updatedAt: history.updatedAt }
+  memChatSync.set(key, encoded)
+  return { ok: true, rev: history.rev, updatedAt: history.updatedAt, rawBytes, storedBytes }
+}
+
+export async function saveUserChatHistory(
+  username: string,
+  history: SyncedChatHistory,
+  baseRev?: number
+): Promise<
+  | {
+      ok: true
+      rev: number
+      updatedAt: number
+      merged: boolean
+      history: SyncedChatHistory
+      rawBytes: number
+      storedBytes: number
+    }
+  | { ok: false; error: string; status: number }
+> {
+  const key = chatSyncKey(username)
+  const existing = await getUserChatHistory(username)
+  const currentRev = existing?.rev ?? 0
+
+  let nextHistory: SyncedChatHistory
+  let merged = false
+
+  if (existing && typeof baseRev === 'number' && baseRev !== currentRev) {
+    merged = true
+    nextHistory = {
+      rev: currentRev + 1,
+      sessions: mergeSessions(existing.sessions, history.sessions, new Set()),
+      docs: mergeDocs(existing.docs, history.docs, new Set()),
+      activeId: history.activeId || existing.activeId,
+      updatedAt: Date.now(),
+    }
+  } else {
+    nextHistory = {
+      ...history,
+      rev: currentRev + 1,
+      updatedAt: Date.now(),
+    }
+  }
+
+  const saved = await persistEncodedHistory(key, nextHistory)
+  if (!saved.ok) return saved
+  return {
+    ok: true,
+    rev: saved.rev,
+    updatedAt: saved.updatedAt,
+    merged,
+    history: nextHistory,
+    rawBytes: saved.rawBytes,
+    storedBytes: saved.storedBytes,
+  }
+}
+
+export async function applyChatHistoryPatch(
+  username: string,
+  patch: ChatHistoryPatchInput
+): Promise<
+  | {
+      ok: true
+      rev: number
+      updatedAt: number
+      merged: boolean
+      history: SyncedChatHistory
+      rawBytes: number
+      storedBytes: number
+    }
+  | { ok: false; error: string; status: number }
+> {
+  const key = chatSyncKey(username)
+  const existing = await getUserChatHistory(username)
+  const currentRev = existing?.rev ?? 0
+  const baseRev =
+    typeof patch.baseRev === 'number' && Number.isFinite(patch.baseRev) ? patch.baseRev : currentRev
+  const merged = Boolean(existing && baseRev !== currentRev)
+
+  const upsertSessions = sanitizeSessions(
+    Array.isArray(patch.upsertSessions) ? patch.upsertSessions : []
+  )
+  const upsertDocs = sanitizeDocs(Array.isArray(patch.upsertDocs) ? patch.upsertDocs : [])
+  const deleteSessionIds = new Set(
+    (Array.isArray(patch.deleteSessionIds) ? patch.deleteSessionIds : [])
+      .filter((x): x is string => typeof x === 'string')
+      .map((x) => x.slice(0, 80))
+  )
+  const deleteDocIds = new Set(
+    (Array.isArray(patch.deleteDocIds) ? patch.deleteDocIds : [])
+      .filter((x): x is string => typeof x === 'string')
+      .map((x) => x.slice(0, 80))
+  )
+
+  const nextHistory: SyncedChatHistory = {
+    rev: currentRev + 1,
+    sessions: mergeSessions(existing?.sessions ?? [], upsertSessions, deleteSessionIds),
+    docs: mergeDocs(existing?.docs ?? [], upsertDocs, deleteDocIds),
+    activeId:
+      typeof patch.activeId === 'string' && patch.activeId.trim()
+        ? patch.activeId.slice(0, 80)
+        : existing?.activeId ?? 'greet',
+    updatedAt: Date.now(),
+  }
+
+  const saved = await persistEncodedHistory(key, nextHistory)
+  if (!saved.ok) return saved
+  return {
+    ok: true,
+    rev: saved.rev,
+    updatedAt: saved.updatedAt,
+    merged,
+    history: nextHistory,
+    rawBytes: saved.rawBytes,
+    storedBytes: saved.storedBytes,
+  }
 }

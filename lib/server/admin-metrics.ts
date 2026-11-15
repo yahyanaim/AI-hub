@@ -17,6 +17,12 @@ export type AdminMetricField =
   | 'auth_fail'
   | 'admin_unauth'
   | 'pageviews'
+  | 'sync_get'
+  | 'sync_304'
+  | 'sync_write'
+  | 'sync_err'
+  | 'sync_bytes'
+  | 'sync_stored_bytes'
 
 export const METRIC_FIELDS: readonly AdminMetricField[] = [
   'signups',
@@ -34,7 +40,15 @@ export const METRIC_FIELDS: readonly AdminMetricField[] = [
   'auth_fail',
   'admin_unauth',
   'pageviews',
+  'sync_get',
+  'sync_304',
+  'sync_write',
+  'sync_err',
+  'sync_bytes',
+  'sync_stored_bytes',
 ]
+
+export const SYNC_MAX_BYTES_KEY = 'aihunt:metrics:sync_max_bytes'
 
 export const METRICS_STARTED_KEY = 'aihunt:metrics:started_at'
 export const METRICS_DAY_PREFIX = 'aihunt:metrics:d:'
@@ -62,6 +76,7 @@ const memPagesByDay = new Map<string, Map<string, number>>()
 const memLiveVisitors = new Map<string, number>()
 const memTotalVisitors = new Set<string>()
 let memTrackingStartedAt: string | null = null
+let memSyncMaxBytes = 0
 
 export function utcDayKey(date = new Date()): string {
   return date.toISOString().slice(0, 10)
@@ -85,6 +100,12 @@ export function buildEmptyDailyRow(date: string): DailyMetricRow {
     auth_fail: 0,
     admin_unauth: 0,
     pageviews: 0,
+    sync_get: 0,
+    sync_304: 0,
+    sync_write: 0,
+    sync_err: 0,
+    sync_bytes: 0,
+    sync_stored_bytes: 0,
     aiChatTotal: 0,
     goalMatchTotal: 0,
     cvUploadsTotal: 0,
@@ -114,6 +135,49 @@ export async function recordAdminMetric(
     ['HINCRBY', key, field, String(amount)],
     ['EXPIRE', key, String(METRICS_TTL_SECONDS)],
   ]).catch(() => null)
+}
+
+export async function recordAdminMetricsBatch(
+  updates: Partial<Record<AdminMetricField, number>>,
+  maxSyncBytes?: number,
+  date = new Date()
+): Promise<void> {
+  const entries = Object.entries(updates).filter(
+    ([, v]) => typeof v === 'number' && Number.isFinite(v) && v > 0
+  ) as Array<[AdminMetricField, number]>
+  if (entries.length === 0 && !maxSyncBytes) return
+
+  const day = utcDayKey(date)
+  if (!isRedisConfigured()) {
+    if (!memTrackingStartedAt) memTrackingStartedAt = day
+    const row = memMetricsByDay.get(day) ?? {}
+    for (const [k, v] of entries) {
+      row[k] = (row[k] ?? 0) + Math.floor(v)
+    }
+    memMetricsByDay.set(day, row)
+    if (typeof maxSyncBytes === 'number' && maxSyncBytes > memSyncMaxBytes) {
+      memSyncMaxBytes = Math.floor(maxSyncBytes)
+    }
+    return
+  }
+
+  const key = `${METRICS_DAY_PREFIX}${day}`
+  const cmds: string[][] = [['SET', METRICS_STARTED_KEY, day, 'NX']]
+  for (const [k, v] of entries) {
+    cmds.push(['HINCRBY', key, k, String(Math.floor(v))])
+  }
+  cmds.push(['EXPIRE', key, String(METRICS_TTL_SECONDS)])
+  if (typeof maxSyncBytes === 'number' && maxSyncBytes > 0) {
+    if (maxSyncBytes > memSyncMaxBytes) {
+      memSyncMaxBytes = Math.floor(maxSyncBytes)
+      cmds.push(['SET', SYNC_MAX_BYTES_KEY, String(memSyncMaxBytes)])
+    }
+  }
+  await redisPipeline(cmds).catch(() => null)
+}
+
+export function getInMemorySyncMaxBytes(): number {
+  return memSyncMaxBytes
 }
 
 export async function recordActiveVisitor(

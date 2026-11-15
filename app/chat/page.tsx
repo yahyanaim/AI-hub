@@ -1378,9 +1378,15 @@ export default function ChatPage() {
   const cvInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'saved' | 'offline' | 'failed'>('idle')
   const docsRef = useRef<ChatDoc[]>([])
   const pdfRef = useRef<HTMLDivElement>(null)
   const syncReadyRef = useRef<string | null>(null)
+  const serverRevRef = useRef<number>(0)
+  const syncedSessionsRef = useRef<Map<string, string>>(new Map())
+  const syncedDocsRef = useRef<Map<string, string>>(new Map())
+  const syncInFlightRef = useRef(false)
+  const syncRetryCountRef = useRef(0)
   const firstRender = useRef(true)
   const activeIdRef = useRef<string>('greet')
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -1529,111 +1535,312 @@ export default function ChatPage() {
     } catch {}
   }, [docs, username])
 
-  // Cross-device sync: hydrate from server when signed in, then push updates
+  // Cross-device sync: hydrate from server when signed in (with ETag 304), merge safely, and coordinate across tabs
   useEffect(() => {
     if (!username) {
       syncReadyRef.current = null
+      serverRevRef.current = 0
+      syncedSessionsRef.current = new Map()
+      syncedDocsRef.current = new Map()
+      setSyncStatus('idle')
       return
     }
     let alive = true
-    fetch('/api/chat/history', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then(
-        (
-          d: {
-            ok?: boolean
-            sessions?: ChatSession[]
-            docs?: ChatDoc[]
-            activeId?: string
-          } | null
-        ) => {
-          if (!alive || !d?.ok) return
-          const remoteSessions = Array.isArray(d.sessions) ? d.sessions : []
-          const remoteDocs = Array.isArray(d.docs) ? d.docs : []
 
-          const localSessions = loadSessions(username)
-          const localDocs = loadDocs(username)
+    const snapshotMaps = (sList: ChatSession[], dList: ChatDoc[]) => {
+      const sm = new Map<string, string>()
+      for (const s of sList) sm.set(s.id, JSON.stringify(s))
+      const dm = new Map<string, string>()
+      for (const d of dList) dm.set(d.id, JSON.stringify(d))
+      syncedSessionsRef.current = sm
+      syncedDocsRef.current = dm
+    }
 
-          const sessionMap = new Map<string, ChatSession>()
-          for (const s of [...remoteSessions, ...localSessions]) {
-            if (!s?.id || s.id === 'greet' || !Array.isArray(s.messages) || s.messages.length === 0) continue
-            const prev = sessionMap.get(s.id)
-            if (!prev || (s.updatedAt ?? 0) >= (prev.updatedAt ?? 0)) {
-              sessionMap.set(s.id, s)
-            }
-          }
-          const mergedSessions = Array.from(sessionMap.values())
-            .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
-            .slice(0, 40)
+    const hydrateFromServer = async (isRevalidation = false) => {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (alive) setSyncStatus('offline')
+        return
+      }
+      try {
+        const headers: Record<string, string> = {}
+        if (isRevalidation && serverRevRef.current > 0) {
+          headers['If-None-Match'] = `"${serverRevRef.current}"`
+        }
+        const res = await fetch('/api/chat/history', { cache: 'no-store', headers })
+        if (!alive) return
+        if (res.status === 304) {
+          setSyncStatus('saved')
+          return
+        }
+        if (res.status === 401) {
+          setSyncStatus('failed')
+          return
+        }
+        if (!res.ok) {
+          if (!isRevalidation) syncReadyRef.current = username
+          setSyncStatus('failed')
+          return
+        }
+        const d = (await res.json()) as {
+          ok?: boolean
+          rev?: number
+          sessions?: ChatSession[]
+          docs?: ChatDoc[]
+          activeId?: string
+        } | null
+        if (!alive || !d?.ok) return
 
-          const docMap = new Map<string, ChatDoc>()
-          for (const doc of [...remoteDocs, ...localDocs]) {
-            if (!doc?.id || !doc.title || !doc.body) continue
-            if (!docMap.has(doc.id)) docMap.set(doc.id, doc)
-          }
-          const mergedDocs = Array.from(docMap.values())
-            .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
-            .slice(0, 30)
+        const remoteRev = typeof d.rev === 'number' ? d.rev : 0
+        serverRevRef.current = remoteRev
+        const remoteSessions = Array.isArray(d.sessions) ? d.sessions : []
+        const remoteDocs = Array.isArray(d.docs) ? d.docs : []
 
-          if (mergedSessions.length > 0) {
-            setSessions(mergedSessions)
-            const nextActive =
-              d.activeId && mergedSessions.some((s) => s.id === d.activeId)
-                ? d.activeId
-                : mergedSessions[0]!.id
-            setActiveId((cur) => (cur === 'greet' ? nextActive : cur))
-            persist(username, mergedSessions, nextActive)
-          }
-          if (mergedDocs.length > 0) {
-            setDocs(mergedDocs)
-            try {
-              localStorage.setItem(docsKey(username), JSON.stringify(mergedDocs))
-            } catch {}
-          }
+        const localSessions = loadSessions(username)
+        const localDocs = loadDocs(username)
 
-          syncReadyRef.current = username
-          if (
-            mergedSessions.length > remoteSessions.length ||
-            mergedDocs.length > remoteDocs.length
-          ) {
-            void fetch('/api/chat/history', {
-              method: 'PUT',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({
-                sessions: mergedSessions,
-                docs: mergedDocs,
-                activeId: mergedSessions[0]?.id ?? 'greet',
-              }),
-            }).catch(() => {})
+        const sessionMap = new Map<string, ChatSession>()
+        for (const s of [...remoteSessions, ...localSessions]) {
+          if (!s?.id || s.id === 'greet' || !Array.isArray(s.messages) || s.messages.length === 0) continue
+          const prev = sessionMap.get(s.id)
+          if (!prev || (s.updatedAt ?? 0) >= (prev.updatedAt ?? 0)) {
+            sessionMap.set(s.id, s)
           }
         }
-      )
-      .catch(() => {
-        if (alive) syncReadyRef.current = username
-      })
+        const mergedSessions = Array.from(sessionMap.values())
+          .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+          .slice(0, 40)
 
+        const docMap = new Map<string, ChatDoc>()
+        for (const doc of [...remoteDocs, ...localDocs]) {
+          if (!doc?.id || !doc.title || !doc.body) continue
+          if (!docMap.has(doc.id)) docMap.set(doc.id, doc)
+        }
+        const mergedDocs = Array.from(docMap.values())
+          .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+          .slice(0, 30)
+
+        snapshotMaps(remoteSessions, remoteDocs)
+
+        if (mergedSessions.length > 0) {
+          setSessions(mergedSessions)
+          const nextActive =
+            d.activeId && mergedSessions.some((s) => s.id === d.activeId)
+              ? d.activeId
+              : mergedSessions[0]!.id
+          setActiveId((cur) => (cur === 'greet' ? nextActive : cur))
+          persist(username, mergedSessions, nextActive)
+        }
+        if (mergedDocs.length > 0) {
+          setDocs(mergedDocs)
+          try {
+            localStorage.setItem(docsKey(username), JSON.stringify(mergedDocs))
+          } catch {}
+        }
+
+        syncReadyRef.current = username
+
+        // Only push if local actually had sessions/docs not yet on server
+        const remoteSessionIds = new Set(remoteSessions.map((s) => s.id))
+        const remoteDocIds = new Set(remoteDocs.map((doc) => doc.id))
+        const missingRemoteSessions = mergedSessions.filter((s) => !remoteSessionIds.has(s.id))
+        const missingRemoteDocs = mergedDocs.filter((doc) => !remoteDocIds.has(doc.id))
+
+        if (missingRemoteSessions.length > 0 || missingRemoteDocs.length > 0) {
+          setSyncStatus('syncing')
+          const patchRes = await fetch('/api/chat/history', {
+            method: 'PATCH',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              baseRev: remoteRev,
+              upsertSessions: missingRemoteSessions,
+              upsertDocs: missingRemoteDocs,
+              activeId: mergedSessions[0]?.id ?? 'greet',
+            }),
+          })
+          if (patchRes.ok && alive) {
+            const pJson = (await patchRes.json()) as { rev?: number }
+            if (typeof pJson.rev === 'number') serverRevRef.current = pJson.rev
+            snapshotMaps(mergedSessions, mergedDocs)
+            setSyncStatus('saved')
+          }
+        } else {
+          setSyncStatus('saved')
+        }
+      } catch {
+        if (!alive) return
+        if (!isRevalidation) syncReadyRef.current = username
+        setSyncStatus(typeof navigator !== 'undefined' && navigator.onLine === false ? 'offline' : 'failed')
+      }
+    }
+
+    void hydrateFromServer(false)
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void hydrateFromServer(true)
+      }
+    }
+    const onOnline = () => void hydrateFromServer(true)
+    const onOffline = () => setSyncStatus('offline')
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === sessionsKey(username) && e.newValue) {
+        const next = loadSessions(username)
+        if (next.length > 0) setSessions(next)
+      } else if (e.key === docsKey(username) && e.newValue) {
+        const nextDocs = loadDocs(username)
+        setDocs(nextDocs)
+      }
+    }
+
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('online', onOnline)
+    window.addEventListener('offline', onOffline)
+    window.addEventListener('storage', onStorage)
     return () => {
       alive = false
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('online', onOnline)
+      window.removeEventListener('offline', onOffline)
+      window.removeEventListener('storage', onStorage)
     }
   }, [username])
 
+  // Incremental diff sync (PATCH only changed sessions/docs, skip while streaming, bounded backoff)
   useEffect(() => {
-    if (!username || syncReadyRef.current !== username) return
+    if (!username || syncReadyRef.current !== username || loading) return
     const syncableSessions = sessions.filter((s) => s.id !== 'greet' && s.messages.length > 0).slice(0, 40)
     const syncableDocs = docs.slice(0, 30)
+
+    const upsertSessions: ChatSession[] = []
+    const currentSessionIds = new Set<string>()
+    for (const s of syncableSessions) {
+      currentSessionIds.add(s.id)
+      const serialized = JSON.stringify(s)
+      if (syncedSessionsRef.current.get(s.id) !== serialized) {
+        upsertSessions.push(s)
+      }
+    }
+    const deleteSessionIds: string[] = []
+    for (const prevId of syncedSessionsRef.current.keys()) {
+      if (!currentSessionIds.has(prevId)) deleteSessionIds.push(prevId)
+    }
+
+    const upsertDocs: ChatDoc[] = []
+    const currentDocIds = new Set<string>()
+    for (const d of syncableDocs) {
+      currentDocIds.add(d.id)
+      const serialized = JSON.stringify(d)
+      if (syncedDocsRef.current.get(d.id) !== serialized) {
+        upsertDocs.push(d)
+      }
+    }
+    const deleteDocIds: string[] = []
+    for (const prevId of syncedDocsRef.current.keys()) {
+      if (!currentDocIds.has(prevId)) deleteDocIds.push(prevId)
+    }
+
+    if (
+      upsertSessions.length === 0 &&
+      deleteSessionIds.length === 0 &&
+      upsertDocs.length === 0 &&
+      deleteDocIds.length === 0
+    ) {
+      return
+    }
+
+    let cancelled = false
+    let retryTimer: ReturnType<typeof setTimeout> | null = null
+
+    const pushDiff = async () => {
+      if (cancelled || syncInFlightRef.current) return
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        setSyncStatus('offline')
+        return
+      }
+      syncInFlightRef.current = true
+      setSyncStatus('syncing')
+      try {
+        const res = await fetch('/api/chat/history', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            baseRev: serverRevRef.current,
+            upsertSessions,
+            deleteSessionIds,
+            upsertDocs,
+            deleteDocIds,
+            activeId,
+          }),
+        })
+        if (cancelled) return
+        if (res.status === 401) {
+          setSyncStatus('failed')
+          return
+        }
+        if (!res.ok) {
+          throw new Error(`HTTP ${res.status}`)
+        }
+        const data = (await res.json()) as {
+          ok?: boolean
+          rev?: number
+          merged?: boolean
+          history?: { sessions?: ChatSession[]; docs?: ChatDoc[] }
+        }
+        if (typeof data.rev === 'number') serverRevRef.current = data.rev
+        syncRetryCountRef.current = 0
+
+        if (data.merged && data.history) {
+          const mergedSessions = Array.isArray(data.history.sessions) ? data.history.sessions : syncableSessions
+          const mergedDocs = Array.isArray(data.history.docs) ? data.history.docs : syncableDocs
+          const sm = new Map<string, string>()
+          for (const s of mergedSessions) sm.set(s.id, JSON.stringify(s))
+          const dm = new Map<string, string>()
+          for (const d of mergedDocs) dm.set(d.id, JSON.stringify(d))
+          syncedSessionsRef.current = sm
+          syncedDocsRef.current = dm
+          setSessions(mergedSessions.length > 0 ? mergedSessions : [greeting()])
+          setDocs(mergedDocs)
+        } else {
+          const sm = new Map<string, string>()
+          for (const s of syncableSessions) sm.set(s.id, JSON.stringify(s))
+          const dm = new Map<string, string>()
+          for (const d of syncableDocs) dm.set(d.id, JSON.stringify(d))
+          syncedSessionsRef.current = sm
+          syncedDocsRef.current = dm
+        }
+        setSyncStatus('saved')
+      } catch {
+        if (cancelled) return
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          setSyncStatus('offline')
+          return
+        }
+        const attempt = syncRetryCountRef.current
+        if (attempt < 3) {
+          syncRetryCountRef.current = attempt + 1
+          const delayMs = 2000 * Math.pow(2, attempt)
+          retryTimer = setTimeout(() => {
+            void pushDiff()
+          }, delayMs)
+        } else {
+          setSyncStatus('failed')
+        }
+      } finally {
+        syncInFlightRef.current = false
+      }
+    }
+
     const timer = setTimeout(() => {
-      void fetch('/api/chat/history', {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          sessions: syncableSessions,
-          docs: syncableDocs,
-          activeId,
-        }),
-      }).catch(() => {})
-    }, 800)
-    return () => clearTimeout(timer)
-  }, [sessions, docs, activeId, username])
+      syncRetryCountRef.current = 0
+      void pushDiff()
+    }, 2500)
+
+    return () => {
+      cancelled = true
+      clearTimeout(timer)
+      if (retryTimer) clearTimeout(retryTimer)
+    }
+  }, [sessions, docs, activeId, username, loading])
 
   useEffect(() => {
     if (!isMobile) inputRef.current?.focus()
@@ -2439,6 +2646,30 @@ export default function ChatPage() {
 
       {/* New chat / Search */}
       <div className="px-2 pt-1">
+        {username && syncStatus !== 'idle' && (
+          <div className="mb-1 flex items-center justify-between px-2.5 text-[11px] text-muted-foreground">
+            <span>Cloud Sync</span>
+            <span
+              className={
+                syncStatus === 'saved'
+                  ? 'font-medium text-emerald-600 dark:text-emerald-400'
+                  : syncStatus === 'syncing'
+                    ? 'font-medium text-brand-orange'
+                    : syncStatus === 'offline'
+                      ? 'font-medium text-amber-600 dark:text-amber-400'
+                      : 'font-medium text-rose-600 dark:text-rose-400'
+              }
+            >
+              {syncStatus === 'saved'
+                ? 'Saved'
+                : syncStatus === 'syncing'
+                  ? 'Syncing…'
+                  : syncStatus === 'offline'
+                    ? 'Offline'
+                    : 'Sync failed'}
+            </span>
+          </div>
+        )}
         <button
           onClick={newChat}
           title="New chat"

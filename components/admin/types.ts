@@ -184,4 +184,15 @@ export type AdminDashboardPayload = {
     pushSubscribers: number
     lastBroadcastAt: string | null
   }
+  chatSync: {
+    gets: number
+    notModified304: number
+    writes: number
+    errors: number
+    rateLimited429: number
+    avgPayloadBytes: number
+    maxPayloadBytes: number
+    totalStoredBytes: number
+    compressionSavedPct: number
+  }
 }

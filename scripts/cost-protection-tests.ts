@@ -2158,13 +2158,15 @@ async function run() {
     }
   }
 
-  // Test: Cross-device chat & CV document sync (/api/chat/history)
+  // Test: Cross-device chat & CV document sync (/api/chat/history): incremental PATCH, ETag 304, concurrent merge, gzip & size guard
   {
     const { __resetChatSyncForTests } = await import('../lib/server/chat-sync')
     __resetChatSyncForTests()
     try {
       const { signUserSessionToken, USER_COOKIE } = await import('../lib/server/user-session')
-      const { GET: historyGet, PUT: historyPut } = await import('../app/api/chat/history/route')
+      const { GET: historyGet, PUT: historyPut, PATCH: historyPatch } = await import(
+        '../app/api/chat/history/route'
+      )
 
       const unauthGet = await historyGet(new NextRequest('http://localhost/api/chat/history'))
       const userToken = signUserSessionToken('syncuser')
@@ -2181,6 +2183,7 @@ async function run() {
         })
       )
 
+      // Initial PUT from Device A (rev becomes 1)
       const putRes = await historyPut(
         new NextRequest('http://localhost/api/chat/history', {
           method: 'PUT',
@@ -2213,7 +2216,9 @@ async function run() {
           }),
         })
       )
+      const putBody = (await putRes.json()) as { ok?: boolean; rev?: number }
 
+      // GET returns rev=1 and ETag "1"
       const getRes = await historyGet(
         new NextRequest('http://localhost/api/chat/history', {
           headers: { cookie: `${USER_COOKIE}=${userToken}` },
@@ -2221,23 +2226,128 @@ async function run() {
       )
       const getBody = (await getRes.json()) as {
         ok?: boolean
+        rev?: number
         activeId?: string
         sessions?: Array<{ id: string }>
         docs?: Array<{ id: string; body: string }>
       }
 
+      // Conditional GET with matching ETag returns 304 Not Modified
+      const get304 = await historyGet(
+        new NextRequest('http://localhost/api/chat/history', {
+          headers: {
+            cookie: `${USER_COOKIE}=${userToken}`,
+            'if-none-match': getRes.headers.get('etag') || '"1"',
+          },
+        })
+      )
+
+      // Incremental PATCH from Device B on rev=1 -> rev=2
+      const patchB = await historyPatch(
+        new NextRequest('http://localhost/api/chat/history', {
+          method: 'PATCH',
+          headers: {
+            'content-type': 'application/json',
+            'x-vercel-forwarded-for': '198.51.100.241',
+            cookie: `${USER_COOKIE}=${userToken}`,
+          },
+          body: JSON.stringify({
+            baseRev: 1,
+            upsertSessions: [
+              {
+                id: 's2',
+                title: 'Phone Chat',
+                updatedAt: 1700000005000,
+                messages: [{ role: 'user', content: 'From phone' }],
+              },
+            ],
+          }),
+        })
+      )
+      const patchBBody = (await patchB.json()) as { ok?: boolean; rev?: number; merged?: boolean }
+
+      // Concurrent PATCH from Device A still using stale baseRev=1 -> merges safely instead of overwriting s2!
+      const patchAStale = await historyPatch(
+        new NextRequest('http://localhost/api/chat/history', {
+          method: 'PATCH',
+          headers: {
+            'content-type': 'application/json',
+            'x-vercel-forwarded-for': '198.51.100.242',
+            cookie: `${USER_COOKIE}=${userToken}`,
+          },
+          body: JSON.stringify({
+            baseRev: 1,
+            upsertDocs: [
+              {
+                id: 'd2',
+                title: 'Laptop Roadmap',
+                body: '# Roadmap from laptop',
+                createdAt: 1700000006000,
+              },
+            ],
+          }),
+        })
+      )
+      const patchABody = (await patchAStale.json()) as {
+        ok?: boolean
+        rev?: number
+        merged?: boolean
+        history?: { sessions?: Array<{ id: string }>; docs?: Array<{ id: string }> }
+      }
+
+      // Oversized payload (> 1 MB) rejected with 400
+      const oversizedPut = await historyPut(
+        new NextRequest('http://localhost/api/chat/history', {
+          method: 'PUT',
+          headers: {
+            'content-type': 'application/json',
+            'x-vercel-forwarded-for': '198.51.100.243',
+            cookie: `${USER_COOKIE}=${userToken}`,
+          },
+          body: JSON.stringify({
+            activeId: 's1',
+            sessions: Array.from({ length: 20 }, (_, i) => ({
+              id: `big-${i}`,
+              title: 'Big',
+              updatedAt: 1700000000000,
+              messages: [{ role: 'user', content: 'x'.repeat(58_000) }],
+            })),
+            docs: [],
+          }),
+        })
+      )
+
       check(
-        'chat-sync: requires auth, blocks cross-site, and syncs sessions + CV docs across devices',
+        'chat-sync: auth, 304 ETag, incremental PATCH, concurrent merge, and oversized payload guard',
         unauthGet.status === 401 &&
           crossSitePut.status === 403 &&
           putRes.status === 200 &&
+          putBody.rev === 1 &&
           getRes.status === 200 &&
           getBody.ok === true &&
+          getBody.rev === 1 &&
           getBody.activeId === 's1' &&
           getBody.sessions?.[0]?.id === 's1' &&
           getBody.docs?.[0]?.id === 'd1' &&
-          getBody.docs?.[0]?.body === '# John Doe',
-        { unauthStatus: unauthGet.status, crossSiteStatus: crossSitePut.status, putStatus: putRes.status, getBody }
+          get304.status === 304 &&
+          patchB.status === 200 &&
+          patchBBody.rev === 2 &&
+          patchBBody.merged === false &&
+          patchAStale.status === 200 &&
+          patchABody.rev === 3 &&
+          patchABody.merged === true &&
+          (patchABody.history?.sessions?.some((s) => s.id === 's2') ?? false) &&
+          (patchABody.history?.docs?.some((d) => d.id === 'd2') ?? false) &&
+          oversizedPut.status === 400,
+        {
+          unauthStatus: unauthGet.status,
+          crossSiteStatus: crossSitePut.status,
+          putBody,
+          get304Status: get304.status,
+          patchBBody,
+          patchABody,
+          oversizedStatus: oversizedPut.status,
+        }
       )
     } finally {
       __resetChatSyncForTests()

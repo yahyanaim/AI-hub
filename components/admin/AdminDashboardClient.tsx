@@ -2320,6 +2320,59 @@ export function AdminDashboardClient({
                       </div>
                     </div>
 
+                    {data.chatSync && (
+                      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                              Cross-Device Chat Sync Telemetry
+                            </h3>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              Real-time Redis counters for incremental sync (PATCH), ETag 304 savings, and gzip compression. Upstash billing API: Unavailable.
+                            </p>
+                          </div>
+                        </div>
+                        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/5">
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">Sync Reads (GET / 304)</p>
+                            <p className="mt-1 font-heading text-lg font-bold tabular-nums text-slate-900 dark:text-white">
+                              {formatNumber(data.chatSync.gets)}{' '}
+                              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                                ({formatNumber(data.chatSync.notModified304)} 304s)
+                              </span>
+                            </p>
+                          </div>
+                          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/5">
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">Sync Writes (PATCH / PUT)</p>
+                            <p className="mt-1 font-heading text-lg font-bold tabular-nums text-slate-900 dark:text-white">
+                              {formatNumber(data.chatSync.writes)}{' '}
+                              <span className="text-xs font-medium text-rose-600 dark:text-rose-400">
+                                ({formatNumber(data.chatSync.errors)} err)
+                              </span>
+                            </p>
+                          </div>
+                          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/5">
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">Avg / Max Payload</p>
+                            <p className="mt-1 font-heading text-lg font-bold tabular-nums text-slate-900 dark:text-white">
+                              {(data.chatSync.avgPayloadBytes / 1024).toFixed(1)} KB{' '}
+                              <span className="text-xs font-normal text-slate-500">
+                                / {(data.chatSync.maxPayloadBytes / 1024).toFixed(1)} KB
+                              </span>
+                            </p>
+                          </div>
+                          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/5">
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400">Stored / Compression</p>
+                            <p className="mt-1 font-heading text-lg font-bold tabular-nums text-slate-900 dark:text-white">
+                              {(data.chatSync.totalStoredBytes / 1024).toFixed(1)} KB{' '}
+                              <span className="text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                                (-{data.chatSync.compressionSavedPct}%)
+                              </span>
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+
                     <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-white/10">
                         <div>

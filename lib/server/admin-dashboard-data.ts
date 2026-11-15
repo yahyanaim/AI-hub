@@ -7,6 +7,7 @@ import { SEED_TOOLS } from '@/lib/seed/tools'
 import {
   ACTIVE_HLL_PREFIX,
   buildEmptyDailyRow,
+  getInMemorySyncMaxBytes,
   getMemMetricsSnapshot,
   getMemTrackingStartedAt,
   getMemVisitorCounts,
@@ -16,6 +17,7 @@ import {
   METRIC_FIELDS,
   METRICS_DAY_PREFIX,
   METRICS_STARTED_KEY,
+  SYNC_MAX_BYTES_KEY,
   TOTAL_VISITORS_HLL_KEY,
   type AdminMetricField,
   type DailyMetricRow,
@@ -211,6 +213,7 @@ export async function buildAdminDashboardPayload(opts?: {
   let lastBroadcastAt: string | null = null
   let recoveryUsed = false
   let pendingCvReservations = 0
+  let syncMaxBytes = getInMemorySyncMaxBytes()
   let globalDailyUsed = 0
   let globalMonthlyUsed = 0
   let chatDailyUsed = 0
@@ -267,6 +270,7 @@ export async function buildAdminDashboardPayload(opts?: {
       ['ZREMRANGEBYSCORE', LIVE_VISITORS_KEY, '-inf', liveCutoffMs],
       ['ZCARD', LIVE_VISITORS_KEY],
       ['PFCOUNT', TOTAL_VISITORS_HLL_KEY],
+      ['GET', SYNC_MAX_BYTES_KEY],
     ]
     const hgetStart = cmds.length
     for (const d of prevDays) cmds.push(['HGETALL', `${METRICS_DAY_PREFIX}${d}`])
@@ -299,6 +303,7 @@ export async function buildAdminDashboardPayload(opts?: {
       mau = num(16)
       liveNow = num(18)
       totalVisitors = num(19)
+      syncMaxBytes = Math.max(syncMaxBytes, num(20))
 
       prevRows = prevDays.map((d, i) => {
         const row = buildEmptyDailyRow(d)
@@ -447,6 +452,16 @@ export async function buildAdminDashboardPayload(opts?: {
 
   const topPages = await getTopPages(days, 10)
 
+  const syncGets = series.reduce((acc, r) => acc + r.sync_get, 0)
+  const sync304 = series.reduce((acc, r) => acc + r.sync_304, 0)
+  const syncWrites = series.reduce((acc, r) => acc + r.sync_write, 0)
+  const syncErrors = series.reduce((acc, r) => acc + r.sync_err, 0)
+  const syncRawBytes = series.reduce((acc, r) => acc + r.sync_bytes, 0)
+  const syncStoredBytes = series.reduce((acc, r) => acc + r.sync_stored_bytes, 0)
+  const avgPayloadBytes = syncWrites > 0 ? Math.round(syncRawBytes / syncWrites) : 0
+  const compressionSavedPct =
+    syncRawBytes > 0 ? Math.max(0, Math.round(((syncRawBytes - syncStoredBytes) / syncRawBytes) * 100)) : 0
+
   return {
     generatedAt: now.toISOString(),
     range: {
@@ -518,6 +533,17 @@ export async function buildAdminDashboardPayload(opts?: {
       recoveryUsed,
       pushSubscribers,
       lastBroadcastAt,
+    },
+    chatSync: {
+      gets: syncGets,
+      notModified304: sync304,
+      writes: syncWrites,
+      errors: syncErrors,
+      rateLimited429: totals.rl429,
+      avgPayloadBytes,
+      maxPayloadBytes: syncMaxBytes,
+      totalStoredBytes: syncStoredBytes,
+      compressionSavedPct,
     },
   }
 }
