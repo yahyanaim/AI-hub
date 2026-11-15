@@ -2684,7 +2684,7 @@ export function AdminDashboardClient({
                           setProfileBusy(false)
                         }
                       }}
-                      className="rounded-xl border border-border bg-card p-5 space-y-4 lg:col-span-2"
+                      className="rounded-xl border border-border bg-card p-5 space-y-4"
                     >
                       <div className="flex items-center gap-3">
                         <FruitAvatar name={editDisplayName || profileName} size={44} />
