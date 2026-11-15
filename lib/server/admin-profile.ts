@@ -4,10 +4,12 @@ import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
 export type AdminProfile = {
   displayName: string
   roleTitle: string
+  phone: string
   updatedAt: string
 }
 
 const ADMIN_PROFILE_KEY = 'aihunt:admin:profile'
+const DEFAULT_ADMIN_PHONE = '+212 625889397'
 
 let memAdminProfile: AdminProfile | null = null
 
@@ -15,6 +17,7 @@ export async function getAdminProfile(fallbackName: string): Promise<AdminProfil
   const fallback: AdminProfile = {
     displayName: fallbackName || 'Admin',
     roleTitle: 'Platform Owner',
+    phone: DEFAULT_ADMIN_PHONE,
     updatedAt: '',
   }
 
@@ -32,6 +35,10 @@ export async function getAdminProfile(fallbackName: string): Promise<AdminProfil
             typeof parsed.roleTitle === 'string' && parsed.roleTitle.trim()
               ? parsed.roleTitle.trim()
               : fallback.roleTitle,
+          phone:
+            typeof parsed.phone === 'string' && parsed.phone.trim()
+              ? parsed.phone.trim()
+              : fallback.phone,
           updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : '',
         }
       } catch {
@@ -47,9 +54,11 @@ export async function getAdminProfile(fallbackName: string): Promise<AdminProfil
 export async function saveAdminProfile(input: {
   displayName: string
   roleTitle: string
+  phone?: string
 }): Promise<{ ok: true; profile: AdminProfile } | { ok: false; error: string }> {
   const displayName = input.displayName.trim().slice(0, 60)
   const roleTitle = input.roleTitle.trim().slice(0, 60) || 'Platform Owner'
+  const phone = (input.phone ?? '').trim().slice(0, 30) || DEFAULT_ADMIN_PHONE
   if (!displayName) {
     return { ok: false, error: 'Display name is required.' }
   }
@@ -57,6 +66,7 @@ export async function saveAdminProfile(input: {
   const profile: AdminProfile = {
     displayName,
     roleTitle,
+    phone,
     updatedAt: new Date().toISOString(),
   }
 

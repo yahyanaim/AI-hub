@@ -27,6 +27,7 @@ export default async function AdminDashboardPage() {
     <AdminDashboardClient
       adminName={profile.displayName}
       adminRoleTitle={profile.roleTitle}
+      adminPhone={profile.phone}
       initialSection="overview"
     />
   )

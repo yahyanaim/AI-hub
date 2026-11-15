@@ -23,21 +23,22 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
   }
 
-  let body: { displayName?: unknown; roleTitle?: unknown } | null = null
+  let body: { displayName?: unknown; roleTitle?: unknown; phone?: unknown } | null = null
   try {
-    body = (await req.json()) as { displayName?: unknown; roleTitle?: unknown }
+    body = (await req.json()) as { displayName?: unknown; roleTitle?: unknown; phone?: unknown }
   } catch {
     return NextResponse.json({ error: 'invalid-json' }, { status: 400, headers: NO_STORE_HEADERS })
   }
 
   const displayName = typeof body?.displayName === 'string' ? body.displayName : ''
   const roleTitle = typeof body?.roleTitle === 'string' ? body.roleTitle : ''
+  const phone = typeof body?.phone === 'string' ? body.phone : ''
 
   if (!displayName.trim()) {
     return NextResponse.json({ error: 'Display name is required.' }, { status: 400, headers: NO_STORE_HEADERS })
   }
 
-  const saved = await saveAdminProfile({ displayName, roleTitle })
+  const saved = await saveAdminProfile({ displayName, roleTitle, phone })
   if (!saved.ok) {
     return NextResponse.json({ error: saved.error }, { status: 503, headers: NO_STORE_HEADERS })
   }

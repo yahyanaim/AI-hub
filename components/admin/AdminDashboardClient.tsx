@@ -197,10 +197,12 @@ function KpiCard({
 export function AdminDashboardClient({
   adminName,
   adminRoleTitle = 'Platform Owner',
+  adminPhone = '+212 625889397',
   initialSection = 'overview',
 }: {
   adminName: string
   adminRoleTitle?: string
+  adminPhone?: string
   initialSection?: AdminSectionId
 }) {
   const router = useRouter()
@@ -209,6 +211,7 @@ export function AdminDashboardClient({
   const [profileRoleTitle, setProfileRoleTitle] = useState(adminRoleTitle)
   const [editDisplayName, setEditDisplayName] = useState(adminName)
   const [editRoleTitle, setEditRoleTitle] = useState(adminRoleTitle)
+  const [editPhone, setEditPhone] = useState(adminPhone)
   const [profileBusy, setProfileBusy] = useState(false)
   const [profileFeedback, setProfileFeedback] = useState<{ text: string; ok: boolean } | null>(null)
   const [mobileOpen, setMobileOpen] = useState(false)
@@ -2653,12 +2656,13 @@ export function AdminDashboardClient({
                             body: JSON.stringify({
                               displayName: editDisplayName,
                               roleTitle: editRoleTitle,
+                              phone: editPhone,
                             }),
                           })
                           const json = (await res.json()) as {
                             ok?: boolean
                             error?: string
-                            profile?: { displayName: string; roleTitle: string }
+                            profile?: { displayName: string; roleTitle: string; phone: string }
                           }
                           if (!res.ok || !json.ok || !json.profile) {
                             setProfileFeedback({
@@ -2670,6 +2674,7 @@ export function AdminDashboardClient({
                             setProfileRoleTitle(json.profile.roleTitle)
                             setEditDisplayName(json.profile.displayName)
                             setEditRoleTitle(json.profile.roleTitle)
+                            setEditPhone(json.profile.phone)
                             setProfileFeedback({
                               text: 'Admin profile updated.',
                               ok: true,
@@ -2695,7 +2700,7 @@ export function AdminDashboardClient({
                           </p>
                         </div>
                       </div>
-                      <div className="grid gap-3 sm:grid-cols-2">
+                      <div className="grid gap-3 sm:grid-cols-3">
                         <div>
                           <label className="mb-1 block text-xs font-medium text-muted-foreground">
                             Display Name
@@ -2720,6 +2725,19 @@ export function AdminDashboardClient({
                             value={editRoleTitle}
                             onChange={(e) => setEditRoleTitle(e.target.value)}
                             placeholder="Platform Owner"
+                            className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs outline-none focus:border-brand-orange"
+                          />
+                        </div>
+                        <div>
+                          <label className="mb-1 block text-xs font-medium text-muted-foreground">
+                            WhatsApp / Phone
+                          </label>
+                          <input
+                            type="tel"
+                            maxLength={30}
+                            value={editPhone}
+                            onChange={(e) => setEditPhone(e.target.value)}
+                            placeholder="+212 625889397"
                             className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs outline-none focus:border-brand-orange"
                           />
                         </div>
