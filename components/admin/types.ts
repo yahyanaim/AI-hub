@@ -61,6 +61,7 @@ export type SafeUserSummary = {
   userId?: string
   username: string
   displayName: string
+  email?: string
   createdAt: string
   cvUsedThisMonth: number
   cvMonthlyLimit: number

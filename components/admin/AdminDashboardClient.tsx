@@ -269,6 +269,7 @@ export function AdminDashboardClient({
   const [deploymentsPage, setDeploymentsPage] = useState(1)
   const [inspectedUser, setInspectedUser] = useState<SafeUserSummary | null>(null)
   const [editUserDisplayName, setEditUserDisplayName] = useState('')
+  const [editUserEmail, setEditUserEmail] = useState('')
   const [userActionBusy, setUserActionBusy] = useState(false)
   const [userActionFeedback, setUserActionFeedback] = useState<{ text: string; ok: boolean } | null>(null)
   const [confirmDeleteUsername, setConfirmDeleteUsername] = useState<string | null>(null)
@@ -277,6 +278,7 @@ export function AdminDashboardClient({
   const openInspectUser = useCallback((u: SafeUserSummary) => {
     setInspectedUser(u)
     setEditUserDisplayName(u.displayName || u.username)
+    setEditUserEmail(u.email || '')
     setUserActionFeedback(null)
     setConfirmDeleteUsername(null)
   }, [])
@@ -1107,20 +1109,31 @@ export function AdminDashboardClient({
                           body: JSON.stringify({
                             username: inspectedUser.username,
                             displayName: editUserDisplayName,
+                            email: editUserEmail,
                           }),
                         })
-                        const json = (await res.json()) as { ok?: boolean; displayName?: string; error?: string }
+                        const json = (await res.json()) as {
+                          ok?: boolean
+                          displayName?: string
+                          email?: string
+                          error?: string
+                        }
                         if (!res.ok || !json.ok) {
                           setUserActionFeedback({ text: json.error || 'Failed to update user.', ok: false })
                         } else {
                           const nextName = json.displayName ?? editUserDisplayName.trim()
-                          setInspectedUser((prev) => (prev ? { ...prev, displayName: nextName } : prev))
+                          const nextEmail = json.email ?? (editUserEmail.trim() || undefined)
+                          setInspectedUser((prev) =>
+                            prev ? { ...prev, displayName: nextName, email: nextEmail } : prev
+                          )
                           setUsersData((prev) =>
                             prev
                               ? {
                                   ...prev,
                                   users: prev.users.map((u) =>
-                                    u.username === inspectedUser.username ? { ...u, displayName: nextName } : u
+                                    u.username === inspectedUser.username
+                                      ? { ...u, displayName: nextName, email: nextEmail }
+                                      : u
                                   ),
                                 }
                               : prev
@@ -1133,24 +1146,34 @@ export function AdminDashboardClient({
                         setUserActionBusy(false)
                       }
                     }}
-                    className="mt-2.5 flex items-center gap-2"
+                    className="mt-2.5 space-y-2"
                   >
+                    <div className="flex items-center gap-2">
+                      <input
+                        type="text"
+                        maxLength={60}
+                        value={editUserDisplayName}
+                        onChange={(e) => setEditUserDisplayName(e.target.value)}
+                        placeholder="Display name"
+                        className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-[#0B0D12]"
+                        required
+                      />
+                      <button
+                        type="submit"
+                        disabled={userActionBusy || !editUserDisplayName.trim()}
+                        className="btn-primary shrink-0 px-3 py-1.5 text-xs"
+                      >
+                        {userActionBusy ? 'Saving…' : 'Update'}
+                      </button>
+                    </div>
                     <input
-                      type="text"
-                      maxLength={60}
-                      value={editUserDisplayName}
-                      onChange={(e) => setEditUserDisplayName(e.target.value)}
-                      placeholder="Display name"
-                      className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-[#0B0D12]"
-                      required
+                      type="email"
+                      maxLength={120}
+                      value={editUserEmail}
+                      onChange={(e) => setEditUserEmail(e.target.value)}
+                      placeholder="User email (e.g. user@example.com)"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-[#0B0D12]"
                     />
-                    <button
-                      type="submit"
-                      disabled={userActionBusy || !editUserDisplayName.trim()}
-                      className="btn-primary shrink-0 px-3 py-1.5 text-xs"
-                    >
-                      {userActionBusy ? 'Saving…' : 'Update'}
-                    </button>
                   </form>
                   <div className="mt-2.5 flex items-center justify-between gap-2">
                     <span className="text-[11px] text-slate-500 dark:text-slate-400">
@@ -1223,10 +1246,12 @@ export function AdminDashboardClient({
 
             <div className="mt-6 border-t border-slate-200/80 pt-4 dark:border-white/10">
               <a
-                href={`mailto:yahyanaim2001@gmail.com?subject=${encodeURIComponent(`AIhubtools Account: @${inspectedUser.username}`)}&body=${encodeURIComponent(`Account: @${inspectedUser.username}\nDisplay Name: ${inspectedUser.displayName}\nCV Quota: ${inspectedUser.cvUsedThisMonth}/${inspectedUser.cvMonthlyLimit}`)}`}
+                href={`mailto:${encodeURIComponent(editUserEmail.trim() || inspectedUser.email || '')}?subject=${encodeURIComponent(`AIhubtools — Hello ${inspectedUser.displayName || inspectedUser.username}`)}&body=${encodeURIComponent(`Hi ${inspectedUser.displayName || inspectedUser.username},\n\n`)}`}
                 className="flex w-full items-center justify-center rounded-xl bg-brand-orange px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-orange/90"
               >
-                Send Email
+                {editUserEmail.trim() || inspectedUser.email
+                  ? `Send Email to ${editUserEmail.trim() || inspectedUser.email}`
+                  : 'Send Email to User'}
               </a>
             </div>
           </aside>

@@ -24,6 +24,7 @@ const ADMIN_RECOVERY_USED_KEY = `${USER_KEY_PREFIX}${ADMIN_RECOVERY_USERNAME}:re
 type StoredUser = {
   username: string
   displayName: string
+  email?: string
   salt: string
   passwordHash: string
   createdAt: string
@@ -350,6 +351,7 @@ export type SafeUserSummary = {
   userId?: string
   username: string
   displayName: string
+  email?: string
   createdAt: string
   cvUsedThisMonth: number
   cvMonthlyLimit: number
@@ -480,6 +482,7 @@ export async function listSafeUsersPage(opts?: {
             userId: aihId,
             username: uname,
             displayName,
+            email: typeof parsed.email === 'string' && parsed.email.trim() ? parsed.email.trim() : undefined,
             createdAt,
             cvUsedThisMonth: cvUsed,
             cvMonthlyLimit: effectiveLimit,
@@ -509,10 +512,12 @@ export async function listSafeUsersPage(opts?: {
 export async function updateUserByAdmin(input: {
   username: string
   displayName?: string
+  email?: string
   disabled?: boolean
-}): Promise<{ ok: true; username: string; displayName: string; disabled: boolean } | { ok: false; error: string }> {
+}): Promise<{ ok: true; username: string; displayName: string; email?: string; disabled: boolean } | { ok: false; error: string }> {
   const uname = normalizeUsername(input.username)
   const nextDisplayName = typeof input.displayName === 'string' ? input.displayName.trim().slice(0, 60) : undefined
+  const nextEmail = typeof input.email === 'string' ? input.email.trim().slice(0, 120) : undefined
   if (!uname || uname.length < 2) {
     return { ok: false, error: 'Invalid username.' }
   }
@@ -531,6 +536,7 @@ export async function updateUserByAdmin(input: {
       const updated: StoredUser = {
         ...parsed,
         displayName: nextDisplayName ?? parsed.displayName,
+        email: nextEmail !== undefined ? nextEmail || undefined : parsed.email,
         disabled: typeof input.disabled === 'boolean' ? input.disabled : parsed.disabled,
       }
       const saveRes = await redisCommandResult(['SET', key, JSON.stringify(updated)])
@@ -541,6 +547,7 @@ export async function updateUserByAdmin(input: {
         ok: true,
         username: uname,
         displayName: updated.displayName,
+        email: updated.email,
         disabled: Boolean(updated.disabled),
       }
     } catch {
@@ -555,6 +562,7 @@ export async function updateUserByAdmin(input: {
   const updated: StoredUser = {
     ...mem,
     displayName: nextDisplayName ?? mem.displayName,
+    email: nextEmail !== undefined ? nextEmail || undefined : mem.email,
     disabled: typeof input.disabled === 'boolean' ? input.disabled : mem.disabled,
   }
   memUsers.set(uname, updated)
@@ -562,6 +570,7 @@ export async function updateUserByAdmin(input: {
     ok: true,
     username: uname,
     displayName: updated.displayName,
+    email: updated.email,
     disabled: Boolean(updated.disabled),
   }
 }

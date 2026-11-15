@@ -50,17 +50,18 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE })
   }
 
-  let body: { username?: unknown; displayName?: unknown; disabled?: unknown } | null = null
+  let body: { username?: unknown; displayName?: unknown; email?: unknown; disabled?: unknown } | null = null
   try {
-    body = (await req.json()) as { username?: unknown; displayName?: unknown; disabled?: unknown }
+    body = (await req.json()) as { username?: unknown; displayName?: unknown; email?: unknown; disabled?: unknown }
   } catch {
     return NextResponse.json({ error: 'invalid-json' }, { status: 400, headers: NO_STORE })
   }
 
   const username = typeof body?.username === 'string' ? body.username : ''
   const displayName = typeof body?.displayName === 'string' ? body.displayName : undefined
+  const email = typeof body?.email === 'string' ? body.email : undefined
   const disabled = typeof body?.disabled === 'boolean' ? body.disabled : undefined
-  const result = await updateUserByAdmin({ username, displayName, disabled })
+  const result = await updateUserByAdmin({ username, displayName, email, disabled })
   if (!result.ok) {
     return NextResponse.json({ error: result.error }, { status: 400, headers: NO_STORE })
   }
