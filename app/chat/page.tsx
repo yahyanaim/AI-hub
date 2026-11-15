@@ -625,7 +625,52 @@ async function loadLatexFonts(pdf: any): Promise<string> {
   }
 }
 
-async function exportAtsPdf(body: string, title: string, photoDataUrl?: string | null) {
+async function triggerPdfDownload(
+  pdf: import('jspdf').jsPDF,
+  filename: string,
+  onReady?: (url: string, name: string) => void
+) {
+  const blob = pdf.output('blob')
+  const url = URL.createObjectURL(blob)
+  onReady?.(url, filename)
+  setTimeout(() => URL.revokeObjectURL(url), 120_000)
+
+  const nav = typeof navigator !== 'undefined' ? navigator : null
+  const isMobileUa = Boolean(
+    nav && /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(nav.userAgent)
+  )
+  if (isMobileUa && nav && typeof nav.share === 'function') {
+    try {
+      const file = new File([blob], filename, { type: 'application/pdf' })
+      if (!nav.canShare || nav.canShare({ files: [file] })) {
+        await nav.share({ files: [file], title: filename })
+        return
+      }
+    } catch (err) {
+      if (err instanceof Error && err.name === 'AbortError') return
+    }
+  }
+
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.rel = 'noopener noreferrer'
+  a.style.display = 'none'
+  document.body.appendChild(a)
+  a.click()
+  document.body.removeChild(a)
+
+  if (nav && /(iPad|iPhone|iPod)/i.test(nav.userAgent)) {
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+}
+
+async function exportAtsPdf(
+  body: string,
+  title: string,
+  photoDataUrl?: string | null,
+  onReady?: (url: string, filename: string) => void
+) {
   const { jsPDF } = await import('jspdf')
   const pdf = new jsPDF({ unit: 'mm', format: 'a4' })
   const FONT = await loadLatexFonts(pdf)
@@ -1012,7 +1057,8 @@ async function exportAtsPdf(body: string, title: string, photoDataUrl?: string |
     }
   }
 
-  pdf.save(`${cv.name.replace(/[^\w -]/g, '').trim().slice(0, 60) || 'ats-cv'} - ATS CV.pdf`)
+  const filename = `${cv.name.replace(/[^\w -]/g, '').trim().slice(0, 60) || 'ats-cv'} - ATS CV.pdf`
+  await triggerPdfDownload(pdf, filename, onReady)
 }
 
 function ContactIconSvg({ kind }: { kind: ContactIconKind }) {
@@ -1295,6 +1341,7 @@ export default function ChatPage() {
   const [docs, setDocs] = useState<ChatDoc[]>([])
   const [openDocId, setOpenDocId] = useState<string | null>(null)
   const [exportingPdf, setExportingPdf] = useState(false)
+  const [readyPdf, setReadyPdf] = useState<{ url: string; filename: string } | null>(null)
   const [tocOpen, setTocOpen] = useState(false)
   const [toc, setToc] = useState<{ id: string; level: number; text: string }[]>([])
   const [copied, setCopied] = useState(false)
@@ -1333,6 +1380,7 @@ export default function ChatPage() {
   const bottomRef = useRef<HTMLDivElement>(null)
   const docsRef = useRef<ChatDoc[]>([])
   const pdfRef = useRef<HTMLDivElement>(null)
+  const syncReadyRef = useRef<string | null>(null)
   const firstRender = useRef(true)
   const activeIdRef = useRef<string>('greet')
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -1481,6 +1529,112 @@ export default function ChatPage() {
     } catch {}
   }, [docs, username])
 
+  // Cross-device sync: hydrate from server when signed in, then push updates
+  useEffect(() => {
+    if (!username) {
+      syncReadyRef.current = null
+      return
+    }
+    let alive = true
+    fetch('/api/chat/history', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          d: {
+            ok?: boolean
+            sessions?: ChatSession[]
+            docs?: ChatDoc[]
+            activeId?: string
+          } | null
+        ) => {
+          if (!alive || !d?.ok) return
+          const remoteSessions = Array.isArray(d.sessions) ? d.sessions : []
+          const remoteDocs = Array.isArray(d.docs) ? d.docs : []
+
+          const localSessions = loadSessions(username)
+          const localDocs = loadDocs(username)
+
+          const sessionMap = new Map<string, ChatSession>()
+          for (const s of [...remoteSessions, ...localSessions]) {
+            if (!s?.id || s.id === 'greet' || !Array.isArray(s.messages) || s.messages.length === 0) continue
+            const prev = sessionMap.get(s.id)
+            if (!prev || (s.updatedAt ?? 0) >= (prev.updatedAt ?? 0)) {
+              sessionMap.set(s.id, s)
+            }
+          }
+          const mergedSessions = Array.from(sessionMap.values())
+            .sort((a, b) => (b.updatedAt ?? 0) - (a.updatedAt ?? 0))
+            .slice(0, 40)
+
+          const docMap = new Map<string, ChatDoc>()
+          for (const doc of [...remoteDocs, ...localDocs]) {
+            if (!doc?.id || !doc.title || !doc.body) continue
+            if (!docMap.has(doc.id)) docMap.set(doc.id, doc)
+          }
+          const mergedDocs = Array.from(docMap.values())
+            .sort((a, b) => (b.createdAt ?? 0) - (a.createdAt ?? 0))
+            .slice(0, 30)
+
+          if (mergedSessions.length > 0) {
+            setSessions(mergedSessions)
+            const nextActive =
+              d.activeId && mergedSessions.some((s) => s.id === d.activeId)
+                ? d.activeId
+                : mergedSessions[0]!.id
+            setActiveId((cur) => (cur === 'greet' ? nextActive : cur))
+            persist(username, mergedSessions, nextActive)
+          }
+          if (mergedDocs.length > 0) {
+            setDocs(mergedDocs)
+            try {
+              localStorage.setItem(docsKey(username), JSON.stringify(mergedDocs))
+            } catch {}
+          }
+
+          syncReadyRef.current = username
+          if (
+            mergedSessions.length > remoteSessions.length ||
+            mergedDocs.length > remoteDocs.length
+          ) {
+            void fetch('/api/chat/history', {
+              method: 'PUT',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                sessions: mergedSessions,
+                docs: mergedDocs,
+                activeId: mergedSessions[0]?.id ?? 'greet',
+              }),
+            }).catch(() => {})
+          }
+        }
+      )
+      .catch(() => {
+        if (alive) syncReadyRef.current = username
+      })
+
+    return () => {
+      alive = false
+    }
+  }, [username])
+
+  useEffect(() => {
+    if (!username || syncReadyRef.current !== username) return
+    const syncableSessions = sessions.filter((s) => s.id !== 'greet' && s.messages.length > 0).slice(0, 40)
+    const syncableDocs = docs.slice(0, 30)
+    const timer = setTimeout(() => {
+      void fetch('/api/chat/history', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          sessions: syncableSessions,
+          docs: syncableDocs,
+          activeId,
+        }),
+      }).catch(() => {})
+    }, 800)
+    return () => clearTimeout(timer)
+  }, [sessions, docs, activeId, username])
+
   useEffect(() => {
     if (!isMobile) inputRef.current?.focus()
   }, [activeId, isMobile])
@@ -1587,10 +1741,13 @@ export default function ChatPage() {
   // ---- PDF export (client-side: html2canvas + jsPDF, A4 multi-page) -------
   const exportPdf = async () => {
     if (!openDoc) return
+    setReadyPdf(null)
     if (/ats/i.test(openDoc.title)) {
       setExportingPdf(true)
       try {
-        await exportAtsPdf(openDoc.body, openDoc.title, cvPhoto)
+        await exportAtsPdf(openDoc.body, openDoc.title, cvPhoto, (url, filename) =>
+          setReadyPdf({ url, filename })
+        )
       } catch (err) {
         console.error('[pdf-export]', err)
       } finally {
@@ -1624,7 +1781,8 @@ export default function ChatPage() {
         ctx.drawImage(canvas, 0, p * chunkPx, canvas.width, h, 0, 0, canvas.width, h)
         pdf.addImage(tmp.toDataURL('image/jpeg', 0.92), 'JPEG', margin, margin, imgW, (h * imgW) / canvas.width, undefined, 'FAST')
       }
-      pdf.save(`${openDoc.title.replace(/[^\w -]/g, '').trim().slice(0, 80) || 'roadmap'}.pdf`)
+      const filename = `${openDoc.title.replace(/[^\w -]/g, '').trim().slice(0, 80) || 'roadmap'}.pdf`
+      await triggerPdfDownload(pdf, filename, (url, name) => setReadyPdf({ url, filename: name }))
     } catch (err) {
       console.error('[pdf-export]', err)
     } finally {
@@ -2858,6 +3016,17 @@ export default function ChatPage() {
                     {exportingPdf ? <FacetedGlyph onAccent kind="spinner" className="h-4 w-4 animate-spin" /> : <FacetedGlyph onAccent kind="download" className="h-4 w-4" />}
                     PDF
                   </button>
+                  {readyPdf && (
+                    <a
+                      href={readyPdf.url}
+                      download={readyPdf.filename}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-[12px] font-semibold text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300"
+                    >
+                      Save PDF
+                    </a>
+                  )}
                   {tocOpen && (
                     <div className="absolute bottom-full left-0 z-50 mb-2 max-h-[50vh] w-72 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-xl">
                       <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">

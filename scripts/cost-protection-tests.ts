@@ -2158,6 +2158,92 @@ async function run() {
     }
   }
 
+  // Test: Cross-device chat & CV document sync (/api/chat/history)
+  {
+    const { __resetChatSyncForTests } = await import('../lib/server/chat-sync')
+    __resetChatSyncForTests()
+    try {
+      const { signUserSessionToken, USER_COOKIE } = await import('../lib/server/user-session')
+      const { GET: historyGet, PUT: historyPut } = await import('../app/api/chat/history/route')
+
+      const unauthGet = await historyGet(new NextRequest('http://localhost/api/chat/history'))
+      const userToken = signUserSessionToken('syncuser')
+
+      const crossSitePut = await historyPut(
+        new NextRequest('http://localhost/api/chat/history', {
+          method: 'PUT',
+          headers: {
+            'content-type': 'application/json',
+            'sec-fetch-site': 'cross-site',
+            cookie: `${USER_COOKIE}=${userToken}`,
+          },
+          body: JSON.stringify({ sessions: [], docs: [], activeId: 'greet' }),
+        })
+      )
+
+      const putRes = await historyPut(
+        new NextRequest('http://localhost/api/chat/history', {
+          method: 'PUT',
+          headers: {
+            'content-type': 'application/json',
+            'x-vercel-forwarded-for': '198.51.100.240',
+            cookie: `${USER_COOKIE}=${userToken}`,
+          },
+          body: JSON.stringify({
+            activeId: 's1',
+            sessions: [
+              {
+                id: 's1',
+                title: 'ATS CV',
+                updatedAt: 1700000000000,
+                messages: [
+                  { role: 'user', content: 'Create my ATS CV' },
+                  { role: 'assistant', content: 'Here is your ATS CV.' },
+                ],
+              },
+            ],
+            docs: [
+              {
+                id: 'd1',
+                title: 'ATS CV',
+                body: '# John Doe',
+                createdAt: 1700000000000,
+              },
+            ],
+          }),
+        })
+      )
+
+      const getRes = await historyGet(
+        new NextRequest('http://localhost/api/chat/history', {
+          headers: { cookie: `${USER_COOKIE}=${userToken}` },
+        })
+      )
+      const getBody = (await getRes.json()) as {
+        ok?: boolean
+        activeId?: string
+        sessions?: Array<{ id: string }>
+        docs?: Array<{ id: string; body: string }>
+      }
+
+      check(
+        'chat-sync: requires auth, blocks cross-site, and syncs sessions + CV docs across devices',
+        unauthGet.status === 401 &&
+          crossSitePut.status === 403 &&
+          putRes.status === 200 &&
+          getRes.status === 200 &&
+          getBody.ok === true &&
+          getBody.activeId === 's1' &&
+          getBody.sessions?.[0]?.id === 's1' &&
+          getBody.docs?.[0]?.id === 'd1' &&
+          getBody.docs?.[0]?.body === '# John Doe',
+        { unauthStatus: unauthGet.status, crossSiteStatus: crossSitePut.status, putStatus: putRes.status, getBody }
+      )
+    } finally {
+      __resetChatSyncForTests()
+    }
+  }
+
   console.log(`\n${passed} passed, ${failed} failed`)
   if (failed > 0) process.exit(1)
 }
