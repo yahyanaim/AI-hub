@@ -282,11 +282,17 @@ export function AdminDashboardClient({
   useEffect(() => {
     if (inspectedUser) {
       setRenderedUser(inspectedUser)
-      const raf = requestAnimationFrame(() => setUserDrawerOpen(true))
-      return () => cancelAnimationFrame(raf)
+      let raf2 = 0
+      const raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setUserDrawerOpen(true))
+      })
+      return () => {
+        cancelAnimationFrame(raf1)
+        if (raf2) cancelAnimationFrame(raf2)
+      }
     }
     setUserDrawerOpen(false)
-    const timer = setTimeout(() => setRenderedUser(null), 220)
+    const timer = setTimeout(() => setRenderedUser(null), 310)
     return () => clearTimeout(timer)
   }, [inspectedUser])
 
@@ -928,15 +934,15 @@ export function AdminDashboardClient({
           role="dialog"
           aria-modal="true"
           className={cn(
-            'fixed inset-0 z-50 flex justify-end bg-black/40 p-3 backdrop-blur-sm transition-opacity duration-200 ease-out sm:p-4',
+            'fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/45 p-3 transition-opacity duration-300 ease-out sm:p-4',
             userDrawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
           )}
           onClick={() => setInspectedUser(null)}
         >
           <aside
             className={cn(
-              'flex h-full w-full max-w-md flex-col justify-between overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xl transition-all duration-200 ease-out dark:border-white/10 dark:bg-[#13161E]',
-              userDrawerOpen ? 'translate-x-0 opacity-100' : 'translate-x-8 opacity-0'
+              'flex h-full w-full max-w-md flex-col justify-between overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xl transition-transform duration-300 ease-out will-change-transform dark:border-white/10 dark:bg-[#13161E]',
+              userDrawerOpen ? 'translate-x-0' : 'translate-x-full'
             )}
             onClick={(e) => e.stopPropagation()}
             aria-label="User details"
