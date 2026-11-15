@@ -1,30 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminFromRequest } from '@/lib/server/auth'
+import { getAdminFromRequest, isCrossSiteRequest } from '@/lib/server/auth'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import { isAdminRecoveryUsed, recoverAdminUserPassword } from '@/lib/server/user-auth'
 import { attachUserCookie, UserSessionSecretError } from '@/lib/server/user-session'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
-
-function isCrossSiteRequest(req: NextRequest): boolean {
-  const fetchSite = req.headers.get('sec-fetch-site')
-  if (fetchSite === 'cross-site') return true
-
-  const origin = req.headers.get('origin')
-  if (origin) {
-    const expectedHost = req.headers.get('host') || req.nextUrl.host
-    try {
-      const originHost = new URL(origin).host
-      if (expectedHost && originHost !== expectedHost) {
-        return true
-      }
-    } catch {
-      return true
-    }
-  }
-
-  return false
-}
 
 export async function GET(req: NextRequest) {
   const admin = await getAdminFromRequest(req)

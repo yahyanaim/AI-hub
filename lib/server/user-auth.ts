@@ -384,7 +384,13 @@ export async function listSafeUsersPage(opts?: {
 
   if (!isRedisConfigured()) {
     const all = Array.from(memUsers.values())
-      .filter((u) => !q || u.username.includes(q) || u.displayName.toLowerCase().includes(q))
+      .filter(
+        (u) =>
+          !q ||
+          u.username.includes(q) ||
+          u.displayName.toLowerCase().includes(q) ||
+          (u.email && u.email.toLowerCase().includes(q))
+      )
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
     const total = all.length
     const slice = all.slice((page - 1) * limit, page * limit).map((u) => ({

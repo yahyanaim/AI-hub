@@ -1,6 +1,14 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { redisPipeline, isRedisConfigured } from '@/lib/server/redis'
+import { redisEval, isRedisConfigured } from '@/lib/server/redis'
 import { getClientIp } from '@/lib/server/visitor'
+
+const ATOMIC_SIGNUP_COUNT_LUA = `
+local ok = redis.call('SET', KEYS[1], '1', 'EX', ARGV[1], 'NX')
+if not ok then
+  return -1
+end
+return redis.call('INCR', KEYS[2])
+`
 
 /**
  * Signup counter endpoint. Called fire-and-forget by the client when a new
@@ -16,31 +24,22 @@ export async function POST(req: NextRequest) {
   const ip = getClientIp(req)
   const rlKey = `aihunt:rl:signup:${ip}`
 
-  // SET ... NX EX — first call within the window counts, repeats are ignored.
-  const results = await redisPipeline([
-    ['set', rlKey, '1', 'EX', String(60 * 60), 'NX'],
-    ['incr', 'aihunt:signups:count'],
-  ])
-  const setRes = results[0] as { result?: unknown; error?: string } | undefined
-  const incrRes = results[1] as { result?: unknown; error?: string } | undefined
+  const count = await redisEval<number>(
+    ATOMIC_SIGNUP_COUNT_LUA,
+    [rlKey, 'aihunt:signups:count'],
+    [60 * 60]
+  )
 
-  // Only keep the increment when this call claimed the rate-limit slot
-  // (SET NX returned OK). Repeats within the window decrement back.
-  const claimed = setRes?.result === 'OK'
-  if (!claimed) {
-    await redisPipeline([
-      ['decr', 'aihunt:signups:count'],
-      ['expire', rlKey, String(60 * 60)],
-    ])
+  if (count === -1) {
     return NextResponse.json({ ok: true, counted: false })
   }
-
-  if (!incrRes || incrRes.error || typeof incrRes.result !== 'number') {
+  if (typeof count !== 'number') {
     return NextResponse.json({ ok: false }, { status: 502 })
   }
+
   // The incremented value doubles as this member's sequential signup number
   // (verified badge for members 1-1000).
-  return NextResponse.json({ ok: true, counted: true, count: incrRes.result })
+  return NextResponse.json({ ok: true, counted: true, count })
 }
 
 // Keep the count unreadable via GET without an admin JWT.

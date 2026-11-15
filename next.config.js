@@ -3,18 +3,13 @@ const { hosts: IMAGE_HOSTS } = require('./lib/image-hosts.json');
 
 const nextConfig = {
   reactStrictMode: true,
-  eslint: {
-    ignoreDuringBuilds: true,
-  },
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   images: {
     remotePatterns: IMAGE_HOSTS.map((hostname) => ({
       protocol: 'https',
       hostname,
     })),
     formats: ['image/avif', 'image/webp'],
+    minimumCacheTTL: 86400,
   },
   async headers() {
     return [
