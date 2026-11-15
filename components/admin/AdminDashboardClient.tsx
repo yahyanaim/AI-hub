@@ -2055,19 +2055,20 @@ export function AdminDashboardClient({
                                         CV QUOTA <FacetedGlyph kind={userSort.field === 'quota' ? (userSort.dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} className={cn('h-3 w-3', userSort.field !== 'quota' && 'opacity-50')} />
                                       </button>
                                     </th>
-                                    <th className="px-6 py-3.5 text-right">STATUS</th>
+                                    <th className="px-4 py-3.5 text-right">STATUS</th>
+                                    <th className="px-6 py-3.5 text-right">ACTIONS</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                                   {usersLoading ? (
                                     <tr>
-                                      <td colSpan={5} className="px-6 py-10 text-center text-slate-500">
+                                      <td colSpan={6} className="px-6 py-10 text-center text-slate-500">
                                         Loading accounts…
                                       </td>
                                     </tr>
                                   ) : filteredUsers.length === 0 ? (
                                     <tr>
-                                      <td colSpan={5} className="px-6 py-10 text-center text-slate-500">
+                                      <td colSpan={6} className="px-6 py-10 text-center text-slate-500">
                                         No matching accounts found.
                                       </td>
                                     </tr>
@@ -2135,7 +2136,7 @@ export function AdminDashboardClient({
                                             </p>
                                             <p className="text-[11px] text-slate-400">Monthly CV uploads</p>
                                           </td>
-                                          <td className="px-6 py-3.5 text-right">
+                                          <td className="px-4 py-3.5 text-right">
                                             <span
                                               className={cn(
                                                 'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
@@ -2148,6 +2149,15 @@ export function AdminDashboardClient({
                                             >
                                               {maxed ? 'Limit reached' : partial ? 'Active' : 'Available'}
                                             </span>
+                                          </td>
+                                          <td className="px-6 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                                            <button
+                                              type="button"
+                                              onClick={() => setInspectedUser(u)}
+                                              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-brand-orange/50 hover:text-brand-orange dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                                            >
+                                              Actions
+                                            </button>
                                           </td>
                                         </tr>
                                       )
@@ -2695,8 +2705,8 @@ export function AdminDashboardClient({
                           </p>
                         </div>
                       </div>
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <div>
+                      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+                        <div className="min-w-0 flex-1">
                           <label className="mb-1 block text-xs font-medium text-muted-foreground">
                             Display Name
                           </label>
@@ -2710,7 +2720,7 @@ export function AdminDashboardClient({
                             required
                           />
                         </div>
-                        <div>
+                        <div className="min-w-0 flex-1">
                           <label className="mb-1 block text-xs font-medium text-muted-foreground">
                             Role / Title
                           </label>
@@ -2723,28 +2733,26 @@ export function AdminDashboardClient({
                             className="w-full rounded-lg border border-border bg-background px-3 py-2 text-xs outline-none focus:border-brand-orange"
                           />
                         </div>
-                      </div>
-                      <div className="flex flex-wrap items-center gap-3">
                         <button
                           type="submit"
                           disabled={profileBusy || !editDisplayName.trim()}
-                          className="btn-primary px-4 py-2 text-xs"
+                          className="btn-primary shrink-0 px-4 py-2 text-xs"
                         >
                           {profileBusy ? 'Saving…' : 'Save Profile'}
                         </button>
-                        {profileFeedback && (
-                          <span
-                            className={cn(
-                              'text-xs font-medium',
-                              profileFeedback.ok
-                                ? 'text-emerald-600 dark:text-emerald-400'
-                                : 'text-rose-600 dark:text-rose-400'
-                            )}
-                          >
-                            {profileFeedback.text}
-                          </span>
-                        )}
                       </div>
+                      {profileFeedback && (
+                        <span
+                          className={cn(
+                            'block text-xs font-medium',
+                            profileFeedback.ok
+                              ? 'text-emerald-600 dark:text-emerald-400'
+                              : 'text-rose-600 dark:text-rose-400'
+                          )}
+                        >
+                          {profileFeedback.text}
+                        </span>
+                      )}
                     </form>
 
                     <div className="rounded-xl border border-border bg-card p-5 space-y-3">
