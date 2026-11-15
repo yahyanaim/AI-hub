@@ -31,21 +31,6 @@ function buildSmoothPath(points: Array<{ x: number; y: number }>): string {
   return d
 }
 
-function resolveColorHex(token?: string): string {
-  if (!token) return '#FF6B00'
-  if (token.includes('brand-orange') || token.includes('orange')) return '#FF6B00'
-  if (token.includes('indigo')) return '#6366F1'
-  if (token.includes('emerald') || token.includes('green')) return '#10B981'
-  if (token.includes('rose') || token.includes('red')) return '#F43F5E'
-  if (token.includes('amber') || token.includes('yellow')) return '#F59E0B'
-  if (token.includes('sky') || token.includes('blue')) return '#0EA5E9'
-  if (token.includes('violet') || token.includes('purple')) return '#8B5CF6'
-  if (token.includes('slate-900') || token.includes('zinc-900') || token.includes('black')) return '#1E293B'
-  if (token.includes('slate-400') || token.includes('slate-300')) return '#94A3B8'
-  if (token.includes('slate')) return '#64748B'
-  return '#FF6B00'
-}
-
 export function MiniSparkline({
   values,
   strokeClass = 'stroke-brand-orange',
@@ -117,56 +102,17 @@ export function BarTrendChart({
   const totals = visibleData.map((row) =>
     series.reduce((sum, s) => sum + (Number(row[s.key]) || 0), 0)
   )
-  const maxSeriesVal = Math.max(
-    ...visibleData.flatMap((row) => series.map((s) => Number(row[s.key]) || 0)),
-    0
-  )
   const maxVal = Math.max(...totals, 0)
   const sumAll = totals.reduce((a, b) => a + b, 0)
-  const hasAny = maxSeriesVal > 0
+  const hasAny = maxVal > 0
   const hovered = hoveredIdx !== null ? visibleData[hoveredIdx] : null
   const hoveredTotal = hoveredIdx !== null ? totals[hoveredIdx] ?? 0 : 0
-  const scaleMax = Math.max(maxSeriesVal, 1)
-  const yTicks = [maxSeriesVal, Math.round(maxSeriesVal * 0.66), Math.round(maxSeriesVal * 0.33), 0]
+  const yTicks = [maxVal, Math.round(maxVal * 0.66), Math.round(maxVal * 0.33), 0]
   let peakIdx = 0
   totals.forEach((v, i) => {
     if (v >= (totals[peakIdx] ?? 0)) peakIdx = i
   })
   const activeDays = totals.filter((v) => v > 0).length
-
-  const svgW = 560
-  const svgH = 190
-  const padX = 14
-  const padY = 14
-  const innerW = svgW - padX * 2
-  const innerH = svgH - padY * 2
-
-  const xAt = (idx: number) =>
-    visibleData.length <= 1
-      ? svgW / 2
-      : padX + (idx / (visibleData.length - 1)) * innerW
-
-  const yAt = (v: number) => padY + innerH - (v / scaleMax) * innerH
-
-  const seriesPaths = series.map((s) => {
-    const color = resolveColorHex(s.colorClass || s.dotClass)
-    const points = visibleData.map((row, idx) => {
-      const v = Number(row[s.key]) || 0
-      return { x: xAt(idx), y: yAt(v), v }
-    })
-    return {
-      ...s,
-      color,
-      points,
-      linePath: buildSmoothPath(points),
-    }
-  })
-
-  const primarySeries = seriesPaths[0]
-  const primaryAreaPath =
-    primarySeries && primarySeries.points.length > 0
-      ? `${primarySeries.linePath} L ${primarySeries.points[primarySeries.points.length - 1]!.x.toFixed(1)},${svgH - padY} L ${primarySeries.points[0]!.x.toFixed(1)},${svgH - padY} Z`
-      : ''
 
   return (
     <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
@@ -238,117 +184,78 @@ export function BarTrendChart({
             </div>
           )}
 
-          <div className="relative flex items-stretch gap-3 pt-2">
+          <div className="relative flex h-52 gap-3 pt-5">
             {/* Y-axis scale */}
-            <div className="flex flex-col justify-between py-3 text-right text-[10px] tabular-nums text-slate-400">
+            <div className="flex h-full flex-col justify-between pb-6 text-right text-[10px] tabular-nums text-slate-400">
               {yTicks.map((t, i) => (
                 <span key={i}>{formatCompact(t)}</span>
               ))}
             </div>
 
-            {/* Smooth Multi-Series Curves (WebPulse style) */}
-            <div className="relative flex-1">
-              <svg viewBox={`0 0 ${svgW} ${svgH}`} className="h-48 w-full overflow-visible">
-                <defs>
-                  {primarySeries && (
-                    <linearGradient id="multiLineGradPrimary" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor={primarySeries.color} stopOpacity="0.16" />
-                      <stop offset="100%" stopColor={primarySeries.color} stopOpacity="0" />
-                    </linearGradient>
-                  )}
-                </defs>
-
-                {[0, 0.33, 0.66, 1].map((ratio, i) => {
-                  const gy = padY + innerH * ratio
-                  return (
-                    <line
-                      key={i}
-                      x1={padX}
-                      x2={svgW - padX}
-                      y1={gy}
-                      y2={gy}
-                      stroke="currentColor"
-                      strokeDasharray="4 4"
-                      className="text-slate-200/80 dark:text-white/10"
-                    />
-                  )
-                })}
-
-                {hoveredIdx !== null && (
-                  <line
-                    x1={xAt(hoveredIdx)}
-                    x2={xAt(hoveredIdx)}
-                    y1={padY}
-                    y2={svgH - padY}
-                    stroke="currentColor"
-                    strokeDasharray="3 3"
-                    className="text-slate-300 dark:text-white/25"
-                  />
-                )}
-
-                {primaryAreaPath && (
-                  <path d={primaryAreaPath} fill="url(#multiLineGradPrimary)" />
-                )}
-
-                {seriesPaths.map((sp) => (
-                  <path
-                    key={sp.key}
-                    d={sp.linePath}
-                    fill="none"
-                    stroke={sp.color}
-                    strokeWidth="2.5"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
+            {/* Gridlines + Bars */}
+            <div className="relative flex flex-1 items-end gap-2">
+              <div className="pointer-events-none absolute inset-x-0 bottom-6 top-0 flex flex-col justify-between">
+                {[0, 1, 2, 3].map((line) => (
+                  <div
+                    key={line}
+                    className="w-full border-b border-dashed border-slate-200/75 dark:border-white/10"
                   />
                 ))}
+              </div>
 
-                {hoveredIdx !== null &&
-                  seriesPaths.map((sp) => {
-                    const pt = sp.points[hoveredIdx]
-                    if (!pt) return null
-                    return (
-                      <g key={`${sp.key}-dot`}>
-                        <circle cx={pt.x} cy={pt.y} r="9" fill={sp.color} fillOpacity="0.16" />
-                        <circle
-                          cx={pt.x}
-                          cy={pt.y}
-                          r="4.5"
-                          fill="#ffffff"
-                          stroke={sp.color}
-                          strokeWidth="2.5"
-                        />
-                      </g>
-                    )
-                  })}
-
-                {visibleData.map((row, idx) => (
-                  <rect
+              {visibleData.map((row, idx) => {
+                const total = totals[idx] ?? 0
+                const pct = maxVal > 0 ? Math.max((total / maxVal) * 100, total > 0 ? 6 : 0) : 0
+                const showValueLabel = total > 0 && (visibleData.length <= 14 || hoveredIdx === idx)
+                const showXLabel =
+                  visibleData.length <= 14 ||
+                  idx === 0 ||
+                  idx === visibleData.length - 1 ||
+                  idx % 5 === 0
+                return (
+                  <div
                     key={String(row.date)}
-                    x={xAt(idx) - Math.max(innerW / Math.max(visibleData.length * 2, 2), 8)}
-                    y={0}
-                    width={Math.max(innerW / Math.max(visibleData.length, 1), 16)}
-                    height={svgH}
-                    fill="transparent"
                     onMouseEnter={() => setHoveredIdx(idx)}
                     onMouseLeave={() => setHoveredIdx(null)}
-                  />
-                ))}
-              </svg>
-
-              <div className="mt-2 flex items-center justify-between gap-1 text-[10px] tabular-nums text-slate-400">
-                {visibleData.map((row, idx) => {
-                  const showXLabel =
-                    visibleData.length <= 14 ||
-                    idx === 0 ||
-                    idx === visibleData.length - 1 ||
-                    idx % 5 === 0
-                  return (
-                    <span key={String(row.date)} className="truncate text-center">
+                    className="group relative z-10 flex h-full min-w-0 flex-1 flex-col items-center justify-end"
+                  >
+                    <div className="flex w-full flex-1 flex-col items-center justify-end">
+                      {showValueLabel && (
+                        <span className="mb-1 text-[10px] font-semibold tabular-nums text-slate-600 dark:text-slate-300">
+                          {formatCompact(total)}
+                        </span>
+                      )}
+                      {total > 0 ? (
+                        <div
+                          style={{ height: `${pct}%` }}
+                          className={cn(
+                            'flex w-full max-w-[44px] flex-col-reverse overflow-hidden rounded-t-lg transition-opacity',
+                            hoveredIdx !== null && hoveredIdx !== idx ? 'opacity-40' : 'opacity-100'
+                          )}
+                        >
+                          {series.map((s) => {
+                            const v = Number(row[s.key]) || 0
+                            if (v <= 0 || total <= 0) return null
+                            const segPct = (v / total) * 100
+                            return (
+                              <div
+                                key={s.key}
+                                style={{ height: `${segPct}%` }}
+                                className={cn('w-full border-t border-white/30 first:border-t-0 dark:border-black/20', s.colorClass)}
+                              />
+                            )
+                          })}
+                        </div>
+                      ) : (
+                        <div className="h-[2px] w-full max-w-[32px] rounded-full bg-slate-200/80 dark:bg-white/10" />
+                      )}
+                    </div>
+                    <span className="mt-2 h-4 truncate text-[10px] tabular-nums text-slate-400">
                       {showXLabel ? formatShortDate(String(row.date)) : ''}
                     </span>
-                  )
-                })}
-              </div>
+                  </div>
+                )
+              })}
             </div>
           </div>
 

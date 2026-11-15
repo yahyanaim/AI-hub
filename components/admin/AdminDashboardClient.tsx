@@ -267,6 +267,7 @@ export function AdminDashboardClient({
   const [usersData, setUsersData] = useState<UsersPageResponse | null>(null)
   const [usersLoading, setUsersLoading] = useState(false)
   const [analyticsPage, setAnalyticsPage] = useState(1)
+  const [analyticsFilter, setAnalyticsFilter] = useState<'all' | 'anomalies'>('all')
   const [deploymentsPage, setDeploymentsPage] = useState(1)
   const [inspectedUser, setInspectedUser] = useState<SafeUserSummary | null>(null)
   const [editUserDisplayName, setEditUserDisplayName] = useState('')
@@ -2029,63 +2030,249 @@ export function AdminDashboardClient({
                         }
                       />
                     </div>
-                    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
-                      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-white/10">
-                        <div>
-                          <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
-                            Daily Activity Breakdown
-                          </h3>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            UTC daily counters for pageviews, active actors, signups, AI endpoints, and rejections.
-                          </p>
+                    {(() => {
+                      const prevByDate = new Map(
+                        data.series.map((r, i) => [r.date, i > 0 ? data.series[i - 1] : undefined])
+                      )
+                      const anomalyCount = data.series.filter(
+                        (r) => r.rl_429 + r.bot_403 + r.err_503 > 0
+                      ).length
+                      const filteredSeries = [...data.series]
+                        .reverse()
+                        .filter((r) =>
+                          analyticsFilter === 'anomalies'
+                            ? r.rl_429 + r.bot_403 + r.err_503 > 0
+                            : true
+                        )
+                      const pageRows = filteredSeries.slice(
+                        (analyticsPage - 1) * 10,
+                        analyticsPage * 10
+                      )
+                      const totals = filteredSeries.reduce(
+                        (acc, r) => ({
+                          pageviews: acc.pageviews + r.pageviews,
+                          dau: acc.dau + r.dau,
+                          signups: acc.signups + r.signups,
+                          aiChat: acc.aiChat + r.aiChatTotal,
+                          goalMatch: acc.goalMatch + r.goalMatchTotal,
+                          cv: acc.cv + r.cv_ok,
+                          rl429: acc.rl429 + r.rl_429,
+                          bot403: acc.bot403 + r.bot_403,
+                          err503: acc.err503 + r.err_503,
+                        }),
+                        { pageviews: 0, dau: 0, signups: 0, aiChat: 0, goalMatch: 0, cv: 0, rl429: 0, bot403: 0, err503: 0 }
+                      )
+                      const dayCount = Math.max(filteredSeries.length, 1)
+                      const renderDelta = (curr: number, prev?: number) => {
+                        if (prev === undefined || prev <= 0) return null
+                        const pct = Math.round(((curr - prev) / prev) * 100)
+                        if (pct === 0) return null
+                        return (
+                          <span
+                            className={cn(
+                              'ml-1.5 inline-flex items-center rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums',
+                              pct > 0
+                                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                            )}
+                          >
+                            {pct > 0 ? `↑ ${pct}%` : `↓ ${Math.abs(pct)}%`}
+                          </span>
+                        )
+                      }
+
+                      return (
+                        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-white/10">
+                            <div>
+                              <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                                Daily Activity Breakdown
+                              </h3>
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
+                                UTC daily counters for pageviews, active actors, signups, AI endpoints, and rejections.
+                              </p>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <div className="inline-flex items-center rounded-full border border-slate-200/80 bg-slate-50 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAnalyticsFilter('all')
+                                    setAnalyticsPage(1)
+                                  }}
+                                  className={cn(
+                                    'rounded-full px-3 py-1 text-[11px] font-semibold transition-colors',
+                                    analyticsFilter === 'all'
+                                      ? 'bg-brand-orange text-white shadow-sm'
+                                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                                  )}
+                                >
+                                  All days ({data.series.length})
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAnalyticsFilter('anomalies')
+                                    setAnalyticsPage(1)
+                                  }}
+                                  className={cn(
+                                    'rounded-full px-3 py-1 text-[11px] font-semibold transition-colors',
+                                    analyticsFilter === 'anomalies'
+                                      ? 'bg-rose-500 text-white shadow-sm'
+                                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
+                                  )}
+                                >
+                                  Anomalies ({anomalyCount})
+                                </button>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={exportSeriesCsv}
+                                className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                              >
+                                Export CSV
+                              </button>
+                            </div>
+                          </div>
+                          <div className="overflow-x-auto">
+                            <table className="w-full text-left text-xs">
+                              <thead className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:border-white/10">
+                                <tr>
+                                  <th className="px-6 py-3.5">Date (UTC)</th>
+                                  <th className="px-4 py-3.5">Pageviews</th>
+                                  <th className="px-4 py-3.5">DAU</th>
+                                  <th className="px-4 py-3.5">Signups</th>
+                                  <th className="px-4 py-3.5">Conv / AI·DAU</th>
+                                  <th className="px-4 py-3.5">AI Chat</th>
+                                  <th className="px-4 py-3.5">Goal Match</th>
+                                  <th className="px-4 py-3.5">CV Uploads</th>
+                                  <th className="px-6 py-3.5">429 / 403 / 503</th>
+                                </tr>
+                              </thead>
+                              <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                                {filteredSeries.length > 0 && (
+                                  <tr className="bg-slate-50/90 text-[11px] font-semibold text-slate-700 dark:bg-white/[0.04] dark:text-slate-200">
+                                    <td className="px-6 py-3">
+                                      Total <span className="font-normal text-slate-400">({filteredSeries.length}d avg)</span>
+                                    </td>
+                                    <td className="px-4 py-3 tabular-nums">
+                                      {formatNumber(totals.pageviews)}{' '}
+                                      <span className="font-normal text-slate-400">/ {formatNumber(Math.round(totals.pageviews / dayCount))}</span>
+                                    </td>
+                                    <td className="px-4 py-3 tabular-nums">
+                                      {formatNumber(totals.dau)}{' '}
+                                      <span className="font-normal text-slate-400">/ {formatNumber(Math.round(totals.dau / dayCount))}</span>
+                                    </td>
+                                    <td className="px-4 py-3 tabular-nums">
+                                      {formatNumber(totals.signups)}{' '}
+                                      <span className="font-normal text-slate-400">/ {formatNumber(Math.round(totals.signups / dayCount))}</span>
+                                    </td>
+                                    <td className="px-4 py-3 tabular-nums text-slate-500 dark:text-slate-400">
+                                      {totals.dau > 0 ? `${((totals.signups / totals.dau) * 100).toFixed(1)}%` : '—'}
+                                      {' · '}
+                                      {totals.dau > 0 ? `${((totals.aiChat + totals.goalMatch) / totals.dau).toFixed(1)}x` : '—'}
+                                    </td>
+                                    <td className="px-4 py-3 tabular-nums">{formatNumber(totals.aiChat)}</td>
+                                    <td className="px-4 py-3 tabular-nums">{formatNumber(totals.goalMatch)}</td>
+                                    <td className="px-4 py-3 tabular-nums">{formatNumber(totals.cv)}</td>
+                                    <td className="px-6 py-3 tabular-nums">
+                                      <span className="text-slate-500 dark:text-slate-400">
+                                        {totals.rl429} / {totals.bot403} / {totals.err503}
+                                      </span>
+                                    </td>
+                                  </tr>
+                                )}
+                                {pageRows.length === 0 ? (
+                                  <tr>
+                                    <td colSpan={9} className="px-6 py-8 text-center text-xs text-slate-400">
+                                      No anomaly days recorded in this window.
+                                    </td>
+                                  </tr>
+                                ) : (
+                                  pageRows.map((row) => {
+                                    const prev = prevByDate.get(row.date)
+                                    const convPct = row.dau > 0 ? ((row.signups / row.dau) * 100).toFixed(1) : null
+                                    const aiPerActor = row.dau > 0 ? ((row.aiChatTotal + row.goalMatchTotal) / row.dau).toFixed(1) : null
+                                    const hasRejection = row.rl_429 + row.bot_403 + row.err_503 > 0
+                                    return (
+                                      <tr key={row.date} className="transition-colors hover:bg-slate-50/80 dark:hover:bg-white/[0.03]">
+                                        <td className="px-6 py-3.5 font-sans text-xs font-semibold text-slate-900 tabular-nums dark:text-white">
+                                          {row.date}
+                                        </td>
+                                        <td className="px-4 py-3.5 tabular-nums font-medium text-slate-900 dark:text-white">
+                                          {formatNumber(row.pageviews)}
+                                          {renderDelta(row.pageviews, prev?.pageviews)}
+                                        </td>
+                                        <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">
+                                          {formatNumber(row.dau)}
+                                          {renderDelta(row.dau, prev?.dau)}
+                                        </td>
+                                        <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">
+                                          {formatNumber(row.signups)}
+                                          {renderDelta(row.signups, prev?.signups)}
+                                        </td>
+                                        <td className="px-4 py-3.5 tabular-nums text-slate-500 dark:text-slate-400">
+                                          {convPct !== null ? `${convPct}%` : '—'} · {aiPerActor !== null ? `${aiPerActor}x` : '—'}
+                                        </td>
+                                        <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">{formatNumber(row.aiChatTotal)}</td>
+                                        <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">{formatNumber(row.goalMatchTotal)}</td>
+                                        <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">{formatNumber(row.cv_ok)}</td>
+                                        <td className="px-6 py-3.5 tabular-nums">
+                                          {!hasRejection ? (
+                                            <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-white/10 dark:text-slate-400">
+                                              0 / 0 / 0
+                                            </span>
+                                          ) : (
+                                            <div className="inline-flex flex-wrap items-center gap-1">
+                                              <span
+                                                className={cn(
+                                                  'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                                                  row.rl_429 > 0
+                                                    ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                                    : 'bg-slate-100 text-slate-400 dark:bg-white/10'
+                                                )}
+                                              >
+                                                429: {row.rl_429}
+                                              </span>
+                                              <span
+                                                className={cn(
+                                                  'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                                                  row.bot_403 > 0
+                                                    ? 'bg-slate-200 text-slate-700 dark:bg-white/15 dark:text-slate-200'
+                                                    : 'bg-slate-100 text-slate-400 dark:bg-white/10'
+                                                )}
+                                              >
+                                                403: {row.bot_403}
+                                              </span>
+                                              <span
+                                                className={cn(
+                                                  'rounded-full px-2 py-0.5 text-[11px] font-semibold',
+                                                  row.err_503 > 0
+                                                    ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                                    : 'bg-slate-100 text-slate-400 dark:bg-white/10'
+                                                )}
+                                              >
+                                                503: {row.err_503}
+                                              </span>
+                                            </div>
+                                          )}
+                                        </td>
+                                      </tr>
+                                    )
+                                  })
+                                )}
+                              </tbody>
+                            </table>
+                          </div>
+                          <TablePagination
+                            page={analyticsPage}
+                            total={filteredSeries.length}
+                            pageSize={10}
+                            onPageChange={setAnalyticsPage}
+                          />
                         </div>
-                      </div>
-                      <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                          <thead className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:border-white/10">
-                            <tr>
-                              <th className="px-6 py-3.5">Date (UTC)</th>
-                              <th className="px-4 py-3.5">Pageviews</th>
-                              <th className="px-4 py-3.5">DAU</th>
-                              <th className="px-4 py-3.5">Signups</th>
-                              <th className="px-4 py-3.5">AI Chat</th>
-                              <th className="px-4 py-3.5">Goal Match</th>
-                              <th className="px-4 py-3.5">CV Uploads</th>
-                              <th className="px-6 py-3.5">429 / 403 / 503</th>
-                            </tr>
-                          </thead>
-                          <tbody className="divide-y divide-slate-100 dark:divide-white/5">
-                            {[...data.series]
-                              .reverse()
-                              .slice((analyticsPage - 1) * 10, analyticsPage * 10)
-                              .map((row) => (
-                              <tr key={row.date} className="transition-colors hover:bg-slate-50/80 dark:hover:bg-white/[0.03]">
-                                <td className="px-6 py-3.5 font-sans text-xs font-semibold text-slate-900 tabular-nums dark:text-white">
-                                  {row.date}
-                                </td>
-                                <td className="px-4 py-3.5 tabular-nums font-medium text-slate-900 dark:text-white">{formatNumber(row.pageviews)}</td>
-                                <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">{formatNumber(row.dau)}</td>
-                                <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">{formatNumber(row.signups)}</td>
-                                <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">{formatNumber(row.aiChatTotal)}</td>
-                                <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">{formatNumber(row.goalMatchTotal)}</td>
-                                <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">{formatNumber(row.cv_ok)}</td>
-                                <td className="px-6 py-3.5 tabular-nums">
-                                  <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-600 dark:bg-white/10 dark:text-slate-300">
-                                    {row.rl_429} / {row.bot_403} / {row.err_503}
-                                  </span>
-                                </td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
-                      <TablePagination
-                        page={analyticsPage}
-                        total={data.series.length}
-                        pageSize={10}
-                        onPageChange={setAnalyticsPage}
-                      />
-                    </div>
+                      )
+                    })()}
                   </div>
                 )}
 
