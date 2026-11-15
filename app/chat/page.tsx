@@ -1838,10 +1838,17 @@ export default function ChatPage() {
         .catch(() => {})
     }
     refreshQuota()
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') refreshQuota()
+    }
     window.addEventListener('aihunt-auth-changed', refreshQuota)
+    window.addEventListener('focus', refreshQuota)
+    document.addEventListener('visibilitychange', onVisible)
     return () => {
       alive = false
       window.removeEventListener('aihunt-auth-changed', refreshQuota)
+      window.removeEventListener('focus', refreshQuota)
+      document.removeEventListener('visibilitychange', onVisible)
     }
   }, [username])
 

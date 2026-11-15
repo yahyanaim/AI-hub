@@ -318,6 +318,11 @@ export function AdminDashboardClient({
   const [recoverBusy, setRecoverBusy] = useState(false)
 
   const hasUsersDataRef = useRef(false)
+  const usersQueryRef = useRef(usersQuery)
+  const usersPageRef = useRef(usersPage)
+  const fetchUsersRef = useRef<(q: string, page: number) => Promise<void>>(async () => {})
+  usersQueryRef.current = usersQuery
+  usersPageRef.current = usersPage
 
   const fetchDashboard = useCallback(
     async (opts?: { silent?: boolean }) => {
@@ -348,11 +353,12 @@ export function AdminDashboardClient({
         }
         const json = (await res.json()) as AdminDashboardPayload
         setData(json)
-        setUsersData((prev) => {
-          const next = prev ?? json.usersPreview
-          if (next) hasUsersDataRef.current = true
-          return next
-        })
+        if (usersQueryRef.current === '' && usersPageRef.current === 1) {
+          if (json.usersPreview) hasUsersDataRef.current = true
+          setUsersData(json.usersPreview)
+        } else if (opts?.silent) {
+          void fetchUsersRef.current(usersQueryRef.current, usersPageRef.current)
+        }
         if (reqsRes?.ok) {
           const reqJson = (await reqsRes.json()) as {
             requests?: Array<{
@@ -383,6 +389,20 @@ export function AdminDashboardClient({
   useEffect(() => {
     if (preset === 'custom' && (!customFrom || !customTo)) return
     void fetchDashboard()
+  }, [fetchDashboard, preset, customFrom, customTo])
+
+  useEffect(() => {
+    const syncNow = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      if (preset === 'custom' && (!customFrom || !customTo)) return
+      void fetchDashboard({ silent: true })
+    }
+    const timer = setInterval(syncNow, 30000)
+    document.addEventListener('visibilitychange', syncNow)
+    return () => {
+      clearInterval(timer)
+      document.removeEventListener('visibilitychange', syncNow)
+    }
   }, [fetchDashboard, preset, customFrom, customTo])
 
   useEffect(() => {
@@ -495,6 +515,7 @@ export function AdminDashboardClient({
     },
     [router]
   )
+  fetchUsersRef.current = fetchUsers
 
   useEffect(() => {
     if (section !== 'users') return
