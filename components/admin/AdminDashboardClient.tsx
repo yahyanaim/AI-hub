@@ -1244,14 +1244,32 @@ export function AdminDashboardClient({
             </div>
 
             <div className="mt-6 border-t border-slate-200/80 pt-4 dark:border-white/10">
-              <a
-                href={`mailto:${encodeURIComponent(editUserEmail.trim() || inspectedUser.email || '')}?subject=${encodeURIComponent(`AIhubtools — Hello ${inspectedUser.displayName || inspectedUser.username}`)}&body=${encodeURIComponent(`Hi ${inspectedUser.displayName || inspectedUser.username},\n\n`)}`}
-                className="flex w-full items-center justify-center rounded-xl bg-brand-orange px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-orange/90"
-              >
-                {editUserEmail.trim() || inspectedUser.email
-                  ? `Send Email to ${editUserEmail.trim() || inspectedUser.email}`
-                  : 'Send Email to User'}
-              </a>
+              {(() => {
+                const targetEmail = (
+                  editUserEmail.trim() ||
+                  inspectedUser.email ||
+                  (inspectedUser.username.includes('@') ? inspectedUser.username : '')
+                ).trim()
+                if (!targetEmail) {
+                  return (
+                    <button
+                      type="button"
+                      disabled
+                      className="flex w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-400"
+                    >
+                      No email on file — add one above to send email
+                    </button>
+                  )
+                }
+                return (
+                  <a
+                    href={`mailto:${targetEmail}?subject=${encodeURIComponent(`AIhubtools — Hello ${inspectedUser.displayName || inspectedUser.username}`)}&body=${encodeURIComponent(`Hi ${inspectedUser.displayName || inspectedUser.username},\n\n`)}`}
+                    className="flex w-full items-center justify-center rounded-xl bg-brand-orange px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-orange/90"
+                  >
+                    Send Email to {targetEmail}
+                  </a>
+                )
+              })()}
             </div>
           </aside>
         </div>
