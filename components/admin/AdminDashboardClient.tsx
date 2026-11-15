@@ -1139,6 +1139,15 @@ export function AdminDashboardClient({
                 </div>
               </div>
             </div>
+
+            <div className="mt-6 border-t border-slate-200/80 pt-4 dark:border-white/10">
+              <a
+                href={`mailto:yahyanaim2001@gmail.com?subject=${encodeURIComponent(`AIhubtools Account: @${inspectedUser.username}`)}&body=${encodeURIComponent(`Account: @${inspectedUser.username}\nDisplay Name: ${inspectedUser.displayName}\nCV Quota: ${inspectedUser.cvUsedThisMonth}/${inspectedUser.cvMonthlyLimit}`)}`}
+                className="flex w-full items-center justify-center rounded-xl bg-brand-orange px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-orange/90"
+              >
+                Send Email
+              </a>
+            </div>
           </aside>
         </div>
       )}
@@ -2125,16 +2134,10 @@ export function AdminDashboardClient({
                                     <button
                                       type="button"
                                       onClick={exportSelectedCsv}
-                                      className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                                      className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
                                     >
                                       Export CSV
                                     </button>
-                                    <a
-                                      href={`mailto:yahyanaim2001@gmail.com?subject=${encodeURIComponent('AIhubtools Users Report')}&body=${encodeURIComponent(`Total accounts: ${usersData?.total ?? filteredUsers.length}`)}`}
-                                      className="inline-flex items-center gap-1.5 rounded-lg bg-brand-orange px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-orange/90"
-                                    >
-                                      Send Email
-                                    </a>
                                   </div>
                                 </>
                               )}
@@ -2168,20 +2171,19 @@ export function AdminDashboardClient({
                                         CV QUOTA <FacetedGlyph kind={userSort.field === 'quota' ? (userSort.dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} className={cn('h-3 w-3', userSort.field !== 'quota' && 'opacity-50')} />
                                       </button>
                                     </th>
-                                    <th className="px-4 py-3.5 text-right">STATUS</th>
-                                    <th className="px-6 py-3.5 text-right">ACTIONS</th>
+                                    <th className="px-6 py-3.5 text-right">STATUS</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                                   {usersLoading ? (
                                     <tr>
-                                      <td colSpan={6} className="px-6 py-10 text-center text-slate-500">
+                                      <td colSpan={5} className="px-6 py-10 text-center text-slate-500">
                                         Loading accounts…
                                       </td>
                                     </tr>
                                   ) : filteredUsers.length === 0 ? (
                                     <tr>
-                                      <td colSpan={6} className="px-6 py-10 text-center text-slate-500">
+                                      <td colSpan={5} className="px-6 py-10 text-center text-slate-500">
                                         No matching accounts found.
                                       </td>
                                     </tr>
@@ -2249,7 +2251,7 @@ export function AdminDashboardClient({
                                             </p>
                                             <p className="text-[11px] text-slate-400">Monthly CV uploads</p>
                                           </td>
-                                          <td className="px-4 py-3.5 text-right">
+                                          <td className="px-6 py-3.5 text-right">
                                             <span
                                               className={cn(
                                                 'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
@@ -2262,46 +2264,6 @@ export function AdminDashboardClient({
                                             >
                                               {maxed ? 'Limit reached' : partial ? 'Active' : 'Available'}
                                             </span>
-                                          </td>
-                                          <td className="px-6 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                                            <div className="inline-flex items-center justify-end gap-1.5">
-                                              <button
-                                                type="button"
-                                                onClick={() => openInspectUser(u)}
-                                                className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition-colors hover:border-brand-orange/50 hover:text-brand-orange dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
-                                              >
-                                                Edit
-                                              </button>
-                                              {confirmDeleteUsername === u.username ? (
-                                                <>
-                                                  <button
-                                                    type="button"
-                                                    disabled={userActionBusy}
-                                                    onClick={() => void handleDeleteUser(u.username)}
-                                                    className="inline-flex items-center rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
-                                                  >
-                                                    {userActionBusy ? '…' : 'Confirm'}
-                                                  </button>
-                                                  <button
-                                                    type="button"
-                                                    disabled={userActionBusy}
-                                                    onClick={() => setConfirmDeleteUsername(null)}
-                                                    className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-                                                  >
-                                                    Cancel
-                                                  </button>
-                                                </>
-                                              ) : (
-                                                <button
-                                                  type="button"
-                                                  disabled={userActionBusy}
-                                                  onClick={() => setConfirmDeleteUsername(u.username)}
-                                                  className="inline-flex items-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 transition-colors hover:bg-rose-500/20 dark:text-rose-400"
-                                                >
-                                                  Delete
-                                                </button>
-                                              )}
-                                            </div>
                                           </td>
                                         </tr>
                                       )
