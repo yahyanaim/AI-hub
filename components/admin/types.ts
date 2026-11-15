@@ -58,6 +58,7 @@ export type PeriodTotals = {
 }
 
 export type SafeUserSummary = {
+  userId?: string
   username: string
   displayName: string
   createdAt: string

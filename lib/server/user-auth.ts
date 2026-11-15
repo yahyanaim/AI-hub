@@ -342,6 +342,7 @@ export async function recoverAdminUserPassword(newPassword: string): Promise<Aut
 }
 
 export type SafeUserSummary = {
+  userId?: string
   username: string
   displayName: string
   createdAt: string
@@ -453,8 +454,10 @@ export async function listSafeUsersPage(opts?: {
           zaddCmds.push(['ZADD', USERS_INDEX_KEY, String(Date.parse(createdAt) || Date.now()), uname])
         }
 
-        if (!q || uname.includes(q) || displayName.toLowerCase().includes(q)) {
+        const aihId = `AIH-${hmacIdentifier('usr', uname).slice(0, 6).toUpperCase()}`
+        if (!q || uname.includes(q) || displayName.toLowerCase().includes(q) || aihId.toLowerCase().includes(q)) {
           summaries.push({
+            userId: aihId,
             username: uname,
             displayName,
             createdAt,

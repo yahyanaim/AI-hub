@@ -267,7 +267,6 @@ export function AdminDashboardClient({
   const [usersLoading, setUsersLoading] = useState(false)
   const [analyticsPage, setAnalyticsPage] = useState(1)
   const [deploymentsPage, setDeploymentsPage] = useState(1)
-  const [selectedUsers, setSelectedUsers] = useState<string[]>([])
   const [inspectedUser, setInspectedUser] = useState<SafeUserSummary | null>(null)
   const [editUserDisplayName, setEditUserDisplayName] = useState('')
   const [userActionBusy, setUserActionBusy] = useState(false)
@@ -304,7 +303,6 @@ export function AdminDashboardClient({
             }
           : prev
       )
-      setSelectedUsers((prev) => prev.filter((id) => id !== username))
       setInspectedUser((prev) => (prev?.username === username ? null : prev))
       setConfirmDeleteUsername(null)
     } catch {
@@ -910,7 +908,10 @@ export function AdminDashboardClient({
                       {inspectedUser.displayName || inspectedUser.username}
                     </h3>
                     <p className="font-sans text-xs text-slate-500 dark:text-slate-400">
-                      @{inspectedUser.username}
+                      @{inspectedUser.username} ·{' '}
+                      <span className="font-mono font-semibold text-brand-orange">
+                        {inspectedUser.userId || `AIH-${inspectedUser.username.slice(0, 6).toUpperCase()}`}
+                      </span>
                     </p>
                   </div>
                 </div>
@@ -2034,25 +2035,6 @@ export function AdminDashboardClient({
                             return a.createdAt.localeCompare(b.createdAt) * dir
                           })
 
-                        const visibleUsernames = filteredUsers.map((u) => u.username)
-                        const allVisibleSelected =
-                          visibleUsernames.length > 0 &&
-                          visibleUsernames.every((uname) => selectedUsers.includes(uname))
-
-                        const toggleSelectAll = () => {
-                          if (allVisibleSelected) {
-                            setSelectedUsers((prev) => prev.filter((id) => !visibleUsernames.includes(id)))
-                          } else {
-                            setSelectedUsers((prev) => Array.from(new Set([...prev, ...visibleUsernames])))
-                          }
-                        }
-
-                        const toggleUser = (username: string) => {
-                          setSelectedUsers((prev) =>
-                            prev.includes(username) ? prev.filter((id) => id !== username) : [...prev, username]
-                          )
-                        }
-
                         const toggleSort = (field: 'name' | 'createdAt' | 'quota') => {
                           setUserSort((prev) =>
                             prev.field === field
@@ -2062,13 +2044,18 @@ export function AdminDashboardClient({
                         }
 
                         const exportSelectedCsv = () => {
-                          const rows = filteredUsers.filter((u) =>
-                            selectedUsers.length > 0 ? selectedUsers.includes(u.username) : true
-                          )
-                          const header = 'username,displayName,createdAt,cvUsedThisMonth,cvMonthlyLimit\n'
+                          const rows = filteredUsers
+                          const header = 'id,username,displayName,createdAt,cvUsedThisMonth,cvMonthlyLimit\n'
                           const body = rows
                             .map((r) =>
-                              [r.username, r.displayName, r.createdAt, r.cvUsedThisMonth, r.cvMonthlyLimit]
+                              [
+                                r.userId || `AIH-${r.username.slice(0, 6).toUpperCase()}`,
+                                r.username,
+                                r.displayName,
+                                r.createdAt,
+                                r.cvUsedThisMonth,
+                                r.cvMonthlyLimit,
+                              ]
                                 .map((v) => `"${String(v).replace(/"/g, '""')}"`)
                                 .join(',')
                             )
@@ -2085,77 +2072,43 @@ export function AdminDashboardClient({
                         return (
                           <>
                             <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-white/10">
-                              {selectedUsers.length > 0 ? (
-                                <div className="flex w-full flex-wrap items-center justify-between gap-3">
-                                  <span className="text-sm font-semibold text-slate-900 dark:text-white">
-                                    {selectedUsers.length} selected
-                                  </span>
-                                  <div className="flex items-center gap-2">
-                                    <button
-                                      type="button"
-                                      onClick={exportSelectedCsv}
-                                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
-                                    >
-                                      Export CSV
-                                    </button>
-                                    <button
-                                      type="button"
-                                      onClick={() => setSelectedUsers([])}
-                                      className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-1.5 text-xs font-semibold text-slate-500 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
-                                    >
-                                      Clear
-                                    </button>
-                                  </div>
+                              <div>
+                                <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                                  Registered Accounts
+                                </h3>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                  Safe metadata only. Hashes, salts, tokens, and IPs are never exposed.
+                                </p>
+                              </div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <div className="relative w-full sm:w-64">
+                                  <FacetedGlyph kind="search" className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                                  <input
+                                    type="search"
+                                    value={usersQuery}
+                                    onChange={(e) => {
+                                      setUsersQuery(e.target.value)
+                                      setUsersPage(1)
+                                    }}
+                                    placeholder="Search ID, username or name…"
+                                    className="w-full rounded-full border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3.5 text-xs outline-none transition-colors focus:border-brand-orange focus:bg-white dark:border-white/10 dark:bg-white/5 dark:focus:bg-[#0B0D12]"
+                                  />
                                 </div>
-                              ) : (
-                                <>
-                                  <div>
-                                    <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
-                                      Registered Accounts
-                                    </h3>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400">
-                                      Safe metadata only. Hashes, salts, tokens, and IPs are never exposed.
-                                    </p>
-                                  </div>
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <div className="relative w-full sm:w-64">
-                                      <FacetedGlyph kind="search" className="pointer-events-none absolute left-3.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
-                                      <input
-                                        type="search"
-                                        value={usersQuery}
-                                        onChange={(e) => {
-                                          setUsersQuery(e.target.value)
-                                          setUsersPage(1)
-                                        }}
-                                        placeholder="Search username or display name…"
-                                        className="w-full rounded-full border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3.5 text-xs outline-none transition-colors focus:border-brand-orange focus:bg-white dark:border-white/10 dark:bg-white/5 dark:focus:bg-[#0B0D12]"
-                                      />
-                                    </div>
-                                    <button
-                                      type="button"
-                                      onClick={exportSelectedCsv}
-                                      className="rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
-                                    >
-                                      Export CSV
-                                    </button>
-                                  </div>
-                                </>
-                              )}
+                                <button
+                                  type="button"
+                                  onClick={exportSelectedCsv}
+                                  className="rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                                >
+                                  Export CSV
+                                </button>
+                              </div>
                             </div>
 
                             <div className="overflow-x-auto">
                               <table className="w-full text-left text-xs">
                                 <thead className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:border-white/10">
                                   <tr>
-                                    <th className="w-10 px-6 py-3.5">
-                                      <input
-                                        type="checkbox"
-                                        checked={allVisibleSelected}
-                                        onChange={toggleSelectAll}
-                                        aria-label="Select all visible accounts"
-                                        className="h-4 w-4 rounded border-slate-300 text-brand-orange accent-brand-orange"
-                                      />
-                                    </th>
+                                    <th className="px-6 py-3.5">ID</th>
                                     <th aria-sort={userSort.field === 'name' ? (userSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-3 py-3.5">
                                       <button type="button" onClick={() => toggleSort('name')} className="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200">
                                         ACCOUNT <FacetedGlyph kind={userSort.field === 'name' ? (userSort.dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} className={cn('h-3 w-3', userSort.field !== 'name' && 'opacity-50')} />
@@ -2171,19 +2124,20 @@ export function AdminDashboardClient({
                                         CV QUOTA <FacetedGlyph kind={userSort.field === 'quota' ? (userSort.dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} className={cn('h-3 w-3', userSort.field !== 'quota' && 'opacity-50')} />
                                       </button>
                                     </th>
-                                    <th className="px-6 py-3.5 text-right">STATUS</th>
+                                    <th className="px-4 py-3.5 text-right">STATUS</th>
+                                    <th className="px-6 py-3.5 text-right">ACTION</th>
                                   </tr>
                                 </thead>
                                 <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                                   {usersLoading ? (
                                     <tr>
-                                      <td colSpan={5} className="px-6 py-10 text-center text-slate-500">
+                                      <td colSpan={6} className="px-6 py-10 text-center text-slate-500">
                                         Loading accounts…
                                       </td>
                                     </tr>
                                   ) : filteredUsers.length === 0 ? (
                                     <tr>
-                                      <td colSpan={5} className="px-6 py-10 text-center text-slate-500">
+                                      <td colSpan={6} className="px-6 py-10 text-center text-slate-500">
                                         No matching accounts found.
                                       </td>
                                     </tr>
@@ -2191,26 +2145,15 @@ export function AdminDashboardClient({
                                     filteredUsers.map((u) => {
                                       const maxed = u.cvUsedThisMonth >= u.cvMonthlyLimit
                                       const partial = u.cvUsedThisMonth > 0 && !maxed
-                                      const isSelected = selectedUsers.includes(u.username)
+                                      const aihId = u.userId || `AIH-${u.username.slice(0, 6).toUpperCase()}`
                                       return (
                                         <tr
                                           key={u.username}
                                           onClick={() => openInspectUser(u)}
-                                          className={cn(
-                                            'cursor-pointer transition-colors',
-                                            isSelected
-                                              ? 'bg-brand-orange/[0.06] dark:bg-brand-orange/[0.12]'
-                                              : 'hover:bg-slate-50/80 dark:hover:bg-white/[0.03]'
-                                          )}
+                                          className="cursor-pointer transition-colors hover:bg-slate-50/80 dark:hover:bg-white/[0.03]"
                                         >
-                                          <td className="px-6 py-3.5" onClick={(e) => e.stopPropagation()}>
-                                            <input
-                                              type="checkbox"
-                                              checked={isSelected}
-                                              onChange={() => toggleUser(u.username)}
-                                              aria-label={`Select ${u.username}`}
-                                              className="h-4 w-4 rounded border-slate-300 text-brand-orange accent-brand-orange"
-                                            />
+                                          <td className="px-6 py-3.5 font-mono text-[11px] font-semibold text-brand-orange whitespace-nowrap">
+                                            {aihId}
                                           </td>
                                           <td className="px-3 py-3.5">
                                             <div className="flex items-center gap-3">
@@ -2251,7 +2194,7 @@ export function AdminDashboardClient({
                                             </p>
                                             <p className="text-[11px] text-slate-400">Monthly CV uploads</p>
                                           </td>
-                                          <td className="px-6 py-3.5 text-right">
+                                          <td className="px-4 py-3.5 text-right">
                                             <span
                                               className={cn(
                                                 'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
@@ -2264,6 +2207,37 @@ export function AdminDashboardClient({
                                             >
                                               {maxed ? 'Limit reached' : partial ? 'Active' : 'Available'}
                                             </span>
+                                          </td>
+                                          <td className="px-6 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
+                                            {confirmDeleteUsername === u.username ? (
+                                              <div className="inline-flex items-center justify-end gap-1.5">
+                                                <button
+                                                  type="button"
+                                                  disabled={userActionBusy}
+                                                  onClick={() => void handleDeleteUser(u.username)}
+                                                  className="inline-flex items-center rounded-lg bg-rose-600 px-2.5 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
+                                                >
+                                                  {userActionBusy ? '…' : 'Confirm'}
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  disabled={userActionBusy}
+                                                  onClick={() => setConfirmDeleteUsername(null)}
+                                                  className="inline-flex items-center rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-300"
+                                                >
+                                                  Cancel
+                                                </button>
+                                              </div>
+                                            ) : (
+                                              <button
+                                                type="button"
+                                                disabled={userActionBusy}
+                                                onClick={() => setConfirmDeleteUsername(u.username)}
+                                                className="inline-flex items-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-semibold text-rose-600 transition-colors hover:bg-rose-500/20 dark:text-rose-400"
+                                              >
+                                                Delete
+                                              </button>
+                                            )}
                                           </td>
                                         </tr>
                                       )
