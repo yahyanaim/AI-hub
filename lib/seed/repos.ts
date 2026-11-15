@@ -8553,7 +8553,7 @@ export const SEED_REPOS: Repo[] = [
     tagline: 'The free open-source office suite',
     description: 'A powerful free open-source office suite compatible with Microsoft Office formats: Writer for documents, Calc for spreadsheets, Impress for presentations, Draw, Base, and Math.',
     url: 'https://www.libreoffice.org',
-    logoUrl: 'https://icons.duckduckgo.com/ip3/libreoffice.org.ico',
+    logoUrl: 'https://upload.wikimedia.org/wikipedia/commons/thumb/c/c0/LibreOffice_logo.svg/250px-LibreOffice_logo.svg.png',
     category: 'office',
     tags: ['office', 'open-source', 'word', 'excel', 'presentation'],
     pricing: 'open-source',
