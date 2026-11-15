@@ -529,6 +529,21 @@ export function LineTrendChart({
   )
 }
 
+function resolveColorHex(token?: string): string {
+  if (!token) return '#FF6B00'
+  if (token.includes('brand-orange') || token.includes('orange')) return '#FF6B00'
+  if (token.includes('indigo')) return '#6366F1'
+  if (token.includes('emerald') || token.includes('green')) return '#10B981'
+  if (token.includes('rose') || token.includes('red')) return '#F43F5E'
+  if (token.includes('amber') || token.includes('yellow')) return '#F59E0B'
+  if (token.includes('sky') || token.includes('blue')) return '#0EA5E9'
+  if (token.includes('violet') || token.includes('purple')) return '#8B5CF6'
+  if (token.includes('slate-900') || token.includes('zinc-900') || token.includes('black')) return '#1E293B'
+  if (token.includes('slate-400') || token.includes('slate-300')) return '#94A3B8'
+  if (token.includes('slate')) return '#64748B'
+  return '#FF6B00'
+}
+
 export function HorizontalBreakdown({
   title,
   subtitle,
@@ -538,10 +553,114 @@ export function HorizontalBreakdown({
   title: string
   subtitle?: string
   items: Array<{ label: string; value: number; max?: number; colorClass?: string }>
-  variant?: 'bars' | 'segmented'
+  variant?: 'bars' | 'segmented' | 'donut'
 }) {
   const max = Math.max(...items.map((i) => i.max ?? i.value), 1)
   const totalSum = items.reduce((acc, item) => acc + item.value, 0)
+
+  if (variant === 'donut') {
+    const safeSum = Math.max(totalSum, 1)
+    const radius = 54
+    const strokeWidth = 18
+    const circumference = 2 * Math.PI * radius
+    const activeItems = items.filter((item) => item.value > 0)
+    const gapLen = activeItems.length > 1 ? 14 : 0
+    let cumulativeOffset = 0
+
+    const segments = activeItems.map((item) => {
+      const share = item.value / safeSum
+      const rawLen = share * circumference
+      const dashLen = Math.max(rawLen - gapLen, 4)
+      const dashOffset = -cumulativeOffset
+      cumulativeOffset += rawLen
+      return {
+        ...item,
+        color: resolveColorHex(item.colorClass),
+        sharePct: Math.round(share * 100),
+        dashLen,
+        dashOffset,
+      }
+    })
+
+    return (
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h3 className="font-heading text-base font-semibold text-foreground">{title}</h3>
+            {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
+          </div>
+          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
+            {formatNumber(totalSum)} total
+          </span>
+        </div>
+
+        <div className="flex flex-col items-center gap-6 sm:flex-row sm:items-center">
+          <div className="relative flex h-40 w-40 shrink-0 items-center justify-center">
+            <svg viewBox="0 0 150 150" className="h-full w-full -rotate-90">
+              <circle
+                cx="75"
+                cy="75"
+                r={radius}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={strokeWidth}
+                className="text-slate-100 dark:text-white/10"
+              />
+              {segments.map((seg) => (
+                <circle
+                  key={seg.label}
+                  cx="75"
+                  cy="75"
+                  r={radius}
+                  fill="none"
+                  stroke={seg.color}
+                  strokeWidth={strokeWidth}
+                  strokeLinecap="round"
+                  strokeDasharray={`${seg.dashLen} ${circumference}`}
+                  strokeDashoffset={seg.dashOffset}
+                  className="transition-all duration-300"
+                />
+              ))}
+            </svg>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span className="font-heading text-2xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">
+                {formatCompact(totalSum)}
+              </span>
+              <span className="text-[11px] font-medium text-slate-400">Total</span>
+            </div>
+          </div>
+
+          <div className="grid w-full flex-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-1 xl:grid-cols-2">
+            {items.map((item) => {
+              const sharePct = totalSum > 0 ? Math.round((item.value / totalSum) * 100) : 0
+              return (
+                <div
+                  key={item.label}
+                  className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/[0.02]"
+                >
+                  <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                    <span
+                      style={{ backgroundColor: resolveColorHex(item.colorClass) }}
+                      className="h-2.5 w-2.5 shrink-0 rounded-full"
+                    />
+                    <span className="truncate">{item.label}</span>
+                  </div>
+                  <div className="flex shrink-0 items-baseline gap-1.5">
+                    <span className="font-heading text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+                      {formatNumber(item.value)}
+                    </span>
+                    <span className="text-[11px] font-medium tabular-nums text-slate-400">
+                      {sharePct}%
+                    </span>
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+    )
+  }
 
   if (variant === 'segmented') {
     const safeSum = Math.max(totalSum, 1)

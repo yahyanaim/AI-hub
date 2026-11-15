@@ -2049,10 +2049,22 @@ export function AdminDashboardClient({
                       <HorizontalBreakdown
                         title="Top Visited Pages (Last 14 Days)"
                         subtitle={data.topPages.length > 0 ? 'Aggregated from privacy-safe Redis path counters' : 'Pageviews will appear here as visitors browse public pages'}
+                        variant="donut"
                         items={
                           data.topPages.length > 0
-                            ? data.topPages.map((p) => ({ label: p.path, value: p.views }))
-                            : [{ label: 'No pageviews recorded yet', value: 0 }]
+                            ? data.topPages.map((p, idx) => ({
+                                label: p.path,
+                                value: p.views,
+                                colorClass: [
+                                  'bg-brand-orange',
+                                  'bg-slate-900',
+                                  'bg-amber-400',
+                                  'bg-emerald-500',
+                                  'bg-indigo-500',
+                                  'bg-slate-400',
+                                ][idx % 6],
+                              }))
+                            : [{ label: 'No pageviews recorded yet', value: 0, colorClass: 'bg-slate-300' }]
                         }
                       />
                     </div>
