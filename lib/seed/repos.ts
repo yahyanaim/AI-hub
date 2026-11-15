@@ -7655,26 +7655,6 @@ export const SEED_REPOS: Repo[] = [
   },
 
   {
-    id: 'r496',
-    slug: 'bespokesynth',
-    name: 'BespokeSynth',
-    tagline: 'Modular synth studio you build yourself',
-    description:
-      'Free open-source modular DAW: patch oscillators, effects, and sequencers into a custom synthesizer for sound design and live sets.',
-    url: 'https://www.bespokesynth.com',
-    logoUrl: '/placeholder-logo.svg',
-    category: 'audio',
-    tags: ['synth', 'modular', 'daw', 'open-source'],
-    pricing: 'open-source',
-    upvotes: 0,
-    bookmarks: 0,
-    submittedBy: 'u1',
-    featured: false,
-    createdAt: daysAgo(0),
-    updatedAt: daysAgo(0),
-  },
-
-  {
     id: 'r497',
     slug: 'bforartists',
     name: 'Bforartists',
