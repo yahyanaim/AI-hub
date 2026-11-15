@@ -888,14 +888,16 @@ export function AdminDashboardClient({
         </div>
       )}
 
-      {/* Slide-over User Detail Drawer */}
+      {/* User Detail Modal */}
       {inspectedUser && (
         <div
-          className="fixed inset-0 z-50 flex justify-end bg-black/50 backdrop-blur-sm"
+          role="dialog"
+          aria-modal="true"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm"
           onClick={() => setInspectedUser(null)}
         >
           <aside
-            className="flex h-full w-full max-w-md flex-col justify-between overflow-y-auto border-l border-slate-200/80 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-[#13161E]"
+            className="flex max-h-[90vh] w-full max-w-md flex-col justify-between overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xl dark:border-white/10 dark:bg-[#13161E]"
             onClick={(e) => e.stopPropagation()}
             aria-label="User details"
           >
