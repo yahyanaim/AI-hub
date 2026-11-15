@@ -292,7 +292,7 @@ export function AdminDashboardClient({
       }
     }
     setUserDrawerOpen(false)
-    const timer = setTimeout(() => setRenderedUser(null), 210)
+    const timer = setTimeout(() => setRenderedUser(null), 260)
     return () => clearTimeout(timer)
   }, [inspectedUser])
 
@@ -941,8 +941,8 @@ export function AdminDashboardClient({
           />
           <aside
             className={cn(
-              'fixed right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[390px] flex-col justify-between overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xl transition-all duration-200 ease-out dark:border-white/10 dark:bg-[#13161E]',
-              userDrawerOpen ? 'translate-x-0 scale-100 opacity-100' : 'translate-x-4 scale-[0.98] opacity-0'
+              'fixed right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[380px] flex-col justify-between overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xl transition-[transform,opacity] duration-200 ease-out dark:border-white/10 dark:bg-[#13161E]',
+              userDrawerOpen ? 'translate-x-0 opacity-100' : 'translate-x-6 opacity-0'
             )}
             aria-label="User details"
           >
@@ -2703,6 +2703,8 @@ export function AdminDashboardClient({
                       <HorizontalBreakdown
                         title="Account Quota Distribution"
                         subtitle={`Enforced per authenticated account (${data.cvQuotas.monthlyLimitPerUser}/month) & IP cap (${data.cvQuotas.ipMonthlyLimit}/month)`}
+                        variant="donut"
+                        showLegend
                         items={[
                           { label: '0 / 3 used', value: data.cvQuotas.quotaDistribution.zero, colorClass: 'bg-slate-400' },
                           { label: '1–2 / 3 used', value: data.cvQuotas.quotaDistribution.partial, colorClass: 'bg-brand-orange' },

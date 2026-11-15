@@ -549,11 +549,13 @@ export function HorizontalBreakdown({
   subtitle,
   items,
   variant = 'bars',
+  showLegend = false,
 }: {
   title: string
   subtitle?: string
   items: Array<{ label: string; value: number; max?: number; colorClass?: string }>
   variant?: 'bars' | 'segmented' | 'donut'
+  showLegend?: boolean
 }) {
   const [hoveredSegIdx, setHoveredSegIdx] = useState<number | null>(null)
   const max = Math.max(...items.map((i) => i.max ?? i.value), 1)
@@ -670,6 +672,33 @@ export function HorizontalBreakdown({
               )}
             </div>
           </div>
+
+          {showLegend && (
+            <div className="mt-4 grid w-full grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-3">
+              {items.map((item) => {
+                const sharePct = totalSum > 0 ? Math.round((item.value / totalSum) * 100) : 0
+                return (
+                  <div key={item.label} className="flex items-center justify-between gap-2 py-1">
+                    <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
+                      <span
+                        style={{ backgroundColor: resolveColorHex(item.colorClass) }}
+                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </div>
+                    <div className="flex shrink-0 items-baseline gap-1">
+                      <span className="font-heading text-xs font-bold tabular-nums text-slate-900 dark:text-white">
+                        {formatNumber(item.value)}
+                      </span>
+                      <span className="text-[11px] font-medium tabular-nums text-slate-400">
+                        {sharePct}%
+                      </span>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
+          )}
         </div>
       </div>
     )
