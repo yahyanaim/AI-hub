@@ -1318,6 +1318,8 @@ export default function ChatPage() {
   const [receiptModalError, setReceiptModalError] = useState<string | null>(null)
   const [copiedPayNumber, setCopiedPayNumber] = useState(false)
   const [lastCreditWaUrl, setLastCreditWaUrl] = useState<string | null>(null)
+  const [pendingCreditReqId, setPendingCreditReqId] = useState<string | null>(null)
+  const [creditApprovedToast, setCreditApprovedToast] = useState(false)
   const [creditPurchaseQuota, setCreditPurchaseQuota] = useState<{
     limit: number
     used: number
@@ -1969,6 +1971,45 @@ export default function ChatPage() {
     ? new Date(cvQuota.resetAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
     : null
 
+  useEffect(() => {
+    if (!username || !pendingCreditReqId) return
+    let alive = true
+    const checkStatus = async () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      try {
+        const res = await fetch('/api/cv-credit-request', { cache: 'no-store' })
+        if (!res.ok || !alive) return
+        const d = (await res.json()) as {
+          latestRequest?: { id: string; status: 'pending' | 'approved' | 'dismissed' } | null
+        }
+        if (d?.latestRequest?.id === pendingCreditReqId && d.latestRequest.status === 'approved') {
+          setPendingCreditReqId(null)
+          setCreditApprovedToast(true)
+          const qRes = await fetch('/api/chat/cv', { cache: 'no-store' })
+          const qData = await qRes.json().catch(() => null)
+          if (alive && qData && typeof qData.remaining === 'number' && typeof qData.limit === 'number') {
+            setCvQuota({
+              limit: qData.limit,
+              remaining: qData.remaining,
+              resetAt: qData.resetAt || '',
+            })
+          }
+        } else if (d?.latestRequest?.id === pendingCreditReqId && d.latestRequest.status === 'dismissed') {
+          setPendingCreditReqId(null)
+        }
+      } catch {
+        // ignore transient poll errors
+      }
+    }
+    const timer = setInterval(() => {
+      void checkStatus()
+    }, 20000)
+    return () => {
+      alive = false
+      clearInterval(timer)
+    }
+  }, [username, pendingCreditReqId])
+
   const closeCreditModal = () => {
     if (creditReqBusy) return
     setCreditModalOpen(false)
@@ -2069,6 +2110,7 @@ export default function ChatPage() {
           .join('\n')
         const waUrl = `https://wa.me/212625889397?text=${encodeURIComponent(waText)}`
         setLastCreditWaUrl(waUrl)
+        if (data.id) setPendingCreditReqId(data.id)
         window.open(waUrl, '_blank', 'noopener,noreferrer')
 
         if (receiptPreviewUrl) URL.revokeObjectURL(receiptPreviewUrl)
@@ -2845,6 +2887,30 @@ export default function ChatPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {creditApprovedToast && (
+        <div
+          role="status"
+          className="fixed bottom-5 right-5 z-50 flex max-w-sm items-start gap-3 rounded-2xl border border-emerald-500/40 bg-card p-4 shadow-2xl"
+        >
+          <div className="flex-1">
+            <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              +10 ATS CV Credits Approved!
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Your payment was verified by the admin and your monthly CV quota has been updated.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setCreditApprovedToast(false)}
+            aria-label="Dismiss notification"
+            className="rounded-lg p-1 text-muted-foreground hover:bg-muted"
+          >
+            <FacetedGlyph kind="close" className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {creditModalOpen && (
         <div

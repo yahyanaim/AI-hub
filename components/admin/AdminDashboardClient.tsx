@@ -291,6 +291,17 @@ export function AdminDashboardClient({
     receiptName?: string | null
   } | null>(null)
   const [resolvingCreditId, setResolvingCreditId] = useState<string | null>(null)
+  const [notificationsOpen, setNotificationsOpen] = useState(false)
+  const [toastCreditReq, setToastCreditReq] = useState<{
+    id: string
+    username: string | null
+    displayName: string | null
+    note?: string | null
+    hasReceipt?: boolean
+    receiptMime?: string | null
+    receiptName?: string | null
+  } | null>(null)
+  const knownPendingIdsRef = useRef<Set<string> | null>(null)
   const [creditBusy, setCreditBusy] = useState(false)
   const [creditFeedback, setCreditFeedback] = useState<{ text: string; ok: boolean } | null>(null)
   const [dismissedBanner, setDismissedBanner] = useState(false)
@@ -354,6 +365,9 @@ export function AdminDashboardClient({
           }
           if (Array.isArray(reqJson.requests)) {
             setCreditRequests(reqJson.requests)
+            knownPendingIdsRef.current = new Set(
+              reqJson.requests.filter((r) => r.status === 'pending').map((r) => r.id)
+            )
           }
         }
       } catch {
@@ -384,9 +398,22 @@ export function AdminDashboardClient({
             displayName: string | null
             createdAt: string
             status: 'pending' | 'approved' | 'dismissed'
+            note?: string | null
+            hasReceipt?: boolean
+            receiptMime?: string | null
+            receiptName?: string | null
           }>
         }
         if (Array.isArray(reqJson.requests)) {
+          const prevKnown = knownPendingIdsRef.current
+          const nextPending = reqJson.requests.filter((r) => r.status === 'pending')
+          if (prevKnown) {
+            const newlyArrived = nextPending.find((r) => !prevKnown.has(r.id))
+            if (newlyArrived) {
+              setToastCreditReq(newlyArrived)
+            }
+          }
+          knownPendingIdsRef.current = new Set(nextPending.map((r) => r.id))
           setCreditRequests(reqJson.requests)
         }
       } catch {
@@ -398,6 +425,48 @@ export function AdminDashboardClient({
     }, 15000)
     return () => clearInterval(timer)
   }, [])
+
+  const handleCreditRequestAction = async (
+    reqItem: { id: string; username: string | null },
+    action: 'approve' | 'dismiss'
+  ) => {
+    setResolvingCreditId(reqItem.id)
+    try {
+      const r = await fetch('/api/admin/cv-credit-requests', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: reqItem.id, action }),
+      })
+      if (r.ok) {
+        const nextStatus = action === 'approve' ? 'approved' : 'dismissed'
+        setCreditRequests((prev) =>
+          prev.map((x) => (x.id === reqItem.id ? { ...x, status: nextStatus } : x))
+        )
+        setToastCreditReq((prev) => (prev?.id === reqItem.id ? null : prev))
+        if (action === 'approve' && reqItem.username) {
+          setUsersData((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  users: prev.users.map((u) =>
+                    u.username === reqItem.username
+                      ? { ...u, cvMonthlyLimit: u.cvMonthlyLimit + 10 }
+                      : u
+                  ),
+                }
+              : prev
+          )
+          setInspectedUser((prev) =>
+            prev && prev.username === reqItem.username
+              ? { ...prev, cvMonthlyLimit: prev.cvMonthlyLimit + 10 }
+              : prev
+          )
+        }
+      }
+    } finally {
+      setResolvingCreditId(null)
+    }
+  }
 
   const fetchUsers = useCallback(
     async (q: string, page: number) => {
@@ -596,6 +665,58 @@ export function AdminDashboardClient({
 
   return (
     <div className="min-h-screen bg-[#F5F6FA] text-slate-900 dark:bg-[#0B0D12] dark:text-slate-100">
+      {/* Live Floating Toast when a new payment receipt arrives */}
+      {toastCreditReq && (
+        <div
+          role="status"
+          className="fixed bottom-5 right-5 z-50 w-80 rounded-2xl border border-brand-orange/40 bg-white p-4 shadow-2xl dark:bg-[#13161E]"
+        >
+          <div className="flex items-start justify-between gap-2">
+            <div>
+              <p className="text-xs font-semibold text-brand-orange">New CV Credit Receipt</p>
+              <p className="mt-0.5 text-xs font-medium text-slate-900 dark:text-white">
+                @{toastCreditReq.username || toastCreditReq.displayName || 'user'} requested +10 credits ($5)
+              </p>
+              {toastCreditReq.note && (
+                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                  {toastCreditReq.note}
+                </p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => setToastCreditReq(null)}
+              aria-label="Dismiss notification"
+              className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 dark:hover:bg-white/10"
+            >
+              <FacetedGlyph kind="close" className="h-3.5 w-3.5" />
+            </button>
+          </div>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {toastCreditReq.hasReceipt && (
+              <button
+                type="button"
+                onClick={() => {
+                  setPreviewReceiptReq(toastCreditReq)
+                  setToastCreditReq(null)
+                }}
+                className="rounded-lg border border-brand-orange/40 px-2.5 py-1 text-[11px] font-medium text-brand-orange hover:bg-brand-orange/10"
+              >
+                View Receipt
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={resolvingCreditId === toastCreditReq.id}
+              onClick={() => void handleCreditRequestAction(toastCreditReq, 'approve')}
+              className="btn-primary px-2.5 py-1 text-[11px]"
+            >
+              Approve +10
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Receipt Preview Modal */}
       {previewReceiptReq && (
         <div
@@ -964,19 +1085,108 @@ export function AdminDashboardClient({
             >
               <FacetedGlyph kind="search" className="h-4 w-4" />
             </button>
-            <button
-              type="button"
-              onClick={() => navigateSection('users')}
-              title="CV credit & security alerts"
-              className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10"
-            >
-              <FacetedGlyph kind="shield-alert" className="h-4 w-4" />
-              {creditRequests.some((r) => r.status === 'pending') && (
-                <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-orange px-1 text-[10px] font-bold text-white">
-                  {creditRequests.filter((r) => r.status === 'pending').length}
-                </span>
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setNotificationsOpen((v) => !v)}
+                aria-expanded={notificationsOpen}
+                title="CV credit & payment receipt notifications"
+                className="relative inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10"
+              >
+                <FacetedGlyph kind="shield-alert" className="h-4 w-4" />
+                {creditRequests.some((r) => r.status === 'pending') && (
+                  <span className="absolute -right-0.5 -top-0.5 inline-flex h-4 min-w-[16px] items-center justify-center rounded-full bg-brand-orange px-1 text-[10px] font-bold text-white">
+                    {creditRequests.filter((r) => r.status === 'pending').length}
+                  </span>
+                )}
+              </button>
+              {notificationsOpen && (
+                <div className="absolute right-0 top-11 z-50 w-80 sm:w-96 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xl dark:border-white/10 dark:bg-[#13161E]">
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <span className="font-heading text-xs font-semibold text-slate-900 dark:text-white">
+                      Notifications
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setNotificationsOpen(false)}
+                      aria-label="Close notifications"
+                      className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-white/10"
+                    >
+                      <FacetedGlyph kind="close" className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  {creditRequests.filter((r) => r.status === 'pending').length === 0 ? (
+                    <p className="py-4 text-center text-xs text-slate-500 dark:text-slate-400">
+                      No pending CV credit notifications.
+                    </p>
+                  ) : (
+                    <div className="max-h-80 space-y-2 overflow-y-auto pr-0.5">
+                      {creditRequests
+                        .filter((r) => r.status === 'pending')
+                        .map((reqItem) => (
+                          <div
+                            key={reqItem.id}
+                            className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-2.5 text-xs dark:border-white/10 dark:bg-white/5"
+                          >
+                            <div className="flex items-start justify-between gap-2">
+                              <div>
+                                <p className="font-semibold text-slate-900 dark:text-white">
+                                  @{reqItem.username || reqItem.displayName || 'user'}
+                                </p>
+                                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  +10 CV ATS ($5) · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
+                                </p>
+                                {reqItem.note && (
+                                  <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
+                                    Note: {reqItem.note}
+                                  </p>
+                                )}
+                              </div>
+                            </div>
+                            <div className="mt-2 flex flex-wrap items-center gap-1.5">
+                              {reqItem.hasReceipt && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setNotificationsOpen(false)
+                                    setPreviewReceiptReq({
+                                      id: reqItem.id,
+                                      username: reqItem.username,
+                                      displayName: reqItem.displayName,
+                                      note: reqItem.note,
+                                      receiptMime: reqItem.receiptMime,
+                                      receiptName: reqItem.receiptName,
+                                    })
+                                  }}
+                                  className="rounded-lg border border-brand-orange/40 bg-white px-2 py-1 text-[11px] font-medium text-brand-orange hover:bg-brand-orange/10 dark:bg-[#13161E]"
+                                >
+                                  View Receipt
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                disabled={resolvingCreditId === reqItem.id}
+                                onClick={() => void handleCreditRequestAction(reqItem, 'approve')}
+                                className="btn-primary px-2.5 py-1 text-[11px]"
+                              >
+                                {resolvingCreditId === reqItem.id ? 'Granting…' : 'Approve +10'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={resolvingCreditId === reqItem.id}
+                                onClick={() => void handleCreditRequestAction(reqItem, 'dismiss')}
+                                className="rounded-lg border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10"
+                              >
+                                Dismiss
+                              </button>
+                            </div>
+                          </div>
+                        ))}
+                    </div>
+                  )}
+                </div>
               )}
-            </button>
+            </div>
           </div>
           <div className="inline-flex h-10 items-center gap-2 rounded-full border border-slate-200/80 bg-white pl-1.5 pr-3.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
             <FruitAvatar name={profileName} size={28} className="rounded-full" />

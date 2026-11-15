@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isCrossSiteRequest } from '@/lib/server/auth'
 import {
   createCvCreditRequest,
+  listCvCreditRequests,
   type CvCreditReceipt,
 } from '@/lib/server/cv-credit-requests'
 import { getCvCreditPurchaseStatus } from '@/lib/server/quota'
@@ -16,8 +17,15 @@ export async function GET(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
   }
-  const purchaseQuota = await getCvCreditPurchaseStatus(user.username)
-  return NextResponse.json({ ok: true, ...purchaseQuota }, { headers: NO_STORE_HEADERS })
+  const [purchaseQuota, allRequests] = await Promise.all([
+    getCvCreditPurchaseStatus(user.username),
+    listCvCreditRequests(),
+  ])
+  const latest = allRequests.find((r) => r.username === user.username) ?? null
+  const latestRequest = latest
+    ? { id: latest.id, status: latest.status, createdAt: latest.createdAt }
+    : null
+  return NextResponse.json({ ok: true, ...purchaseQuota, latestRequest }, { headers: NO_STORE_HEADERS })
 }
 
 function detectReceiptMime(buf: Buffer): string | null {
