@@ -555,13 +555,14 @@ export function HorizontalBreakdown({
   items: Array<{ label: string; value: number; max?: number; colorClass?: string }>
   variant?: 'bars' | 'segmented' | 'donut'
 }) {
+  const [hoveredSegIdx, setHoveredSegIdx] = useState<number | null>(null)
   const max = Math.max(...items.map((i) => i.max ?? i.value), 1)
   const totalSum = items.reduce((acc, item) => acc + item.value, 0)
 
   if (variant === 'donut') {
     const safeSum = Math.max(totalSum, 1)
-    const radius = 66
-    const strokeWidth = 22
+    const radius = 74
+    const strokeWidth = 24
     const circumference = 2 * Math.PI * radius
     const activeItems = items.filter((item) => item.value > 0)
     const gapLen = activeItems.length > 1 ? Math.min(10, (circumference / activeItems.length) * 0.25) : 0
@@ -582,8 +583,10 @@ export function HorizontalBreakdown({
       }
     })
 
+    const hoveredSeg = hoveredSegIdx !== null ? segments[hoveredSegIdx] ?? null : null
+
     return (
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+      <div className="relative rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div>
             <h3 className="font-heading text-base font-semibold text-foreground">{title}</h3>
@@ -594,68 +597,78 @@ export function HorizontalBreakdown({
           </span>
         </div>
 
-        <div className="flex flex-col items-center gap-5">
-          <div className="relative flex h-52 w-52 shrink-0 items-center justify-center">
-            <svg viewBox="0 0 180 180" className="h-full w-full -rotate-90">
+        <div className="relative flex flex-col items-center justify-center py-2">
+          {hoveredSeg && (
+            <div className="pointer-events-none absolute top-0 z-20 flex items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2 text-xs shadow-lg backdrop-blur-sm dark:border-white/15 dark:bg-[#181C26]/95">
+              <span
+                style={{ backgroundColor: hoveredSeg.color }}
+                className="h-2.5 w-2.5 shrink-0 rounded-full"
+              />
+              <span className="max-w-[180px] truncate font-medium text-slate-700 dark:text-slate-200">
+                {hoveredSeg.label}
+              </span>
+              <span className="font-heading font-bold tabular-nums text-slate-900 dark:text-white">
+                {formatNumber(hoveredSeg.value)}
+              </span>
+              <span className="text-[11px] font-semibold tabular-nums text-slate-400">
+                {hoveredSeg.sharePct}%
+              </span>
+            </div>
+          )}
+
+          <div className="relative flex h-64 w-64 shrink-0 items-center justify-center">
+            <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90 overflow-visible">
               <circle
-                cx="90"
-                cy="90"
+                cx="100"
+                cy="100"
                 r={radius}
                 fill="none"
                 stroke="currentColor"
                 strokeWidth={strokeWidth}
                 className="text-slate-100 dark:text-white/10"
               />
-              {segments.map((seg) => (
-                <circle
-                  key={seg.label}
-                  cx="90"
-                  cy="90"
-                  r={radius}
-                  fill="none"
-                  stroke={seg.color}
-                  strokeWidth={strokeWidth}
-                  strokeLinecap="round"
-                  strokeDasharray={`${seg.dashLen} ${circumference}`}
-                  strokeDashoffset={seg.dashOffset}
-                  className="transition-all duration-300"
-                />
-              ))}
+              {segments.map((seg, idx) => {
+                const isHovered = hoveredSegIdx === idx
+                const isDimmed = hoveredSegIdx !== null && !isHovered
+                return (
+                  <circle
+                    key={seg.label}
+                    cx="100"
+                    cy="100"
+                    r={radius}
+                    fill="none"
+                    stroke={seg.color}
+                    strokeWidth={isHovered ? strokeWidth + 4 : strokeWidth}
+                    strokeLinecap="round"
+                    strokeDasharray={`${seg.dashLen} ${circumference}`}
+                    strokeDashoffset={seg.dashOffset}
+                    style={{ opacity: isDimmed ? 0.35 : 1 }}
+                    className="cursor-pointer transition-all duration-200"
+                    onMouseEnter={() => setHoveredSegIdx(idx)}
+                    onMouseLeave={() => setHoveredSegIdx(null)}
+                  />
+                )
+              })}
             </svg>
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-              <span className="font-heading text-3xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">
-                {formatCompact(totalSum)}
-              </span>
-              <span className="text-xs font-medium text-slate-400">Total</span>
+            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+              {hoveredSeg ? (
+                <>
+                  <span className="font-heading text-3xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">
+                    {hoveredSeg.sharePct}%
+                  </span>
+                  <span className="mt-0.5 max-w-[110px] truncate text-xs font-medium text-slate-500 dark:text-slate-300">
+                    {hoveredSeg.label}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span className="font-heading text-3xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">
+                    {formatCompact(totalSum)}
+                  </span>
+                  <span className="text-xs font-medium text-slate-400">Total</span>
+                </>
+              )}
             </div>
-          </div>
-
-          <div className="grid w-full grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
-            {items.map((item) => {
-              const sharePct = totalSum > 0 ? Math.round((item.value / totalSum) * 100) : 0
-              return (
-                <div
-                  key={item.label}
-                  className="flex items-center justify-between gap-3 py-1"
-                >
-                  <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
-                    <span
-                      style={{ backgroundColor: resolveColorHex(item.colorClass) }}
-                      className="h-2.5 w-2.5 shrink-0 rounded-full"
-                    />
-                    <span className="truncate">{item.label}</span>
-                  </div>
-                  <div className="flex shrink-0 items-baseline gap-1.5">
-                    <span className="font-heading text-xs font-bold tabular-nums text-slate-900 dark:text-white">
-                      {formatNumber(item.value)}
-                    </span>
-                    <span className="text-[11px] font-medium tabular-nums text-slate-400">
-                      {sharePct}%
-                    </span>
-                  </div>
-                </div>
-              )
-            })}
           </div>
         </div>
       </div>

@@ -292,7 +292,7 @@ export function AdminDashboardClient({
       }
     }
     setUserDrawerOpen(false)
-    const timer = setTimeout(() => setRenderedUser(null), 310)
+    const timer = setTimeout(() => setRenderedUser(null), 210)
     return () => clearTimeout(timer)
   }, [inspectedUser])
 
@@ -935,14 +935,14 @@ export function AdminDashboardClient({
             aria-hidden="true"
             onClick={() => setInspectedUser(null)}
             className={cn(
-              'fixed inset-0 bg-black/45 transition-opacity duration-300 ease-out',
+              'fixed inset-0 bg-black/30 transition-opacity duration-200 ease-out',
               userDrawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
             )}
           />
           <aside
             className={cn(
-              'fixed bottom-3 right-3 top-3 z-10 flex w-[calc(100%-1.5rem)] max-w-md flex-col justify-between overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:bottom-4 sm:right-4 sm:top-4 dark:border-white/10 dark:bg-[#13161E]',
-              userDrawerOpen ? 'translate-x-0' : 'translate-x-[calc(100%+2rem)]'
+              'fixed right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[390px] flex-col justify-between overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xl transition-all duration-200 ease-out dark:border-white/10 dark:bg-[#13161E]',
+              userDrawerOpen ? 'translate-x-0 scale-100 opacity-100' : 'translate-x-4 scale-[0.98] opacity-0'
             )}
             aria-label="User details"
           >
