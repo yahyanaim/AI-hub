@@ -930,21 +930,20 @@ export function AdminDashboardClient({
 
       {/* Floating Right-Side User Detail Drawer */}
       {renderedUser && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className={cn(
-            'fixed inset-0 z-50 flex justify-end overflow-hidden bg-black/45 p-3 transition-opacity duration-300 ease-out sm:p-4',
-            userDrawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
-          )}
-          onClick={() => setInspectedUser(null)}
-        >
+        <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 overflow-hidden">
+          <div
+            aria-hidden="true"
+            onClick={() => setInspectedUser(null)}
+            className={cn(
+              'fixed inset-0 bg-black/45 transition-opacity duration-300 ease-out',
+              userDrawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
+            )}
+          />
           <aside
             className={cn(
-              'flex h-full w-full max-w-md flex-col justify-between overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xl transition-transform duration-300 ease-out will-change-transform dark:border-white/10 dark:bg-[#13161E]',
-              userDrawerOpen ? 'translate-x-0' : 'translate-x-full'
+              'fixed bottom-3 right-3 top-3 z-10 flex w-[calc(100%-1.5rem)] max-w-md flex-col justify-between overflow-y-auto rounded-3xl border border-slate-200/80 bg-white p-6 shadow-2xl transition-transform duration-300 ease-[cubic-bezier(0.22,1,0.36,1)] sm:bottom-4 sm:right-4 sm:top-4 dark:border-white/10 dark:bg-[#13161E]',
+              userDrawerOpen ? 'translate-x-0' : 'translate-x-[calc(100%+2rem)]'
             )}
-            onClick={(e) => e.stopPropagation()}
             aria-label="User details"
           >
             <div>
