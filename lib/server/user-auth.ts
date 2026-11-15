@@ -478,6 +478,70 @@ export async function listSafeUsersPage(opts?: {
   return { users, total, page, limit, quotaDistribution }
 }
 
+export async function updateUserByAdmin(input: {
+  username: string
+  displayName: string
+}): Promise<{ ok: true; username: string; displayName: string } | { ok: false; error: string }> {
+  const uname = normalizeUsername(input.username)
+  const displayName = input.displayName.trim().slice(0, 60)
+  if (!uname || uname.length < 2) {
+    return { ok: false, error: 'Invalid username.' }
+  }
+  if (!displayName) {
+    return { ok: false, error: 'Display name is required.' }
+  }
+
+  if (isRedisConfigured()) {
+    const key = `${USER_KEY_PREFIX}${uname}`
+    const res = await redisCommandResult<string>(['GET', key])
+    if (!res.ok || typeof res.result !== 'string') {
+      return { ok: false, error: 'User not found.' }
+    }
+    try {
+      const parsed = JSON.parse(res.result) as StoredUser
+      const updated: StoredUser = { ...parsed, displayName }
+      const saveRes = await redisCommandResult(['SET', key, JSON.stringify(updated)])
+      if (!saveRes.ok) {
+        return { ok: false, error: 'Failed to update user.' }
+      }
+      return { ok: true, username: uname, displayName }
+    } catch {
+      return { ok: false, error: 'Corrupted user record.' }
+    }
+  }
+
+  const mem = memUsers.get(uname)
+  if (!mem) {
+    return { ok: false, error: 'User not found.' }
+  }
+  memUsers.set(uname, { ...mem, displayName })
+  return { ok: true, username: uname, displayName }
+}
+
+export async function deleteUserByAdmin(
+  rawUsername: string
+): Promise<{ ok: true; username: string } | { ok: false; error: string }> {
+  const uname = normalizeUsername(rawUsername)
+  if (!uname || uname.length < 2) {
+    return { ok: false, error: 'Invalid username.' }
+  }
+
+  if (isRedisConfigured()) {
+    const key = `${USER_KEY_PREFIX}${uname}`
+    await redisPipeline([
+      ['DEL', key],
+      ['ZREM', USERS_INDEX_KEY, uname],
+    ])
+    return { ok: true, username: uname }
+  }
+
+  if (!memUsers.has(uname)) {
+    return { ok: false, error: 'User not found.' }
+  }
+  memUsers.delete(uname)
+  return { ok: true, username: uname }
+}
+
 export function __resetMemUsersForTests() {
   memUsers.clear()
   memDeviceAccounts.clear()

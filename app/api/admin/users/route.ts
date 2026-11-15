@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { recordAdminMetric } from '@/lib/server/admin-metrics'
-import { getAdminFromRequest } from '@/lib/server/auth'
+import { getAdminFromRequest, isCrossSiteRequest } from '@/lib/server/auth'
 import { getBudgetConfig } from '@/lib/server/budget-config'
-import { listSafeUsersPage } from '@/lib/server/user-auth'
+import { deleteUserByAdmin, listSafeUsersPage, updateUserByAdmin } from '@/lib/server/user-auth'
 
 export const dynamic = 'force-dynamic'
 
@@ -27,6 +27,59 @@ export async function GET(req: NextRequest) {
     limit,
     cvMonthlyLimit: cfg.cvMonthlyLimit,
   })
+
+  return NextResponse.json(result, { status: 200, headers: NO_STORE })
+}
+
+export async function PATCH(req: NextRequest) {
+  if (isCrossSiteRequest(req)) {
+    return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE })
+  }
+  const admin = await getAdminFromRequest(req)
+  if (!admin) {
+    void recordAdminMetric('admin_unauth')
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE })
+  }
+
+  let body: { username?: unknown; displayName?: unknown } | null = null
+  try {
+    body = (await req.json()) as { username?: unknown; displayName?: unknown }
+  } catch {
+    return NextResponse.json({ error: 'invalid-json' }, { status: 400, headers: NO_STORE })
+  }
+
+  const username = typeof body?.username === 'string' ? body.username : ''
+  const displayName = typeof body?.displayName === 'string' ? body.displayName : ''
+  const result = await updateUserByAdmin({ username, displayName })
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: 400, headers: NO_STORE })
+  }
+
+  return NextResponse.json(result, { status: 200, headers: NO_STORE })
+}
+
+export async function DELETE(req: NextRequest) {
+  if (isCrossSiteRequest(req)) {
+    return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE })
+  }
+  const admin = await getAdminFromRequest(req)
+  if (!admin) {
+    void recordAdminMetric('admin_unauth')
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE })
+  }
+
+  let body: { username?: unknown } | null = null
+  try {
+    body = (await req.json()) as { username?: unknown }
+  } catch {
+    return NextResponse.json({ error: 'invalid-json' }, { status: 400, headers: NO_STORE })
+  }
+
+  const username = typeof body?.username === 'string' ? body.username : ''
+  const result = await deleteUserByAdmin(username)
+  if (!result.ok) {
+    return NextResponse.json({ error: result.error }, { status: 400, headers: NO_STORE })
+  }
 
   return NextResponse.json(result, { status: 200, headers: NO_STORE })
 }

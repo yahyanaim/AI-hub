@@ -269,6 +269,50 @@ export function AdminDashboardClient({
   const [deploymentsPage, setDeploymentsPage] = useState(1)
   const [selectedUsers, setSelectedUsers] = useState<string[]>([])
   const [inspectedUser, setInspectedUser] = useState<SafeUserSummary | null>(null)
+  const [editUserDisplayName, setEditUserDisplayName] = useState('')
+  const [userActionBusy, setUserActionBusy] = useState(false)
+  const [userActionFeedback, setUserActionFeedback] = useState<{ text: string; ok: boolean } | null>(null)
+  const [confirmDeleteUsername, setConfirmDeleteUsername] = useState<string | null>(null)
+
+  const openInspectUser = useCallback((u: SafeUserSummary) => {
+    setInspectedUser(u)
+    setEditUserDisplayName(u.displayName || u.username)
+    setUserActionFeedback(null)
+    setConfirmDeleteUsername(null)
+  }, [])
+
+  const handleDeleteUser = useCallback(async (username: string) => {
+    setUserActionBusy(true)
+    setUserActionFeedback(null)
+    try {
+      const res = await fetch('/api/admin/users', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username }),
+      })
+      const json = (await res.json()) as { ok?: boolean; error?: string }
+      if (!res.ok || !json.ok) {
+        setUserActionFeedback({ text: json.error || 'Failed to delete user.', ok: false })
+        return
+      }
+      setUsersData((prev) =>
+        prev
+          ? {
+              ...prev,
+              total: Math.max(0, prev.total - 1),
+              users: prev.users.filter((u) => u.username !== username),
+            }
+          : prev
+      )
+      setSelectedUsers((prev) => prev.filter((id) => id !== username))
+      setInspectedUser((prev) => (prev?.username === username ? null : prev))
+      setConfirmDeleteUsername(null)
+    } catch {
+      setUserActionFeedback({ text: 'Network error deleting user.', ok: false })
+    } finally {
+      setUserActionBusy(false)
+    }
+  }, [])
   const [creditRequests, setCreditRequests] = useState<
     Array<{
       id: string
@@ -1020,17 +1064,107 @@ export function AdminDashboardClient({
                     </p>
                   )}
                 </div>
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.02]">
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                    Edit / Update Account
+                  </div>
+                  <form
+                    onSubmit={async (e) => {
+                      e.preventDefault()
+                      if (!inspectedUser) return
+                      setUserActionBusy(true)
+                      setUserActionFeedback(null)
+                      try {
+                        const res = await fetch('/api/admin/users', {
+                          method: 'PATCH',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({
+                            username: inspectedUser.username,
+                            displayName: editUserDisplayName,
+                          }),
+                        })
+                        const json = (await res.json()) as { ok?: boolean; displayName?: string; error?: string }
+                        if (!res.ok || !json.ok) {
+                          setUserActionFeedback({ text: json.error || 'Failed to update user.', ok: false })
+                        } else {
+                          const nextName = json.displayName ?? editUserDisplayName.trim()
+                          setInspectedUser((prev) => (prev ? { ...prev, displayName: nextName } : prev))
+                          setUsersData((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  users: prev.users.map((u) =>
+                                    u.username === inspectedUser.username ? { ...u, displayName: nextName } : u
+                                  ),
+                                }
+                              : prev
+                          )
+                          setUserActionFeedback({ text: 'Account updated.', ok: true })
+                        }
+                      } catch {
+                        setUserActionFeedback({ text: 'Network error updating user.', ok: false })
+                      } finally {
+                        setUserActionBusy(false)
+                      }
+                    }}
+                    className="mt-2.5 flex items-center gap-2"
+                  >
+                    <input
+                      type="text"
+                      maxLength={60}
+                      value={editUserDisplayName}
+                      onChange={(e) => setEditUserDisplayName(e.target.value)}
+                      placeholder="Display name"
+                      className="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-[#0B0D12]"
+                      required
+                    />
+                    <button
+                      type="submit"
+                      disabled={userActionBusy || !editUserDisplayName.trim()}
+                      className="btn-primary shrink-0 px-3 py-1.5 text-xs"
+                    >
+                      {userActionBusy ? 'Saving…' : 'Update'}
+                    </button>
+                  </form>
+                  <div className="mt-3 flex flex-wrap items-center gap-2">
+                    <a
+                      href={`mailto:yahyanaim2001@gmail.com?subject=${encodeURIComponent(`AIhubtools Account: @${inspectedUser.username}`)}&body=${encodeURIComponent(`Account: @${inspectedUser.username}\nDisplay Name: ${inspectedUser.displayName}\nCV Quota: ${inspectedUser.cvUsedThisMonth}/${inspectedUser.cvMonthlyLimit}`)}`}
+                      className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:border-brand-orange/50 hover:text-brand-orange dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                    >
+                      Send Email (yahyanaim2001@gmail.com)
+                    </a>
+                    {confirmDeleteUsername === inspectedUser.username ? (
+                      <button
+                        type="button"
+                        disabled={userActionBusy}
+                        onClick={() => void handleDeleteUser(inspectedUser.username)}
+                        className="inline-flex items-center rounded-lg border border-rose-500/40 bg-rose-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-600 disabled:opacity-50"
+                      >
+                        {userActionBusy ? 'Deleting…' : 'Confirm Delete'}
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={userActionBusy}
+                        onClick={() => setConfirmDeleteUsername(inspectedUser.username)}
+                        className="inline-flex items-center rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-semibold text-rose-600 hover:bg-rose-500/20 dark:text-rose-400"
+                      >
+                        Delete User
+                      </button>
+                    )}
+                  </div>
+                  {userActionFeedback && (
+                    <p
+                      className={cn(
+                        'mt-2 text-[11px] font-medium',
+                        userActionFeedback.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                      )}
+                    >
+                      {userActionFeedback.text}
+                    </p>
+                  )}
+                </div>
               </div>
-            </div>
-
-            <div className="mt-6 border-t border-slate-200/80 pt-4 dark:border-white/10">
-              <button
-                type="button"
-                onClick={() => setInspectedUser(null)}
-                className="w-full rounded-xl border border-slate-200/80 bg-slate-50 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-              >
-                Close
-              </button>
             </div>
           </aside>
         </div>
@@ -2022,6 +2156,12 @@ export function AdminDashboardClient({
                                     >
                                       Export CSV
                                     </button>
+                                    <a
+                                      href={`mailto:yahyanaim2001@gmail.com?subject=${encodeURIComponent('AIhubtools Users Report')}&body=${encodeURIComponent(`Total accounts: ${usersData?.total ?? filteredUsers.length}`)}`}
+                                      className="rounded-full border border-brand-orange/40 bg-brand-orange/10 px-3.5 py-2 text-xs font-semibold text-brand-orange hover:bg-brand-orange/20"
+                                    >
+                                      Send Email (yahyanaim2001@gmail.com)
+                                    </a>
                                   </div>
                                 </>
                               )}
@@ -2080,7 +2220,7 @@ export function AdminDashboardClient({
                                       return (
                                         <tr
                                           key={u.username}
-                                          onClick={() => setInspectedUser(u)}
+                                          onClick={() => openInspectUser(u)}
                                           className={cn(
                                             'cursor-pointer transition-colors',
                                             isSelected
@@ -2151,13 +2291,40 @@ export function AdminDashboardClient({
                                             </span>
                                           </td>
                                           <td className="px-6 py-3.5 text-right" onClick={(e) => e.stopPropagation()}>
-                                            <button
-                                              type="button"
-                                              onClick={() => setInspectedUser(u)}
-                                              className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-3 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-brand-orange/50 hover:text-brand-orange dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
-                                            >
-                                              Actions
-                                            </button>
+                                            <div className="inline-flex items-center justify-end gap-1.5">
+                                              <button
+                                                type="button"
+                                                onClick={() => openInspectUser(u)}
+                                                className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-brand-orange/50 hover:text-brand-orange dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                                              >
+                                                Edit
+                                              </button>
+                                              <a
+                                                href={`mailto:yahyanaim2001@gmail.com?subject=${encodeURIComponent(`AIhubtools User: @${u.username}`)}&body=${encodeURIComponent(`Account: @${u.username}\nDisplay Name: ${u.displayName}\nCV Quota: ${u.cvUsedThisMonth}/${u.cvMonthlyLimit}`)}`}
+                                                className="inline-flex items-center rounded-full border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-700 transition-colors hover:border-brand-orange/50 hover:text-brand-orange dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                                              >
+                                                Email
+                                              </a>
+                                              {confirmDeleteUsername === u.username ? (
+                                                <button
+                                                  type="button"
+                                                  disabled={userActionBusy}
+                                                  onClick={() => void handleDeleteUser(u.username)}
+                                                  className="inline-flex items-center rounded-full border border-rose-500 bg-rose-500 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-rose-600 disabled:opacity-50"
+                                                >
+                                                  Confirm
+                                                </button>
+                                              ) : (
+                                                <button
+                                                  type="button"
+                                                  disabled={userActionBusy}
+                                                  onClick={() => setConfirmDeleteUsername(u.username)}
+                                                  className="inline-flex items-center rounded-full border border-rose-500/30 bg-rose-500/10 px-2.5 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-500/20 dark:text-rose-400"
+                                                >
+                                                  Delete
+                                                </button>
+                                              )}
+                                            </div>
                                           </td>
                                         </tr>
                                       )
