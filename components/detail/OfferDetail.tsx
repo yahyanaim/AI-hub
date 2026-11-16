@@ -27,7 +27,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
     <div className="container-page py-8">
       {hasAr && <p className="mb-2 text-center text-xs text-muted-foreground">مرّر فوق النص للترجمة · Hover text to translate · Tap on mobile</p>}
       {/* Header */}
-      <div className="brand-pattern-card rounded-xl border border-border bg-muted p-6 md:p-8">
+      <div className="brand-pattern-long rounded-xl border border-border bg-muted p-6 md:p-8">
         <div className="flex flex-col gap-6 md:flex-row md:items-start">
           <OfferLogo offer={offer} size={80} />
           <div className="min-w-0 flex-1">
