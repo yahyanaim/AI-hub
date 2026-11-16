@@ -27,7 +27,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
     <div className="container-page py-8">
       {hasAr && <p className="mb-2 text-center text-xs text-muted-foreground">مرّر فوق النص للترجمة · Hover text to translate · Tap on mobile</p>}
       {/* Header */}
-      <div className="brand-pattern-long rounded-xl border border-border bg-muted p-6 md:p-8">
+      <div className="rounded-xl border border-border bg-muted p-6 md:p-8">
         <div className="flex flex-col gap-6 md:flex-row md:items-start">
           <OfferLogo offer={offer} size={80} />
           <div className="min-w-0 flex-1">
@@ -69,7 +69,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
       </div>
 
       {/* How to get it */}
-      <div className="brand-pattern-long mt-6 rounded-xl border border-border bg-card p-5 md:p-6">
+      <div className="mt-6 rounded-xl border border-border bg-card p-5 md:p-6">
         <div className="mb-4 flex items-center gap-2">
           <FacetedGlyph kind="shield-check" className="h-5 w-5 text-brand-orange" />
           <h2 className="font-heading text-xl font-bold">
@@ -81,7 +81,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
           {(offer.steps.map((en, i) => ({ en, ar: offer.stepsAr?.[i] }))).map(({ en, ar }, i) => (
             <li
               key={i}
-              className="brand-pattern-card flex gap-3 rounded-lg border border-border bg-muted/50 p-3"
+              className="flex gap-3 rounded-lg border border-border bg-muted/50 p-3"
             >
               <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-orange/10 text-xs font-bold text-brand-orange">
                 {i + 1}
