@@ -489,3 +489,41 @@ p {
 .dark .brand-pattern-long {
   background-image: url('/patterns/brand-facets-long.svg');
 }
+
+/* A restrained light sweep appears only on hover-capable devices. */
+.brand-pattern-card,
+.brand-pattern-long {
+  position: relative;
+  isolation: isolate;
+}
+.brand-pattern-card::before,
+.brand-pattern-long::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  background: linear-gradient(115deg, transparent 24%, rgba(255, 196, 126, .12) 46%, rgba(255, 234, 205, .20) 50%, rgba(255, 196, 126, .12) 54%, transparent 76%);
+  background-size: 220% 100%;
+  background-position: 120% 0;
+  opacity: 0;
+}
+.brand-pattern-card > *,
+.brand-pattern-long > * { position: relative; z-index: 1; }
+@media (hover: hover) and (pointer: fine) {
+  .brand-pattern-card:hover::before,
+  .brand-pattern-long:hover::before {
+    animation: brand-light-sweep 850ms ease-out both;
+  }
+}
+@keyframes brand-light-sweep {
+  0% { opacity: 0; background-position: 120% 0; }
+  22% { opacity: .65; }
+  70% { opacity: .65; }
+  100% { opacity: 0; background-position: -120% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .brand-pattern-card::before,
+  .brand-pattern-long::before { animation: none !important; }
+}
