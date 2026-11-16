@@ -97,11 +97,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
   background-color: hsl(var(--background));
-  /* AIHubTools brand kit: understated orange facets and warm ambient wash. */
-  background-image: url('/patterns/brand-facets.svg'), radial-gradient(ellipse at 12% 8%, rgba(253, 186, 116, 0.13), transparent 42%), radial-gradient(ellipse at 95% 70%, rgba(249, 115, 22, 0.055), transparent 42%);
-  background-position: top center, top left, bottom right;
-  background-size: 100% auto, auto, auto;
-  background-repeat: no-repeat;
   color: hsl(var(--foreground));
   transition: background-color 0.2s ease, color 0.2s ease;
 }
@@ -463,10 +458,12 @@ p {
   margin: 0.7em 0;
 }
 
-/* Keep dark mode calm and legible while retaining the geometric identity. */
-.dark body {
-  background-image: linear-gradient(rgba(15, 23, 42, 0.86), rgba(15, 23, 42, 0.86)), url('/patterns/brand-facets.svg'), radial-gradient(ellipse at 15% 10%, rgba(249, 115, 22, 0.09), transparent 45%);
-  background-position: top center, top center, top left;
-  background-size: cover, 100% auto, auto;
+
+/* Faceted brand illustration is confined to components, not the page canvas. */
+.brand-facet-pattern {
+  background-image: url('/patterns/brand-facets.svg');
   background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
 }
+.dark .brand-facet-pattern { opacity: .35; }
