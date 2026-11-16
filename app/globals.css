@@ -478,3 +478,14 @@ p {
 .dark .brand-pattern-card {
   background-image: url('/patterns/brand-facets.svg');
 }
+
+/* One continuous, sparse composition for tall panels and long-form details. */
+.brand-pattern-long {
+  background-image: url('/patterns/brand-facets-long.svg');
+  background-repeat: no-repeat;
+  background-position: center top;
+  background-size: 100% 100%;
+}
+.dark .brand-pattern-long {
+  background-image: url('/patterns/brand-facets-long.svg');
+}
