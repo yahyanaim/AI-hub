@@ -31,6 +31,7 @@ export function DevToolCard({
         className
       )}
     >
+      <div className="brand-facet-pattern pointer-events-none absolute inset-0 rounded-2xl opacity-35" aria-hidden="true" />
       {/* Primary destination as a real link (crawlable href in SSR HTML).
           Plain click opens the detail modal; modifier/middle-click follows
           the link to the detail page. Interactive zones below sit above it
