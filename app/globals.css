@@ -468,13 +468,13 @@ p {
 }
 .dark .brand-facet-pattern { opacity: .35; }
 
-/* Shared decorative facets on directory cards across every route. */
+/* Faceted vector decoration on cards and pop-ups; retain their existing base colors. */
 .brand-pattern-card {
   background-image: url('/patterns/brand-facets.svg');
-  background-repeat: no-repeat;
-  background-position: center;
-  background-size: cover;
+  background-repeat: repeat;
+  background-position: top left;
+  background-size: 360px 240px;
 }
 .dark .brand-pattern-card {
-  background-image: linear-gradient(rgba(15,23,42,.86), rgba(15,23,42,.86)), url('/patterns/brand-facets.svg');
+  background-image: url('/patterns/brand-facets.svg');
 }
