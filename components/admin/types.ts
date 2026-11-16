@@ -199,3 +199,59 @@ export type AdminDashboardPayload = {
     compressionSavedPct: number
   }
 }
+
+export type GscDashboardPayload = {
+  configured: boolean
+  siteUrl: string
+  serviceAccountEmail?: string
+  range: {
+    startDate: string
+    endDate: string
+    days: number
+  }
+  fetchedAt: string
+  cached?: boolean
+  error?: string
+  summary: {
+    clicks: number
+    impressions: number
+    ctr: number
+    position: number
+  }
+  daily: Array<{
+    date: string
+    clicks: number
+    impressions: number
+    ctr: number
+    position: number
+  }>
+  topQueries: Array<{
+    query: string
+    clicks: number
+    impressions: number
+    ctr: number
+    position: number
+  }>
+  topPages: Array<{
+    path: string
+    url: string
+    clicks: number
+    impressions: number
+    ctr: number
+    position: number
+  }>
+  devices: Array<{
+    device: string
+    clicks: number
+    impressions: number
+    ctr: number
+    position: number
+  }>
+  countries: Array<{
+    country: string
+    clicks: number
+    impressions: number
+    ctr: number
+    position: number
+  }>
+}

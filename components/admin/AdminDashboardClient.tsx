@@ -11,6 +11,7 @@ import type {
   AdminDashboardPayload,
   AdminSectionId,
   DateRangePreset,
+  GscDashboardPayload,
   SafeUserSummary,
   UsersPageResponse,
 } from '@/components/admin/types'
@@ -260,6 +261,40 @@ export function AdminDashboardClient({
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [gscData, setGscData] = useState<GscDashboardPayload | null>(null)
+  const [gscLoading, setGscLoading] = useState(false)
+
+  const fetchGsc = useCallback(
+    async (opts?: { forceRefresh?: boolean }) => {
+      setGscLoading(true)
+      try {
+        const params = new URLSearchParams({ range: preset })
+        if (preset === 'custom' && customFrom && customTo) {
+          params.set('from', customFrom)
+          params.set('to', customTo)
+        }
+        if (opts?.forceRefresh) {
+          params.set('refresh', '1')
+        }
+        const res = await fetch(`/api/admin/gsc?${params.toString()}`, { cache: 'no-store' })
+        if (res.ok) {
+          const json = (await res.json()) as GscDashboardPayload
+          setGscData(json)
+        }
+      } catch {
+        // Keep previous state on transient network error
+      } finally {
+        setGscLoading(false)
+      }
+    },
+    [preset, customFrom, customTo]
+  )
+
+  useEffect(() => {
+    if (section !== 'analytics') return
+    if (preset === 'custom' && (!customFrom || !customTo)) return
+    void fetchGsc()
+  }, [section, preset, customFrom, customTo, fetchGsc])
 
   // Paginated tables state
   const [usersQuery, setUsersQuery] = useState('')
@@ -2310,6 +2345,284 @@ export function AdminDashboardClient({
                         </div>
                       )
                     })()}
+
+                    {/* Google Search Console (Organic Search) */}
+                    <div className="space-y-4 pt-2">
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-6 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                        <div className="flex items-center gap-3">
+                          <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-orange/10 text-brand-orange">
+                            <FacetedGlyph kind="search" className="h-4 w-4" />
+                          </span>
+                          <div>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                                Google Search Console
+                              </h3>
+                              {gscData?.siteUrl && (
+                                <span className="rounded-full border border-slate-200 bg-slate-50 px-2.5 py-0.5 font-mono text-[11px] text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                                  {gscData.siteUrl}
+                                </span>
+                              )}
+                              {gscData?.configured && !gscData.error && (
+                                <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
+                                  Connected
+                                </span>
+                              )}
+                            </div>
+                            <p className="text-xs text-slate-500 dark:text-slate-400">
+                              {gscData
+                                ? `Organic search clicks, impressions, CTR, and rankings (${gscData.range.startDate} → ${gscData.range.endDate})`
+                                : 'Loading organic search performance from Google Search Console…'}
+                            </p>
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => void fetchGsc({ forceRefresh: true })}
+                          disabled={gscLoading}
+                          className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                        >
+                          {gscLoading ? 'Syncing…' : 'Sync GSC'}
+                        </button>
+                      </div>
+
+                      {!gscData && gscLoading && (
+                        <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-xs text-slate-500 dark:border-white/10 dark:bg-[#13161E] dark:text-slate-400">
+                          Fetching Search Console statistics…
+                        </div>
+                      )}
+
+                      {gscData && !gscData.configured && (
+                        <div className="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-6 dark:border-amber-500/20 dark:bg-amber-500/10">
+                          <h4 className="font-heading text-sm font-semibold text-amber-900 dark:text-amber-200">
+                            Connect Google Search Console
+                          </h4>
+                          <p className="mt-1 text-xs leading-relaxed text-amber-800/90 dark:text-amber-200/80">
+                            To display your organic clicks, impressions, CTR, top queries, and top landing pages here, add a Google Cloud Service Account with Search Console read access:
+                          </p>
+                          <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-xs text-amber-900/90 dark:text-amber-100/85">
+                            <li>
+                              Enable <strong>Google Search Console API</strong> in Google Cloud Console and create a Service Account key (JSON).
+                            </li>
+                            <li>
+                              In <strong>Google Search Console → Settings → Users and permissions</strong>, add that service account email as a <strong>Restricted</strong> (or Full) user on <code className="rounded bg-amber-900/10 px-1 py-0.5 font-mono">{gscData.siteUrl}</code>.
+                            </li>
+                            <li>
+                              Add <code className="rounded bg-amber-900/10 px-1 py-0.5 font-mono">GSC_CLIENT_EMAIL</code>, <code className="rounded bg-amber-900/10 px-1 py-0.5 font-mono">GSC_PRIVATE_KEY</code> (or <code className="rounded bg-amber-900/10 px-1 py-0.5 font-mono">GSC_SERVICE_ACCOUNT_JSON</code>), and optionally <code className="rounded bg-amber-900/10 px-1 py-0.5 font-mono">GSC_SITE_URL</code> in Vercel Environment Variables and redeploy.
+                            </li>
+                          </ol>
+                        </div>
+                      )}
+
+                      {gscData && gscData.configured && gscData.error && (
+                        <div className="rounded-2xl border border-rose-200 bg-rose-50/80 p-5 text-xs text-rose-800 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-200">
+                          <p className="font-semibold">Google Search Console API Error</p>
+                          <p className="mt-1">{gscData.error}</p>
+                          {gscData.serviceAccountEmail && (
+                            <p className="mt-2 text-[11px] opacity-80">
+                              Verify that <code className="font-mono">{gscData.serviceAccountEmail}</code> has access to <code className="font-mono">{gscData.siteUrl}</code> in Search Console.
+                            </p>
+                          )}
+                        </div>
+                      )}
+
+                      {gscData && gscData.configured && !gscData.error && (
+                        <>
+                          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                            <KpiCard
+                              label="Organic Clicks"
+                              value={formatNumber(gscData.summary.clicks)}
+                              sub={`Last ${gscData.range.days} days`}
+                              icon="trending"
+                              tone="orange"
+                            />
+                            <KpiCard
+                              label="Impressions"
+                              value={formatNumber(gscData.summary.impressions)}
+                              sub="Google Search appearances"
+                              icon="search"
+                            />
+                            <KpiCard
+                              label="Average CTR"
+                              value={`${(gscData.summary.ctr * 100).toFixed(2)}%`}
+                              sub="Clicks / Impressions"
+                              icon="activity"
+                              tone="emerald"
+                            />
+                            <KpiCard
+                              label="Average Position"
+                              value={gscData.summary.position > 0 ? `#${gscData.summary.position.toFixed(1)}` : '—'}
+                              sub="Weighted search rank"
+                              icon="bar-chart"
+                            />
+                          </div>
+
+                          <div className="grid gap-4 lg:grid-cols-2">
+                            <BarTrendChart
+                              title="Organic Search Performance"
+                              subtitle="Daily clicks vs impressions from Google Search"
+                              data={gscData.daily}
+                              series={[
+                                { key: 'clicks', label: 'Clicks', colorClass: 'bg-brand-orange', dotClass: 'bg-brand-orange' },
+                                { key: 'impressions', label: 'Impressions', colorClass: 'bg-indigo-500', dotClass: 'bg-indigo-500' },
+                              ]}
+                            />
+                            <HorizontalBreakdown
+                              title="Search Clicks by Device"
+                              subtitle="Desktop, mobile, and tablet organic clicks"
+                              variant="donut"
+                              items={
+                                gscData.devices.length > 0
+                                  ? gscData.devices.map((d, idx) => ({
+                                      label: d.device.charAt(0) + d.device.slice(1).toLowerCase(),
+                                      value: d.clicks,
+                                      hint: `${formatNumber(d.impressions)} impr · ${(d.ctr * 100).toFixed(1)}% CTR`,
+                                      colorClass: ['bg-brand-orange', 'bg-slate-900', 'bg-emerald-500', 'bg-amber-400'][idx % 4],
+                                    }))
+                                  : [{ label: 'No device clicks yet', value: 0, colorClass: 'bg-slate-300' }]
+                              }
+                            />
+                          </div>
+
+                          <div className="grid gap-4 lg:grid-cols-2">
+                            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                              <div className="border-b border-slate-100 px-6 py-4 dark:border-white/10">
+                                <h4 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
+                                  Top Search Queries
+                                </h4>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                  Keywords driving organic traffic to your site
+                                </p>
+                              </div>
+                              <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs">
+                                  <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-400">
+                                    <tr>
+                                      <th className="px-5 py-2.5">Query</th>
+                                      <th className="px-3 py-2.5 text-right">Clicks</th>
+                                      <th className="px-3 py-2.5 text-right">Impr.</th>
+                                      <th className="px-3 py-2.5 text-right">CTR</th>
+                                      <th className="px-4 py-2.5 text-right">Pos.</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                                    {gscData.topQueries.length === 0 ? (
+                                      <tr>
+                                        <td colSpan={5} className="px-5 py-6 text-center text-slate-400">
+                                          No search queries recorded in this period.
+                                        </td>
+                                      </tr>
+                                    ) : (
+                                      gscData.topQueries.map((q) => (
+                                        <tr key={q.query} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02]">
+                                          <td className="max-w-[200px] truncate px-5 py-2.5 font-medium text-slate-800 dark:text-slate-200" title={q.query}>
+                                            {q.query}
+                                          </td>
+                                          <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-900 dark:text-white">
+                                            {formatNumber(q.clicks)}
+                                          </td>
+                                          <td className="px-3 py-2.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
+                                            {formatNumber(q.impressions)}
+                                          </td>
+                                          <td className="px-3 py-2.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
+                                            {(q.ctr * 100).toFixed(1)}%
+                                          </td>
+                                          <td className="px-4 py-2.5 text-right tabular-nums text-slate-500 dark:text-slate-400">
+                                            {q.position.toFixed(1)}
+                                          </td>
+                                        </tr>
+                                      ))
+                                    )}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+
+                            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                              <div className="border-b border-slate-100 px-6 py-4 dark:border-white/10">
+                                <h4 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
+                                  Top Organic Landing Pages
+                                </h4>
+                                <p className="text-xs text-slate-500 dark:text-slate-400">
+                                  Pages ranking highest in Google Search
+                                </p>
+                              </div>
+                              <div className="overflow-x-auto">
+                                <table className="w-full text-left text-xs">
+                                  <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-400">
+                                    <tr>
+                                      <th className="px-5 py-2.5">Page</th>
+                                      <th className="px-3 py-2.5 text-right">Clicks</th>
+                                      <th className="px-3 py-2.5 text-right">Impr.</th>
+                                      <th className="px-3 py-2.5 text-right">CTR</th>
+                                      <th className="px-4 py-2.5 text-right">Pos.</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                                    {gscData.topPages.length === 0 ? (
+                                      <tr>
+                                        <td colSpan={5} className="px-5 py-6 text-center text-slate-400">
+                                          No landing pages recorded in this period.
+                                        </td>
+                                      </tr>
+                                    ) : (
+                                      gscData.topPages.map((p) => (
+                                        <tr key={p.url} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02]">
+                                          <td className="max-w-[200px] truncate px-5 py-2.5 font-mono text-[11px] font-medium text-slate-800 dark:text-slate-200" title={p.url}>
+                                            {p.path}
+                                          </td>
+                                          <td className="px-3 py-2.5 text-right font-semibold tabular-nums text-slate-900 dark:text-white">
+                                            {formatNumber(p.clicks)}
+                                          </td>
+                                          <td className="px-3 py-2.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
+                                            {formatNumber(p.impressions)}
+                                          </td>
+                                          <td className="px-3 py-2.5 text-right tabular-nums text-slate-600 dark:text-slate-300">
+                                            {(p.ctr * 100).toFixed(1)}%
+                                          </td>
+                                          <td className="px-4 py-2.5 text-right tabular-nums text-slate-500 dark:text-slate-400">
+                                            {p.position.toFixed(1)}
+                                          </td>
+                                        </tr>
+                                      ))
+                                    )}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </div>
+                          </div>
+
+                          {gscData.countries.length > 0 && (
+                            <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                              <div className="mb-3 flex items-center justify-between">
+                                <h4 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
+                                  Top Countries (Organic Search)
+                                </h4>
+                                <span className="text-[11px] text-slate-400">ISO-3 · Clicks &amp; Impressions</span>
+                              </div>
+                              <div className="flex flex-wrap gap-2">
+                                {gscData.countries.map((c) => (
+                                  <div
+                                    key={c.country}
+                                    className="inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/80 px-3 py-1.5 text-xs dark:border-white/10 dark:bg-white/5"
+                                  >
+                                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">
+                                      {c.country}
+                                    </span>
+                                    <span className="tabular-nums font-semibold text-brand-orange">
+                                      {formatNumber(c.clicks)} clicks
+                                    </span>
+                                    <span className="tabular-nums text-slate-500 dark:text-slate-400">
+                                      ({formatNumber(c.impressions)} impr)
+                                    </span>
+                                  </div>
+                                ))}
+                              </div>
+                            </div>
+                          )}
+                        </>
+                      )}
+                    </div>
                   </div>
                 )}
 
