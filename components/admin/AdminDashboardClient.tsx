@@ -7,6 +7,7 @@ import { FacetedGlyph, type FacetedGlyphKind } from '@/components/ui/FacetedGlyp
 import { FruitAvatar } from '@/components/ui/FruitAvatar'
 import { cn, formatNumber } from '@/lib/utils'
 import { BarTrendChart, HorizontalBreakdown, LineTrendChart, MiniSparkline } from '@/components/admin/AdminCharts'
+import { TopCountriesMap } from '@/components/admin/TopCountriesMap'
 import type {
   AdminDashboardPayload,
   AdminSectionId,
@@ -2597,34 +2598,7 @@ export function AdminDashboardClient({
                             </div>
                           </div>
 
-                          {gscData.countries.length > 0 && (
-                            <div className="rounded-2xl border border-slate-200/80 bg-white px-6 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
-                              <div className="mb-3 flex items-center justify-between">
-                                <h4 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
-                                  Top Countries (Organic Search)
-                                </h4>
-                                <span className="text-[11px] text-slate-400">ISO-3 · Clicks &amp; Impressions</span>
-                              </div>
-                              <div className="flex flex-wrap gap-2">
-                                {gscData.countries.map((c) => (
-                                  <div
-                                    key={c.country}
-                                    className="inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-50/80 px-3 py-1.5 text-xs dark:border-white/10 dark:bg-white/5"
-                                  >
-                                    <span className="font-mono font-semibold text-slate-800 dark:text-slate-100">
-                                      {c.country}
-                                    </span>
-                                    <span className="tabular-nums font-semibold text-brand-orange">
-                                      {formatNumber(c.clicks)} clicks
-                                    </span>
-                                    <span className="tabular-nums text-slate-500 dark:text-slate-400">
-                                      ({formatNumber(c.impressions)} impr)
-                                    </span>
-                                  </div>
-                                ))}
-                              </div>
-                            </div>
-                          )}
+                          <TopCountriesMap countries={gscData.countries} />
                         </>
                       )}
                     </div>
