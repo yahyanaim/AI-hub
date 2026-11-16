@@ -160,7 +160,7 @@ function KpiCard({
       : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
 
   return (
-    <div className="brand-pattern-card rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:border-slate-300/90 dark:border-white/10 dark:bg-[#13161E] dark:hover:border-white/20">
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:border-slate-300/90 dark:border-white/10 dark:bg-[#13161E] dark:hover:border-white/20">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
@@ -866,7 +866,7 @@ export function AdminDashboardClient({
           onClick={() => setPreviewReceiptReq(null)}
         >
           <div
-            className="w-full max-w-lg brand-pattern-card rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#13161E]"
+            className="w-full max-w-lg rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#13161E]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -978,7 +978,7 @@ export function AdminDashboardClient({
           />
           <aside
             className={cn(
-              'fixed right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[380px] flex-col justify-between overflow-y-auto brand-pattern-card rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xl transition-[transform,opacity] duration-200 ease-out dark:border-white/10 dark:bg-[#13161E]',
+              'fixed right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[380px] flex-col justify-between overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xl transition-[transform,opacity] duration-200 ease-out dark:border-white/10 dark:bg-[#13161E]',
               userDrawerOpen ? 'translate-x-0 opacity-100' : 'translate-x-6 opacity-0'
             )}
             aria-label="User details"
@@ -1424,7 +1424,7 @@ export function AdminDashboardClient({
                 )}
               </button>
               {notificationsOpen && (
-                <div className="absolute right-0 top-11 z-50 w-80 sm:w-96 brand-pattern-card rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xl dark:border-white/10 dark:bg-[#13161E]">
+                <div className="absolute right-0 top-11 z-50 w-80 sm:w-96 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xl dark:border-white/10 dark:bg-[#13161E]">
                   <div className="mb-2.5 flex items-center justify-between">
                     <span className="font-heading text-xs font-semibold text-slate-900 dark:text-white">
                       Notifications
@@ -1639,7 +1639,7 @@ export function AdminDashboardClient({
         {/* Main Content Workspace */}
         <main className="min-w-0 flex-1 space-y-5">
           {/* Identity & Environment Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-3 brand-pattern-card rounded-2xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
             <div className="flex flex-wrap items-center gap-2 text-xs">
               <FacetedGlyph kind="shield-check" className="h-4 w-4 text-slate-400" />
               <span className="font-semibold text-slate-900 dark:text-white">{profileName}</span>
@@ -1846,7 +1846,7 @@ export function AdminDashboardClient({
           )}
 
           {/* Page Header Card */}
-          <div className="flex flex-wrap items-start justify-between gap-4 brand-pattern-card rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-6 dark:border-white/10 dark:bg-[#13161E]">
+          <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-6 dark:border-white/10 dark:bg-[#13161E]">
             <div className="space-y-1.5">
               <div className="flex items-center gap-1.5 text-xs text-slate-400">
                 <span>{activeNav.group}</span>
@@ -1934,7 +1934,7 @@ export function AdminDashboardClient({
           {loading && !data ? (
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {Array.from({ length: 8 }).map((_, i) => (
-                <div key={i} className="h-28 animate-pulse brand-pattern-card rounded-2xl border border-slate-200/80 bg-white dark:border-white/10 dark:bg-[#13161E]" />
+                <div key={i} className="h-28 animate-pulse rounded-2xl border border-slate-200/80 bg-white dark:border-white/10 dark:bg-[#13161E]" />
               ))}
             </div>
           ) : data ? (
@@ -2156,7 +2156,7 @@ export function AdminDashboardClient({
                       }
 
                       return (
-                        <div className="overflow-hidden brand-pattern-card rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                        <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-white/10">
                             <div>
                               <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
@@ -2354,7 +2354,7 @@ export function AdminDashboardClient({
                 {section === 'google-analytics' && (
                   <div className="space-y-6">
                     <div className="space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-3 brand-pattern-card rounded-2xl border border-slate-200/80 bg-white px-6 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-6 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                         <div className="flex items-center gap-3">
                           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-orange/10 text-brand-orange">
                             <FacetedGlyph kind="search" className="h-4 w-4" />
@@ -2393,7 +2393,7 @@ export function AdminDashboardClient({
                       </div>
 
                       {!gscData && gscLoading && (
-                        <div className="brand-pattern-card rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-xs text-slate-500 dark:border-white/10 dark:bg-[#13161E] dark:text-slate-400">
+                        <div className="rounded-2xl border border-slate-200/80 bg-white p-8 text-center text-xs text-slate-500 dark:border-white/10 dark:bg-[#13161E] dark:text-slate-400">
                           Fetching Search Console statistics…
                         </div>
                       )}
@@ -2491,7 +2491,7 @@ export function AdminDashboardClient({
                           </div>
 
                           <div className="grid gap-4 lg:grid-cols-2">
-                            <div className="overflow-hidden brand-pattern-card rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                               <div className="border-b border-slate-100 px-6 py-4 dark:border-white/10">
                                 <h4 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
                                   Top Search Queries
@@ -2544,7 +2544,7 @@ export function AdminDashboardClient({
                               </div>
                             </div>
 
-                            <div className="overflow-hidden brand-pattern-card rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                            <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                               <div className="border-b border-slate-100 px-6 py-4 dark:border-white/10">
                                 <h4 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
                                   Top Organic Landing Pages
@@ -2656,7 +2656,7 @@ export function AdminDashboardClient({
                       })}
                     </div>
 
-                    <div className="overflow-hidden brand-pattern-card rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                       {(() => {
                         const filteredUsers = (usersData?.users ?? [])
                           .filter((u) => {
@@ -3052,7 +3052,7 @@ export function AdminDashboardClient({
                     </div>
 
                     <div className="grid gap-4 lg:grid-cols-2">
-                      <div className="brand-pattern-card rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                         <h3 className="font-heading text-base font-semibold">Vercel Spend & Usage API</h3>
                         <p className="mt-1 text-xs text-muted-foreground">
                           Status:{' '}
@@ -3072,7 +3072,7 @@ export function AdminDashboardClient({
                           {data.infrastructure.vercel.billingNote}
                         </p>
                       </div>
-                      <div className="brand-pattern-card rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                         <h3 className="font-heading text-base font-semibold">AI Provider Spend Visibility</h3>
                         <p className="mt-1 text-xs text-muted-foreground">
                           Status:{' '}
@@ -3087,7 +3087,7 @@ export function AdminDashboardClient({
                     </div>
 
                     {data.chatSync && (
-                      <div className="brand-pattern-card rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
@@ -3139,7 +3139,7 @@ export function AdminDashboardClient({
                       </div>
                     )}
 
-                    <div className="overflow-hidden brand-pattern-card rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                    <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-white/10">
                         <div>
                           <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
@@ -3240,7 +3240,7 @@ export function AdminDashboardClient({
                       ]}
                     />
                     <div className="grid gap-4 lg:grid-cols-2">
-                      <div className="brand-pattern-card rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                         <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
                           System Health Checks
                         </h3>
@@ -3293,7 +3293,7 @@ export function AdminDashboardClient({
                         </div>
                       </div>
 
-                      <div className="brand-pattern-card rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                         <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
                           Recent Protection Incidents
                         </h3>
