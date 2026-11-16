@@ -78,6 +78,7 @@ export function HeroSection({ onSearch, toolCount, promptCount, repoCount, cours
 
   return (
     <section className="relative overflow-hidden bg-background py-16 md:py-24">
+      <div className="brand-facet-pattern pointer-events-none absolute inset-0 opacity-60" aria-hidden="true" />
       {/* Floating background icons: pure CSS float loop (compositor-only),
           no JS rAF loop. Opacity stays at its base value; bob via transform.
           Honors reduced-motion via Tailwind's motion-reduce variant. */}
