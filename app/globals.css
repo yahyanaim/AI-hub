@@ -467,3 +467,14 @@ p {
   background-size: cover;
 }
 .dark .brand-facet-pattern { opacity: .35; }
+
+/* Shared decorative facets on directory cards across every route. */
+.brand-pattern-card {
+  background-image: url('/patterns/brand-facets.svg');
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: cover;
+}
+.dark .brand-pattern-card {
+  background-image: linear-gradient(rgba(15,23,42,.86), rgba(15,23,42,.86)), url('/patterns/brand-facets.svg');
+}
