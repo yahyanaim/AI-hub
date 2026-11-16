@@ -69,7 +69,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
       </div>
 
       {/* How to get it */}
-      <div className="brand-pattern-card mt-6 rounded-xl border border-border bg-card p-5 md:p-6">
+      <div className="brand-pattern-long mt-6 rounded-xl border border-border bg-card p-5 md:p-6">
         <div className="mb-4 flex items-center gap-2">
           <FacetedGlyph kind="shield-check" className="h-5 w-5 text-brand-orange" />
           <h2 className="font-heading text-xl font-bold">
