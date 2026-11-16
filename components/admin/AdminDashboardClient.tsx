@@ -25,6 +25,7 @@ const NAV_ITEMS: Array<{
 }> = [
   { id: 'overview', label: 'Overview', group: 'Overview', subtitle: 'Executive summary of registrations, active users, AI usage, and platform health.', icon: 'dashboard' },
   { id: 'analytics', label: 'Analytics', group: 'Overview', subtitle: 'Daily active actors (DAU/WAU/MAU), signups, and endpoint breakdown.', icon: 'bar-chart' },
+  { id: 'google-analytics', label: 'Google Analytics', group: 'Overview', subtitle: 'Organic search clicks, impressions, CTR, rankings, top queries, and landing pages.', icon: 'search' },
   { id: 'users', label: 'Users', group: 'Users', subtitle: 'Registered accounts, safe metadata, and monthly CV quota consumption.', icon: 'users' },
   { id: 'cv-quotas', label: 'CV Quotas', group: 'Users', subtitle: 'Monthly CV upload usage, blocks, refunds, and limit distribution.', icon: 'file' },
   { id: 'ai-usage', label: 'AI Usage', group: 'Operations', subtitle: 'AI Chat and Goal Match throughput, success rates, and rejections.', icon: 'cpu' },
@@ -291,7 +292,7 @@ export function AdminDashboardClient({
   )
 
   useEffect(() => {
-    if (section !== 'analytics') return
+    if (section !== 'google-analytics') return
     if (preset === 'custom' && (!customFrom || !customTo)) return
     void fetchGsc()
   }, [section, preset, customFrom, customTo, fetchGsc])
@@ -2345,9 +2346,13 @@ export function AdminDashboardClient({
                         </div>
                       )
                     })()}
+                  </div>
+                )}
 
-                    {/* Google Search Console (Organic Search) */}
-                    <div className="space-y-4 pt-2">
+                {/* 2b. GOOGLE ANALYTICS (Google Search Console) */}
+                {section === 'google-analytics' && (
+                  <div className="space-y-6">
+                    <div className="space-y-4">
                       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-6 py-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                         <div className="flex items-center gap-3">
                           <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-brand-orange/10 text-brand-orange">

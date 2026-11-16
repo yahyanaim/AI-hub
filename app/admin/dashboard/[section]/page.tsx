@@ -16,6 +16,7 @@ export const metadata: Metadata = {
 const VALID_SECTIONS: ReadonlySet<AdminSectionId> = new Set<AdminSectionId>([
   'overview',
   'analytics',
+  'google-analytics',
   'users',
   'ai-usage',
   'cv-quotas',

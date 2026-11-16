@@ -3,6 +3,7 @@ export type DateRangePreset = 'today' | '7d' | '30d' | '90d' | 'custom'
 export type AdminSectionId =
   | 'overview'
   | 'analytics'
+  | 'google-analytics'
   | 'users'
   | 'ai-usage'
   | 'cv-quotas'
