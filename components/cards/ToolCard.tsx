@@ -33,7 +33,6 @@ export function ToolCard({
         className
       )}
     >
-      <div className="brand-facet-pattern pointer-events-none absolute inset-0 rounded-2xl opacity-35" aria-hidden="true" />
       <Link
         href={`/tools/${tool.category}/${tool.slug}`}
         onClick={(e) => {
