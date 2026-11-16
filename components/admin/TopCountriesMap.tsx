@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { cn, formatNumber } from '@/lib/utils'
+import worldCountries from '@/components/admin/world-map-paths.json'
 
 export type CountryMapItem = {
   country: string
@@ -14,90 +15,59 @@ export type CountryMapItem = {
 type CountryMeta = {
   name: string
   flag: string
-  lat: number
-  lng: number
+  num: string
+  x: number
+  y: number
 }
 
 const COUNTRY_META: Record<string, CountryMeta> = {
-  MAR: { name: 'Morocco', flag: '🇲🇦', lat: 31.8, lng: -7.1 },
-  FRA: { name: 'France', flag: '🇫🇷', lat: 46.2, lng: 2.2 },
-  USA: { name: 'United States', flag: '🇺🇸', lat: 38.0, lng: -97.0 },
-  CAN: { name: 'Canada', flag: '🇨🇦', lat: 56.1, lng: -106.3 },
-  GBR: { name: 'United Kingdom', flag: '🇬🇧', lat: 54.5, lng: -2.5 },
-  DEU: { name: 'Germany', flag: '🇩🇪', lat: 51.2, lng: 10.4 },
-  ESP: { name: 'Spain', flag: '🇪🇸', lat: 40.4, lng: -3.7 },
-  ITA: { name: 'Italy', flag: '🇮🇹', lat: 41.9, lng: 12.6 },
-  NLD: { name: 'Netherlands', flag: '🇳🇱', lat: 52.1, lng: 5.3 },
-  BEL: { name: 'Belgium', flag: '🇧🇪', lat: 50.5, lng: 4.5 },
-  CHE: { name: 'Switzerland', flag: '🇨🇭', lat: 46.8, lng: 8.2 },
-  PRT: { name: 'Portugal', flag: '🇵🇹', lat: 39.4, lng: -8.2 },
-  POL: { name: 'Poland', flag: '🇵🇱', lat: 51.9, lng: 19.1 },
-  SWE: { name: 'Sweden', flag: '🇸🇪', lat: 60.1, lng: 18.6 },
-  NOR: { name: 'Norway', flag: '🇳🇴', lat: 60.5, lng: 8.5 },
-  DZA: { name: 'Algeria', flag: '🇩🇿', lat: 28.0, lng: 1.7 },
-  TUN: { name: 'Tunisia', flag: '🇹🇳', lat: 33.9, lng: 9.5 },
-  EGY: { name: 'Egypt', flag: '🇪🇬', lat: 26.8, lng: 30.8 },
-  SAU: { name: 'Saudi Arabia', flag: '🇸🇦', lat: 23.9, lng: 45.1 },
-  ARE: { name: 'UAE', flag: '🇦🇪', lat: 23.4, lng: 53.8 },
-  QAT: { name: 'Qatar', flag: '🇶🇦', lat: 25.3, lng: 51.2 },
-  TUR: { name: 'Turkey', flag: '🇹🇷', lat: 39.0, lng: 35.2 },
-  IND: { name: 'India', flag: '🇮🇳', lat: 20.6, lng: 79.0 },
-  PAK: { name: 'Pakistan', flag: '🇵🇰', lat: 30.4, lng: 69.3 },
-  IDN: { name: 'Indonesia', flag: '🇮🇩', lat: -0.8, lng: 113.9 },
-  PHL: { name: 'Philippines', flag: '🇵🇭', lat: 12.9, lng: 121.8 },
-  VNM: { name: 'Vietnam', flag: '🇻🇳', lat: 14.1, lng: 108.3 },
-  JPN: { name: 'Japan', flag: '🇯🇵', lat: 36.2, lng: 138.3 },
-  KOR: { name: 'South Korea', flag: '🇰🇷', lat: 35.9, lng: 127.8 },
-  CHN: { name: 'China', flag: '🇨🇳', lat: 35.9, lng: 104.2 },
-  AUS: { name: 'Australia', flag: '🇦🇺', lat: -25.3, lng: 133.8 },
-  BRA: { name: 'Brazil', flag: '🇧🇷', lat: -14.2, lng: -51.9 },
-  MEX: { name: 'Mexico', flag: '🇲🇽', lat: 23.6, lng: -102.6 },
-  ARG: { name: 'Argentina', flag: '🇦🇷', lat: -38.4, lng: -63.6 },
-  COL: { name: 'Colombia', flag: '🇨🇴', lat: 4.6, lng: -74.3 },
-  NGA: { name: 'Nigeria', flag: '🇳🇬', lat: 9.1, lng: 8.7 },
-  ZAF: { name: 'South Africa', flag: '🇿🇦', lat: -30.6, lng: 22.9 },
-  SEN: { name: 'Senegal', flag: '🇸🇳', lat: 14.5, lng: -14.5 },
-  CIV: { name: "Côte d'Ivoire", flag: '🇨🇮', lat: 7.5, lng: -5.5 },
-  UKR: { name: 'Ukraine', flag: '🇺🇦', lat: 48.4, lng: 31.2 },
-  RUS: { name: 'Russia', flag: '🇷🇺', lat: 61.5, lng: 105.3 },
+  MAR: { name: 'Morocco', flag: '🇲🇦', num: '504', x: 48.29, y: 31.27 },
+  FRA: { name: 'France', flag: '🇫🇷', num: '250', x: 50.5, y: 22.82 },
+  USA: { name: 'United States', flag: '🇺🇸', num: '840', x: 27.1, y: 27.61 },
+  CAN: { name: 'Canada', flag: '🇨🇦', num: '124', x: 27.28, y: 17.23 },
+  GBR: { name: 'United Kingdom', flag: '🇬🇧', num: '826', x: 49.46, y: 18.12 },
+  DEU: { name: 'Germany', flag: '🇩🇪', num: '276', x: 52.3, y: 19.97 },
+  ESP: { name: 'Spain', flag: '🇪🇸', num: '724', x: 49.14, y: 26.2 },
+  ITA: { name: 'Italy', flag: '🇮🇹', num: '380', x: 52.92, y: 25.32 },
+  NLD: { name: 'Netherlands', flag: '🇳🇱', num: '528', x: 51.16, y: 19.46 },
+  BEL: { name: 'Belgium', flag: '🇧🇪', num: '056', x: 51.0, y: 20.36 },
+  CHE: { name: 'Switzerland', flag: '🇨🇭', num: '756', x: 51.86, y: 22.48 },
+  PRT: { name: 'Portugal', flag: '🇵🇹', num: '620', x: 48.08, y: 26.78 },
+  POL: { name: 'Poland', flag: '🇵🇱', num: '616', x: 54.2, y: 19.57 },
+  SWE: { name: 'Sweden', flag: '🇸🇪', num: '752', x: 53.86, y: 15.06 },
+  NOR: { name: 'Norway', flag: '🇳🇴', num: '578', x: 51.76, y: 14.85 },
+  DZA: { name: 'Algeria', flag: '🇩🇿', num: '012', x: 50.42, y: 33.51 },
+  TUN: { name: 'Tunisia', flag: '🇹🇳', num: '788', x: 52.28, y: 30.02 },
+  EGY: { name: 'Egypt', flag: '🇪🇬', num: '818', x: 57.55, y: 34.22 },
+  SAU: { name: 'Saudi Arabia', flag: '🇸🇦', num: '682', x: 61.14, y: 35.94 },
+  ARE: { name: 'UAE', flag: '🇦🇪', num: '784', x: 63.3, y: 36.23 },
+  QAT: { name: 'Qatar', flag: '🇶🇦', num: '634', x: 62.6, y: 35.11 },
+  TUR: { name: 'Turkey', flag: '🇹🇷', num: '792', x: 58.27, y: 27.02 },
+  IND: { name: 'India', flag: '🇮🇳', num: '356', x: 69.65, y: 37.88 },
+  PAK: { name: 'Pakistan', flag: '🇵🇰', num: '586', x: 66.81, y: 32.09 },
+  IDN: { name: 'Indonesia', flag: '🇮🇩', num: '360', x: 78.9, y: 50.47 },
+  PHL: { name: 'Philippines', flag: '🇵🇭', num: '608', x: 80.67, y: 42.42 },
+  VNM: { name: 'Vietnam', flag: '🇻🇳', num: '704', x: 77.23, y: 41.72 },
+  JPN: { name: 'Japan', flag: '🇯🇵', num: '392', x: 82.88, y: 28.67 },
+  KOR: { name: 'South Korea', flag: '🇰🇷', num: '410', x: 80.42, y: 28.84 },
+  CHN: { name: 'China', flag: '🇨🇳', num: '156', x: 74.8, y: 28.84 },
+  AUS: { name: 'Australia', flag: '🇦🇺', num: '036', x: 82.93, y: 64.89 },
+  BRA: { name: 'Brazil', flag: '🇧🇷', num: '076', x: 36.95, y: 58.34 },
+  MEX: { name: 'Mexico', flag: '🇲🇽', num: '484', x: 24.65, y: 36.11 },
+  ARG: { name: 'Argentina', flag: '🇦🇷', num: '032', x: 35.01, y: 72.63 },
+  COL: { name: 'Colombia', flag: '🇨🇴', num: '170', x: 31.17, y: 47.3 },
+  NGA: { name: 'Nigeria', flag: '🇳🇬', num: '566', x: 52.2, y: 44.66 },
+  ZAF: { name: 'South Africa', flag: '🇿🇦', num: '710', x: 55.55, y: 68.03 },
+  SEN: { name: 'Senegal', flag: '🇸🇳', num: '686', x: 46.36, y: 41.48 },
+  CIV: { name: "Côte d'Ivoire", flag: '🇨🇮', num: '384', x: 48.61, y: 45.6 },
+  UKR: { name: 'Ukraine', flag: '🇺🇦', num: '804', x: 57.0, y: 21.56 },
+  RUS: { name: 'Russia', flag: '🇷🇺', num: '643', x: 71.63, y: 14.32 },
 }
 
-function projectToPercent(lat: number, lng: number): { leftPct: number; topPct: number } {
-  const leftPct = Math.min(94, Math.max(6, ((lng + 180) / 360) * 100))
-  const topPct = Math.min(88, Math.max(12, ((90 - lat) / 180) * 100))
-  return { leftPct, topPct }
-}
-
-function compactClicks(n: number): string {
+function compactNumber(n: number): string {
   if (n >= 1000) return `${(n / 1000).toFixed(1).replace(/\.0$/, '')}K`
   return String(n)
 }
-
-// Simplified world continent polygons in 800x400 equirectangular space
-const WORLD_CONTINENTS = [
-  // North America + Central America
-  'M 45,55 L 115,35 L 220,40 L 255,75 L 235,105 L 195,120 L 170,155 L 185,180 L 160,185 L 130,155 L 95,125 L 70,85 Z',
-  // Greenland
-  'M 250,22 L 310,18 L 325,45 L 285,68 L 255,52 Z',
-  // South America
-  'M 195,205 L 245,205 L 285,245 L 265,305 L 230,365 L 210,360 L 200,295 L 185,240 Z',
-  // Europe
-  'M 365,65 L 445,55 L 470,85 L 455,112 L 415,118 L 375,110 L 365,85 Z',
-  // UK & Ireland
-  'M 355,72 L 366,70 L 368,86 L 355,88 Z',
-  // Africa
-  'M 365,130 L 440,128 L 485,165 L 495,205 L 465,275 L 430,305 L 405,275 L 395,225 L 355,185 L 350,155 Z',
-  // Asia
-  'M 465,55 L 595,45 L 705,60 L 735,95 L 690,135 L 665,175 L 625,195 L 585,195 L 555,175 L 515,170 L 480,145 L 465,105 Z',
-  // Japan
-  'M 702,95 L 716,92 L 714,118 L 698,120 Z',
-  // Southeast Asia Islands
-  'M 625,212 L 665,215 L 680,235 L 635,235 Z',
-  // Australia
-  'M 645,260 L 720,255 L 745,295 L 720,332 L 660,325 L 635,290 Z',
-  // New Zealand
-  'M 762,328 L 774,322 L 772,345 L 758,348 Z',
-]
 
 export function TopCountriesMap({ countries }: { countries: CountryMapItem[] }) {
   const mapped = useMemo(() => {
@@ -106,18 +76,32 @@ export function TopCountriesMap({ countries }: { countries: CountryMapItem[] }) 
         const code = c.country.toUpperCase()
         const meta = COUNTRY_META[code]
         if (!meta) return null
-        const pos = projectToPercent(meta.lat, meta.lng)
         return {
           ...c,
           code,
           name: meta.name,
           flag: meta.flag,
-          ...pos,
+          num: meta.num,
+          leftPct: meta.x,
+          topPct: meta.y,
         }
       })
       .filter((item): item is NonNullable<typeof item> => item !== null)
-      .slice(0, 10)
+      .slice(0, 12)
   }, [countries])
+
+  const maxClicks = useMemo(
+    () => Math.max(1, ...mapped.map((m) => m.clicks)),
+    [mapped]
+  )
+
+  const byNumId = useMemo(() => {
+    const map = new Map<string, (typeof mapped)[number]>()
+    for (const m of mapped) {
+      map.set(m.num, m)
+    }
+    return map
+  }, [mapped])
 
   const [hoveredCode, setHoveredCode] = useState<string | null>(null)
   const activePin =
@@ -125,55 +109,74 @@ export function TopCountriesMap({ countries }: { countries: CountryMapItem[] }) 
 
   return (
     <div className="flex flex-col justify-between overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
-      <div className="flex items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h4 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
             Top Countries
           </h4>
           <p className="text-xs text-slate-500 dark:text-slate-400">
-            Organic search clicks by country
+            Organic search clicks &amp; impressions by country
           </p>
         </div>
         {activePin && (
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white shadow-sm dark:bg-white dark:text-slate-900">
+          <div className="inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-slate-900 px-3 py-1 text-xs font-medium text-white shadow-sm dark:border-white/15 dark:bg-white dark:text-slate-900">
             <span>{activePin.flag}</span>
-            <span>{activePin.name}</span>
-            <span className="text-brand-orange tabular-nums">
-              {formatNumber(activePin.clicks)}
+            <span className="font-semibold">{activePin.name}</span>
+            <span className="font-semibold text-brand-orange tabular-nums">
+              {formatNumber(activePin.clicks)} clicks
+            </span>
+            <span className="text-[11px] text-slate-300 tabular-nums dark:text-slate-500">
+              · {compactNumber(activePin.impressions)} impr
             </span>
           </div>
         )}
       </div>
 
-      {/* Dotted World Map with Circular Flag Pins */}
-      <div className="relative mt-4 aspect-[2/1] w-full select-none overflow-hidden rounded-xl bg-slate-50/60 dark:bg-white/[0.02]">
+      {/* Real Natural Earth Interactive Vector World Map */}
+      <div className="relative mt-4 aspect-[2/1] w-full select-none overflow-hidden rounded-xl border border-slate-100 bg-slate-50/70 dark:border-white/5 dark:bg-[#0D1017]">
         <svg
           viewBox="0 0 800 400"
           className="h-full w-full"
           role="img"
           aria-label="Top countries world map"
         >
-          <defs>
-            <pattern
-              id="gsc-world-dots"
-              width="9"
-              height="9"
-              patternUnits="userSpaceOnUse"
-            >
-              <circle
-                cx="3.5"
-                cy="3.5"
-                r="2.1"
-                className="fill-slate-300/85 dark:fill-white/15"
+          {(worldCountries as Array<{ id: string; name: string; d: string }>).map((geo) => {
+            const hit = byNumId.get(geo.id)
+            const isActive = hit && activePin?.code === hit.code
+            const intensity = hit ? 0.35 + (hit.clicks / maxClicks) * 0.55 : 0
+            return (
+              <path
+                key={geo.id}
+                d={geo.d}
+                onMouseEnter={() => {
+                  if (hit) setHoveredCode(hit.code)
+                }}
+                onClick={() => {
+                  if (hit) setHoveredCode(hit.code)
+                }}
+                style={
+                  hit
+                    ? {
+                        fill: isActive
+                          ? '#f97316'
+                          : `rgba(249, 115, 22, ${intensity.toFixed(2)})`,
+                      }
+                    : undefined
+                }
+                className={cn(
+                  'transition-colors duration-150',
+                  hit
+                    ? 'cursor-pointer stroke-white dark:stroke-[#13161E]'
+                    : 'fill-slate-200/90 stroke-white/80 dark:fill-white/[0.08] dark:stroke-[#0D1017]'
+                )}
+                strokeWidth={hit ? 0.9 : 0.55}
               />
-            </pattern>
-          </defs>
-          {WORLD_CONTINENTS.map((d, idx) => (
-            <path key={idx} d={d} fill="url(#gsc-world-dots)" />
-          ))}
+            )
+          })}
         </svg>
 
-        {mapped.map((pin) => {
+        {/* Circular Flag Pins */}
+        {mapped.slice(0, 7).map((pin) => {
           const isActive = activePin?.code === pin.code
           return (
             <button
@@ -185,20 +188,20 @@ export function TopCountriesMap({ countries }: { countries: CountryMapItem[] }) 
               style={{ left: `${pin.leftPct}%`, top: `${pin.topPct}%` }}
               className={cn(
                 'group absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-transform duration-150 focus:outline-none',
-                isActive ? 'z-20 scale-110' : 'z-10 hover:z-20 hover:scale-110'
+                isActive ? 'z-20 scale-115' : 'z-10 hover:z-20 hover:scale-110'
               )}
               aria-label={`${pin.name}: ${pin.clicks} clicks`}
             >
               {isActive && (
-                <div className="pointer-events-none absolute -top-9 left-1/2 flex -translate-x-1/2 items-center gap-1.5 whitespace-nowrap rounded-full bg-slate-900 px-2.5 py-1 text-[11px] font-semibold text-white shadow-lg dark:bg-white dark:text-slate-900">
+                <div className="pointer-events-none absolute -top-8 left-1/2 flex -translate-x-1/2 items-center gap-1 whitespace-nowrap rounded-full bg-slate-900 px-2.5 py-0.5 text-[11px] font-semibold text-white shadow-lg dark:bg-white dark:text-slate-900">
                   <span>{pin.flag}</span>
-                  <span className="tabular-nums">{compactClicks(pin.clicks)}</span>
+                  <span className="tabular-nums">{compactNumber(pin.clicks)}</span>
                 </div>
               )}
               <span
                 className={cn(
-                  'flex h-7 w-7 items-center justify-center rounded-full border-2 border-white bg-white text-sm shadow-md transition-shadow dark:border-slate-900 dark:bg-slate-800',
-                  isActive && 'ring-2 ring-brand-orange/70'
+                  'flex h-6 w-6 items-center justify-center rounded-full border-2 border-white bg-white text-xs shadow-md transition-shadow dark:border-slate-900 dark:bg-slate-800',
+                  isActive && 'ring-2 ring-brand-orange/80'
                 )}
               >
                 {pin.flag}
@@ -217,7 +220,7 @@ export function TopCountriesMap({ countries }: { countries: CountryMapItem[] }) 
       {/* Borderless compact country strip */}
       {mapped.length > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs">
-          {mapped.slice(0, 6).map((c) => (
+          {mapped.slice(0, 8).map((c) => (
             <button
               key={c.code}
               type="button"
