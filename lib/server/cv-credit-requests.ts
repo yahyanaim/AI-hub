@@ -4,7 +4,11 @@ import {
   CV_CREDIT_PURCHASE_MONTHLY_LIMIT,
   reserveCvCreditPurchaseSlot,
 } from '@/lib/server/quota'
-import { isR2Configured, r2GetObject, r2PutObject } from '@/lib/server/r2'
+import {
+  cloudinaryDownloadUrl,
+  cloudinaryUploadRaw,
+  isCloudinaryConfigured,
+} from '@/lib/server/cloudinary'
 import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
 
 export type CvCreditRequest = {
@@ -59,15 +63,22 @@ async function writeAll(items: CvCreditRequest[]): Promise<boolean> {
 }
 
 async function saveReceipt(id: string, receipt: CvCreditReceipt): Promise<boolean> {
-  if (isR2Configured()) {
-    const ok = await r2PutObject(`receipts/${id}.json`, JSON.stringify(receipt), 'application/json')
-    if (ok) return true
+  let payloadToStore: string = JSON.stringify(receipt)
+  if (isCloudinaryConfigured() && isRedisConfigured()) {
+    const cloudUrl = await cloudinaryUploadRaw(
+      `aihunt/receipts/${id}.json`,
+      Buffer.from(payloadToStore, 'utf8'),
+      'application/json'
+    )
+    if (cloudUrl) {
+      payloadToStore = JSON.stringify({ url: cloudUrl })
+    }
   }
   if (isRedisConfigured()) {
     const res = await redisCommand<string>([
       'SET',
       `${RECEIPT_KEY_PREFIX}${id}`,
-      JSON.stringify(receipt),
+      payloadToStore,
       'EX',
       String(RECEIPT_TTL_SECONDS),
     ])
@@ -79,26 +90,23 @@ async function saveReceipt(id: string, receipt: CvCreditReceipt): Promise<boolea
 
 export async function getCvCreditReceipt(id: string): Promise<CvCreditReceipt | null> {
   if (!/^[a-f0-9]{8,32}$/.test(id)) return null
-  if (isR2Configured()) {
-    const buf = await r2GetObject(`receipts/${id}.json`)
-    if (buf) {
-      try {
-        const parsed = JSON.parse(buf.toString('utf8')) as CvCreditReceipt
-        if (parsed && typeof parsed.base64 === 'string' && typeof parsed.mime === 'string') {
-          return parsed
-        }
-      } catch {
-        // Fall through to Redis
-      }
-    }
-  }
   if (isRedisConfigured()) {
     const raw = await redisCommand<string>(['GET', `${RECEIPT_KEY_PREFIX}${id}`])
     if (typeof raw === 'string' && raw.trim()) {
       try {
-        const parsed = JSON.parse(raw) as CvCreditReceipt
+        const parsed = JSON.parse(raw) as Partial<CvCreditReceipt> & { url?: string }
+        if (parsed && typeof parsed.url === 'string') {
+          const buf = await cloudinaryDownloadUrl(parsed.url)
+          if (buf) {
+            const fromCloud = JSON.parse(buf.toString('utf8')) as CvCreditReceipt
+            if (fromCloud && typeof fromCloud.base64 === 'string' && typeof fromCloud.mime === 'string') {
+              return fromCloud
+            }
+          }
+          return null
+        }
         if (parsed && typeof parsed.base64 === 'string' && typeof parsed.mime === 'string') {
-          return parsed
+          return parsed as CvCreditReceipt
         }
       } catch {
         return null

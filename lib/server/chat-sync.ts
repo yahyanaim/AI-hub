@@ -1,6 +1,11 @@
 import 'server-only'
 import { gunzipSync, gzipSync } from 'node:zlib'
-import { isR2Configured, r2DeleteObject, r2GetObject, r2PutObject } from '@/lib/server/r2'
+import {
+  cloudinaryDestroyRaw,
+  cloudinaryDownloadUrl,
+  cloudinaryUploadRaw,
+  isCloudinaryConfigured,
+} from '@/lib/server/cloudinary'
 import { isFailClosedMode, isRedisConfigured, redisCommand } from '@/lib/server/redis'
 import { hmacIdentifier } from '@/lib/server/visitor'
 
@@ -58,11 +63,11 @@ function chatSyncKey(username: string): string {
   return `${CHAT_SYNC_PREFIX}${hmacIdentifier('usr', username.trim().toLowerCase())}`
 }
 
-function chatDocsR2Key(syncKey: string): string {
+function chatDocsPublicId(syncKey: string): string {
   const userHash = syncKey.startsWith(CHAT_SYNC_PREFIX)
     ? syncKey.slice(CHAT_SYNC_PREFIX.length)
     : syncKey
-  return `chat-docs/${userHash}.json.gz`
+  return `aihunt/chat-docs/${userHash}.json.gz`
 }
 
 function sanitizeSessions(rawList: unknown[]): SyncedChatSession[] {
@@ -127,7 +132,7 @@ function encodeStoredHistory(history: SyncedChatHistory): {
   }
 }
 
-type StoredChatHistory = SyncedChatHistory & { docsInR2?: boolean }
+type StoredChatHistory = SyncedChatHistory & { docsUrl?: string }
 
 function decodeStoredHistory(raw: string): StoredChatHistory | null {
   try {
@@ -142,7 +147,7 @@ function decodeStoredHistory(raw: string): StoredChatHistory | null {
       rev: typeof parsed.rev === 'number' && Number.isFinite(parsed.rev) ? parsed.rev : 0,
       sessions: parsed.sessions,
       docs: parsed.docs,
-      docsInR2: parsed.docsInR2 === true,
+      docsUrl: typeof parsed.docsUrl === 'string' ? parsed.docsUrl : undefined,
       activeId: typeof parsed.activeId === 'string' ? parsed.activeId : 'greet',
       updatedAt:
         typeof parsed.updatedAt === 'number' && Number.isFinite(parsed.updatedAt)
@@ -227,16 +232,16 @@ export async function getUserChatHistory(username: string): Promise<SyncedChatHi
   if (!stored) return null
 
   let docs = stored.docs
-  if (stored.docsInR2 && docs.length === 0 && isR2Configured()) {
-    const r2Buf = await r2GetObject(chatDocsR2Key(key))
-    if (r2Buf) {
+  if (stored.docsUrl && docs.length === 0) {
+    const cloudBuf = await cloudinaryDownloadUrl(stored.docsUrl)
+    if (cloudBuf) {
       try {
-        const parsedDocs = JSON.parse(gunzipSync(r2Buf).toString('utf8'))
+        const parsedDocs = JSON.parse(gunzipSync(cloudBuf).toString('utf8'))
         if (Array.isArray(parsedDocs)) {
           docs = sanitizeDocs(parsedDocs)
         }
       } catch {
-        // Keep empty docs if R2 payload is unreadable
+        // Keep empty docs if Cloudinary payload is unreadable
       }
     }
   }
@@ -263,16 +268,16 @@ async function persistEncodedHistory(
   }
 
   let historyForRedis: StoredChatHistory = history
-  if (isRedisConfigured() && isR2Configured()) {
-    const docsKey = chatDocsR2Key(key)
+  if (isRedisConfigured() && isCloudinaryConfigured()) {
+    const publicId = chatDocsPublicId(key)
     if (history.docs.length > 0) {
       const gzDocs = gzipSync(Buffer.from(JSON.stringify(history.docs), 'utf8'))
-      const uploaded = await r2PutObject(docsKey, gzDocs, 'application/gzip')
-      if (uploaded) {
-        historyForRedis = { ...history, docs: [], docsInR2: true }
+      const docsUrl = await cloudinaryUploadRaw(publicId, gzDocs, 'application/gzip')
+      if (docsUrl) {
+        historyForRedis = { ...history, docs: [], docsUrl }
       }
     } else {
-      void r2DeleteObject(docsKey)
+      void cloudinaryDestroyRaw(publicId)
     }
   }
 
