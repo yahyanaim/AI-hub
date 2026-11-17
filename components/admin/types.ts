@@ -29,6 +29,8 @@ export type DailyMetricRow = {
   auth_fail: number
   admin_unauth: number
   pageviews: number
+  portfolio_ok: number
+  portfolio_err: number
   aiChatTotal: number
   goalMatchTotal: number
   cvUploadsTotal: number
@@ -46,6 +48,8 @@ export type PeriodTotals = {
   cvOk: number
   cvBlocked429: number
   cvRefunded: number
+  portfolioOk?: number
+  portfolioErr?: number
   rl429: number
   bot403: number
   err503: number
@@ -132,6 +136,31 @@ export type AdminDashboardPayload = {
     pendingReservations: number
     quotaDistribution: { zero: number; partial: number; maxed: number }
     accountsAtLimit: number
+  }
+  portfolioStats: {
+    generatedInRange: number
+    errorsInRange: number
+    totalSaved: number
+    usersWithPortfolios: number
+    portfoliosWithPhoto: number
+    totalHtmlBytes: number
+    totalCreditsRemaining: number
+    usersWithCredits: number
+    requestsPending: number
+    requestsApproved: number
+    requestsRejected: number
+    estimatedRevenueUsd: number
+    cvPackApproved: number
+    promoRedemptionsTotal: number
+    promoCodes: Array<{
+      code: string
+      displayCode: string
+      credits: number
+      active: boolean
+      expiresAt: string
+      redemptions: number
+      maxRedemptions: number | null
+    }>
   }
   usersPreview: UsersPageResponse
   content: {

@@ -408,6 +408,7 @@ export async function POST(req: NextRequest) {
   try {
     const consumed = await consumePortfolioCredit(user.username)
     if (!consumed.ok) {
+      void recordAdminMetric('portfolio_err')
       return respond(
         {
           error: consumed.error,
@@ -476,6 +477,7 @@ export async function POST(req: NextRequest) {
       await refundPortfolioCredit(user.username)
       creditConsumed = false
       void recordAdminMetric('chat_err')
+      void recordAdminMetric('portfolio_err')
       return respond(
         { error: 'Could not generate portfolio right now (AI timeout). Your credit was refunded — please try again.' },
         503
@@ -496,11 +498,13 @@ export async function POST(req: NextRequest) {
     if (!saved.ok) {
       await refundPortfolioCredit(user.username)
       creditConsumed = false
+      void recordAdminMetric('portfolio_err')
       return respond({ error: saved.error }, saved.status ?? 503)
     }
 
     creditConsumed = false
     void recordAdminMetric('chat_ok')
+    void recordAdminMetric('portfolio_ok')
     void recordActiveVisitor(identity.deviceHash)
 
     return respond(

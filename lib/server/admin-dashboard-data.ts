@@ -25,9 +25,11 @@ import {
 import { getBudgetConfig, isAiEmergencyDisabled } from '@/lib/server/budget-config'
 import { CHAT_LOCK_KEY } from '@/lib/server/chat-lock'
 import { getCloudinaryUsage } from '@/lib/server/cloudinary'
+import { listCvCreditRequests } from '@/lib/server/cv-credit-requests'
+import { listPromoCodes } from '@/lib/server/promo'
 import { nextUtcMonthResetIso, utcDayKey, utcMonthKey } from '@/lib/server/quota'
 import { isFailClosedMode, isRedisConfigured, redisPipeline, SIGNUP_COUNT_KEY } from '@/lib/server/redis'
-import { listSafeUsersPage, type SafeUserSummary } from '@/lib/server/user-auth'
+import { listSafeUsersPage, type SafeUserSummary, type UserPortfolioSummaryStats } from '@/lib/server/user-auth'
 
 export type DateRangePreset = 'today' | '7d' | '30d' | '90d' | 'custom'
 
@@ -42,6 +44,8 @@ export type PeriodTotals = {
   cvOk: number
   cvBlocked429: number
   cvRefunded: number
+  portfolioOk: number
+  portfolioErr: number
   rl429: number
   bot403: number
   err503: number
@@ -123,6 +127,8 @@ function summarizeRows(rows: DailyMetricRow[]): PeriodTotals {
   let cvOk = 0
   let cvBlocked429 = 0
   let cvRefunded = 0
+  let portfolioOk = 0
+  let portfolioErr = 0
   let rl429 = 0
   let bot403 = 0
   let err503 = 0
@@ -140,6 +146,8 @@ function summarizeRows(rows: DailyMetricRow[]): PeriodTotals {
     cvOk += r.cv_ok
     cvBlocked429 += r.cv_blocked_429
     cvRefunded += r.cv_refunded
+    portfolioOk += r.portfolio_ok ?? 0
+    portfolioErr += r.portfolio_err ?? 0
     rl429 += r.rl_429
     bot403 += r.bot_403
     err503 += r.err_503
@@ -168,6 +176,8 @@ function summarizeRows(rows: DailyMetricRow[]): PeriodTotals {
     cvOk,
     cvBlocked429,
     cvRefunded,
+    portfolioOk,
+    portfolioErr,
     rl429,
     bot403,
     err503,
@@ -341,6 +351,7 @@ export async function buildAdminDashboardPayload(opts?: {
     page: number
     limit: number
     quotaDistribution: { zero: number; partial: number; maxed: number }
+    portfolioStats: UserPortfolioSummaryStats
   } = await listSafeUsersPage({
     page: 1,
     limit: 10,
@@ -451,10 +462,20 @@ export async function buildAdminDashboardPayload(opts?: {
     }
   }
 
-  const [topPages, cloudinaryUsage] = await Promise.all([
+  const [topPages, cloudinaryUsage, allCreditRequests, promoCodes] = await Promise.all([
     getTopPages(days, 10),
     getCloudinaryUsage(),
+    listCvCreditRequests().catch(() => []),
+    listPromoCodes().catch(() => []),
   ])
+
+  const portfolioRequests = allCreditRequests.filter((r) => r.kind === 'portfolio')
+  const cvPackRequests = allCreditRequests.filter((r) => r.kind !== 'portfolio')
+  const requestsPending = portfolioRequests.filter((r) => r.status === 'pending').length
+  const requestsApproved = portfolioRequests.filter((r) => r.status === 'approved').length
+  const requestsRejected = portfolioRequests.filter((r) => r.status === 'dismissed').length
+  const cvPackApproved = cvPackRequests.filter((r) => r.status === 'approved').length
+  const promoRedemptionsTotal = promoCodes.reduce((sum, p) => sum + (p.redemptions || 0), 0)
 
   const syncGets = series.reduce((acc, r) => acc + r.sync_get, 0)
   const sync304 = series.reduce((acc, r) => acc + r.sync_304, 0)
@@ -502,6 +523,31 @@ export async function buildAdminDashboardPayload(opts?: {
       pendingReservations: pendingCvReservations,
       quotaDistribution: usersPage.quotaDistribution,
       accountsAtLimit: usersPage.quotaDistribution.maxed,
+    },
+    portfolioStats: {
+      generatedInRange: totals.portfolioOk,
+      errorsInRange: totals.portfolioErr,
+      totalSaved: usersPage.portfolioStats.totalPortfolios,
+      usersWithPortfolios: usersPage.portfolioStats.usersWithPortfolios,
+      portfoliosWithPhoto: usersPage.portfolioStats.portfoliosWithPhoto,
+      totalHtmlBytes: usersPage.portfolioStats.totalHtmlBytes,
+      totalCreditsRemaining: usersPage.portfolioStats.totalCreditsRemaining,
+      usersWithCredits: usersPage.portfolioStats.usersWithCredits,
+      requestsPending,
+      requestsApproved,
+      requestsRejected,
+      estimatedRevenueUsd: requestsApproved * 3,
+      cvPackApproved,
+      promoRedemptionsTotal,
+      promoCodes: promoCodes.map((p) => ({
+        code: p.code,
+        displayCode: p.displayCode,
+        credits: p.credits,
+        active: p.active,
+        expiresAt: p.expiresAt,
+        redemptions: p.redemptions,
+        maxRedemptions: p.maxRedemptions,
+      })),
     },
     usersPreview: usersPage,
     content,

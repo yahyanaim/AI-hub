@@ -360,6 +360,15 @@ export type SafeUserSummary = {
   disabled?: boolean
 }
 
+export type UserPortfolioSummaryStats = {
+  totalPortfolios: number
+  usersWithPortfolios: number
+  portfoliosWithPhoto: number
+  totalHtmlBytes: number
+  totalCreditsRemaining: number
+  usersWithCredits: number
+}
+
 export async function listSafeUsersPage(opts?: {
   query?: string
   page?: number
@@ -374,6 +383,7 @@ export async function listSafeUsersPage(opts?: {
   page: number
   limit: number
   quotaDistribution: { zero: number; partial: number; maxed: number }
+  portfolioStats: UserPortfolioSummaryStats
 }> {
   const page = Math.max(1, Math.min(100, opts?.page ?? 1))
   const limit = Math.max(1, Math.min(50, opts?.limit ?? 20))
@@ -383,6 +393,14 @@ export async function listSafeUsersPage(opts?: {
   const sortField = opts?.sort ?? 'createdAt'
   const sortDir = opts?.dir === 'asc' ? 1 : -1
   const month = utcMonthKey()
+  const emptyPortfolioStats = (): UserPortfolioSummaryStats => ({
+    totalPortfolios: 0,
+    usersWithPortfolios: 0,
+    portfoliosWithPhoto: 0,
+    totalHtmlBytes: 0,
+    totalCreditsRemaining: 0,
+    usersWithCredits: 0,
+  })
 
   if (!isRedisConfigured()) {
     const all = Array.from(memUsers.values())
@@ -395,6 +413,14 @@ export async function listSafeUsersPage(opts?: {
       )
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
     const total = all.length
+    const portfolioStats = emptyPortfolioStats()
+    for (const u of all) {
+      const c = await getPortfolioCredits(u.username)
+      if (c > 0) {
+        portfolioStats.totalCreditsRemaining += c
+        portfolioStats.usersWithCredits++
+      }
+    }
     const slice = await Promise.all(
       all.slice((page - 1) * limit, page * limit).map(async (u) => ({
         username: u.username,
@@ -412,6 +438,7 @@ export async function listSafeUsersPage(opts?: {
       page,
       limit,
       quotaDistribution: { zero: total, partial: 0, maxed: 0 },
+      portfolioStats,
     }
   }
 
@@ -439,7 +466,14 @@ export async function listSafeUsersPage(opts?: {
   }
 
   if (usernames.length === 0) {
-    return { users: [], total: 0, page, limit, quotaDistribution: { zero: 0, partial: 0, maxed: 0 } }
+    return {
+      users: [],
+      total: 0,
+      page,
+      limit,
+      quotaDistribution: { zero: 0, partial: 0, maxed: 0 },
+      portfolioStats: emptyPortfolioStats(),
+    }
   }
 
   const cmds: string[][] = []
@@ -455,6 +489,7 @@ export async function listSafeUsersPage(opts?: {
   const summaries: SafeUserSummary[] = []
   const zaddCmds: string[][] = []
   const quotaDistribution = { zero: 0, partial: 0, maxed: 0 }
+  const portfolioStats = emptyPortfolioStats()
 
   if (pipe.length > 0) {
     for (let i = 0; i < usernames.length; i++) {
@@ -476,11 +511,27 @@ export async function listSafeUsersPage(opts?: {
         const bonusCredits = Math.max(0, Number.parseInt(String(rawBonus ?? '0'), 10) || 0)
         const effectiveLimit = cvLimit + bonusCredits
         const portfolioCredits = Math.max(0, Number.parseInt(String(rawPortfolioCredits ?? '0'), 10) || 0)
+        if (portfolioCredits > 0) {
+          portfolioStats.totalCreditsRemaining += portfolioCredits
+          portfolioStats.usersWithCredits++
+        }
         let portfoliosCount = 0
         if (typeof rawPortfolios === 'string' && rawPortfolios.trim()) {
           try {
-            const pList = JSON.parse(rawPortfolios)
-            if (Array.isArray(pList)) portfoliosCount = pList.length
+            const pList = JSON.parse(rawPortfolios) as Array<{ hasPhoto?: boolean; bytes?: number }>
+            if (Array.isArray(pList)) {
+              portfoliosCount = pList.length
+              if (pList.length > 0) {
+                portfolioStats.usersWithPortfolios++
+                portfolioStats.totalPortfolios += pList.length
+                for (const item of pList) {
+                  if (item?.hasPhoto) portfolioStats.portfoliosWithPhoto++
+                  if (typeof item?.bytes === 'number' && Number.isFinite(item.bytes)) {
+                    portfolioStats.totalHtmlBytes += Math.max(0, item.bytes)
+                  }
+                }
+              }
+            }
           } catch {}
         }
 
@@ -532,7 +583,7 @@ export async function listSafeUsersPage(opts?: {
   })
   const total = summaries.length
   const users = summaries.slice((page - 1) * limit, page * limit)
-  return { users, total, page, limit, quotaDistribution }
+  return { users, total, page, limit, quotaDistribution, portfolioStats }
 }
 
 export async function updateUserByAdmin(input: {

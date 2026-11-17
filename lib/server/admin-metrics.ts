@@ -23,6 +23,8 @@ export type AdminMetricField =
   | 'sync_err'
   | 'sync_bytes'
   | 'sync_stored_bytes'
+  | 'portfolio_ok'
+  | 'portfolio_err'
 
 export const METRIC_FIELDS: readonly AdminMetricField[] = [
   'signups',
@@ -46,6 +48,8 @@ export const METRIC_FIELDS: readonly AdminMetricField[] = [
   'sync_err',
   'sync_bytes',
   'sync_stored_bytes',
+  'portfolio_ok',
+  'portfolio_err',
 ]
 
 export const SYNC_MAX_BYTES_KEY = 'aihunt:metrics:sync_max_bytes'
@@ -106,6 +110,8 @@ export function buildEmptyDailyRow(date: string): DailyMetricRow {
     sync_err: 0,
     sync_bytes: 0,
     sync_stored_bytes: 0,
+    portfolio_ok: 0,
+    portfolio_err: 0,
     aiChatTotal: 0,
     goalMatchTotal: 0,
     cvUploadsTotal: 0,
