@@ -24,6 +24,7 @@ import {
 } from '@/lib/server/admin-metrics'
 import { getBudgetConfig, isAiEmergencyDisabled } from '@/lib/server/budget-config'
 import { CHAT_LOCK_KEY } from '@/lib/server/chat-lock'
+import { getCloudinaryUsage } from '@/lib/server/cloudinary'
 import { nextUtcMonthResetIso, utcDayKey, utcMonthKey } from '@/lib/server/quota'
 import { isFailClosedMode, isRedisConfigured, redisPipeline, SIGNUP_COUNT_KEY } from '@/lib/server/redis'
 import { listSafeUsersPage, type SafeUserSummary } from '@/lib/server/user-auth'
@@ -450,7 +451,10 @@ export async function buildAdminDashboardPayload(opts?: {
     }
   }
 
-  const topPages = await getTopPages(days, 10)
+  const [topPages, cloudinaryUsage] = await Promise.all([
+    getTopPages(days, 10),
+    getCloudinaryUsage(),
+  ])
 
   const syncGets = series.reduce((acc, r) => acc + r.sync_get, 0)
   const sync304 = series.reduce((acc, r) => acc + r.sync_304, 0)
@@ -521,6 +525,7 @@ export async function buildAdminDashboardPayload(opts?: {
         latencyMs: redisLatencyMs,
         failClosed: isFailClosedMode(),
       },
+      cloudinary: cloudinaryUsage,
       aiProvider: {
         configured: Boolean(process.env.NVIDIA_API_KEY?.trim()),
         provider: 'NVIDIA NIM',

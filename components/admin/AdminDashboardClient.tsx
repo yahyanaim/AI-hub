@@ -31,7 +31,7 @@ const NAV_ITEMS: Array<{
   { id: 'cv-quotas', label: 'CV Quotas', group: 'Users', subtitle: 'Monthly CV upload usage, blocks, refunds, and limit distribution.', icon: 'file' },
   { id: 'ai-usage', label: 'AI Usage', group: 'Operations', subtitle: 'AI Chat and Goal Match throughput, success rates, and rejections.', icon: 'cpu' },
   { id: 'content', label: 'Content', group: 'Operations', subtitle: 'Catalog counts across tools, dev tools, courses, offers, and repos.', icon: 'folder' },
-  { id: 'infrastructure', label: 'Infrastructure & Costs', group: 'Operations', subtitle: 'Upstash Redis, AI provider health, and Vercel Pro budget guardrails.', icon: 'server' },
+  { id: 'infrastructure', label: 'Infrastructure & Costs', group: 'Operations', subtitle: 'Upstash Redis, Cloudinary storage, AI provider health, and Vercel Pro budget guardrails.', icon: 'server' },
   { id: 'security', label: 'Security', group: 'Security', subtitle: 'Rate limits (429), anti-bot blocks (403), auth failures, and protections.', icon: 'shield-alert' },
   { id: 'settings', label: 'Settings', group: 'Security', subtitle: 'Global AI chat lock, push broadcasts, and one-time account recovery.', icon: 'settings' },
 ]
@@ -928,6 +928,8 @@ export function AdminDashboardClient({
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                   {previewReceiptReq.receiptName || 'Payment receipt'}
                   {previewReceiptReq.note ? ` · ${previewReceiptReq.note}` : ''}
+                  {' · '}
+                  <span className="font-medium text-emerald-600 dark:text-emerald-400">Cloudinary</span>
                 </p>
               </div>
               <button
@@ -1123,10 +1125,10 @@ export function AdminDashboardClient({
                   </p>
                   <div className="mt-3 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs dark:border-white/10">
                     <span className="font-medium text-slate-600 dark:text-slate-300">
-                      Portfolio Credits ($3) / Saved
+                      Portfolio Credits ($3) / Cloudinary
                     </span>
                     <span className="font-sans font-semibold text-emerald-700 dark:text-emerald-300">
-                      {formatNumber(renderedUser.portfolioCredits ?? 0)} credits · {formatNumber(renderedUser.portfoliosCount ?? 0)} generated
+                      {formatNumber(renderedUser.portfolioCredits ?? 0)} credits · {formatNumber(renderedUser.portfoliosCount ?? 0)} saved
                     </span>
                   </div>
                 </div>
@@ -3258,7 +3260,7 @@ export function AdminDashboardClient({
                 {/* 7. INFRASTRUCTURE & COSTS */}
                 {section === 'infrastructure' && (
                   <div className="space-y-6">
-                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                    <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
                       <KpiCard label="Vercel Plan & Budget" value={data.infrastructure.vercel.plan} sub={`Metered budget: $${data.infrastructure.vercel.meteredBudgetUsd}/mo`} icon="server" tone="orange" />
                       <KpiCard
                         label="Redis Health"
@@ -3266,6 +3268,25 @@ export function AdminDashboardClient({
                         sub={data.infrastructure.redis.latencyMs !== null ? `PING ${data.infrastructure.redis.latencyMs}ms · Fail-closed: ${data.infrastructure.redis.failClosed ? 'ON' : 'OFF'}` : 'Upstash REST'}
                         icon="database"
                         tone={data.infrastructure.redis.healthy ? 'emerald' : 'rose'}
+                      />
+                      <KpiCard
+                        label="Cloudinary Storage"
+                        value={data.infrastructure.cloudinary.configured ? (data.infrastructure.cloudinary.healthy ? 'Connected' : 'Configured') : 'Not Configured'}
+                        sub={
+                          data.infrastructure.cloudinary.configured
+                            ? `${data.infrastructure.cloudinary.cloudName || 'cloud'}${
+                                data.infrastructure.cloudinary.storageUsedBytes !== null
+                                  ? ` · ${(data.infrastructure.cloudinary.storageUsedBytes / (1024 * 1024)).toFixed(2)} MB`
+                                  : ''
+                              }${
+                                data.infrastructure.cloudinary.objectsCount !== null
+                                  ? ` · ${formatNumber(data.infrastructure.cloudinary.objectsCount)} obj`
+                                  : ''
+                              }`
+                            : 'Fallback to Redis/memory'
+                        }
+                        icon="folder"
+                        tone={data.infrastructure.cloudinary.configured ? 'emerald' : 'rose'}
                       />
                       <KpiCard
                         label="Deployment"
@@ -3280,6 +3301,77 @@ export function AdminDashboardClient({
                         icon="cpu"
                         tone={data.infrastructure.aiProvider.configured ? 'emerald' : 'rose'}
                       />
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                            Cloudinary Object Storage &amp; Redis Offloading
+                          </h3>
+                          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            Offloads heavy CV/doc history, CIH payment receipts, and generated portfolio HTML code from Upstash Redis.
+                          </p>
+                        </div>
+                        <span
+                          className={cn(
+                            'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
+                            data.infrastructure.cloudinary.configured
+                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                              : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                          )}
+                        >
+                          {data.infrastructure.cloudinary.configured
+                            ? `Active · ${data.infrastructure.cloudinary.cloudName || 'Cloudinary'}`
+                            : 'Not Configured'}
+                        </span>
+                      </div>
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                        <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/5">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">Plan &amp; Cloud</p>
+                          <p className="mt-1 font-heading text-sm font-bold text-slate-900 dark:text-white">
+                            {data.infrastructure.cloudinary.plan || (data.infrastructure.cloudinary.configured ? 'Active' : '—')}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-400">
+                            {data.infrastructure.cloudinary.cloudName || 'No cloud name'}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/5">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">Storage Used</p>
+                          <p className="mt-1 font-heading text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+                            {data.infrastructure.cloudinary.storageUsedBytes !== null
+                              ? `${(data.infrastructure.cloudinary.storageUsedBytes / (1024 * 1024)).toFixed(2)} MB`
+                              : 'Connected'}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-400">
+                            {data.infrastructure.cloudinary.storageLimitBytes !== null
+                              ? `Limit: ${(data.infrastructure.cloudinary.storageLimitBytes / (1024 * 1024 * 1024)).toFixed(1)} GB`
+                              : 'Raw object storage'}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/5">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">Stored Objects / Bandwidth</p>
+                          <p className="mt-1 font-heading text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+                            {data.infrastructure.cloudinary.objectsCount !== null
+                              ? `${formatNumber(data.infrastructure.cloudinary.objectsCount)} objects`
+                              : 'Active'}
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-slate-400">
+                            {data.infrastructure.cloudinary.bandwidthUsedBytes !== null
+                              ? `Bandwidth: ${(data.infrastructure.cloudinary.bandwidthUsedBytes / (1024 * 1024)).toFixed(2)} MB`
+                              : 'Monthly transfer'}
+                          </p>
+                        </div>
+                        <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/5">
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400">Offloaded Buckets</p>
+                          <p className="mt-1 font-mono text-[11px] font-semibold text-slate-800 dark:text-slate-200">
+                            aihunt/chat-docs/
+                          </p>
+                          <p className="font-mono text-[11px] text-slate-500 dark:text-slate-400">
+                            aihunt/receipts/ · aihunt/portfolios/
+                          </p>
+                        </div>
+                      </div>
                     </div>
 
                     <div className="grid gap-4 lg:grid-cols-2">
@@ -3325,7 +3417,7 @@ export function AdminDashboardClient({
                               Cross-Device Chat Sync Telemetry
                             </h3>
                             <p className="text-xs text-slate-500 dark:text-slate-400">
-                              Real-time Redis counters for incremental sync (PATCH), ETag 304 savings, and gzip compression. Upstash billing API: Unavailable.
+                              Real-time Redis counters for incremental sync (PATCH), ETag 304 savings, and Cloudinary offloading for CV/doc payloads. Upstash billing API: Unavailable.
                             </p>
                           </div>
                         </div>
@@ -3484,6 +3576,17 @@ export function AdminDashboardClient({
                               label: 'Upstash Redis',
                               ok: data.infrastructure.redis.healthy,
                               detail: data.infrastructure.redis.latencyMs !== null ? `${data.infrastructure.redis.latencyMs}ms PING` : 'Not configured',
+                            },
+                            {
+                              label: 'Cloudinary Storage',
+                              ok: data.infrastructure.cloudinary.configured && data.infrastructure.cloudinary.healthy,
+                              detail: data.infrastructure.cloudinary.configured
+                                ? `${data.infrastructure.cloudinary.cloudName || 'Connected'}${
+                                    data.infrastructure.cloudinary.objectsCount !== null
+                                      ? ` · ${formatNumber(data.infrastructure.cloudinary.objectsCount)} obj`
+                                      : ''
+                                  }`
+                                : 'Not configured',
                             },
                             {
                               label: 'Fail-Closed Guard',

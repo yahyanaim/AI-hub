@@ -50,6 +50,7 @@ type ChatDoc = { id: string; title: string; body: string; createdAt: number }
 
 type PortfolioMeta = {
   id: string
+  slug?: string
   title: string
   fullName: string
   headline: string
@@ -62,6 +63,26 @@ type PortfolioMeta = {
 }
 
 const ROADMAP_FENCE = /```roadmap\s*\n([\s\S]*?)(?:```|$)/
+const PORTFOLIO_TOKEN_RE = /\[\[portfolio:([^|\]]+)\|([^|\]]+)\|([^\]]*)\]\]/
+
+function extractPortfolioCard(content: string): { id: string; title: string; slug: string } | null {
+  const m = PORTFOLIO_TOKEN_RE.exec(content)
+  if (!m?.[1] || !m?.[2]) return null
+  return {
+    id: m[1].trim(),
+    title: m[2].trim(),
+    slug: (m[3] || '').trim(),
+  }
+}
+
+function sanitizeIsADevHandle(raw: string): string {
+  return raw
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-|-$/g, '')
+    .slice(0, 40)
+}
 
 function extractDocBody(content: string): string | null {
   const m = content.match(ROADMAP_FENCE)
@@ -1406,6 +1427,11 @@ export default function ChatPage() {
   const [promoCodeInput, setPromoCodeInput] = useState('')
   const [promoBusy, setPromoBusy] = useState(false)
   const [promoFeedback, setPromoFeedback] = useState<{ text: string; ok: boolean } | null>(null)
+  const [isADevOpen, setIsADevOpen] = useState(false)
+  const [isADevSubdomain, setIsADevSubdomain] = useState('')
+  const [isADevGithubUser, setIsADevGithubUser] = useState('')
+  const [isADevJsonCopied, setIsADevJsonCopied] = useState(false)
+  const [publicUrlCopied, setPublicUrlCopied] = useState(false)
   const portfolioPhotoInputRef = useRef<HTMLInputElement>(null)
   const cvChipPhotoInputRef = useRef<HTMLInputElement>(null)
   const [chatLocked, setChatLocked] = useState(false)
@@ -2600,12 +2626,42 @@ export default function ChatPage() {
         }
         throw new Error(data?.error || `HTTP ${res.status}`)
       }
-      setPortfolios((prev) => [data.portfolio!, ...prev.filter((p) => p.id !== data.portfolio!.id)])
+      const pf = data.portfolio
+      const pfSlug = pf.slug || pf.id
+      setPortfolios((prev) => [pf, ...prev.filter((p) => p.id !== pf.id)])
       setOpenDocId(null)
       setEditingDoc(false)
-      setOpenPortfolio({ meta: data.portfolio, html: data.html })
+      setOpenPortfolio({ meta: pf, html: data.html })
       setPortfolioCodeDraft(data.html)
       setPortfolioViewTab('preview')
+      setIsADevOpen(false)
+      setIsADevSubdomain(sanitizeIsADevHandle(pf.slug || pf.fullName || pf.title))
+      const token = `[[portfolio:${pf.id}|${pf.title.replace(/[|\]]/g, ' ')}|${pfSlug}]]`
+      const userPrompt: Message = {
+        role: 'user',
+        content: `Generate my natochi.cv portfolio from my uploaded CV${pf.hasPhoto ? ' with my portrait photo' : ''}.`,
+      }
+      const assistantMsg: Message = {
+        role: 'assistant',
+        content: `Your **natochi.cv portfolio** is ready and stored in **Cloudinary**!\n\n- **Public URL:** \`https://www.aihubtools.ma/p/${encodeURIComponent(pfSlug)}\`\n- Preview it, edit the HTML code, or register a free **\`<handle>.is-a.dev\`** URL via GitHub inside the Portfolio panel.\n\n${token}`,
+      }
+      const isSeed = activeIdRef.current === 'greet'
+      const sid = isSeed ? `c${Date.now()}` : activeIdRef.current
+      setSessions((prev) => {
+        if (isSeed) {
+          const nextSession: ChatSession = {
+            id: sid,
+            title: `${pf.fullName || 'My'} Portfolio`.slice(0, 48),
+            messages: [...messages, userPrompt, assistantMsg],
+            updatedAt: Date.now(),
+          }
+          return [nextSession, ...prev.filter((p) => p.id !== 'greet')]
+        }
+        return prev.map((s) =>
+          s.id === sid ? { ...s, messages: [...s.messages, userPrompt, assistantMsg], updatedAt: Date.now() } : s
+        )
+      })
+      if (isSeed) setActiveId(sid)
       if (isMobile) setSidebarOpen(false)
     } catch (err: any) {
       setCvError(err?.message || 'Could not generate portfolio. Please try again.')
@@ -2680,6 +2736,8 @@ export default function ChatPage() {
       setOpenPortfolio({ meta: data.portfolio, html: data.html })
       setPortfolioCodeDraft(data.html)
       setPortfolioViewTab('preview')
+      setIsADevOpen(false)
+      setIsADevSubdomain(sanitizeIsADevHandle(data.portfolio.slug || data.portfolio.fullName || data.portfolio.title))
       if (isMobile) setSidebarOpen(false)
     } catch (err: any) {
       setCvError(err?.message || 'Failed to load portfolio.')
@@ -3507,6 +3565,13 @@ export default function ChatPage() {
               <div className="mx-auto flex w-full max-w-3xl flex-col px-3 py-5 sm:px-6">
                 {messages.map((msg, i) => {
                   const docBody = msg.role === 'assistant' ? extractDocBody(msg.content) : null
+                  const portfolioCard = msg.role === 'assistant' ? extractPortfolioCard(msg.content) : null
+                  const renderedAssistantText = (() => {
+                    let clean = msg.content
+                    if (docBody) clean = clean.replace(ROADMAP_FENCE, '')
+                    if (portfolioCard) clean = clean.replace(PORTFOLIO_TOKEN_RE, '')
+                    return clean
+                  })()
                   return (
                   <div key={i} className={cn('mb-6 sm:mb-7', msg.role === 'user' && 'flex justify-end')}>
                     {msg.role === 'assistant' ? (
@@ -3517,7 +3582,7 @@ export default function ChatPage() {
                             <FacetedGlyph kind="spinner" className="h-4 w-4 animate-spin text-muted-foreground" />
                           ) : (
                             <>
-                              <Markdown className="text-[15px] sm:text-sm">{docBody ? msg.content.replace(ROADMAP_FENCE, '') : msg.content}</Markdown>
+                              <Markdown className="text-[15px] sm:text-sm">{renderedAssistantText}</Markdown>
                               {docBody && (
                                 <button
                                   onClick={() => {
@@ -3535,6 +3600,28 @@ export default function ChatPage() {
                                     <span className="block truncate font-medium text-foreground">{docTitleFrom(docBody)}</span>
                                     <span className="block text-xs text-muted-foreground">Document — view in panel · download as PDF</span>
                                   </span>
+                                </button>
+                              )}
+                              {portfolioCard && (
+                                <button
+                                  type="button"
+                                  onClick={() => void openSavedPortfolio(portfolioCard.id)}
+                                  className="mt-3 flex w-full items-center gap-2.5 rounded-xl border border-emerald-500/35 bg-card px-3.5 py-3 text-left text-sm transition-colors hover:border-emerald-500/70 hover:bg-muted/70"
+                                >
+                                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15">
+                                    <FacetedGlyph kind="sparkles" className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
+                                  </span>
+                                  <span className="min-w-0 flex-1">
+                                    <span className="block truncate font-medium text-foreground">{portfolioCard.title}</span>
+                                    <span className="block text-xs text-muted-foreground">
+                                      Portfolio (Cloudinary) — view preview · edit HTML · publish on .is-a.dev
+                                    </span>
+                                  </span>
+                                  {portfolioCard.slug && (
+                                    <span className="hidden shrink-0 rounded-full bg-emerald-500/10 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-300 sm:inline">
+                                      /p/{portfolioCard.slug}
+                                    </span>
+                                  )}
                                 </button>
                               )}
                             </>
@@ -3847,6 +3934,148 @@ export default function ChatPage() {
                 </div>
               )}
 
+              {isADevOpen && (() => {
+                const publicSlug = openPortfolio.meta.slug || openPortfolio.meta.id
+                const publicUrl = `https://www.aihubtools.ma/p/${encodeURIComponent(publicSlug)}`
+                const cleanHandle = sanitizeIsADevHandle(isADevSubdomain || publicSlug) || 'my-portfolio'
+                const cleanGh = isADevGithubUser.trim().replace(/^@/, '') || 'your-github-username'
+                const registerJson = JSON.stringify(
+                  {
+                    owner: { username: cleanGh },
+                    records: { URL: publicUrl },
+                  },
+                  null,
+                  2
+                )
+                const githubPrUrl = `https://github.com/is-a-dev/register/new/main/domains?filename=${encodeURIComponent(
+                  `${cleanHandle}.json`
+                )}&value=${encodeURIComponent(registerJson)}`
+                return (
+                  <div className="absolute inset-x-3 bottom-16 z-20 max-h-[calc(100%-5.5rem)] overflow-y-auto rounded-2xl border border-border bg-card/98 p-4 text-card-foreground shadow-2xl backdrop-blur">
+                    <div className="mb-3 flex items-start justify-between gap-2">
+                      <div>
+                        <p className="text-sm font-semibold text-foreground">
+                          Publish to <span className="text-emerald-600 dark:text-emerald-400">*.is-a.dev</span> via GitHub Register
+                        </p>
+                        <p className="text-xs text-muted-foreground">
+                          Your portfolio HTML is stored on Cloudinary & served live at the public URL below.
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsADevOpen(false)}
+                        className="rounded-lg p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
+                        aria-label="Close .is-a.dev publisher"
+                      >
+                        <FacetedGlyph kind="close" className="h-4 w-4" />
+                      </button>
+                    </div>
+
+                    <div className="space-y-3">
+                      <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
+                        <div className="mb-1 flex items-center justify-between gap-2">
+                          <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-700 dark:text-emerald-300">
+                            1. Cloudinary Public Portfolio URL
+                          </span>
+                          <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-medium text-emerald-700 dark:text-emerald-300">
+                            Cloudinary HTML
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <code className="min-w-0 flex-1 truncate rounded-lg bg-background/80 px-2.5 py-1.5 font-mono text-xs text-foreground">
+                            {publicUrl}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void navigator.clipboard.writeText(publicUrl)
+                              setPublicUrlCopied(true)
+                              setTimeout(() => setPublicUrlCopied(false), 1800)
+                            }}
+                            className="shrink-0 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs font-medium hover:bg-muted"
+                          >
+                            {publicUrlCopied ? 'Copied' : 'Copy'}
+                          </button>
+                          <a
+                            href={`/p/${encodeURIComponent(publicSlug)}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="shrink-0 rounded-lg bg-emerald-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500"
+                          >
+                            Visit
+                          </a>
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <label className="block">
+                          <span className="mb-1 block text-xs font-medium text-muted-foreground">
+                            2. Desired Subdomain (e.g. yahianaim)
+                          </span>
+                          <div className="flex items-center rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs">
+                            <input
+                              type="text"
+                              value={isADevSubdomain}
+                              onChange={(e) => setIsADevSubdomain(e.target.value)}
+                              placeholder="yahianaim"
+                              className="min-w-0 flex-1 bg-transparent font-mono text-foreground outline-none"
+                            />
+                            <span className="shrink-0 font-mono text-muted-foreground">.is-a.dev</span>
+                          </div>
+                        </label>
+                        <label className="block">
+                          <span className="mb-1 block text-xs font-medium text-muted-foreground">
+                            3. Your GitHub Username
+                          </span>
+                          <input
+                            type="text"
+                            value={isADevGithubUser}
+                            onChange={(e) => setIsADevGithubUser(e.target.value)}
+                            placeholder="yahianaim"
+                            className="w-full rounded-lg border border-border bg-background px-2.5 py-1.5 font-mono text-xs text-foreground outline-none focus:border-emerald-500"
+                          />
+                        </label>
+                      </div>
+
+                      <div className="rounded-xl border border-border bg-neutral-950 p-3 text-neutral-100">
+                        <div className="mb-1.5 flex items-center justify-between gap-2 text-[11px] text-neutral-400">
+                          <span className="font-mono">domains/{cleanHandle}.json</span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              void navigator.clipboard.writeText(registerJson)
+                              setIsADevJsonCopied(true)
+                              setTimeout(() => setIsADevJsonCopied(false), 1800)
+                            }}
+                            className="rounded-md bg-neutral-800 px-2 py-0.5 text-[11px] font-medium text-neutral-200 hover:bg-neutral-700"
+                          >
+                            {isADevJsonCopied ? 'Copied JSON' : 'Copy JSON'}
+                          </button>
+                        </div>
+                        <pre className="overflow-x-auto font-mono text-[11px] leading-relaxed text-emerald-300">
+                          {registerJson}
+                        </pre>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-[11px] text-muted-foreground">
+                          Target URL: <span className="font-mono text-foreground">https://{cleanHandle}.is-a.dev/</span>
+                        </p>
+                        <a
+                          href={githubPrUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl bg-foreground px-3.5 py-2 text-xs font-semibold text-background transition-opacity hover:opacity-90"
+                        >
+                          <FacetedGlyph kind="external" className="h-3.5 w-3.5" />
+                          Create PR on is-a-dev/register
+                        </a>
+                      </div>
+                    </div>
+                  </div>
+                )
+              })()}
+
               <div
                 className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4"
                 style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
@@ -3900,15 +4129,31 @@ export default function ChatPage() {
                     {portfolioCopied ? 'Copied' : 'Copy'}
                   </button>
                   <a
-                    href={`/api/portfolio/raw?id=${encodeURIComponent(openPortfolio.meta.id)}`}
+                    href={
+                      openPortfolio.meta.slug
+                        ? `/p/${encodeURIComponent(openPortfolio.meta.slug)}`
+                        : `/api/portfolio/raw?id=${encodeURIComponent(openPortfolio.meta.id)}`
+                    }
                     target="_blank"
                     rel="noopener noreferrer"
                     className="flex items-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-medium text-foreground/90 transition-colors hover:bg-foreground/[0.06]"
-                    title="Open portfolio preview in a full browser tab"
+                    title="Open live public portfolio URL"
                   >
                     <FacetedGlyph kind="external" className="h-3.5 w-3.5" />
                     Open
                   </a>
+                  <button
+                    type="button"
+                    onClick={() => setIsADevOpen((v) => !v)}
+                    className={cn(
+                      'flex items-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-medium text-foreground/90 transition-colors hover:bg-foreground/[0.06]',
+                      isADevOpen && 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    )}
+                    title="Publish on *.is-a.dev via GitHub register"
+                  >
+                    <FacetedGlyph kind="link" className="h-3.5 w-3.5" />
+                    .is-a.dev
+                  </button>
                   <button
                     type="button"
                     onClick={downloadPortfolioHtml}

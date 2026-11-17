@@ -2497,6 +2497,8 @@ async function run() {
       achievements: [{ title: '1st Place Hackathon', date: '2025', note: 'Built an AI copilot' }],
       vennLabels: ['Frontend', 'Backend', 'Design Systems', 'Product Thinking'],
     })
+    const { getPublicPortfolioHtmlBySlug } = await import('../lib/server/portfolio-storage')
+    const { GET: publicPortfolioGet } = await import('../app/p/[slug]/route')
     const withPhoto = injectPortfolioPhoto(html, 'data:image/jpeg;base64,/9j/4AAQ')
     const savedPf = await saveUserPortfolio({
       username: uname,
@@ -2513,9 +2515,23 @@ async function run() {
           })
         )
       : null
+    const slug = savedPf.ok ? savedPf.meta.slug || '' : ''
+    const bySlug = slug ? await getPublicPortfolioHtmlBySlug(slug) : null
+    const publicRes = slug
+      ? await publicPortfolioGet(new NextRequest(`http://localhost/p/${slug}`), {
+          params: Promise.resolve({ slug }),
+        })
+      : null
+    const publicHtml = publicRes ? await publicRes.text() : ''
     const deletedPf = savedPf.ok ? await deleteUserPortfolio(uname, savedPf.meta.id) : false
+    const bySlugAfterDelete = slug ? await getPublicPortfolioHtmlBySlug(slug) : null
+    const publicResAfterDelete = slug
+      ? await publicPortfolioGet(new NextRequest(`http://localhost/p/${slug}`), {
+          params: Promise.resolve({ slug }),
+        })
+      : null
     check(
-      'portfolio: template renders natochi.cv style, injects user photo, stores & retrieves HTML, serves raw & deletes',
+      'portfolio: template renders natochi.cv style, injects user photo, stores & retrieves HTML, serves raw & public /p/[slug] & deletes',
       html.includes('Sara Benali') &&
         html.includes('Libre Franklin') &&
         html.includes('id="sheet"') &&
@@ -2523,12 +2539,27 @@ async function run() {
         html.includes('work with me') &&
         withPhoto.includes('data:image/jpeg;base64,/9j/4AAQ') &&
         savedPf.ok &&
+        Boolean(slug) &&
         loadedPf !== null &&
         loadedPf.html === withPhoto &&
         rawRes?.status === 200 &&
         rawRes.headers.get('content-type')?.includes('text/html') === true &&
-        deletedPf === true,
-      { savedOk: savedPf.ok, loadedMatch: loadedPf?.html === withPhoto, rawStatus: rawRes?.status, deletedPf }
+        bySlug?.html === withPhoto &&
+        publicRes?.status === 200 &&
+        publicRes.headers.get('content-type')?.includes('text/html') === true &&
+        publicHtml === withPhoto &&
+        deletedPf === true &&
+        bySlugAfterDelete === null &&
+        publicResAfterDelete?.status === 404,
+      {
+        savedOk: savedPf.ok,
+        slug,
+        loadedMatch: loadedPf?.html === withPhoto,
+        rawStatus: rawRes?.status,
+        publicStatus: publicRes?.status,
+        publicAfterDeleteStatus: publicResAfterDelete?.status,
+        deletedPf,
+      }
     )
     void grantPortfolioCredits
   }

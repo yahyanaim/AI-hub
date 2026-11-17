@@ -11,6 +11,7 @@ import { hmacIdentifier } from '@/lib/server/visitor'
 
 export type StoredPortfolioMeta = {
   id: string
+  slug?: string
   title: string
   fullName: string
   headline: string
@@ -22,13 +23,86 @@ export type StoredPortfolioMeta = {
   updatedAt: number
 }
 
+type PublicPortfolioPointer = {
+  username: string
+  id: string
+  publicId: string
+  htmlUrl: string | null
+  fullName: string
+  updatedAt: number
+}
+
 const PORTFOLIO_LIST_PREFIX = 'aihunt:portfolios:'
+const PORTFOLIO_SLUG_PREFIX = 'aihunt:portfolio:slug:'
 const PORTFOLIO_LIST_TTL_SECONDS = 60 * 60 * 24 * 180 // 180 days
 const MAX_PORTFOLIOS_PER_USER = 15
 const MAX_HTML_BYTES = 1_200_000 // 1.2 MB cap per portfolio HTML (includes embedded font/engine/photo)
 
 const memPortfolioMeta = new Map<string, StoredPortfolioMeta[]>()
 const memPortfolioHtml = new Map<string, string>()
+const memPortfolioSlugs = new Map<string, PublicPortfolioPointer>()
+
+export function normalizePortfolioSlug(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9-]+/g, '')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40)
+}
+
+async function readSlugPointer(slug: string): Promise<PublicPortfolioPointer | null> {
+  if (!slug) return null
+  if (isRedisConfigured()) {
+    const raw = await redisCommand<string>(['GET', `${PORTFOLIO_SLUG_PREFIX}${slug}`])
+    if (typeof raw === 'string' && raw.trim()) {
+      try {
+        return JSON.parse(raw) as PublicPortfolioPointer
+      } catch {
+        return null
+      }
+    }
+    return null
+  }
+  return memPortfolioSlugs.get(slug) ?? null
+}
+
+async function writeSlugPointer(slug: string, ptr: PublicPortfolioPointer): Promise<boolean> {
+  if (!slug) return false
+  if (isRedisConfigured()) {
+    const res = await redisCommand<string>([
+      'SET',
+      `${PORTFOLIO_SLUG_PREFIX}${slug}`,
+      JSON.stringify(ptr),
+      'EX',
+      String(PORTFOLIO_LIST_TTL_SECONDS),
+    ])
+    return res !== null
+  }
+  memPortfolioSlugs.set(slug, ptr)
+  return true
+}
+
+async function deleteSlugPointer(slug: string | undefined): Promise<void> {
+  if (!slug) return
+  if (isRedisConfigured()) {
+    await redisCommand(['DEL', `${PORTFOLIO_SLUG_PREFIX}${slug}`])
+  } else {
+    memPortfolioSlugs.delete(slug)
+  }
+}
+
+async function allocatePortfolioSlug(desiredRaw: string, ownerUsername: string, portfolioId: string): Promise<string> {
+  const base = normalizePortfolioSlug(desiredRaw) || normalizePortfolioSlug(ownerUsername) || portfolioId
+  const candidates = [base, `${base}-${portfolioId.slice(-4)}`, portfolioId]
+  for (const cand of candidates) {
+    const existing = await readSlugPointer(cand)
+    if (!existing || (existing.username === ownerUsername && existing.id === portfolioId)) {
+      return cand
+    }
+  }
+  return portfolioId
+}
 
 function userHashFor(username: string): string {
   return hmacIdentifier('usr', username.trim().toLowerCase())
@@ -135,8 +209,10 @@ export async function saveUserPortfolio(input: {
 
   const now = Date.now()
   const cleanName = input.fullName.trim().slice(0, 100) || 'Portfolio'
+  const slug = await allocatePortfolioSlug(cleanName, input.username, id)
   const meta: StoredPortfolioMeta = {
     id,
+    slug,
     title: `${cleanName} — Portfolio`,
     fullName: cleanName,
     headline: input.headline.trim().slice(0, 120) || 'Developer Portfolio',
@@ -155,12 +231,22 @@ export async function saveUserPortfolio(input: {
       void cloudinaryDestroyRaw(old.publicId)
     }
     memPortfolioHtml.delete(old.publicId)
+    void deleteSlugPointer(old.slug)
   }
 
   const saved = await writePortfolioList(input.username, [meta, ...prev.slice(0, MAX_PORTFOLIOS_PER_USER - 1)])
   if (!saved) {
     return { ok: false, error: 'Could not save portfolio metadata.', status: 503 }
   }
+
+  await writeSlugPointer(slug, {
+    username: input.username,
+    id,
+    publicId,
+    htmlUrl,
+    fullName: cleanName,
+    updatedAt: now,
+  })
 
   return { ok: true, meta }
 }
@@ -202,8 +288,10 @@ export async function updateUserPortfolioHtml(input: {
     memPortfolioHtml.set(existing.publicId, input.html)
   }
 
+  const slug = existing.slug || (await allocatePortfolioSlug(existing.fullName, input.username, existing.id))
   const updated: StoredPortfolioMeta = {
     ...existing,
+    slug,
     htmlUrl: nextUrl,
     bytes: htmlBytes,
     hasPhoto: typeof input.hasPhoto === 'boolean' ? input.hasPhoto : existing.hasPhoto,
@@ -215,7 +303,37 @@ export async function updateUserPortfolioHtml(input: {
     return { ok: false, error: 'Could not update portfolio metadata.', status: 503 }
   }
 
+  await writeSlugPointer(slug, {
+    username: input.username,
+    id: updated.id,
+    publicId: updated.publicId,
+    htmlUrl: updated.htmlUrl,
+    fullName: updated.fullName,
+    updatedAt: updated.updatedAt,
+  })
+
   return { ok: true, meta: updated }
+}
+
+export async function getPublicPortfolioHtmlBySlug(
+  rawSlug: string
+): Promise<{ html: string; fullName: string; slug: string } | null> {
+  const slug = normalizePortfolioSlug(rawSlug)
+  if (!slug) return null
+  const ptr = await readSlugPointer(slug)
+  if (!ptr) return null
+
+  if (ptr.htmlUrl && isCloudinaryConfigured()) {
+    const buf = await cloudinaryDownloadUrl(ptr.htmlUrl)
+    if (buf) {
+      return { html: buf.toString('utf8'), fullName: ptr.fullName, slug }
+    }
+  }
+  const memHtml = memPortfolioHtml.get(ptr.publicId)
+  if (memHtml) {
+    return { html: memHtml, fullName: ptr.fullName, slug }
+  }
+  return null
 }
 
 export async function deleteUserPortfolio(username: string, id: string): Promise<boolean> {
@@ -227,6 +345,7 @@ export async function deleteUserPortfolio(username: string, id: string): Promise
     void cloudinaryDestroyRaw(target.publicId)
   }
   memPortfolioHtml.delete(target.publicId)
+  void deleteSlugPointer(target.slug)
   return writePortfolioList(
     username,
     list.filter((p) => p.id !== id)

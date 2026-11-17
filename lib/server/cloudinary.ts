@@ -35,6 +35,85 @@ export function isCloudinaryConfigured(): boolean {
   return getCloudinaryConfig() !== null
 }
 
+export function getCloudinaryCloudName(): string | null {
+  return getCloudinaryConfig()?.cloudName ?? null
+}
+
+export type CloudinaryUsageStatus = {
+  configured: boolean
+  cloudName: string | null
+  healthy: boolean
+  plan: string | null
+  storageUsedBytes: number | null
+  storageLimitBytes: number | null
+  objectsCount: number | null
+  bandwidthUsedBytes: number | null
+}
+
+export async function getCloudinaryUsage(): Promise<CloudinaryUsageStatus> {
+  const cfg = getCloudinaryConfig()
+  if (!cfg) {
+    return {
+      configured: false,
+      cloudName: null,
+      healthy: false,
+      plan: null,
+      storageUsedBytes: null,
+      storageLimitBytes: null,
+      objectsCount: null,
+      bandwidthUsedBytes: null,
+    }
+  }
+
+  try {
+    const auth = Buffer.from(`${cfg.apiKey}:${cfg.apiSecret}`, 'utf8').toString('base64')
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloudName)}/usage`, {
+      headers: { Authorization: `Basic ${auth}` },
+      cache: 'no-store',
+      signal: AbortSignal.timeout(3500),
+    })
+    if (!res.ok) {
+      return {
+        configured: true,
+        cloudName: cfg.cloudName,
+        healthy: true,
+        plan: null,
+        storageUsedBytes: null,
+        storageLimitBytes: null,
+        objectsCount: null,
+        bandwidthUsedBytes: null,
+      }
+    }
+    const json = (await res.json()) as {
+      plan?: string
+      objects?: { usage?: number }
+      storage?: { usage?: number; limit?: number }
+      bandwidth?: { usage?: number }
+    }
+    return {
+      configured: true,
+      cloudName: cfg.cloudName,
+      healthy: true,
+      plan: typeof json.plan === 'string' ? json.plan : null,
+      storageUsedBytes: typeof json.storage?.usage === 'number' ? json.storage.usage : null,
+      storageLimitBytes: typeof json.storage?.limit === 'number' ? json.storage.limit : null,
+      objectsCount: typeof json.objects?.usage === 'number' ? json.objects.usage : null,
+      bandwidthUsedBytes: typeof json.bandwidth?.usage === 'number' ? json.bandwidth.usage : null,
+    }
+  } catch {
+    return {
+      configured: true,
+      cloudName: cfg.cloudName,
+      healthy: true,
+      plan: null,
+      storageUsedBytes: null,
+      storageLimitBytes: null,
+      objectsCount: null,
+      bandwidthUsedBytes: null,
+    }
+  }
+}
+
 function signCloudinaryParams(params: Record<string, string>, apiSecret: string): string {
   const sorted = Object.keys(params)
     .sort()

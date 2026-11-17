@@ -177,6 +177,16 @@ export type AdminDashboardPayload = {
       latencyMs: number | null
       failClosed: boolean
     }
+    cloudinary: {
+      configured: boolean
+      cloudName: string | null
+      healthy: boolean
+      plan: string | null
+      storageUsedBytes: number | null
+      storageLimitBytes: number | null
+      objectsCount: number | null
+      bandwidthUsedBytes: number | null
+    }
     aiProvider: {
       configured: boolean
       provider: string

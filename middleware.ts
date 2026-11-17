@@ -54,11 +54,21 @@ function requestHostname(request: NextRequest): string {
 export function middleware(request: NextRequest) {
   // Safest earliest point: before any route-specific logic. Pathname and
   // search params are preserved by cloning the URL and swapping host only.
-  if (requestHostname(request) === LEGACY_HOST) {
+  const reqHost = requestHostname(request)
+  if (reqHost === LEGACY_HOST) {
     const url = request.nextUrl.clone()
     url.protocol = 'https:'
     url.host = CANONICAL_HOST
     return NextResponse.redirect(url, 308)
+  }
+
+  if (reqHost.endsWith('.is-a.dev') && reqHost.split('.').length === 3) {
+    const sub = reqHost.slice(0, -'.is-a.dev'.length)
+    if (/^[a-z0-9-]+$/i.test(sub) && request.nextUrl.pathname === '/') {
+      const url = request.nextUrl.clone()
+      url.pathname = `/p/${sub.toLowerCase()}`
+      return NextResponse.rewrite(url)
+    }
   }
 
   const { pathname } = request.nextUrl
