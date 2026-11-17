@@ -1364,7 +1364,6 @@ export default function ChatPage() {
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null)
   const [receiptNote, setReceiptNote] = useState('')
   const [receiptModalError, setReceiptModalError] = useState<string | null>(null)
-  const [copiedPayNumber, setCopiedPayNumber] = useState(false)
   const [lastCreditWaUrl, setLastCreditWaUrl] = useState<string | null>(null)
   const [pendingCreditReqId, setPendingCreditReqId] = useState<string | null>(null)
   const [creditApprovedToast, setCreditApprovedToast] = useState(false)
@@ -2514,7 +2513,7 @@ export default function ChatPage() {
         setReceiptNote('')
         setCreditModalOpen(false)
         setCreditReqMsg({
-          text: 'Receipt saved for Admin! Please also send the confirmation on WhatsApp (0625889397).',
+          text: 'Receipt saved for Admin! You can also send the confirmation on WhatsApp.',
           ok: true,
         })
       }
@@ -2566,7 +2565,7 @@ export default function ChatPage() {
                 rel="noopener noreferrer"
                 className="underline underline-offset-2 hover:text-emerald-500"
               >
-                Open WhatsApp (0625889397)
+                Open WhatsApp
               </a>
             </>
           )}
@@ -3372,7 +3371,7 @@ export default function ChatPage() {
                   Get +10 ATS CV Credits ($5)
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Scan the CIH Bank QR code or pay to the number below, then attach your payment receipt.
+                  Scan the CIH Bank QR code below, then attach your payment receipt.
                 </p>
               </div>
               <button
@@ -3402,28 +3401,6 @@ export default function ChatPage() {
               <p className="text-[11px] text-muted-foreground">
                 Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer $5 (50 MAD).
               </p>
-            </div>
-
-            <div className="mt-3 flex items-center justify-between gap-2 rounded-xl border border-brand-orange/30 bg-brand-orange/10 px-3.5 py-2.5">
-              <div className="flex min-w-0 items-center gap-2">
-                <span className="whitespace-nowrap text-[11px] font-medium uppercase tracking-wide text-brand-orange">
-                  WhatsApp
-                </span>
-                <span className="whitespace-nowrap font-mono text-sm font-bold tracking-wide text-foreground sm:text-base">
-                  +212 0625889397
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  void navigator.clipboard?.writeText('+212 0625889397')
-                  setCopiedPayNumber(true)
-                  setTimeout(() => setCopiedPayNumber(false), 2000)
-                }}
-                className="shrink-0 rounded-lg border border-brand-orange/40 bg-background px-2.5 py-1 text-xs font-medium text-brand-orange hover:bg-brand-orange/10"
-              >
-                {copiedPayNumber ? 'Copied!' : 'Copy'}
-              </button>
             </div>
 
             {!username && (
