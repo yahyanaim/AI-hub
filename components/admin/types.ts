@@ -66,6 +66,8 @@ export type SafeUserSummary = {
   createdAt: string
   cvUsedThisMonth: number
   cvMonthlyLimit: number
+  portfolioCredits?: number
+  portfoliosCount?: number
   disabled?: boolean
 }
 

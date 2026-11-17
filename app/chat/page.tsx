@@ -48,6 +48,19 @@ function sessionsKey(username: string) {
 // advisor keeps its context); the doc list is just the readable copy.
 type ChatDoc = { id: string; title: string; body: string; createdAt: number }
 
+type PortfolioMeta = {
+  id: string
+  title: string
+  fullName: string
+  headline: string
+  htmlUrl: string | null
+  publicId: string
+  bytes: number
+  hasPhoto: boolean
+  createdAt: number
+  updatedAt: number
+}
+
 const ROADMAP_FENCE = /```roadmap\s*\n([\s\S]*?)(?:```|$)/
 
 function extractDocBody(content: string): string | null {
@@ -1359,6 +1372,7 @@ export default function ChatPage() {
   const [creditReqBusy, setCreditReqBusy] = useState(false)
   const [creditReqMsg, setCreditReqMsg] = useState<{ text: string; ok: boolean } | null>(null)
   const [creditModalOpen, setCreditModalOpen] = useState(false)
+  const [creditModalKind, setCreditModalKind] = useState<'cv_credits' | 'portfolio'>('cv_credits')
   const autoPromptedCreditModalRef = useRef(false)
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null)
@@ -1366,13 +1380,30 @@ export default function ChatPage() {
   const [receiptModalError, setReceiptModalError] = useState<string | null>(null)
   const [lastCreditWaUrl, setLastCreditWaUrl] = useState<string | null>(null)
   const [pendingCreditReqId, setPendingCreditReqId] = useState<string | null>(null)
+  const [pendingPortfolioReqId, setPendingPortfolioReqId] = useState<string | null>(null)
   const [creditApprovedToast, setCreditApprovedToast] = useState(false)
+  const [portfolioApprovedToast, setPortfolioApprovedToast] = useState(false)
   const [creditPurchaseQuota, setCreditPurchaseQuota] = useState<{
     limit: number
     used: number
     remaining: number
     resetAt: string
   } | null>(null)
+  const [portfolioPurchaseQuota, setPortfolioPurchaseQuota] = useState<{
+    limit: number
+    used: number
+    remaining: number
+    resetAt: string
+  } | null>(null)
+  const [portfolioCredits, setPortfolioCredits] = useState<number>(0)
+  const [portfolios, setPortfolios] = useState<PortfolioMeta[]>([])
+  const [portfolioBusy, setPortfolioBusy] = useState(false)
+  const [openPortfolio, setOpenPortfolio] = useState<{ meta: PortfolioMeta; html: string } | null>(null)
+  const [portfolioViewTab, setPortfolioViewTab] = useState<'preview' | 'code'>('preview')
+  const [portfolioCodeDraft, setPortfolioCodeDraft] = useState('')
+  const [portfolioCodeSaving, setPortfolioCodeSaving] = useState(false)
+  const [portfolioCopied, setPortfolioCopied] = useState(false)
+  const portfolioPhotoInputRef = useRef<HTMLInputElement>(null)
   const [chatLocked, setChatLocked] = useState(false)
   const [cvPhoto, setCvPhoto] = useState<string | null>(null)
   const cvInputRef = useRef<HTMLInputElement>(null)
@@ -2026,8 +2057,8 @@ export default function ChatPage() {
     (s) => !search || s.title.toLowerCase().includes(search.toLowerCase())
   )
 
-  // Fetch monthly CV upload quota and chat lock state on mount and whenever
-  // the signed-in account changes (never reveals visitor IDs).
+  // Fetch monthly CV upload quota, portfolio credits/list, and chat lock state
+  // on mount and whenever the signed-in account changes (never reveals visitor IDs).
   useEffect(() => {
     let alive = true
     const refreshQuota = () => {
@@ -2043,6 +2074,36 @@ export default function ChatPage() {
           }
         })
         .catch(() => {})
+
+      if (username) {
+        fetch('/api/portfolio', { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d: { ok?: boolean; credits?: number; portfolios?: PortfolioMeta[] } | null) => {
+            if (!alive || !d?.ok) return
+            if (typeof d.credits === 'number') setPortfolioCredits(d.credits)
+            if (Array.isArray(d.portfolios)) setPortfolios(d.portfolios)
+          })
+          .catch(() => {})
+
+        fetch('/api/cv-credit-request', { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d: {
+            ok?: boolean
+            portfolioCredits?: number
+            latestRequest?: { id: string; status: 'pending' | 'approved' | 'dismissed' } | null
+            latestPortfolioRequest?: { id: string; status: 'pending' | 'approved' | 'dismissed' } | null
+          } | null) => {
+            if (!alive || !d?.ok) return
+            if (typeof d.portfolioCredits === 'number') setPortfolioCredits(d.portfolioCredits)
+            if (d.latestRequest?.status === 'pending') {
+              setPendingCreditReqId(d.latestRequest.id)
+            }
+            if (d.latestPortfolioRequest?.status === 'pending') {
+              setPendingPortfolioReqId(d.latestPortfolioRequest.id)
+            }
+          })
+          .catch(() => {})
+      }
     }
     refreshQuota()
     const onVisible = () => {
@@ -2271,7 +2332,7 @@ export default function ChatPage() {
             if (!cvText) return
             sendMessage(atsBasePrompt)
           }}
-          disabled={loading || cvBusy}
+          disabled={loading || cvBusy || portfolioBusy}
           className="shrink-0 rounded-full border border-brand-orange/40 px-2.5 py-1 text-[11px] font-semibold text-brand-orange transition-colors hover:bg-brand-orange/10 disabled:opacity-40"
           title="Generate a 1-page ATS-friendly version of the attached CV"
         >
@@ -2279,7 +2340,7 @@ export default function ChatPage() {
         </button>
         <button
           onClick={() => setJobOfferOpen((v) => !v)}
-          disabled={loading || cvBusy}
+          disabled={loading || cvBusy || portfolioBusy}
           className={cn(
             'inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-40',
             jobOfferOpen
@@ -2290,6 +2351,31 @@ export default function ChatPage() {
         >
           <FacetedGlyph kind="target" className="h-3 w-3" />
           Tailor to Job
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            if (!cvText || portfolioBusy) return
+            void generatePortfolioFromCv()
+          }}
+          disabled={loading || cvBusy || portfolioBusy}
+          className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/20 disabled:opacity-40 dark:text-emerald-300"
+          title={
+            portfolioCredits > 0
+              ? `Generate your developer portfolio website (${portfolioCredits} credit available)`
+              : 'Generate a custom developer portfolio website from your CV ($3)'
+          }
+        >
+          {portfolioBusy ? (
+            <FacetedGlyph kind="spinner" className="h-3 w-3 animate-spin" />
+          ) : (
+            <FacetedGlyph kind="sparkles" className="h-3 w-3" />
+          )}
+          {portfolioBusy
+            ? 'Building…'
+            : portfolioCredits > 0
+              ? `Portfolio (${portfolioCredits})`
+              : 'Portfolio ($3)'}
         </button>
         <button
           onClick={() => {
@@ -2354,7 +2440,7 @@ export default function ChatPage() {
     : null
 
   useEffect(() => {
-    if (!username || !pendingCreditReqId) return
+    if (!username || (!pendingCreditReqId && !pendingPortfolioReqId)) return
     let alive = true
     const checkStatus = async () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
@@ -2362,9 +2448,14 @@ export default function ChatPage() {
         const res = await fetch('/api/cv-credit-request', { cache: 'no-store' })
         if (!res.ok || !alive) return
         const d = (await res.json()) as {
+          portfolioCredits?: number
           latestRequest?: { id: string; status: 'pending' | 'approved' | 'dismissed' } | null
+          latestPortfolioRequest?: { id: string; status: 'pending' | 'approved' | 'dismissed' } | null
         }
-        if (d?.latestRequest?.id === pendingCreditReqId && d.latestRequest.status === 'approved') {
+        if (typeof d.portfolioCredits === 'number') {
+          setPortfolioCredits(d.portfolioCredits)
+        }
+        if (pendingCreditReqId && d?.latestRequest?.id === pendingCreditReqId && d.latestRequest.status === 'approved') {
           setPendingCreditReqId(null)
           setCreditApprovedToast(true)
           const qRes = await fetch('/api/chat/cv', { cache: 'no-store' })
@@ -2376,8 +2467,23 @@ export default function ChatPage() {
               resetAt: qData.resetAt || '',
             })
           }
-        } else if (d?.latestRequest?.id === pendingCreditReqId && d.latestRequest.status === 'dismissed') {
+        } else if (pendingCreditReqId && d?.latestRequest?.id === pendingCreditReqId && d.latestRequest.status === 'dismissed') {
           setPendingCreditReqId(null)
+        }
+
+        if (
+          pendingPortfolioReqId &&
+          d?.latestPortfolioRequest?.id === pendingPortfolioReqId &&
+          d.latestPortfolioRequest.status === 'approved'
+        ) {
+          setPendingPortfolioReqId(null)
+          setPortfolioApprovedToast(true)
+        } else if (
+          pendingPortfolioReqId &&
+          d?.latestPortfolioRequest?.id === pendingPortfolioReqId &&
+          d.latestPortfolioRequest.status === 'dismissed'
+        ) {
+          setPendingPortfolioReqId(null)
         }
       } catch {
         // ignore transient poll errors
@@ -2390,7 +2496,7 @@ export default function ChatPage() {
       alive = false
       clearInterval(timer)
     }
-  }, [username, pendingCreditReqId])
+  }, [username, pendingCreditReqId, pendingPortfolioReqId])
 
   const closeCreditModal = () => {
     if (creditReqBusy) return
@@ -2398,25 +2504,212 @@ export default function ChatPage() {
     setReceiptModalError(null)
   }
 
-  const openCreditModal = useCallback(() => {
-    setReceiptModalError(null)
-    setCreditModalOpen(true)
-    if (username) {
-      fetch('/api/cv-credit-request', { cache: 'no-store' })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d: { ok?: boolean; limit?: number; used?: number; remaining?: number; resetAt?: string } | null) => {
-          if (d?.ok && typeof d.limit === 'number' && typeof d.remaining === 'number' && typeof d.used === 'number') {
-            setCreditPurchaseQuota({
-              limit: d.limit,
-              used: d.used,
-              remaining: d.remaining,
-              resetAt: d.resetAt || '',
-            })
-          }
-        })
-        .catch(() => {})
+  const openCreditModal = useCallback(
+    (kind: 'cv_credits' | 'portfolio' = 'cv_credits') => {
+      setReceiptModalError(null)
+      setCreditModalKind(kind)
+      setCreditModalOpen(true)
+      if (username) {
+        fetch('/api/cv-credit-request', { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d: {
+            ok?: boolean
+            limit?: number
+            used?: number
+            remaining?: number
+            resetAt?: string
+            portfolioCredits?: number
+            portfolioPurchaseQuota?: { limit: number; used: number; remaining: number; resetAt: string }
+          } | null) => {
+            if (!d?.ok) return
+            if (typeof d.limit === 'number' && typeof d.remaining === 'number' && typeof d.used === 'number') {
+              setCreditPurchaseQuota({
+                limit: d.limit,
+                used: d.used,
+                remaining: d.remaining,
+                resetAt: d.resetAt || '',
+              })
+            }
+            if (typeof d.portfolioCredits === 'number') {
+              setPortfolioCredits(d.portfolioCredits)
+            }
+            if (d.portfolioPurchaseQuota) {
+              setPortfolioPurchaseQuota(d.portfolioPurchaseQuota)
+            }
+          })
+          .catch(() => {})
+      }
+    },
+    [username]
+  )
+
+  const generatePortfolioFromCv = async () => {
+    if (!cvText || portfolioBusy) return
+    if (!username || portfolioCredits <= 0) {
+      openCreditModal('portfolio')
+      return
     }
-  }, [username])
+    setPortfolioBusy(true)
+    setCvError(null)
+    try {
+      const turnstileHeaders = await getTurnstileHeaders({ action: 'portfolio' })
+      const res = await fetch('/api/portfolio', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', ...turnstileHeaders },
+        body: JSON.stringify({
+          cvText,
+          photoDataUrl: cvPhoto || undefined,
+        }),
+      })
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean
+        error?: string
+        requiresPayment?: boolean
+        credits?: number
+        portfolio?: PortfolioMeta
+        html?: string
+      } | null
+      if (typeof data?.credits === 'number') {
+        setPortfolioCredits(data.credits)
+      }
+      if (!res.ok || !data?.ok || !data.portfolio || !data.html) {
+        if (res.status === 402 || data?.requiresPayment) {
+          openCreditModal('portfolio')
+          return
+        }
+        throw new Error(data?.error || `HTTP ${res.status}`)
+      }
+      setPortfolios((prev) => [data.portfolio!, ...prev.filter((p) => p.id !== data.portfolio!.id)])
+      setOpenDocId(null)
+      setEditingDoc(false)
+      setOpenPortfolio({ meta: data.portfolio, html: data.html })
+      setPortfolioCodeDraft(data.html)
+      setPortfolioViewTab('preview')
+      if (isMobile) setSidebarOpen(false)
+    } catch (err: any) {
+      setCvError(err?.message || 'Could not generate portfolio. Please try again.')
+    } finally {
+      setPortfolioBusy(false)
+    }
+  }
+
+  const openSavedPortfolio = async (id: string) => {
+    setPortfolioBusy(true)
+    setCvError(null)
+    try {
+      const res = await fetch(`/api/portfolio?id=${encodeURIComponent(id)}`, { cache: 'no-store' })
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean
+        error?: string
+        portfolio?: PortfolioMeta
+        html?: string
+      } | null
+      if (!res.ok || !data?.ok || !data.portfolio || !data.html) {
+        throw new Error(data?.error || 'Could not load portfolio from Cloudinary.')
+      }
+      setOpenDocId(null)
+      setEditingDoc(false)
+      setOpenPortfolio({ meta: data.portfolio, html: data.html })
+      setPortfolioCodeDraft(data.html)
+      setPortfolioViewTab('preview')
+      if (isMobile) setSidebarOpen(false)
+    } catch (err: any) {
+      setCvError(err?.message || 'Failed to load portfolio.')
+    } finally {
+      setPortfolioBusy(false)
+    }
+  }
+
+  const deleteSavedPortfolio = async (id: string) => {
+    setPortfolios((prev) => prev.filter((p) => p.id !== id))
+    if (openPortfolio?.meta.id === id) {
+      setOpenPortfolio(null)
+    }
+    try {
+      await fetch(`/api/portfolio?id=${encodeURIComponent(id)}`, { method: 'DELETE' })
+    } catch {}
+  }
+
+  const savePortfolioCode = async (overrideHtml?: string, overridePhoto?: string) => {
+    if (!openPortfolio || portfolioCodeSaving) return
+    setPortfolioCodeSaving(true)
+    try {
+      const res = await fetch('/api/portfolio', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          id: openPortfolio.meta.id,
+          html: overridePhoto ? undefined : overrideHtml ?? portfolioCodeDraft,
+          photoDataUrl: overridePhoto || undefined,
+        }),
+      })
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean
+        portfolio?: PortfolioMeta
+        html?: string
+        error?: string
+      } | null
+      if (res.ok && data?.ok && data.portfolio && data.html) {
+        setOpenPortfolio({ meta: data.portfolio, html: data.html })
+        setPortfolioCodeDraft(data.html)
+        setPortfolios((prev) => prev.map((p) => (p.id === data.portfolio!.id ? data.portfolio! : p)))
+      }
+    } finally {
+      setPortfolioCodeSaving(false)
+    }
+  }
+
+  const handlePortfolioPhotoFile = (file: File) => {
+    if (!file.type.startsWith('image/') || !openPortfolio) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      const img = new Image()
+      img.onload = () => {
+        const size = 420
+        const c = document.createElement('canvas')
+        c.width = size
+        c.height = size
+        const ctx = c.getContext('2d')
+        if (!ctx) return
+        const minSide = Math.min(img.width, img.height)
+        const sx = (img.width - minSide) / 2
+        const sy = (img.height - minSide) / 2
+        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size)
+        const dataUrl = c.toDataURL('image/jpeg', 0.9)
+        setCvPhoto(dataUrl)
+        void savePortfolioCode(undefined, dataUrl)
+      }
+      if (typeof reader.result === 'string') img.src = reader.result
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const copyPortfolioCode = async () => {
+    if (!openPortfolio) return
+    try {
+      await navigator.clipboard.writeText(openPortfolio.html)
+      setPortfolioCopied(true)
+      setTimeout(() => setPortfolioCopied(false), 2000)
+    } catch {}
+  }
+
+  const downloadPortfolioHtml = () => {
+    if (!openPortfolio) return
+    const slug =
+      openPortfolio.meta.fullName
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/^-|-$/g, '') || 'portfolio'
+    const blob = new Blob([openPortfolio.html], { type: 'text/html;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const a = document.createElement('a')
+    a.href = url
+    a.download = `${slug}-portfolio.html`
+    document.body.appendChild(a)
+    a.click()
+    a.remove()
+    setTimeout(() => URL.revokeObjectURL(url), 5000)
+  }
 
   useEffect(() => {
     if (!cvQuota) return
@@ -2462,8 +2755,13 @@ export default function ChatPage() {
   const submitCreditReceipt = async (e: React.FormEvent) => {
     e.preventDefault()
     if (creditReqBusy) return
+    const isPortfolio = creditModalKind === 'portfolio'
     if (!username) {
-      setReceiptModalError('Please sign in first so we can add +10 CV credits to your account.')
+      setReceiptModalError(
+        isPortfolio
+          ? 'Please sign in first so we can unlock Portfolio Generation on your account.'
+          : 'Please sign in first so we can add +10 CV credits to your account.'
+      )
       return
     }
     if (!receiptFile) {
@@ -2476,6 +2774,7 @@ export default function ChatPage() {
     setLastCreditWaUrl(null)
     try {
       const form = new FormData()
+      form.append('kind', creditModalKind)
       form.append('receipt', receiptFile)
       if (receiptNote.trim()) {
         form.append('note', receiptNote.trim())
@@ -2484,17 +2783,28 @@ export default function ChatPage() {
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean
         id?: string
+        kind?: 'cv_credits' | 'portfolio'
         error?: string
         purchaseQuota?: { limit: number; used: number; remaining: number; resetAt: string }
+        portfolioPurchaseQuota?: { limit: number; used: number; remaining: number; resetAt: string }
+        portfolioCredits?: number
       } | null
       if (data?.purchaseQuota) {
         setCreditPurchaseQuota(data.purchaseQuota)
+      }
+      if (data?.portfolioPurchaseQuota) {
+        setPortfolioPurchaseQuota(data.portfolioPurchaseQuota)
+      }
+      if (typeof data?.portfolioCredits === 'number') {
+        setPortfolioCredits(data.portfolioCredits)
       }
       if (!res.ok || !data?.ok) {
         setReceiptModalError(data?.error || 'Could not send receipt. Please try again.')
       } else {
         const waText = [
-          'Salam, I just sent $5 for +10 ATS CV credits.',
+          isPortfolio
+            ? 'Salam, I just sent $3 (30 MAD) to unlock Portfolio Generation.'
+            : 'Salam, I just sent $5 for +10 ATS CV credits.',
           `Account: @${username}`,
           receiptNote.trim() ? `Name/Ref: ${receiptNote.trim()}` : null,
           data.id ? `Request ID: ${data.id}` : null,
@@ -2504,7 +2814,10 @@ export default function ChatPage() {
           .join('\n')
         const waUrl = `https://wa.me/212625889397?text=${encodeURIComponent(waText)}`
         setLastCreditWaUrl(waUrl)
-        if (data.id) setPendingCreditReqId(data.id)
+        if (data.id) {
+          if (isPortfolio) setPendingPortfolioReqId(data.id)
+          else setPendingCreditReqId(data.id)
+        }
         window.open(waUrl, '_blank', 'noopener,noreferrer')
 
         if (receiptPreviewUrl) URL.revokeObjectURL(receiptPreviewUrl)
@@ -2513,7 +2826,9 @@ export default function ChatPage() {
         setReceiptNote('')
         setCreditModalOpen(false)
         setCreditReqMsg({
-          text: 'Receipt saved for Admin! You can also send the confirmation on WhatsApp.',
+          text: isPortfolio
+            ? 'Portfolio receipt saved for Admin! You can also send the confirmation on WhatsApp.'
+            : 'Receipt saved for Admin! You can also send the confirmation on WhatsApp.',
           ok: true,
         })
       }
@@ -2540,7 +2855,7 @@ export default function ChatPage() {
         <span>·</span>
         <button
           type="button"
-          onClick={openCreditModal}
+          onClick={() => openCreditModal('cv_credits')}
           disabled={creditReqBusy}
           className="font-medium text-brand-orange underline-offset-2 hover:underline disabled:opacity-50"
         >
@@ -2772,6 +3087,7 @@ export default function ChatPage() {
                 <FacetedGlyph kind="file" className="mr-2 h-4 w-4 shrink-0 text-brand-orange" />
                 <button
                   onClick={() => {
+                    setOpenPortfolio(null)
                     setOpenDocId(d.id)
                     if (isMobile) setSidebarOpen(false)
                   }}
@@ -2787,6 +3103,42 @@ export default function ChatPage() {
                   }}
                   className="absolute right-1.5 hidden rounded p-1 text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground group-hover:block"
                   aria-label="Delete document"
+                >
+                  <FacetedGlyph kind="trash" className="h-3.5 w-3.5" />
+                </button>
+              </div>
+            ))}
+          </>
+        )}
+
+        {portfolios.length > 0 && (
+          <>
+            <div className="px-2.5 pb-1 pt-4 text-xs font-medium text-muted-foreground">Portfolios</div>
+            {portfolios.map((pf) => (
+              <div
+                key={pf.id}
+                className={cn(
+                  'group relative flex w-full items-center rounded-xl px-2.5 py-2 text-sm text-foreground/90 transition-colors hover:bg-foreground/[0.06]',
+                  openPortfolio?.meta.id === pf.id && 'bg-foreground/[0.08] font-medium text-foreground'
+                )}
+              >
+                <FacetedGlyph kind="sparkles" className="mr-2 h-4 w-4 shrink-0 text-emerald-500" />
+                <button
+                  onClick={() => {
+                    void openSavedPortfolio(pf.id)
+                  }}
+                  className="min-w-0 flex-1 truncate pr-6 text-left"
+                  title={`${pf.title} · Saved in Cloudinary`}
+                >
+                  {pf.fullName}
+                </button>
+                <button
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    void deleteSavedPortfolio(pf.id)
+                  }}
+                  className="absolute right-1.5 hidden rounded p-1 text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground group-hover:block"
+                  aria-label="Delete portfolio"
                 >
                   <FacetedGlyph kind="trash" className="h-3.5 w-3.5" />
                 </button>
@@ -3074,6 +3426,7 @@ export default function ChatPage() {
                                 <button
                                   onClick={() => {
                                     const id = ensureDoc(docBody)
+                                    setOpenPortfolio(null)
                                     setOpenDocId(id)
                                     if (isMobile) setSidebarOpen(false)
                                   }}
@@ -3324,7 +3677,180 @@ export default function ChatPage() {
             </div>
           </motion.div>
         )}
+
+        {openPortfolio && !openDoc && (
+          <motion.div
+            key="portfolio-panel"
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
+            className="absolute inset-y-0 right-0 z-40 flex w-full flex-col border-l border-border bg-background md:relative md:z-auto md:h-full md:shrink-0 md:shadow-none md:w-[min(740px,58vw)]"
+          >
+            <div
+              className="flex shrink-0 items-center gap-2.5 border-b border-border/70 bg-background px-4 py-2.5"
+              style={{ paddingTop: 'max(0.6rem, env(safe-area-inset-top))' }}
+            >
+              <span className="shrink-0 rounded-md bg-emerald-500/15 px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-600 dark:text-emerald-400">
+                Portfolio
+              </span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold text-foreground">{openPortfolio.meta.title}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setOpenPortfolio(null)}
+                className="shrink-0 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                aria-label="Close portfolio"
+              >
+                <FacetedGlyph kind="close" className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="relative flex-1 overflow-hidden bg-white">
+              <input
+                ref={portfolioPhotoInputRef}
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={(e) => {
+                  const f = e.target.files?.[0]
+                  if (f) handlePortfolioPhotoFile(f)
+                  e.target.value = ''
+                }}
+              />
+
+              {portfolioViewTab === 'preview' ? (
+                <iframe
+                  title={openPortfolio.meta.title}
+                  srcDoc={openPortfolio.html}
+                  sandbox="allow-scripts allow-popups allow-same-origin"
+                  className="h-full w-full border-0 bg-white"
+                />
+              ) : (
+                <div className="flex h-full flex-col bg-neutral-950 p-4 text-neutral-100">
+                  <div className="mb-2 flex items-center justify-between gap-2 text-xs text-neutral-400">
+                    <span>
+                      HTML Code (stored in Cloudinary) — edit below or copy into <code className="text-neutral-200">index.html</code>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={portfolioCodeSaving || portfolioCodeDraft === openPortfolio.html}
+                      onClick={() => void savePortfolioCode()}
+                      className="rounded-lg bg-emerald-600 px-3 py-1 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-40"
+                    >
+                      {portfolioCodeSaving ? 'Saving…' : 'Save Changes'}
+                    </button>
+                  </div>
+                  <textarea
+                    value={portfolioCodeDraft}
+                    onChange={(e) => setPortfolioCodeDraft(e.target.value)}
+                    spellCheck={false}
+                    className="min-h-0 flex-1 resize-none rounded-xl border border-neutral-800 bg-neutral-900 p-3 font-mono text-xs leading-relaxed text-neutral-100 outline-none focus:border-emerald-500"
+                  />
+                </div>
+              )}
+
+              <div
+                className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4"
+                style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
+              >
+                <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-0.5 rounded-full border border-border bg-card/95 p-1 shadow-[0_8px_30px_hsl(var(--foreground)/0.14)] backdrop-blur">
+                  <button
+                    type="button"
+                    onClick={() => setPortfolioViewTab('preview')}
+                    className={cn(
+                      'flex items-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-medium text-foreground/90 transition-colors hover:bg-foreground/[0.06]',
+                      portfolioViewTab === 'preview' && 'bg-foreground/[0.08] text-foreground'
+                    )}
+                  >
+                    <FacetedGlyph kind="eye" className="h-3.5 w-3.5" />
+                    Preview
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPortfolioCodeDraft(openPortfolio.html)
+                      setPortfolioViewTab('code')
+                    }}
+                    className={cn(
+                      'flex items-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-medium text-foreground/90 transition-colors hover:bg-foreground/[0.06]',
+                      portfolioViewTab === 'code' && 'bg-foreground/[0.08] text-foreground'
+                    )}
+                  >
+                    <FacetedGlyph kind="edit" className="h-3.5 w-3.5" />
+                    Code
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => portfolioPhotoInputRef.current?.click()}
+                    disabled={portfolioCodeSaving}
+                    className="flex items-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-medium text-foreground/90 transition-colors hover:bg-foreground/[0.06] disabled:opacity-40"
+                    title="Upload portrait photo (updates portfolio in Cloudinary)"
+                  >
+                    <FacetedGlyph kind="image-plus" className="h-3.5 w-3.5" />
+                    {openPortfolio.meta.hasPhoto ? 'Change photo' : 'Photo'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => void copyPortfolioCode()}
+                    className="flex items-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-medium text-foreground/90 transition-colors hover:bg-foreground/[0.06]"
+                  >
+                    {portfolioCopied ? (
+                      <FacetedGlyph kind="check" className="h-3.5 w-3.5 text-green-600" />
+                    ) : (
+                      <FacetedGlyph kind="copy" className="h-3.5 w-3.5" />
+                    )}
+                    {portfolioCopied ? 'Copied' : 'Copy'}
+                  </button>
+                  <a
+                    href={`/api/portfolio/raw?id=${encodeURIComponent(openPortfolio.meta.id)}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="flex items-center gap-1.5 rounded-full px-3 py-2 text-[12px] font-medium text-foreground/90 transition-colors hover:bg-foreground/[0.06]"
+                    title="Open portfolio preview in a full browser tab"
+                  >
+                    <FacetedGlyph kind="external" className="h-3.5 w-3.5" />
+                    Open
+                  </a>
+                  <button
+                    type="button"
+                    onClick={downloadPortfolioHtml}
+                    className="flex items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 py-2 text-[12px] font-semibold text-white transition-colors hover:bg-emerald-500"
+                  >
+                    <FacetedGlyph onAccent kind="download" className="h-3.5 w-3.5" />
+                    HTML
+                  </button>
+                </div>
+              </div>
+            </div>
+          </motion.div>
+        )}
       </AnimatePresence>
+
+      {portfolioApprovedToast && (
+        <div
+          role="status"
+          className="fixed bottom-5 right-5 z-50 flex max-w-sm items-start gap-3 rounded-2xl border border-emerald-500/40 bg-card p-4 shadow-2xl"
+        >
+          <div className="flex-1">
+            <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+              Portfolio Generation Unlocked ($3)!
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              Your payment was verified by the admin. Click Portfolio on your uploaded CV to generate your website!
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPortfolioApprovedToast(false)}
+            aria-label="Dismiss notification"
+            className="rounded-lg p-1 text-muted-foreground hover:bg-muted"
+          >
+            <FacetedGlyph kind="close" className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {creditApprovedToast && (
         <div
@@ -3368,10 +3894,14 @@ export default function ChatPage() {
             <div className="flex items-start justify-between gap-3">
               <div>
                 <h2 id="cv-credit-modal-title" className="font-heading text-base font-semibold text-foreground">
-                  Get +10 ATS CV Credits ($5)
+                  {creditModalKind === 'portfolio'
+                    ? 'Generate Your Portfolio ($3)'
+                    : 'Get +10 ATS CV Credits ($5)'}
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  Scan the CIH Bank QR code below, then attach your payment receipt.
+                  {creditModalKind === 'portfolio'
+                    ? 'Scan the CIH Bank QR code below, then attach your payment receipt to unlock your CV portfolio.'
+                    : 'Scan the CIH Bank QR code below, then attach your payment receipt.'}
                 </p>
               </div>
               <button
@@ -3399,29 +3929,40 @@ export default function ChatPage() {
                 />
               </div>
               <p className="text-[11px] text-muted-foreground">
-                Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer $5 (50 MAD).
+                {creditModalKind === 'portfolio' ? (
+                  <>
+                    Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer $3 (30 MAD).
+                  </>
+                ) : (
+                  <>
+                    Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer $5 (50 MAD).
+                  </>
+                )}
               </p>
             </div>
 
             {!username && (
               <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
-                Please sign in first so we know which account to credit once your receipt is verified.
+                Please sign in first so we know which account to unlock once your receipt is verified.
               </div>
             )}
 
-            {username && creditPurchaseQuota && (
-              <div
-                className={
-                  creditPurchaseQuota.remaining <= 0
-                    ? 'mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300'
-                    : 'mt-3 rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground'
-                }
-              >
-                {creditPurchaseQuota.remaining <= 0
-                  ? `Monthly limit reached (${creditPurchaseQuota.used}/${creditPurchaseQuota.limit} purchases used this month). Resets next month (UTC).`
-                  : `Credit purchases remaining this month: ${creditPurchaseQuota.remaining} / ${creditPurchaseQuota.limit}`}
-              </div>
-            )}
+            {username &&
+              (creditModalKind === 'portfolio' ? portfolioPurchaseQuota : creditPurchaseQuota) && (
+                <div
+                  className={
+                    (creditModalKind === 'portfolio' ? portfolioPurchaseQuota : creditPurchaseQuota)!.remaining <= 0
+                      ? 'mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300'
+                      : 'mt-3 rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground'
+                  }
+                >
+                  {(creditModalKind === 'portfolio' ? portfolioPurchaseQuota : creditPurchaseQuota)!.remaining <= 0
+                    ? `Monthly limit reached (${(creditModalKind === 'portfolio' ? portfolioPurchaseQuota : creditPurchaseQuota)!.used}/${(creditModalKind === 'portfolio' ? portfolioPurchaseQuota : creditPurchaseQuota)!.limit} purchases used this month). Resets next month (UTC).`
+                    : creditModalKind === 'portfolio'
+                      ? `Portfolio purchases remaining this month: ${portfolioPurchaseQuota!.remaining} / ${portfolioPurchaseQuota!.limit}`
+                      : `Credit purchases remaining this month: ${creditPurchaseQuota!.remaining} / ${creditPurchaseQuota!.limit}`}
+                </div>
+              )}
 
             <form onSubmit={submitCreditReceipt} className="mt-4 space-y-3">
               <div>
@@ -3496,7 +4037,9 @@ export default function ChatPage() {
                     creditReqBusy ||
                     !username ||
                     !receiptFile ||
-                    (creditPurchaseQuota !== null && creditPurchaseQuota.remaining <= 0)
+                    (creditModalKind === 'portfolio'
+                      ? portfolioPurchaseQuota !== null && portfolioPurchaseQuota.remaining <= 0
+                      : creditPurchaseQuota !== null && creditPurchaseQuota.remaining <= 0)
                   }
                   className="btn-primary px-4 py-2 text-xs disabled:opacity-50"
                 >

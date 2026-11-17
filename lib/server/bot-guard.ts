@@ -64,7 +64,7 @@ function hasRiskSignals(request: Request): boolean {
  */
 export async function checkExpensiveAiBotGuard(
   request: Request,
-  options: { maxContentLengthBytes?: number; expectedAction?: 'chat' | 'cv' | 'goal_match' } = {}
+  options: { maxContentLengthBytes?: number; expectedAction?: 'chat' | 'cv' | 'goal_match' | 'portfolio' } = {}
 ): Promise<BotCheckResult> {
   if (options.maxContentLengthBytes) {
     const rawLen = request.headers.get('content-length')

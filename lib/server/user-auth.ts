@@ -5,7 +5,7 @@ import {
   recordAdminMetric,
   USERS_INDEX_KEY,
 } from '@/lib/server/admin-metrics'
-import { cvBonusQuotaKey, utcMonthKey } from '@/lib/server/quota'
+import { cvBonusQuotaKey, getPortfolioCredits, portfolioCreditKey, utcMonthKey } from '@/lib/server/quota'
 import { hmacIdentifier } from '@/lib/server/visitor'
 import {
   isFailClosedMode,
@@ -355,6 +355,8 @@ export type SafeUserSummary = {
   createdAt: string
   cvUsedThisMonth: number
   cvMonthlyLimit: number
+  portfolioCredits?: number
+  portfoliosCount?: number
   disabled?: boolean
 }
 
@@ -393,13 +395,17 @@ export async function listSafeUsersPage(opts?: {
       )
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
     const total = all.length
-    const slice = all.slice((page - 1) * limit, page * limit).map((u) => ({
-      username: u.username,
-      displayName: u.displayName,
-      createdAt: u.createdAt,
-      cvUsedThisMonth: 0,
-      cvMonthlyLimit: cvLimit,
-    }))
+    const slice = await Promise.all(
+      all.slice((page - 1) * limit, page * limit).map(async (u) => ({
+        username: u.username,
+        displayName: u.displayName,
+        createdAt: u.createdAt,
+        cvUsedThisMonth: 0,
+        cvMonthlyLimit: cvLimit,
+        portfolioCredits: await getPortfolioCredits(u.username),
+        portfoliosCount: 0,
+      }))
+    )
     return {
       users: slice,
       total,
@@ -442,6 +448,8 @@ export async function listSafeUsersPage(opts?: {
     cmds.push(['GET', `${USER_KEY_PREFIX}${u}`])
     cmds.push(['GET', `aihunt:cv:m:${month}:dev:${devHash}`])
     cmds.push(['GET', cvBonusQuotaKey(devHash)])
+    cmds.push(['GET', portfolioCreditKey(u)])
+    cmds.push(['GET', `aihunt:portfolios:${devHash}`])
   }
   const pipe = await redisPipeline(cmds)
   const summaries: SafeUserSummary[] = []
@@ -450,9 +458,11 @@ export async function listSafeUsersPage(opts?: {
 
   if (pipe.length > 0) {
     for (let i = 0; i < usernames.length; i++) {
-      const rawUser = pipe[i * 3]?.result
-      const rawCv = pipe[i * 3 + 1]?.result
-      const rawBonus = pipe[i * 3 + 2]?.result
+      const rawUser = pipe[i * 5]?.result
+      const rawCv = pipe[i * 5 + 1]?.result
+      const rawBonus = pipe[i * 5 + 2]?.result
+      const rawPortfolioCredits = pipe[i * 5 + 3]?.result
+      const rawPortfolios = pipe[i * 5 + 4]?.result
       if (typeof rawUser !== 'string') continue
       try {
         const parsed = JSON.parse(rawUser) as Partial<StoredUser>
@@ -465,6 +475,14 @@ export async function listSafeUsersPage(opts?: {
         const cvUsed = Math.max(0, Number.parseInt(String(rawCv ?? '0'), 10) || 0)
         const bonusCredits = Math.max(0, Number.parseInt(String(rawBonus ?? '0'), 10) || 0)
         const effectiveLimit = cvLimit + bonusCredits
+        const portfolioCredits = Math.max(0, Number.parseInt(String(rawPortfolioCredits ?? '0'), 10) || 0)
+        let portfoliosCount = 0
+        if (typeof rawPortfolios === 'string' && rawPortfolios.trim()) {
+          try {
+            const pList = JSON.parse(rawPortfolios)
+            if (Array.isArray(pList)) portfoliosCount = pList.length
+          } catch {}
+        }
 
         if (cvUsed <= 0) quotaDistribution.zero++
         else if (cvUsed >= effectiveLimit) quotaDistribution.maxed++
@@ -492,6 +510,8 @@ export async function listSafeUsersPage(opts?: {
             createdAt,
             cvUsedThisMonth: cvUsed,
             cvMonthlyLimit: effectiveLimit,
+            portfolioCredits,
+            portfoliosCount,
             disabled: Boolean(parsed.disabled),
           })
         }

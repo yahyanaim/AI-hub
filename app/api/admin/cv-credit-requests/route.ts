@@ -4,7 +4,7 @@ import {
   listCvCreditRequests,
   resolveCvCreditRequest,
 } from '@/lib/server/cv-credit-requests'
-import { grantCvBonusCredits } from '@/lib/server/quota'
+import { grantCvBonusCredits, grantPortfolioCredits } from '@/lib/server/quota'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
@@ -48,9 +48,16 @@ export async function POST(req: NextRequest) {
   }
 
   if (action === 'approve' && target.username && target.status === 'pending') {
-    const granted = await grantCvBonusCredits(target.username, 10)
-    if (!granted.ok) {
-      return NextResponse.json({ error: granted.error }, { status: 503, headers: NO_STORE_HEADERS })
+    if (target.kind === 'portfolio') {
+      const granted = await grantPortfolioCredits(target.username, 1)
+      if (!granted.ok) {
+        return NextResponse.json({ error: granted.error }, { status: 503, headers: NO_STORE_HEADERS })
+      }
+    } else {
+      const granted = await grantCvBonusCredits(target.username, 10)
+      if (!granted.ok) {
+        return NextResponse.json({ error: granted.error }, { status: 503, headers: NO_STORE_HEADERS })
+      }
     }
   }
 

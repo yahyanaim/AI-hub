@@ -3,9 +3,14 @@ import { isCrossSiteRequest } from '@/lib/server/auth'
 import {
   createCvCreditRequest,
   listCvCreditRequests,
+  type CreditRequestKind,
   type CvCreditReceipt,
 } from '@/lib/server/cv-credit-requests'
-import { getCvCreditPurchaseStatus } from '@/lib/server/quota'
+import {
+  getCvCreditPurchaseStatus,
+  getPortfolioCredits,
+  getPortfolioPurchaseStatus,
+} from '@/lib/server/quota'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import { getUserSessionFromRequest } from '@/lib/server/user-session'
 
@@ -17,15 +22,33 @@ export async function GET(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
   }
-  const [purchaseQuota, allRequests] = await Promise.all([
+  const [purchaseQuota, portfolioPurchaseQuota, portfolioCredits, allRequests] = await Promise.all([
     getCvCreditPurchaseStatus(user.username),
+    getPortfolioPurchaseStatus(user.username),
+    getPortfolioCredits(user.username),
     listCvCreditRequests(),
   ])
-  const latest = allRequests.find((r) => r.username === user.username) ?? null
-  const latestRequest = latest
-    ? { id: latest.id, status: latest.status, createdAt: latest.createdAt }
+  const latestCv =
+    allRequests.find((r) => r.username === user.username && (r.kind ?? 'cv_credits') === 'cv_credits') ?? null
+  const latestPortfolio =
+    allRequests.find((r) => r.username === user.username && r.kind === 'portfolio') ?? null
+  const latestRequest = latestCv
+    ? { id: latestCv.id, status: latestCv.status, createdAt: latestCv.createdAt }
     : null
-  return NextResponse.json({ ok: true, ...purchaseQuota, latestRequest }, { headers: NO_STORE_HEADERS })
+  const latestPortfolioRequest = latestPortfolio
+    ? { id: latestPortfolio.id, status: latestPortfolio.status, createdAt: latestPortfolio.createdAt }
+    : null
+  return NextResponse.json(
+    {
+      ok: true,
+      ...purchaseQuota,
+      latestRequest,
+      portfolioCredits,
+      portfolioPurchaseQuota,
+      latestPortfolioRequest,
+    },
+    { headers: NO_STORE_HEADERS }
+  )
 }
 
 function detectReceiptMime(buf: Buffer): string | null {
@@ -89,6 +112,7 @@ export async function POST(req: NextRequest) {
 
   let receipt: CvCreditReceipt | null = null
   let note: string | null = null
+  let kind: CreditRequestKind = 'cv_credits'
 
   const contentType = req.headers.get('content-type') || ''
   if (contentType.includes('multipart/form-data')) {
@@ -100,6 +124,11 @@ export async function POST(req: NextRequest) {
         { error: 'Invalid upload form. Please attach your payment receipt.' },
         { status: 400, headers: NO_STORE_HEADERS }
       )
+    }
+
+    const rawKind = form.get('kind')
+    if (rawKind === 'portfolio') {
+      kind = 'portfolio'
     }
 
     const rawNote = form.get('note')
@@ -140,6 +169,7 @@ export async function POST(req: NextRequest) {
   const res = await createCvCreditRequest({
     username: user.username,
     displayName: user.username,
+    kind,
     note,
     receipt,
   })
@@ -147,6 +177,13 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: res.error }, { status: res.status ?? 503, headers: NO_STORE_HEADERS })
   }
 
-  const purchaseQuota = await getCvCreditPurchaseStatus(user.username)
-  return NextResponse.json({ ok: true, id: res.item.id, purchaseQuota }, { headers: NO_STORE_HEADERS })
+  const [purchaseQuota, portfolioPurchaseQuota, portfolioCredits] = await Promise.all([
+    getCvCreditPurchaseStatus(user.username),
+    getPortfolioPurchaseStatus(user.username),
+    getPortfolioCredits(user.username),
+  ])
+  return NextResponse.json(
+    { ok: true, id: res.item.id, kind, purchaseQuota, portfolioPurchaseQuota, portfolioCredits },
+    { headers: NO_STORE_HEADERS }
+  )
 }

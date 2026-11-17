@@ -654,6 +654,157 @@ export async function reserveCvCreditPurchaseSlot(
   ])
 }
 
+// ---- Portfolio Credits ($3 per portfolio generation) ------------------------
+
+const PORTFOLIO_CREDIT_TTL_SECONDS = 60 * 60 * 24 * 365 // 1 year
+export const PORTFOLIO_PURCHASE_MONTHLY_LIMIT = 10
+
+const LUA_CONSUME_PORTFOLIO_CREDIT = `
+local cur = tonumber(redis.call('GET', KEYS[1]) or '0')
+if cur < 1 then
+  return {0, 0}
+end
+local rem = redis.call('DECR', KEYS[1])
+if rem < 0 then
+  redis.call('SET', KEYS[1], '0')
+  return {0, 0}
+end
+redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
+return {1, rem}
+`
+
+export function portfolioCreditKey(username: string): string {
+  const cleanUser = username.trim().toLowerCase()
+  return `aihunt:portfolio:credits:${hmacIdentifier('usr', cleanUser)}`
+}
+
+export function portfolioPurchaseKey(username: string, now = new Date()): string {
+  const cleanUser = username.trim().toLowerCase()
+  return `aihunt:portfolio:m:${utcMonthKey(now)}:credit_buy:${hmacIdentifier('usr', cleanUser)}`
+}
+
+export async function getPortfolioCredits(username: string): Promise<number> {
+  const cleanUser = username.trim().toLowerCase()
+  if (!cleanUser) return 0
+  const key = portfolioCreditKey(cleanUser)
+  if (isRedisConfigured()) {
+    const raw = await redisCommand<string | number>(['GET', key])
+    return Math.max(0, Number(raw ?? 0) || 0)
+  }
+  return memGet(key, Date.now())
+}
+
+export async function grantPortfolioCredits(
+  username: string,
+  credits = 1
+): Promise<{ ok: true; totalCredits: number } | { ok: false; error: string }> {
+  const cleanUser = username.trim().toLowerCase()
+  if (!cleanUser) return { ok: false, error: 'Username is required.' }
+  const amount = Math.max(1, Math.min(100, Math.floor(credits)))
+  const key = portfolioCreditKey(cleanUser)
+
+  if (isRedisConfigured()) {
+    const res = await redisCommand<number>(['INCRBY', key, String(amount)])
+    if (typeof res === 'number') {
+      await redisCommand(['EXPIRE', key, String(PORTFOLIO_CREDIT_TTL_SECONDS)])
+      return { ok: true, totalCredits: res }
+    }
+    if (isFailClosedMode()) {
+      return { ok: false, error: 'Portfolio credit service is temporarily unavailable.' }
+    }
+  } else if (isFailClosedMode()) {
+    return { ok: false, error: 'Portfolio credit service is not configured.' }
+  }
+
+  const nowMs = Date.now()
+  const nextVal = memGet(key, nowMs) + amount
+  memStore.set(key, { count: nextVal, expiresAt: nowMs + PORTFOLIO_CREDIT_TTL_SECONDS * 1000 })
+  return { ok: true, totalCredits: nextVal }
+}
+
+export async function consumePortfolioCredit(
+  username: string
+): Promise<{ ok: true; remaining: number } | { ok: false; empty?: boolean; error: string }> {
+  const cleanUser = username.trim().toLowerCase()
+  if (!cleanUser) return { ok: false, error: 'Username is required.' }
+  const key = portfolioCreditKey(cleanUser)
+
+  if (isRedisConfigured()) {
+    const res = await redisEval<[number, number]>(
+      LUA_CONSUME_PORTFOLIO_CREDIT,
+      [key],
+      [PORTFOLIO_CREDIT_TTL_SECONDS]
+    )
+    if (Array.isArray(res)) {
+      if (Number(res[0]) === 1) {
+        return { ok: true, remaining: Math.max(0, Number(res[1] ?? 0)) }
+      }
+      return {
+        ok: false,
+        empty: true,
+        error: 'Portfolio generation requires a $3 credit. Pay via CIH QR and upload your receipt to unlock.',
+      }
+    }
+    if (isFailClosedMode()) {
+      return { ok: false, error: 'Portfolio credit service is temporarily unavailable.' }
+    }
+  } else if (isFailClosedMode()) {
+    return { ok: false, error: 'Portfolio credit service is not configured.' }
+  }
+
+  const nowMs = Date.now()
+  const cur = memGet(key, nowMs)
+  if (cur < 1) {
+    return {
+      ok: false,
+      empty: true,
+      error: 'Portfolio generation requires a $3 credit. Pay via CIH QR and upload your receipt to unlock.',
+    }
+  }
+  const rem = cur - 1
+  memStore.set(key, { count: rem, expiresAt: nowMs + PORTFOLIO_CREDIT_TTL_SECONDS * 1000 })
+  return { ok: true, remaining: rem }
+}
+
+export async function refundPortfolioCredit(username: string): Promise<void> {
+  await grantPortfolioCredits(username, 1)
+}
+
+export async function getPortfolioPurchaseStatus(
+  username: string,
+  now = new Date()
+): Promise<{ limit: number; used: number; remaining: number; resetAt: string }> {
+  const key = portfolioPurchaseKey(username, now)
+  let used = 0
+  if (isRedisConfigured()) {
+    const raw = await redisCommand<string | number>(['GET', key])
+    used = Math.max(0, Number(raw ?? 0) || 0)
+  } else {
+    used = memGet(key, now.getTime())
+  }
+  return {
+    limit: PORTFOLIO_PURCHASE_MONTHLY_LIMIT,
+    used,
+    remaining: Math.max(0, PORTFOLIO_PURCHASE_MONTHLY_LIMIT - used),
+    resetAt: nextUtcMonthResetIso(now),
+  }
+}
+
+export async function reservePortfolioPurchaseSlot(
+  username: string,
+  now = new Date()
+): Promise<QuotaCheckResult> {
+  const key = portfolioPurchaseKey(username, now)
+  const ttlSeconds = secondsUntilNextUtcMonth(now) + 3600
+  return atomicCheckAndIncr([
+    {
+      key,
+      limit: PORTFOLIO_PURCHASE_MONTHLY_LIMIT,
+      ttlSeconds,
+    },
+  ])
+}
+
 function cvReservationKey(reservationId: string): string {
   return `${CV_RES_PREFIX}${reservationId}`
 }

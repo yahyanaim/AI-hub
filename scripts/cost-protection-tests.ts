@@ -20,6 +20,16 @@ import { GET as userMeGet } from '../app/api/auth/me/route'
 import { GET as cvGet, POST as cvPost } from '../app/api/chat/cv/route'
 import { POST as chatPost } from '../app/api/chat/route'
 import { POST as goalPost } from '../app/api/goal-match/route'
+import { GET as portfolioGet, POST as portfolioPost } from '../app/api/portfolio/route'
+import { GET as portfolioRawGet } from '../app/api/portfolio/raw/route'
+import { POST as cvCreditReqPost, GET as cvCreditReqGet } from '../app/api/cv-credit-request/route'
+import { POST as adminCvCreditReqPost } from '../app/api/admin/cv-credit-requests/route'
+import { renderPortfolioHtml, injectPortfolioPhoto } from '../lib/portfolio-template'
+import {
+  saveUserPortfolio,
+  getUserPortfolioWithHtml,
+  deleteUserPortfolio,
+} from '../lib/server/portfolio-storage'
 import { ADMIN_COOKIE, signAdminJwt } from '../lib/server/auth'
 import { __resetChatLockForTests } from '../lib/server/chat-lock'
 import { __resetAdminMetricsForTests, recordAdminMetric } from '../lib/server/admin-metrics'
@@ -29,8 +39,11 @@ import {
   acquireConcurrencyLease,
   atomicCheckAndIncr,
   commitCvMonthlyQuota,
+  consumePortfolioCredit,
   getCvMonthlyQuotaStatus,
+  getPortfolioCredits,
   grantCvBonusCredits,
+  grantPortfolioCredits,
   nextUtcMonthResetIso,
   recoverExpiredCvReservations,
   refundCvMonthlyQuota,
@@ -2352,6 +2365,168 @@ async function run() {
     } finally {
       __resetChatSyncForTests()
     }
+  }
+
+  // ---------------------------------------------------------------------------
+  // 24. Portfolio Generator ($3 payment flow, credits, template & storage)
+  // ---------------------------------------------------------------------------
+  {
+    __resetLocalQuotaStoreForTests()
+    const { signUserSessionToken, USER_COOKIE } = await import('../lib/server/user-session')
+    const uname = 'portfoliouser1'
+    const userToken = signUserSessionToken(uname)
+    const adminJwt = await signAdminJwt()
+
+    // Unauthenticated portfolio GET & POST return 401
+    const unauthGet = await portfolioGet(new NextRequest('http://localhost/api/portfolio'))
+    const unauthPost = await portfolioPost(
+      new NextRequest('http://localhost/api/portfolio', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'user-agent': BROWSER_UA },
+        body: JSON.stringify({ cvText: VALID_CV_TEXT }),
+      })
+    )
+    check(
+      'portfolio: unauthenticated GET & POST return 401',
+      unauthGet.status === 401 && unauthPost.status === 401,
+      { get: unauthGet.status, post: unauthPost.status }
+    )
+
+    // Without $3 credit, POST /api/portfolio returns 402 requiresPayment (when NVIDIA_API_KEY present or before AI call)
+    const prevKey = process.env.NVIDIA_API_KEY
+    process.env.NVIDIA_API_KEY = 'dummy-key-for-credit-gate-test'
+    let unpaidPostStatus = 0
+    let unpaidRequiresPayment = false
+    try {
+      const unpaidPost = await portfolioPost(
+        new NextRequest('http://localhost/api/portfolio', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            'user-agent': BROWSER_UA,
+            'x-vercel-forwarded-for': '198.51.100.244',
+            cookie: `${USER_COOKIE}=${userToken}`,
+          },
+          body: JSON.stringify({ cvText: VALID_CV_TEXT }),
+        })
+      )
+      unpaidPostStatus = unpaidPost.status
+      const unpaidBody = (await unpaidPost.json()) as { requiresPayment?: boolean }
+      unpaidRequiresPayment = Boolean(unpaidBody.requiresPayment)
+    } finally {
+      if (prevKey === undefined) delete process.env.NVIDIA_API_KEY
+      else process.env.NVIDIA_API_KEY = prevKey
+    }
+    check(
+      'portfolio: unpaid user blocked with 402 requiresPayment=true',
+      unpaidPostStatus === 402 && unpaidRequiresPayment,
+      { unpaidPostStatus, unpaidRequiresPayment }
+    )
+
+    // Submit $3 portfolio receipt -> still 0 credits until admin approves -> approve grants 1 credit
+    const pngReceipt = new File(
+      [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])],
+      'cih-3usd.png',
+      { type: 'image/png' }
+    )
+    const reqForm = new FormData()
+    reqForm.append('kind', 'portfolio')
+    reqForm.append('receipt', pngReceipt)
+    reqForm.append('note', '30 MAD CIH')
+    const reqRes = await cvCreditReqPost(
+      new NextRequest('http://localhost/api/cv-credit-request', {
+        method: 'POST',
+        headers: { 'x-vercel-forwarded-for': '198.51.100.244', cookie: `${USER_COOKIE}=${userToken}` },
+        body: reqForm,
+      })
+    )
+    const reqBody = (await reqRes.json()) as { ok?: boolean; id?: string; kind?: string }
+    const creditsBefore = await getPortfolioCredits(uname)
+
+    const approveRes = await adminCvCreditReqPost(
+      new NextRequest('http://localhost/api/admin/cv-credit-requests', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: `${ADMIN_COOKIE}=${adminJwt}` },
+        body: JSON.stringify({ id: reqBody.id, action: 'approve' }),
+      })
+    )
+    const creditsAfter = await getPortfolioCredits(uname)
+    const statusRes = await cvCreditReqGet(
+      new NextRequest('http://localhost/api/cv-credit-request', {
+        headers: { cookie: `${USER_COOKIE}=${userToken}` },
+      })
+    )
+    const statusBody = (await statusRes.json()) as {
+      portfolioCredits?: number
+      latestPortfolioRequest?: { id?: string; status?: string } | null
+    }
+    const consume1 = await consumePortfolioCredit(uname)
+    const consume2 = await consumePortfolioCredit(uname)
+    check(
+      'portfolio: $3 payment receipt requires admin approval, grants 1 credit, and consumes once',
+      reqRes.status === 200 &&
+        reqBody.kind === 'portfolio' &&
+        creditsBefore === 0 &&
+        approveRes.status === 200 &&
+        creditsAfter === 1 &&
+        statusBody.portfolioCredits === 1 &&
+        statusBody.latestPortfolioRequest?.status === 'approved' &&
+        consume1.ok === true &&
+        consume1.remaining === 0 &&
+        consume2.ok === false &&
+        consume2.empty === true,
+      { reqBody, creditsBefore, creditsAfter, statusBody, consume1, consume2 }
+    )
+
+    // Render template, inject photo, save & retrieve & raw-serve & delete
+    const html = renderPortfolioHtml({
+      fullName: 'Sara Benali',
+      brandMark: 'SARA',
+      roles: ['Full-Stack Developer', 'UI Engineer'],
+      email: 'sara@example.com',
+      githubUrl: 'https://github.com/sarabenali',
+      aboutBullets: [
+        { text: 'I build full-stack web apps with TypeScript and Next.js.', highlights: ['TypeScript', 'Next.js'] },
+      ],
+      experiences: [{ company: 'Acme Labs', role: 'SWE', meta: 'SWE · Casablanca · 1 yr', dates: '2025 - 2026' }],
+      projects: [{ name: 'DevFlow', description: 'Workflow builder', tags: ['TypeScript', 'React'] }],
+      skills: ['TypeScript', 'React', 'Next.js', 'Docker'],
+      achievements: [{ title: '1st Place Hackathon', date: '2025', note: 'Built an AI copilot' }],
+      vennLabels: ['Frontend', 'Backend', 'Design Systems', 'Product Thinking'],
+    })
+    const withPhoto = injectPortfolioPhoto(html, 'data:image/jpeg;base64,/9j/4AAQ')
+    const savedPf = await saveUserPortfolio({
+      username: uname,
+      fullName: 'Sara Benali',
+      headline: 'Full-Stack Developer',
+      html: withPhoto,
+      hasPhoto: true,
+    })
+    const loadedPf = savedPf.ok ? await getUserPortfolioWithHtml(uname, savedPf.meta.id) : null
+    const rawRes = savedPf.ok
+      ? await portfolioRawGet(
+          new NextRequest(`http://localhost/api/portfolio/raw?id=${savedPf.meta.id}`, {
+            headers: { cookie: `${USER_COOKIE}=${userToken}` },
+          })
+        )
+      : null
+    const deletedPf = savedPf.ok ? await deleteUserPortfolio(uname, savedPf.meta.id) : false
+    check(
+      'portfolio: template renders style sections, injects photo, stores & retrieves HTML, serves raw & deletes',
+      html.includes('Sara Benali') &&
+        html.includes('Pixelify Sans') &&
+        html.includes('dot-band') &&
+        html.includes('venn-box') &&
+        withPhoto.includes('avatar show-photo') &&
+        savedPf.ok &&
+        loadedPf !== null &&
+        loadedPf.html === withPhoto &&
+        rawRes?.status === 200 &&
+        rawRes.headers.get('content-type')?.includes('text/html') === true &&
+        deletedPf === true,
+      { savedOk: savedPf.ok, loadedMatch: loadedPf?.html === withPhoto, rawStatus: rawRes?.status, deletedPf }
+    )
+    void grantPortfolioCredits
   }
 
   console.log(`\n${passed} passed, ${failed} failed`)

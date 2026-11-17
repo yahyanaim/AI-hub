@@ -1,6 +1,6 @@
 'use client'
 
-export type TurnstileAction = 'chat' | 'cv' | 'goal_match'
+export type TurnstileAction = 'chat' | 'cv' | 'goal_match' | 'portfolio'
 
 declare global {
   interface Window {

@@ -2,7 +2,9 @@ import 'server-only'
 import { randomBytes } from 'node:crypto'
 import {
   CV_CREDIT_PURCHASE_MONTHLY_LIMIT,
+  PORTFOLIO_PURCHASE_MONTHLY_LIMIT,
   reserveCvCreditPurchaseSlot,
+  reservePortfolioPurchaseSlot,
 } from '@/lib/server/quota'
 import {
   cloudinaryDownloadUrl,
@@ -11,12 +13,15 @@ import {
 } from '@/lib/server/cloudinary'
 import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
 
+export type CreditRequestKind = 'cv_credits' | 'portfolio'
+
 export type CvCreditRequest = {
   id: string
   username: string | null
   displayName: string | null
   createdAt: string
   status: 'pending' | 'approved' | 'dismissed'
+  kind?: CreditRequestKind
   note?: string | null
   hasReceipt?: boolean
   receiptMime?: string | null
@@ -120,15 +125,19 @@ export async function getCvCreditReceipt(id: string): Promise<CvCreditReceipt | 
 export async function createCvCreditRequest(input: {
   username: string | null
   displayName: string | null
+  kind?: CreditRequestKind
   note?: string | null
   receipt?: CvCreditReceipt | null
 }): Promise<{ ok: true; item: CvCreditRequest } | { ok: false; error: string; status?: number }> {
   const all = await readAll()
+  const kind: CreditRequestKind = input.kind === 'portfolio' ? 'portfolio' : 'cv_credits'
   const cleanNote = input.note ? input.note.trim().slice(0, 160) : null
 
-  // If the same signed-in user already has a pending request, update it when a new receipt/note is provided
+  // If the same signed-in user already has a pending request of this kind, update it when a new receipt/note is provided
   if (input.username) {
-    const existingIdx = all.findIndex((r) => r.status === 'pending' && r.username === input.username)
+    const existingIdx = all.findIndex(
+      (r) => r.status === 'pending' && r.username === input.username && (r.kind ?? 'cv_credits') === kind
+    )
     if (existingIdx !== -1) {
       const existing = all[existingIdx]!
       if (input.receipt) {
@@ -139,6 +148,7 @@ export async function createCvCreditRequest(input: {
       }
       const updated: CvCreditRequest = {
         ...existing,
+        kind,
         createdAt: new Date().toISOString(),
         note: cleanNote ?? existing.note ?? null,
         hasReceipt: Boolean(input.receipt) || Boolean(existing.hasReceipt),
@@ -153,15 +163,22 @@ export async function createCvCreditRequest(input: {
       return { ok: true, item: updated }
     }
 
-    // Enforce max 3 credit purchase requests per user per UTC month
-    const slot = await reserveCvCreditPurchaseSlot(input.username)
+    // Enforce monthly purchase cap per kind
+    const slot =
+      kind === 'portfolio'
+        ? await reservePortfolioPurchaseSlot(input.username)
+        : await reserveCvCreditPurchaseSlot(input.username)
     if (!slot.ok) {
       if (slot.unavailable) {
         return { ok: false, error: 'Credit request service is temporarily unavailable.', status: 503 }
       }
+      const limit = kind === 'portfolio' ? PORTFOLIO_PURCHASE_MONTHLY_LIMIT : CV_CREDIT_PURCHASE_MONTHLY_LIMIT
       return {
         ok: false,
-        error: `Monthly limit reached: you can only buy extra CV credits ${CV_CREDIT_PURCHASE_MONTHLY_LIMIT} times per month.`,
+        error:
+          kind === 'portfolio'
+            ? `Monthly limit reached: you can request portfolio generation up to ${limit} times per month.`
+            : `Monthly limit reached: you can only buy extra CV credits ${limit} times per month.`,
         status: 429,
       }
     }
@@ -181,6 +198,7 @@ export async function createCvCreditRequest(input: {
     displayName: input.displayName,
     createdAt: new Date().toISOString(),
     status: 'pending',
+    kind,
     note: cleanNote,
     hasReceipt: Boolean(input.receipt),
     receiptMime: input.receipt?.mime ?? null,

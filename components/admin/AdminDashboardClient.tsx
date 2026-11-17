@@ -379,6 +379,7 @@ export function AdminDashboardClient({
       displayName: string | null
       createdAt: string
       status: 'pending' | 'approved' | 'dismissed'
+      kind?: 'cv_credits' | 'portfolio'
       note?: string | null
       hasReceipt?: boolean
       receiptMime?: string | null
@@ -399,6 +400,7 @@ export function AdminDashboardClient({
     id: string
     username: string | null
     displayName: string | null
+    kind?: 'cv_credits' | 'portfolio'
     note?: string | null
     hasReceipt?: boolean
     receiptMime?: string | null
@@ -554,7 +556,7 @@ export function AdminDashboardClient({
   }, [])
 
   const handleCreditRequestAction = async (
-    reqItem: { id: string; username: string | null },
+    reqItem: { id: string; username: string | null; kind?: 'cv_credits' | 'portfolio' },
     action: 'approve' | 'dismiss'
   ) => {
     setResolvingCreditId(reqItem.id)
@@ -571,23 +573,43 @@ export function AdminDashboardClient({
         )
         setToastCreditReq((prev) => (prev?.id === reqItem.id ? null : prev))
         if (action === 'approve' && reqItem.username) {
-          setUsersData((prev) =>
-            prev
-              ? {
-                  ...prev,
-                  users: prev.users.map((u) =>
-                    u.username === reqItem.username
-                      ? { ...u, cvMonthlyLimit: u.cvMonthlyLimit + 10 }
-                      : u
-                  ),
-                }
-              : prev
-          )
-          setInspectedUser((prev) =>
-            prev && prev.username === reqItem.username
-              ? { ...prev, cvMonthlyLimit: prev.cvMonthlyLimit + 10 }
-              : prev
-          )
+          if (reqItem.kind === 'portfolio') {
+            setUsersData((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    users: prev.users.map((u) =>
+                      u.username === reqItem.username
+                        ? { ...u, portfolioCredits: (u.portfolioCredits ?? 0) + 1 }
+                        : u
+                    ),
+                  }
+                : prev
+            )
+            setInspectedUser((prev) =>
+              prev && prev.username === reqItem.username
+                ? { ...prev, portfolioCredits: (prev.portfolioCredits ?? 0) + 1 }
+                : prev
+            )
+          } else {
+            setUsersData((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    users: prev.users.map((u) =>
+                      u.username === reqItem.username
+                        ? { ...u, cvMonthlyLimit: u.cvMonthlyLimit + 10 }
+                        : u
+                    ),
+                  }
+                : prev
+            )
+            setInspectedUser((prev) =>
+              prev && prev.username === reqItem.username
+                ? { ...prev, cvMonthlyLimit: prev.cvMonthlyLimit + 10 }
+                : prev
+            )
+          }
         }
       }
     } finally {
@@ -813,9 +835,14 @@ export function AdminDashboardClient({
         >
           <div className="flex items-start justify-between gap-2">
             <div>
-              <p className="text-xs font-semibold text-brand-orange">New CV Credit Receipt</p>
+              <p className="text-xs font-semibold text-brand-orange">
+                {toastCreditReq.kind === 'portfolio' ? 'New Portfolio Payment Receipt' : 'New CV Credit Receipt'}
+              </p>
               <p className="mt-0.5 text-xs font-medium text-slate-900 dark:text-white">
-                @{toastCreditReq.username || toastCreditReq.displayName || 'user'} requested +10 credits ($5)
+                @{toastCreditReq.username || toastCreditReq.displayName || 'user'}{' '}
+                {toastCreditReq.kind === 'portfolio'
+                  ? 'requested Portfolio Generation ($3)'
+                  : 'requested +10 credits ($5)'}
               </p>
               {toastCreditReq.note && (
                 <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -1070,6 +1097,14 @@ export function AdminDashboardClient({
                         )} analyses remaining this month`
                       : 'No monthly CV quota configured'}
                   </p>
+                  <div className="mt-3 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs dark:border-white/10">
+                    <span className="font-medium text-slate-600 dark:text-slate-300">
+                      Portfolio Credits ($3) / Saved
+                    </span>
+                    <span className="font-sans font-semibold text-emerald-700 dark:text-emerald-300">
+                      {formatNumber(renderedUser.portfolioCredits ?? 0)} credits · {formatNumber(renderedUser.portfoliosCount ?? 0)} generated
+                    </span>
+                  </div>
                 </div>
 
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02]">
@@ -1142,6 +1177,53 @@ export function AdminDashboardClient({
                     className="btn-primary mt-3 w-full py-2 text-xs"
                   >
                     {creditBusy ? 'Granting…' : 'Grant +10 CV ATS Credits ($5)'}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={creditBusy}
+                    onClick={async () => {
+                      const target = renderedUser
+                      setCreditBusy(true)
+                      setCreditFeedback(null)
+                      try {
+                        const res = await fetch('/api/admin/cv-credits', {
+                          method: 'POST',
+                          headers: { 'Content-Type': 'application/json' },
+                          body: JSON.stringify({ username: target.username, kind: 'portfolio', credits: 1 }),
+                        })
+                        const json = (await res.json()) as { ok?: boolean; error?: string; totalCredits?: number }
+                        if (!res.ok || !json.ok) {
+                          setCreditFeedback({ text: json.error || 'Failed to grant portfolio credit.', ok: false })
+                        } else {
+                          setInspectedUser((prev) =>
+                            prev ? { ...prev, portfolioCredits: (prev.portfolioCredits ?? 0) + 1 } : prev
+                          )
+                          setUsersData((prev) =>
+                            prev
+                              ? {
+                                  ...prev,
+                                  users: prev.users.map((u) =>
+                                    u.username === target.username
+                                      ? { ...u, portfolioCredits: (u.portfolioCredits ?? 0) + 1 }
+                                      : u
+                                  ),
+                                }
+                              : prev
+                          )
+                          setCreditFeedback({
+                            text: `+1 Portfolio credit ($3) granted to @${target.username} (total: ${json.totalCredits ?? 1}).`,
+                            ok: true,
+                          })
+                        }
+                      } catch {
+                        setCreditFeedback({ text: 'Network error granting portfolio credit.', ok: false })
+                      } finally {
+                        setCreditBusy(false)
+                      }
+                    }}
+                    className="mt-2 w-full rounded-xl border border-emerald-500/40 bg-emerald-500/10 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 disabled:opacity-50 dark:text-emerald-300"
+                  >
+                    {creditBusy ? 'Granting…' : 'Grant +1 Portfolio Credit ($3)'}
                   </button>
                   {creditFeedback && (
                     <p
@@ -1457,7 +1539,7 @@ export function AdminDashboardClient({
                                   @{reqItem.username || reqItem.displayName || 'user'}
                                 </p>
                                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                  +10 CV ATS ($5) · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
+                                  {reqItem.kind === 'portfolio' ? 'Portfolio ($3)' : '+10 CV ATS ($5)'} · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
                                 </p>
                                 {reqItem.note && (
                                   <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
@@ -1492,7 +1574,11 @@ export function AdminDashboardClient({
                                 onClick={() => void handleCreditRequestAction(reqItem, 'approve')}
                                 className="btn-primary px-2.5 py-1 text-[11px]"
                               >
-                                {resolvingCreditId === reqItem.id ? 'Granting…' : 'Approve +10'}
+                                {resolvingCreditId === reqItem.id
+                                  ? 'Granting…'
+                                  : reqItem.kind === 'portfolio'
+                                    ? 'Approve ($3)'
+                                    : 'Approve +10'}
                               </button>
                               <button
                                 type="button"
@@ -1698,7 +1784,7 @@ export function AdminDashboardClient({
                 <div className="flex items-center gap-2">
                   <FacetedGlyph kind="file" className="h-4 w-4 text-brand-orange" />
                   <h3 className="font-heading text-xs font-semibold text-slate-900 dark:text-white">
-                    CV ATS Credit Requests ($5 · +10 Credits)
+                    Payment Requests (CV Credits $5 &amp; Portfolio $3)
                   </h3>
                   <span className="rounded-full bg-brand-orange px-2 py-0.5 text-[10px] font-bold text-white">
                     {creditRequests.filter((r) => r.status === 'pending').length}
@@ -1725,7 +1811,10 @@ export function AdminDashboardClient({
                             )}
                           </p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            Requested +10 CV ATS credits ($5) · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
+                            {reqItem.kind === 'portfolio'
+                              ? 'Requested Portfolio Generation ($3 / 30 MAD)'
+                              : 'Requested +10 CV ATS credits ($5)'}{' '}
+                            · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
                             {reqItem.note ? ` · Note: ${reqItem.note}` : ''}
                           </p>
                         </div>
@@ -1752,45 +1841,14 @@ export function AdminDashboardClient({
                         <button
                           type="button"
                           disabled={resolvingCreditId === reqItem.id}
-                          onClick={async () => {
-                            setResolvingCreditId(reqItem.id)
-                            try {
-                              const r = await fetch('/api/admin/cv-credit-requests', {
-                                method: 'POST',
-                                headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({ id: reqItem.id, action: 'approve' }),
-                              })
-                              if (r.ok) {
-                                setCreditRequests((prev) =>
-                                  prev.map((x) => (x.id === reqItem.id ? { ...x, status: 'approved' } : x))
-                                )
-                                if (reqItem.username) {
-                                  setUsersData((prev) =>
-                                    prev
-                                      ? {
-                                          ...prev,
-                                          users: prev.users.map((u) =>
-                                            u.username === reqItem.username
-                                              ? { ...u, cvMonthlyLimit: u.cvMonthlyLimit + 10 }
-                                              : u
-                                          ),
-                                        }
-                                      : prev
-                                  )
-                                  setInspectedUser((prev) =>
-                                    prev && prev.username === reqItem.username
-                                      ? { ...prev, cvMonthlyLimit: prev.cvMonthlyLimit + 10 }
-                                      : prev
-                                  )
-                                }
-                              }
-                            } finally {
-                              setResolvingCreditId(null)
-                            }
-                          }}
+                          onClick={() => void handleCreditRequestAction(reqItem, 'approve')}
                           className="btn-primary px-3 py-1.5 text-[11px]"
                         >
-                          {resolvingCreditId === reqItem.id ? 'Granting…' : 'Approve +10 Credits'}
+                          {resolvingCreditId === reqItem.id
+                            ? 'Granting…'
+                            : reqItem.kind === 'portfolio'
+                              ? 'Approve Portfolio ($3)'
+                              : 'Approve +10 Credits'}
                         </button>
                         <button
                           type="button"
@@ -2787,12 +2845,21 @@ export function AdminDashboardClient({
                                       const maxed = u.cvUsedThisMonth >= u.cvMonthlyLimit
                                       const partial = u.cvUsedThisMonth > 0 && !maxed
                                       const aihId = u.userId || `AIH-${u.username.slice(0, 6).toUpperCase()}`
-                                      const hasPendingReceipt = creditRequests.some(
+                                      const pendingCv = creditRequests.some(
                                         (r) =>
                                           r.status === 'pending' &&
+                                          (r.kind ?? 'cv_credits') === 'cv_credits' &&
+                                          r.username?.toLowerCase() === u.username.toLowerCase()
+                                      )
+                                      const pendingPortfolio = creditRequests.some(
+                                        (r) =>
+                                          r.status === 'pending' &&
+                                          r.kind === 'portfolio' &&
                                           r.username?.toLowerCase() === u.username.toLowerCase()
                                       )
                                       const bonusCredits = Math.max(0, u.cvMonthlyLimit - 3)
+                                      const portfolioCredits = u.portfolioCredits ?? 0
+                                      const portfoliosCount = u.portfoliosCount ?? 0
                                       return (
                                         <tr
                                           key={u.username}
@@ -2833,9 +2900,14 @@ export function AdminDashboardClient({
                                                   <p className="truncate font-semibold text-slate-900 dark:text-white">
                                                     {u.displayName}
                                                   </p>
-                                                  {hasPendingReceipt && (
+                                                  {pendingCv && (
                                                     <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
                                                       Pending $5
+                                                    </span>
+                                                  )}
+                                                  {pendingPortfolio && (
+                                                    <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                                      Pending $3
                                                     </span>
                                                   )}
                                                 </div>
@@ -2861,6 +2933,11 @@ export function AdminDashboardClient({
                                               {bonusCredits > 0 && (
                                                 <span className="rounded-full bg-brand-orange/12 px-1.5 py-0.5 text-[10px] font-semibold text-brand-orange">
                                                   +{bonusCredits} Bonus
+                                                </span>
+                                              )}
+                                              {(portfolioCredits > 0 || portfoliosCount > 0) && (
+                                                <span className="rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                                  PF: {portfolioCredits}cr/{portfoliosCount}
                                                 </span>
                                               )}
                                             </div>
