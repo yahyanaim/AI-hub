@@ -4004,7 +4004,7 @@ export const SEED_OFFERS: Offer[] = [
     description:
       'Southwestern College (swccd.edu) is an accredited US community college offering instant .EDU Microsoft 365 mailbox + Canvas portal + official enrollment letter/ID for ~$0-$46. Open-admission (no SAT), 15-min online apply via OpenCCCApply (home.cccapply.org). Once enrolled in 1 online course (e.g., Couns 1), you get .EDU within 24-72h and can unlock 40+ offers on AI Hunt: GitHub Pack, Azure $100, AWS $100, Cloudflare, JetBrains, Figma, Notion, Autodesk, Gemini, ChatGPT Plus, etc. See master guide o47 for full unlock list.',
     url: 'https://www.swccd.edu/admissions/',
-    logoUrl: 'https://icons.duckduckgo.com/ip3/swccd.edu.ico',
+    logoUrl: '/logos/swccd.png',
     category: 'edu',
     tags: ['cc', 'edu', 'college', 'swccd', 'us-cc', 'open-admission'],
     pricing: 'free',
@@ -4737,7 +4737,7 @@ export const SEED_OFFERS: Offer[] = [
     description:
       'MongoDB Atlas via GitHub Student Pack: $50 credit for Atlas + free 512MB shared cluster forever. Verifies via GitHub Student linkage, get Pack first via CC file (o9), then claim.',
     url: 'https://www.mongodb.com/students',
-    logoUrl: 'https://icons.duckduckgo.com/ip3/mongodb.com.ico',
+    logoUrl: 'https://www.google.com/s2/favicons?domain=mongodb.com&sz=64',
     category: 'student-perks',
     tags: ['mongodb', 'atlas', 'students', 'database', 'credits'],
     pricing: 'free',
@@ -8708,7 +8708,7 @@ export const SEED_OFFERS: Offer[] = [
     description:
       'GLM 5.3 Flash is now available on OpenCode Zen: Z.ai 320B-parameter MoE (18B active) with a 1M-token context and native multimodal input (text, image, video) for coding and long-horizon agent tasks. MIT-licensed weights, cheap API rates, and the same model that ran as the anonymous Ox Alpha on OpenCode. Connect Zen once, pick it from /models, and code in the terminal, IDE, or web.',
     url: 'https://opencode.ai',
-    logoUrl: 'https://opencode.ai/favicon.ico',
+    logoUrl: '/logos/opencode.png',
     category: 'tool',
     tags: ['opencode', 'glm', 'glm-5.3-flash', 'coding-agent', 'open-weights', 'llm'],
     pricing: 'freemium',
@@ -9086,7 +9086,7 @@ export const SEED_OFFERS: Offer[] = [
     tagline: 'Investment credit up to 2M MAD with Tamwilcom guarantee for labelled startups',
     description: `CIH Startup is CIH Bank's offer for labelled startups (StartupMaroc, MassChallenge): investment credit up to 2,000,000 MAD backed by the Tamwilcom guarantee. Built for startups that need bank financing alongside equity, ask your CIH advisor with your label and business plan.`,
     url: 'https://www.cihbank.ma/',
-    logoUrl: 'https://www.cihbank.ma/sites/default/files/favicon.ico',
+    logoUrl: 'https://www.google.com/s2/favicons?domain=cihbank.ma&sz=64',
     category: 'forstartups',
     tags: ['bank', 'credit', 'funding', 'tamwilcom', 'morocco', 'startup'],
     pricing: 'free',
@@ -16841,7 +16841,7 @@ export const SEED_OFFERS: Offer[] = [
     description:
       'W&B for Startups gives 50% off the Teams plan for 12 months for up to 10 seats (listed ~$2,000 value) via Microsoft for Startups. MLOps platform for experiment tracking, model versioning, metrics logging, dashboards, and collaboration. Apply via Founders Hub.',
     url: 'https://wandb.ai/',
-    logoUrl: 'https://icons.duckduckgo.com/ip3/wandb.ai.ico',
+    logoUrl: 'https://www.google.com/s2/favicons?domain=wandb.ai&sz=64',
     category: 'ai-perks',
     tags: ['mlops', 'experiment-tracking', 'startup-credits'],
     pricing: 'freemium',
@@ -17262,7 +17262,7 @@ export const SEED_OFFERS: Offer[] = [
     description:
       'Snippets AI startup benefit (listed $200 value, FREE status) gives 1 year free of unlimited prompt storage. Save, organize, and reuse your best prompts across models and teammates, a cheap, practical win for teams standardizing AI workflows.',
     url: 'https://getsnippets.ai/',
-    logoUrl: 'https://icons.duckduckgo.com/ip3/getsnippets.ai.ico',
+    logoUrl: 'https://www.google.com/s2/favicons?domain=getsnippets.ai&sz=64',
     category: 'ai-perks',
     tags: ['prompts', 'productivity', 'developers', 'free'],
     pricing: 'free',
@@ -17871,7 +17871,7 @@ export const SEED_OFFERS: Offer[] = [
     description:
       'Cloudflare gives startups up to $10,000 in credits for 1 year with no VC backing required: apply with a domain email, describe what the company actually builds, and add a card for overages. Tier 3 (bootstrapped or under $1M raised) needs no partner. Credits expire after 12 months with no extensions, one shot per company.',
     url: 'https://cloudflare.com/startups/',
-    logoUrl: 'https://www.cloudflare.com/favicon.ico',
+    logoUrl: 'https://www.google.com/s2/favicons?domain=cloudflare.com&sz=64',
     category: 'startup-discounts',
     tags: ['cloudflare', 'startups', 'credits', 'cloud', 'free'],
     pricing: 'free',
@@ -18158,7 +18158,7 @@ export const SEED_OFFERS: Offer[] = [
     description:
       'DeepSeek V4.1 Flash is now available on OpenCode Zen: a 1M-context, multimodal (text + images) coding model with agentic tool-calling for exploring repos, fixing bugs, refactoring, and project analysis. Its 552B MoE design activates only 8B-16B parameters, keeping inference fast and off-peak API pricing low. Runs inside the open-source OpenCode agent in the terminal, desktop, and IDE.',
     url: 'https://opencode.ai',
-    logoUrl: 'https://opencode.ai/favicon.ico',
+    logoUrl: '/logos/opencode.png',
     category: 'tool',
     tags: ['opencode', 'deepseek', 'deepseek-v4.1-flash', 'coding-agent', 'free', 'cli', 'terminal', 'agentic'],
     pricing: 'freemium',
