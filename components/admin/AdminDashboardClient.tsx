@@ -693,10 +693,10 @@ export function AdminDashboardClient({
 
   const exportSeriesCsv = () => {
     if (!data) return
-    const header = 'date,pageviews,dau,signups,aiChatTotal,goalMatchTotal,cv_ok,rl_429,bot_403,err_503\n'
+    const header = 'date,pageviews,dau,signups,aiChatTotal,goalMatchTotal,cv_ok,portfolio_ok,rl_429,bot_403,err_503\n'
     const body = data.series
       .map((r) =>
-        [r.date, r.pageviews, r.dau, r.signups, r.aiChatTotal, r.goalMatchTotal, r.cv_ok, r.rl_429, r.bot_403, r.err_503].join(',')
+        [r.date, r.pageviews, r.dau, r.signups, r.aiChatTotal, r.goalMatchTotal, r.cv_ok, r.portfolio_ok ?? 0, r.rl_429, r.bot_403, r.err_503].join(',')
       )
       .join('\n')
     const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' })
@@ -2214,11 +2214,12 @@ export function AdminDashboardClient({
                           aiChat: acc.aiChat + r.aiChatTotal,
                           goalMatch: acc.goalMatch + r.goalMatchTotal,
                           cv: acc.cv + r.cv_ok,
+                          portfolios: acc.portfolios + (r.portfolio_ok ?? 0),
                           rl429: acc.rl429 + r.rl_429,
                           bot403: acc.bot403 + r.bot_403,
                           err503: acc.err503 + r.err_503,
                         }),
-                        { pageviews: 0, dau: 0, signups: 0, aiChat: 0, goalMatch: 0, cv: 0, rl429: 0, bot403: 0, err503: 0 }
+                        { pageviews: 0, dau: 0, signups: 0, aiChat: 0, goalMatch: 0, cv: 0, portfolios: 0, rl429: 0, bot403: 0, err503: 0 }
                       )
                       const dayCount = Math.max(filteredSeries.length, 1)
                       const renderDelta = (curr: number, prev?: number) => {
@@ -2304,6 +2305,7 @@ export function AdminDashboardClient({
                                   <th className="px-4 py-3.5">AI Chat</th>
                                   <th className="px-4 py-3.5">Goal Match</th>
                                   <th className="px-4 py-3.5">CV Uploads</th>
+                                  <th className="px-4 py-3.5">Portfolios</th>
                                   <th className="px-6 py-3.5">429 / 403 / 503</th>
                                 </tr>
                               </thead>
@@ -2333,6 +2335,7 @@ export function AdminDashboardClient({
                                     <td className="px-4 py-3 tabular-nums">{formatNumber(totals.aiChat)}</td>
                                     <td className="px-4 py-3 tabular-nums">{formatNumber(totals.goalMatch)}</td>
                                     <td className="px-4 py-3 tabular-nums">{formatNumber(totals.cv)}</td>
+                                    <td className="px-4 py-3 tabular-nums text-emerald-700 dark:text-emerald-400">{formatNumber(totals.portfolios)}</td>
                                     <td className="px-6 py-3 tabular-nums">
                                       <span className="text-slate-500 dark:text-slate-400">
                                         {totals.rl429} / {totals.bot403} / {totals.err503}
@@ -2342,7 +2345,7 @@ export function AdminDashboardClient({
                                 )}
                                 {pageRows.length === 0 ? (
                                   <tr>
-                                    <td colSpan={9} className="px-6 py-8 text-center text-xs text-slate-400">
+                                    <td colSpan={10} className="px-6 py-8 text-center text-xs text-slate-400">
                                       No anomaly days recorded in this window.
                                     </td>
                                   </tr>
@@ -2375,6 +2378,7 @@ export function AdminDashboardClient({
                                         <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">{formatNumber(row.aiChatTotal)}</td>
                                         <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">{formatNumber(row.goalMatchTotal)}</td>
                                         <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">{formatNumber(row.cv_ok)}</td>
+                                        <td className="px-4 py-3.5 tabular-nums font-medium text-emerald-700 dark:text-emerald-400">{formatNumber(row.portfolio_ok ?? 0)}</td>
                                         <td className="px-6 py-3.5 tabular-nums">
                                           {!hasRejection ? (
                                             <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium text-slate-500 dark:bg-white/10 dark:text-slate-400">
@@ -2770,7 +2774,7 @@ export function AdminDashboardClient({
 
                         const exportSelectedCsv = () => {
                           const rows = filteredUsers
-                          const header = 'id,username,displayName,createdAt,cvUsedThisMonth,cvMonthlyLimit\n'
+                          const header = 'id,username,displayName,createdAt,cvUsedThisMonth,cvMonthlyLimit,portfoliosCreated,portfolioCredits\n'
                           const body = rows
                             .map((r) =>
                               [
@@ -2780,6 +2784,8 @@ export function AdminDashboardClient({
                                 r.createdAt,
                                 r.cvUsedThisMonth,
                                 r.cvMonthlyLimit,
+                                r.portfoliosCount ?? 0,
+                                r.portfolioCredits ?? 0,
                               ]
                                 .map((v) => `"${String(v).replace(/"/g, '""')}"`)
                                 .join(',')
@@ -2849,6 +2855,7 @@ export function AdminDashboardClient({
                                         CV QUOTA <FacetedGlyph kind={userSort.field === 'quota' ? (userSort.dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} className={cn('h-3 w-3', userSort.field !== 'quota' && 'opacity-50')} />
                                       </button>
                                     </th>
+                                    <th className="px-4 py-3.5">PORTFOLIOS</th>
                                     <th className="px-4 py-3.5 text-right">STATUS</th>
                                     <th className="px-6 py-3.5 text-right">ACTION</th>
                                   </tr>
@@ -2856,13 +2863,13 @@ export function AdminDashboardClient({
                                 <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                                   {usersLoading ? (
                                     <tr>
-                                      <td colSpan={6} className="px-6 py-10 text-center text-slate-500">
+                                      <td colSpan={7} className="px-6 py-10 text-center text-slate-500">
                                         Loading accounts…
                                       </td>
                                     </tr>
                                   ) : filteredUsers.length === 0 ? (
                                     <tr>
-                                      <td colSpan={6} className="px-6 py-10 text-center text-slate-500">
+                                      <td colSpan={7} className="px-6 py-10 text-center text-slate-500">
                                         No matching accounts found.
                                       </td>
                                     </tr>
@@ -2961,13 +2968,21 @@ export function AdminDashboardClient({
                                                   +{bonusCredits} Bonus
                                                 </span>
                                               )}
-                                              {(portfolioCredits > 0 || portfoliosCount > 0) && (
+                                            </div>
+                                            <p className="text-[11px] text-slate-400">Monthly CV uploads</p>
+                                          </td>
+                                          <td className="px-4 py-3.5 tabular-nums">
+                                            <div className="flex items-center gap-1.5">
+                                              <p className="font-semibold text-slate-900 dark:text-white">
+                                                {formatNumber(portfoliosCount)} created
+                                              </p>
+                                              {portfolioCredits > 0 && (
                                                 <span className="rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                                  PF: {portfolioCredits}cr/{portfoliosCount}
+                                                  {formatNumber(portfolioCredits)} cr
                                                 </span>
                                               )}
                                             </div>
-                                            <p className="text-[11px] text-slate-400">Monthly CV uploads</p>
+                                            <p className="text-[11px] text-slate-400">Cloudinary portfolios</p>
                                           </td>
                                           <td className="px-4 py-3.5 text-right">
                                             <span
