@@ -1359,6 +1359,7 @@ export default function ChatPage() {
   const [creditReqBusy, setCreditReqBusy] = useState(false)
   const [creditReqMsg, setCreditReqMsg] = useState<{ text: string; ok: boolean } | null>(null)
   const [creditModalOpen, setCreditModalOpen] = useState(false)
+  const autoPromptedCreditModalRef = useRef(false)
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null)
   const [receiptNote, setReceiptNote] = useState('')
@@ -2068,6 +2069,8 @@ export default function ChatPage() {
     }
     if (cvQuota && cvQuota.remaining <= 0) {
       setCvError('Monthly CV limit reached. Need more? Get 10 more ATS CV credits for $5 via Support.')
+      autoPromptedCreditModalRef.current = true
+      openCreditModal()
       return
     }
     const lower = file.name.toLowerCase()
@@ -2097,6 +2100,10 @@ export default function ChatPage() {
         }
         if (!res.ok) {
           if (res.status === 423) setChatLocked(true)
+          if (res.status === 429 || (typeof data?.quota?.remaining === 'number' && data.quota.remaining <= 0)) {
+            autoPromptedCreditModalRef.current = true
+            openCreditModal()
+          }
           throw new Error(data.error || `HTTP ${res.status}`)
         }
         text = data.text as string
@@ -2216,6 +2223,10 @@ export default function ChatPage() {
       // A complete roadmap in this reply becomes a document (auto-opens, ChatGPT-like)
       const docBody = extractDocBody(assistantMsg)
       if (docBody) setOpenDocId(ensureDoc(docBody))
+      if (cvText && cvQuota && cvQuota.remaining <= 0 && !autoPromptedCreditModalRef.current) {
+        autoPromptedCreditModalRef.current = true
+        openCreditModal()
+      }
     } catch (err: any) {
       const msg = err?.message || 'Something went wrong. Please try again.'
       setError(msg)
@@ -2388,7 +2399,7 @@ export default function ChatPage() {
     setReceiptModalError(null)
   }
 
-  const openCreditModal = () => {
+  const openCreditModal = useCallback(() => {
     setReceiptModalError(null)
     setCreditModalOpen(true)
     if (username) {
@@ -2406,7 +2417,19 @@ export default function ChatPage() {
         })
         .catch(() => {})
     }
-  }
+  }, [username])
+
+  useEffect(() => {
+    if (!cvQuota) return
+    if (cvQuota.remaining > 0) {
+      autoPromptedCreditModalRef.current = false
+      return
+    }
+    if (!chatLocked && !cvText && !loading && !autoPromptedCreditModalRef.current) {
+      autoPromptedCreditModalRef.current = true
+      openCreditModal()
+    }
+  }, [cvQuota, cvText, loading, chatLocked, openCreditModal])
 
   const handleReceiptFileChange = async (file: File | null) => {
     setReceiptModalError(null)
@@ -2587,7 +2610,14 @@ export default function ChatPage() {
         }}
       />
       <button
-        onClick={() => cvInputRef.current?.click()}
+        onClick={() => {
+          if (cvQuota && cvQuota.remaining <= 0) {
+            autoPromptedCreditModalRef.current = true
+            openCreditModal()
+            return
+          }
+          cvInputRef.current?.click()
+        }}
         disabled={cvBusy || loading || chatLocked}
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-60"
         aria-label="Attach CV"
