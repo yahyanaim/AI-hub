@@ -1403,6 +1403,9 @@ export default function ChatPage() {
   const [portfolioCodeDraft, setPortfolioCodeDraft] = useState('')
   const [portfolioCodeSaving, setPortfolioCodeSaving] = useState(false)
   const [portfolioCopied, setPortfolioCopied] = useState(false)
+  const [promoCodeInput, setPromoCodeInput] = useState('')
+  const [promoBusy, setPromoBusy] = useState(false)
+  const [promoFeedback, setPromoFeedback] = useState<{ text: string; ok: boolean } | null>(null)
   const portfolioPhotoInputRef = useRef<HTMLInputElement>(null)
   const [chatLocked, setChatLocked] = useState(false)
   const [cvPhoto, setCvPhoto] = useState<string | null>(null)
@@ -2323,10 +2326,10 @@ export default function ChatPage() {
 
   const CvChip = cvName ? (
     <div className="mx-auto mb-2 w-full max-w-3xl space-y-2">
-      <div className="flex w-full items-center gap-2 rounded-xl border border-border bg-muted/60 px-3 py-1.5 text-xs text-foreground">
+      <div className="flex w-full flex-wrap items-center gap-2 rounded-xl border border-border bg-muted/60 px-3 py-1.5 text-xs text-foreground">
         <FacetedGlyph kind="file" className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
-        <span className="truncate font-medium">{cvName}</span>
-        <span className="ml-auto hidden shrink-0 text-muted-foreground sm:inline">attached · not stored</span>
+        <span className="min-w-0 flex-1 truncate font-medium">{cvName}</span>
+        <span className="hidden shrink-0 text-muted-foreground sm:inline">attached · not stored</span>
         <button
           onClick={() => {
             if (!cvText) return
@@ -2507,6 +2510,8 @@ export default function ChatPage() {
   const openCreditModal = useCallback(
     (kind: 'cv_credits' | 'portfolio' = 'cv_credits') => {
       setReceiptModalError(null)
+      setPromoFeedback(null)
+      setPromoCodeInput('')
       setCreditModalKind(kind)
       setCreditModalOpen(true)
       if (username) {
@@ -2543,9 +2548,9 @@ export default function ChatPage() {
     [username]
   )
 
-  const generatePortfolioFromCv = async () => {
+  const generatePortfolioFromCv = async (skipCreditCheck = false) => {
     if (!cvText || portfolioBusy) return
-    if (!username || portfolioCredits <= 0) {
+    if (!username || (!skipCreditCheck && portfolioCredits <= 0)) {
       openCreditModal('portfolio')
       return
     }
@@ -2590,6 +2595,53 @@ export default function ChatPage() {
       setCvError(err?.message || 'Could not generate portfolio. Please try again.')
     } finally {
       setPortfolioBusy(false)
+    }
+  }
+
+  const applyPortfolioPromo = async () => {
+    const code = promoCodeInput.trim()
+    if (!code || promoBusy) return
+    if (!username) {
+      setPromoFeedback({ text: 'Please sign in first to redeem a promo code.', ok: false })
+      return
+    }
+    setPromoBusy(true)
+    setPromoFeedback(null)
+    try {
+      const res = await fetch('/api/portfolio/promo', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ code }),
+      })
+      const data = (await res.json().catch(() => null)) as {
+        ok?: boolean
+        code?: string
+        credits?: number
+        error?: string
+      } | null
+      if (!res.ok || !data?.ok) {
+        setPromoFeedback({ text: data?.error || 'Could not apply promo code.', ok: false })
+        return
+      }
+      if (typeof data.credits === 'number') {
+        setPortfolioCredits(data.credits)
+      } else {
+        setPortfolioCredits((c) => c + 1)
+      }
+      setPromoCodeInput('')
+      setCreditModalOpen(false)
+      setPortfolioApprovedToast(true)
+      setCreditReqMsg({
+        text: `Promo "${data.code || code}" applied! +1 Free Portfolio unlocked.`,
+        ok: true,
+      })
+      if (cvText) {
+        void generatePortfolioFromCv(true)
+      }
+    } catch {
+      setPromoFeedback({ text: 'Network error applying promo code.', ok: false })
+    } finally {
+      setPromoBusy(false)
     }
   }
 
@@ -2860,6 +2912,23 @@ export default function ChatPage() {
           className="font-medium text-brand-orange underline-offset-2 hover:underline disabled:opacity-50"
         >
           {creditReqBusy ? 'Sending receipt…' : 'Get 10 more ATS CV credits for $5'}
+        </button>
+        <span>·</span>
+        <button
+          type="button"
+          onClick={() => {
+            if (portfolioCredits > 0 && cvText) {
+              void generatePortfolioFromCv()
+            } else {
+              openCreditModal('portfolio')
+            }
+          }}
+          disabled={creditReqBusy || portfolioBusy}
+          className="font-medium text-emerald-600 underline-offset-2 hover:underline disabled:opacity-50 dark:text-emerald-400"
+        >
+          {portfolioCredits > 0
+            ? `Portfolio (${portfolioCredits} free)`
+            : 'CV Portfolio ($3 / Promo)'}
         </button>
       </p>
       {creditReqMsg && (
@@ -3835,10 +3904,10 @@ export default function ChatPage() {
         >
           <div className="flex-1">
             <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-              Portfolio Generation Unlocked ($3)!
+              Portfolio Generation Unlocked!
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
-              Your payment was verified by the admin. Click Portfolio on your uploaded CV to generate your website!
+              +1 portfolio credit is now active on your account. Attach your CV and click Portfolio to generate your website!
             </p>
           </div>
           <button
@@ -3914,6 +3983,55 @@ export default function ChatPage() {
                 <FacetedGlyph kind="close" className="h-4 w-4" />
               </button>
             </div>
+
+            {creditModalKind === 'portfolio' && (
+              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
+                <label htmlFor="portfolio-promo-input" className="block text-xs font-semibold text-foreground">
+                  Have a Promo Code?
+                </label>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  Enter a valid promo code to unlock 1 free portfolio generation.
+                </p>
+                <div className="mt-2 flex items-center gap-2">
+                  <input
+                    id="portfolio-promo-input"
+                    type="text"
+                    maxLength={32}
+                    value={promoCodeInput}
+                    onChange={(e) => {
+                      setPromoCodeInput(e.target.value)
+                      if (promoFeedback) setPromoFeedback(null)
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        void applyPortfolioPromo()
+                      }
+                    }}
+                    placeholder="Enter promo code (e.g. Welcome2026)"
+                    className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-emerald-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={promoBusy || !promoCodeInput.trim()}
+                    onClick={() => void applyPortfolioPromo()}
+                    className="shrink-0 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-40"
+                  >
+                    {promoBusy ? 'Applying…' : 'Apply'}
+                  </button>
+                </div>
+                {promoFeedback && (
+                  <p
+                    className={cn(
+                      'mt-1.5 text-[11px] font-medium',
+                      promoFeedback.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                    )}
+                  >
+                    {promoFeedback.text}
+                  </p>
+                )}
+              </div>
+            )}
 
             <div className="mt-4 flex flex-col items-center rounded-xl border border-border bg-muted/30 p-3.5 text-center">
               <div className="text-[11px] font-semibold uppercase tracking-wide text-foreground">

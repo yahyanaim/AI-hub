@@ -22,6 +22,9 @@ import { POST as chatPost } from '../app/api/chat/route'
 import { POST as goalPost } from '../app/api/goal-match/route'
 import { GET as portfolioGet, POST as portfolioPost } from '../app/api/portfolio/route'
 import { GET as portfolioRawGet } from '../app/api/portfolio/raw/route'
+import { POST as promoPost } from '../app/api/portfolio/promo/route'
+import { GET as adminPromoGet, PATCH as adminPromoPatch } from '../app/api/admin/promo/route'
+import { __resetPromoForTests, redeemPortfolioPromoCode } from '../lib/server/promo'
 import { POST as cvCreditReqPost, GET as cvCreditReqGet } from '../app/api/cv-credit-request/route'
 import { POST as adminCvCreditReqPost } from '../app/api/admin/cv-credit-requests/route'
 import { renderPortfolioHtml, injectPortfolioPhoto } from '../lib/portfolio-template'
@@ -2527,6 +2530,123 @@ async function run() {
       { savedOk: savedPf.ok, loadedMatch: loadedPf?.html === withPhoto, rawStatus: rawRes?.status, deletedPf }
     )
     void grantPortfolioCredits
+  }
+
+  // ---------------------------------------------------------------------------
+  // 25. Promo code "Welcome2026" (1-day validity, 1 free portfolio per user/device)
+  // ---------------------------------------------------------------------------
+  {
+    __resetLocalQuotaStoreForTests()
+    __resetPromoForTests()
+    const { signUserSessionToken, USER_COOKIE } = await import('../lib/server/user-session')
+    const promoUserA = 'promouser_a'
+    const promoUserB = 'promouser_b'
+    const tokenA = signUserSessionToken(promoUserA)
+    const tokenB = signUserSessionToken(promoUserB)
+    const adminJwt = await signAdminJwt()
+
+    // Case-insensitive "welcome2026" grants +1 portfolio credit via API
+    const redeemRes = await promoPost(
+      new NextRequest('http://localhost/api/portfolio/promo', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-vercel-forwarded-for': '198.51.100.245',
+          cookie: `${USER_COOKIE}=${tokenA}`,
+        },
+        body: JSON.stringify({ code: 'welcome2026' }),
+      })
+    )
+    const redeemBody = (await redeemRes.json()) as { ok?: boolean; credits?: number; code?: string }
+    const creditsA = await getPortfolioCredits(promoUserA)
+
+    // Repeat redemption by same user returns 409
+    const repeatRes = await promoPost(
+      new NextRequest('http://localhost/api/portfolio/promo', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-vercel-forwarded-for': '198.51.100.245',
+          cookie: `${USER_COOKIE}=${tokenA}`,
+        },
+        body: JSON.stringify({ code: 'Welcome2026' }),
+      })
+    )
+
+    // Same device trying with another user returns 409
+    const devRes = await redeemPortfolioPromoCode({
+      code: 'Welcome2026',
+      username: promoUserB,
+      deviceHash: 'shared-device-1',
+      now: new Date('2026-11-17T20:00:00.000Z'),
+    })
+    const devDupRes = await redeemPortfolioPromoCode({
+      code: 'Welcome2026',
+      username: 'promouser_c',
+      deviceHash: 'shared-device-1',
+      now: new Date('2026-11-17T20:05:00.000Z'),
+    })
+
+    // Expired (> 1 day after 2026-11-17T18:40:00Z) returns 410
+    const expiredRes = await redeemPortfolioPromoCode({
+      code: 'Welcome2026',
+      username: 'promouser_expired',
+      deviceHash: 'unique-dev-expired',
+      now: new Date('2026-11-18T19:00:00.000Z'),
+    })
+
+    // Admin list & toggle active=false blocks user redemption
+    const adminListRes = await adminPromoGet(
+      new NextRequest('http://localhost/api/admin/promo', {
+        headers: { cookie: `${ADMIN_COOKIE}=${adminJwt}` },
+      })
+    )
+    const adminListBody = (await adminListRes.json()) as { promos?: Array<{ code: string; redemptions: number }> }
+    await adminPromoPatch(
+      new NextRequest('http://localhost/api/admin/promo', {
+        method: 'PATCH',
+        headers: { 'content-type': 'application/json', cookie: `${ADMIN_COOKIE}=${adminJwt}` },
+        body: JSON.stringify({ code: 'Welcome2026', active: false }),
+      })
+    )
+    const pausedRes = await promoPost(
+      new NextRequest('http://localhost/api/portfolio/promo', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          'x-vercel-forwarded-for': '198.51.100.246',
+          cookie: `${USER_COOKIE}=${tokenB}`,
+        },
+        body: JSON.stringify({ code: 'Welcome2026' }),
+      })
+    )
+
+    check(
+      'promo: Welcome2026 grants 1 free portfolio credit, blocks repeat/same-device/expired, admin can pause',
+      redeemRes.status === 200 &&
+        redeemBody.ok === true &&
+        redeemBody.credits === 1 &&
+        creditsA === 1 &&
+        repeatRes.status === 409 &&
+        devRes.ok === true &&
+        devDupRes.ok === false &&
+        devDupRes.status === 409 &&
+        expiredRes.ok === false &&
+        expiredRes.status === 410 &&
+        adminListRes.status === 200 &&
+        (adminListBody.promos?.some((p) => p.code === 'WELCOME2026' && p.redemptions >= 2) ?? false) &&
+        pausedRes.status === 410,
+      {
+        redeemStatus: redeemRes.status,
+        redeemBody,
+        repeatStatus: repeatRes.status,
+        devRes,
+        devDupRes,
+        expiredRes,
+        pausedStatus: pausedRes.status,
+      }
+    )
+    __resetPromoForTests()
   }
 
   console.log(`\n${passed} passed, ${failed} failed`)

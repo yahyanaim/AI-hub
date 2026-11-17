@@ -1,0 +1,263 @@
+import 'server-only'
+import { grantPortfolioCredits } from '@/lib/server/quota'
+import { isFailClosedMode, isRedisConfigured, redisCommand, redisCommandResult } from '@/lib/server/redis'
+import { hmacIdentifier } from '@/lib/server/visitor'
+
+export type PromoCodeRecord = {
+  code: string
+  displayCode: string
+  credits: number
+  createdAt: string
+  expiresAt: string
+  active: boolean
+  redemptions: number
+  maxRedemptions?: number | null
+}
+
+const PROMO_LIST_KEY = 'aihunt:promo:codes'
+const PROMO_SEEDED_KEY = 'aihunt:promo:seeded_welcome2026'
+const PROMO_USED_USER_PREFIX = 'aihunt:promo:used:usr:'
+const PROMO_USED_DEV_PREFIX = 'aihunt:promo:used:dev:'
+
+// Valid for 1 day (24 hours) from launch: 2026-11-17T18:40:00Z -> 2026-11-18T18:40:00Z
+const DEFAULT_WELCOME_PROMO: PromoCodeRecord = {
+  code: 'WELCOME2026',
+  displayCode: 'Welcome2026',
+  credits: 1,
+  createdAt: '2026-11-17T18:40:00.000Z',
+  expiresAt: '2026-11-18T18:40:00.000Z',
+  active: true,
+  redemptions: 0,
+  maxRedemptions: null,
+}
+
+let memPromos: PromoCodeRecord[] | null = null
+const memUsedKeys = new Set<string>()
+
+export function __resetPromoForTests(): void {
+  memPromos = null
+  memUsedKeys.clear()
+}
+
+export function normalizePromoCode(raw: string): string {
+  return raw.trim().toUpperCase().replace(/[^A-Z0-9_-]/g, '')
+}
+
+async function readPromos(): Promise<PromoCodeRecord[]> {
+  if (isRedisConfigured()) {
+    const [rawList, seeded] = await Promise.all([
+      redisCommand<string>(['GET', PROMO_LIST_KEY]),
+      redisCommand<string>(['GET', PROMO_SEEDED_KEY]),
+    ])
+    let list: PromoCodeRecord[] = []
+    if (typeof rawList === 'string' && rawList.trim()) {
+      try {
+        const parsed = JSON.parse(rawList)
+        if (Array.isArray(parsed)) list = parsed as PromoCodeRecord[]
+      } catch {
+        list = []
+      }
+    }
+    if (!seeded && !list.some((p) => p.code === DEFAULT_WELCOME_PROMO.code)) {
+      list = [{ ...DEFAULT_WELCOME_PROMO }, ...list]
+      await redisCommand(['SET', PROMO_LIST_KEY, JSON.stringify(list)])
+      await redisCommand(['SET', PROMO_SEEDED_KEY, '1'])
+    }
+    return list
+  }
+
+  if (memPromos === null) {
+    memPromos = [{ ...DEFAULT_WELCOME_PROMO }]
+  }
+  return memPromos
+}
+
+async function writePromos(list: PromoCodeRecord[]): Promise<boolean> {
+  const trimmed = list.slice(0, 30)
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string>(['SET', PROMO_LIST_KEY, JSON.stringify(trimmed)])
+    await redisCommand(['SET', PROMO_SEEDED_KEY, '1'])
+    return res.ok
+  }
+  if (isFailClosedMode()) return false
+  memPromos = trimmed
+  return true
+}
+
+export async function listPromoCodes(): Promise<PromoCodeRecord[]> {
+  return readPromos()
+}
+
+export async function createOrUpdatePromoCode(input: {
+  code: string
+  credits?: number
+  validDays?: number
+  active?: boolean
+  maxRedemptions?: number | null
+}): Promise<{ ok: true; promo: PromoCodeRecord } | { ok: false; error: string }> {
+  const displayCode = input.code.trim().slice(0, 32)
+  const code = normalizePromoCode(displayCode)
+  if (code.length < 3) {
+    return { ok: false, error: 'Promo code must be at least 3 letters/numbers.' }
+  }
+  const credits = Math.max(1, Math.min(10, Math.floor(input.credits ?? 1)))
+  const validDays = Math.max(1, Math.min(90, Math.floor(input.validDays ?? 1)))
+  const now = Date.now()
+  const expiresAt = new Date(now + validDays * 24 * 60 * 60 * 1000).toISOString()
+
+  const list = await readPromos()
+  const existing = list.find((p) => p.code === code)
+  const promo: PromoCodeRecord = {
+    code,
+    displayCode: displayCode || code,
+    credits,
+    createdAt: existing?.createdAt ?? new Date(now).toISOString(),
+    expiresAt,
+    active: input.active ?? true,
+    redemptions: existing?.redemptions ?? 0,
+    maxRedemptions:
+      typeof input.maxRedemptions === 'number' && input.maxRedemptions > 0
+        ? Math.floor(input.maxRedemptions)
+        : null,
+  }
+  const next = [promo, ...list.filter((p) => p.code !== code)]
+  const ok = await writePromos(next)
+  if (!ok) return { ok: false, error: 'Could not save promo code.' }
+  return { ok: true, promo }
+}
+
+export async function togglePromoCodeActive(
+  rawCode: string,
+  active: boolean
+): Promise<{ ok: true; promo: PromoCodeRecord } | { ok: false; error: string }> {
+  const code = normalizePromoCode(rawCode)
+  const list = await readPromos()
+  const idx = list.findIndex((p) => p.code === code)
+  if (idx === -1) return { ok: false, error: 'Promo code not found.' }
+  const updated: PromoCodeRecord = { ...list[idx]!, active }
+  list[idx] = updated
+  const ok = await writePromos(list)
+  if (!ok) return { ok: false, error: 'Could not update promo code.' }
+  return { ok: true, promo: updated }
+}
+
+export async function deletePromoCode(rawCode: string): Promise<boolean> {
+  const code = normalizePromoCode(rawCode)
+  const list = await readPromos()
+  const next = list.filter((p) => p.code !== code)
+  if (next.length === list.length) return false
+  return writePromos(next)
+}
+
+async function claimKeyOnce(key: string, ttlSeconds: number): Promise<'ok' | 'exists' | 'unavailable'> {
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string | null>([
+      'SET',
+      key,
+      '1',
+      'NX',
+      'EX',
+      String(Math.max(60, ttlSeconds)),
+    ])
+    if (!res.ok) return 'unavailable'
+    return res.result === 'OK' ? 'ok' : 'exists'
+  }
+  if (isFailClosedMode()) return 'unavailable'
+  if (memUsedKeys.has(key)) return 'exists'
+  memUsedKeys.add(key)
+  return 'ok'
+}
+
+async function releaseKey(key: string): Promise<void> {
+  if (isRedisConfigured()) {
+    await redisCommand(['DEL', key])
+  } else {
+    memUsedKeys.delete(key)
+  }
+}
+
+export async function redeemPortfolioPromoCode(input: {
+  code: string
+  username: string
+  deviceHash?: string
+  now?: Date
+}): Promise<
+  | { ok: true; promo: PromoCodeRecord; creditsAdded: number; totalCredits: number }
+  | { ok: false; status: number; error: string }
+> {
+  const cleanCode = normalizePromoCode(input.code)
+  const cleanUser = input.username.trim().toLowerCase()
+  if (!cleanCode) {
+    return { ok: false, status: 400, error: 'Please enter a promo code.' }
+  }
+  if (!cleanUser) {
+    return { ok: false, status: 401, error: 'Please sign in first to redeem a promo code.' }
+  }
+
+  const list = await readPromos()
+  const promo = list.find((p) => p.code === cleanCode)
+  if (!promo) {
+    return { ok: false, status: 404, error: 'Invalid promo code.' }
+  }
+  if (!promo.active) {
+    return { ok: false, status: 410, error: 'This promo code is currently disabled.' }
+  }
+
+  const nowMs = (input.now ?? new Date()).getTime()
+  const expMs = Date.parse(promo.expiresAt)
+  if (!Number.isFinite(expMs) || nowMs > expMs) {
+    return { ok: false, status: 410, error: 'This promo code has expired.' }
+  }
+
+  if (promo.maxRedemptions && promo.redemptions >= promo.maxRedemptions) {
+    return { ok: false, status: 410, error: 'This promo code has reached its redemption limit.' }
+  }
+
+  const ttlSeconds = Math.max(3600, Math.ceil((expMs - nowMs) / 1000) + 86400)
+  const userHash = hmacIdentifier('usr', cleanUser)
+  const userClaimKey = `${PROMO_USED_USER_PREFIX}${promo.code}:${userHash}`
+  const devClaimKey = input.deviceHash ? `${PROMO_USED_DEV_PREFIX}${promo.code}:${input.deviceHash}` : null
+
+  const userClaim = await claimKeyOnce(userClaimKey, ttlSeconds)
+  if (userClaim === 'unavailable') {
+    return { ok: false, status: 503, error: 'Promo service is temporarily unavailable.' }
+  }
+  if (userClaim === 'exists') {
+    return { ok: false, status: 409, error: 'You have already redeemed this promo code.' }
+  }
+
+  if (devClaimKey) {
+    const devClaim = await claimKeyOnce(devClaimKey, ttlSeconds)
+    if (devClaim === 'unavailable') {
+      await releaseKey(userClaimKey)
+      return { ok: false, status: 503, error: 'Promo service is temporarily unavailable.' }
+    }
+    if (devClaim === 'exists') {
+      await releaseKey(userClaimKey)
+      return {
+        ok: false,
+        status: 409,
+        error: 'This promo code has already been redeemed on this device.',
+      }
+    }
+  }
+
+  const granted = await grantPortfolioCredits(cleanUser, promo.credits)
+  if (!granted.ok) {
+    await releaseKey(userClaimKey)
+    if (devClaimKey) await releaseKey(devClaimKey)
+    return { ok: false, status: 503, error: granted.error }
+  }
+
+  const updatedList = list.map((p) =>
+    p.code === promo.code ? { ...p, redemptions: p.redemptions + 1 } : p
+  )
+  await writePromos(updatedList)
+
+  return {
+    ok: true,
+    promo,
+    creditsAdded: promo.credits,
+    totalCredits: granted.totalCredits,
+  }
+}

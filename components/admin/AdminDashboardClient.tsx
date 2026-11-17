@@ -409,6 +409,21 @@ export function AdminDashboardClient({
   const knownPendingIdsRef = useRef<Set<string> | null>(null)
   const [creditBusy, setCreditBusy] = useState(false)
   const [creditFeedback, setCreditFeedback] = useState<{ text: string; ok: boolean } | null>(null)
+  const [promos, setPromos] = useState<
+    Array<{
+      code: string
+      displayCode: string
+      credits: number
+      createdAt: string
+      expiresAt: string
+      active: boolean
+      redemptions: number
+    }>
+  >([])
+  const [newPromoCode, setNewPromoCode] = useState('')
+  const [newPromoDays, setNewPromoDays] = useState(1)
+  const [promoAdminBusy, setPromoAdminBusy] = useState(false)
+  const [promoAdminMsg, setPromoAdminMsg] = useState<string | null>(null)
   const [dismissedBanner, setDismissedBanner] = useState(false)
   const [userSort, setUserSort] = useState<{ field: 'name' | 'createdAt' | 'quota'; dir: 'asc' | 'desc' }>({
     field: 'createdAt',
@@ -444,11 +459,14 @@ export function AdminDashboardClient({
           params.set('from', customFrom)
           params.set('to', customTo)
         }
-        const [res, reqsRes] = await Promise.all([
+        const [res, reqsRes, promosRes] = await Promise.all([
           fetch(`/api/admin/dashboard?${params.toString()}`, {
             cache: 'no-store',
           }),
           fetch('/api/admin/cv-credit-requests', {
+            cache: 'no-store',
+          }).catch(() => null),
+          fetch('/api/admin/promo', {
             cache: 'no-store',
           }).catch(() => null),
         ])
@@ -483,6 +501,12 @@ export function AdminDashboardClient({
             knownPendingIdsRef.current = new Set(
               reqJson.requests.filter((r) => r.status === 'pending').map((r) => r.id)
             )
+          }
+        }
+        if (promosRes?.ok) {
+          const pJson = (await promosRes.json()) as { promos?: typeof promos }
+          if (Array.isArray(pJson.promos)) {
+            setPromos(pJson.promos)
           }
         }
       } catch {
@@ -3009,6 +3033,136 @@ export function AdminDashboardClient({
                           </>
                         )
                       })()}
+                    </div>
+
+                    {/* Portfolio Promo Codes */}
+                    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                      <div className="flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                          <h3 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
+                            Portfolio Promo Codes (Free Portfolio Unlock)
+                          </h3>
+                          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                            Each promo grants +1 free portfolio generation once per user/device before expiration.
+                          </p>
+                        </div>
+                        <form
+                          className="flex flex-wrap items-center gap-2"
+                          onSubmit={async (e) => {
+                            e.preventDefault()
+                            if (!newPromoCode.trim() || promoAdminBusy) return
+                            setPromoAdminBusy(true)
+                            setPromoAdminMsg(null)
+                            try {
+                              const r = await fetch('/api/admin/promo', {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                  code: newPromoCode.trim(),
+                                  credits: 1,
+                                  validDays: newPromoDays,
+                                }),
+                              })
+                              const j = (await r.json()) as { ok?: boolean; promo?: (typeof promos)[number]; error?: string }
+                              if (r.ok && j.promo) {
+                                setPromos((prev) => [j.promo!, ...prev.filter((x) => x.code !== j.promo!.code)])
+                                setNewPromoCode('')
+                                setPromoAdminMsg(`Promo "${j.promo.displayCode}" saved (${newPromoDays}d).`)
+                              } else {
+                                setPromoAdminMsg(j.error || 'Could not save promo.')
+                              }
+                            } finally {
+                              setPromoAdminBusy(false)
+                            }
+                          }}
+                        >
+                          <input
+                            type="text"
+                            maxLength={32}
+                            value={newPromoCode}
+                            onChange={(e) => setNewPromoCode(e.target.value)}
+                            placeholder="New code (e.g. Launch2026)"
+                            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-white/5"
+                          />
+                          <select
+                            value={newPromoDays}
+                            onChange={(e) => setNewPromoDays(Number(e.target.value) || 1)}
+                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs outline-none dark:border-white/10 dark:bg-white/5"
+                          >
+                            <option value={1}>1 day</option>
+                            <option value={3}>3 days</option>
+                            <option value={7}>7 days</option>
+                            <option value={30}>30 days</option>
+                          </select>
+                          <button
+                            type="submit"
+                            disabled={promoAdminBusy || !newPromoCode.trim()}
+                            className="btn-primary px-3 py-1.5 text-xs disabled:opacity-50"
+                          >
+                            Create / Reset
+                          </button>
+                        </form>
+                      </div>
+                      {promoAdminMsg && (
+                        <p className="mt-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                          {promoAdminMsg}
+                        </p>
+                      )}
+                      <div className="mt-4 space-y-2">
+                        {promos.map((p) => {
+                          const expired = Date.now() > Date.parse(p.expiresAt)
+                          return (
+                            <div
+                              key={p.code}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/[0.02]"
+                            >
+                              <div className="flex items-center gap-2.5">
+                                <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                                  {p.displayCode}
+                                </span>
+                                <span
+                                  className={cn(
+                                    'rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                                    !p.active
+                                      ? 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300'
+                                      : expired
+                                        ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                  )}
+                                >
+                                  {!p.active ? 'Paused' : expired ? 'Expired' : 'Active'}
+                                </span>
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {p.redemptions} redeemed · expires {p.expiresAt.slice(0, 16).replace('T', ' ')} UTC
+                                </span>
+                              </div>
+                              <button
+                                type="button"
+                                disabled={promoAdminBusy}
+                                onClick={async () => {
+                                  setPromoAdminBusy(true)
+                                  try {
+                                    const r = await fetch('/api/admin/promo', {
+                                      method: 'PATCH',
+                                      headers: { 'Content-Type': 'application/json' },
+                                      body: JSON.stringify({ code: p.code, active: !p.active }),
+                                    })
+                                    const j = (await r.json()) as { ok?: boolean; promo?: typeof p }
+                                    if (r.ok && j.promo) {
+                                      setPromos((prev) => prev.map((x) => (x.code === p.code ? j.promo! : x)))
+                                    }
+                                  } finally {
+                                    setPromoAdminBusy(false)
+                                  }
+                                }}
+                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                              >
+                                {p.active ? 'Pause' : 'Enable'}
+                              </button>
+                            </div>
+                          )
+                        })}
+                      </div>
                     </div>
                   </div>
                 )}
