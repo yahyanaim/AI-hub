@@ -25,7 +25,7 @@ export type StoredPortfolioMeta = {
 const PORTFOLIO_LIST_PREFIX = 'aihunt:portfolios:'
 const PORTFOLIO_LIST_TTL_SECONDS = 60 * 60 * 24 * 180 // 180 days
 const MAX_PORTFOLIOS_PER_USER = 15
-const MAX_HTML_BYTES = 500_000 // 500 KB cap per portfolio HTML
+const MAX_HTML_BYTES = 1_200_000 // 1.2 MB cap per portfolio HTML (includes embedded font/engine/photo)
 
 const memPortfolioMeta = new Map<string, StoredPortfolioMeta[]>()
 const memPortfolioHtml = new Map<string, string>()

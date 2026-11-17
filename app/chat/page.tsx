@@ -1407,6 +1407,7 @@ export default function ChatPage() {
   const [promoBusy, setPromoBusy] = useState(false)
   const [promoFeedback, setPromoFeedback] = useState<{ text: string; ok: boolean } | null>(null)
   const portfolioPhotoInputRef = useRef<HTMLInputElement>(null)
+  const cvChipPhotoInputRef = useRef<HTMLInputElement>(null)
   const [chatLocked, setChatLocked] = useState(false)
   const [cvPhoto, setCvPhoto] = useState<string | null>(null)
   const cvInputRef = useRef<HTMLInputElement>(null)
@@ -2357,6 +2358,21 @@ export default function ChatPage() {
         </button>
         <button
           type="button"
+          onClick={() => cvChipPhotoInputRef.current?.click()}
+          disabled={loading || cvBusy || portfolioBusy}
+          className={cn(
+            'inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-40',
+            cvPhoto
+              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+              : 'border-border bg-card text-foreground hover:border-brand-orange/40 hover:text-brand-orange'
+          )}
+          title="Attach your photo (used in your portfolio & ATS CV)"
+        >
+          <FacetedGlyph kind="image-plus" className="h-3 w-3" />
+          {cvPhoto ? 'Photo ✓' : 'Photo'}
+        </button>
+        <button
+          type="button"
           onClick={() => {
             if (!cvText || portfolioBusy) return
             void generatePortfolioFromCv()
@@ -2990,6 +3006,17 @@ export default function ChatPage() {
         onChange={(e) => {
           const f = e.target.files?.[0]
           if (f) handleCvFile(f)
+        }}
+      />
+      <input
+        ref={cvChipPhotoInputRef}
+        type="file"
+        accept="image/*"
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) handlePhotoFile(f)
+          e.target.value = ''
         }}
       />
       <button
@@ -4030,6 +4057,24 @@ export default function ChatPage() {
                     {promoFeedback.text}
                   </p>
                 )}
+                <div className="mt-3 flex items-center justify-between gap-2 border-t border-emerald-500/20 pt-2.5">
+                  <div className="flex items-center gap-2 min-w-0">
+                    {cvPhoto ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={cvPhoto} alt="Your photo" className="h-7 w-7 rounded-md object-cover border border-border" />
+                    ) : null}
+                    <span className="truncate text-[11px] text-muted-foreground">
+                      {cvPhoto ? 'Your photo is attached for the portfolio' : 'Add your photo for the portfolio (optional)'}
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => cvChipPhotoInputRef.current?.click()}
+                    className="shrink-0 rounded-lg border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
+                  >
+                    {cvPhoto ? 'Change photo' : 'Upload photo'}
+                  </button>
+                </div>
               </div>
             )}
 

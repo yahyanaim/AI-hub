@@ -2515,12 +2515,13 @@ async function run() {
       : null
     const deletedPf = savedPf.ok ? await deleteUserPortfolio(uname, savedPf.meta.id) : false
     check(
-      'portfolio: template renders style sections, injects photo, stores & retrieves HTML, serves raw & deletes',
+      'portfolio: template renders natochi.cv style, injects user photo, stores & retrieves HTML, serves raw & deletes',
       html.includes('Sara Benali') &&
-        html.includes('Pixelify Sans') &&
-        html.includes('dot-band') &&
-        html.includes('venn-box') &&
-        withPhoto.includes('avatar show-photo') &&
+        html.includes('Libre Franklin') &&
+        html.includes('id="sheet"') &&
+        html.includes('pegada') &&
+        html.includes('work with me') &&
+        withPhoto.includes('data:image/jpeg;base64,/9j/4AAQ') &&
         savedPf.ok &&
         loadedPf !== null &&
         loadedPf.html === withPhoto &&
