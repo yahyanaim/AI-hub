@@ -1433,7 +1433,6 @@ export default function ChatPage() {
   const [isADevJsonCopied, setIsADevJsonCopied] = useState(false)
   const [publicUrlCopied, setPublicUrlCopied] = useState(false)
   const portfolioPhotoInputRef = useRef<HTMLInputElement>(null)
-  const cvChipPhotoInputRef = useRef<HTMLInputElement>(null)
   const [chatLocked, setChatLocked] = useState(false)
   const [cvPhoto, setCvPhoto] = useState<string | null>(null)
   const cvInputRef = useRef<HTMLInputElement>(null)
@@ -1911,6 +1910,17 @@ export default function ChatPage() {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
+  useEffect(() => {
+    if (!openPortfolio) return
+    const onMessage = (event: MessageEvent) => {
+      if (event.data && typeof event.data === 'object' && event.data.type === 'aihub-portfolio-photo-click') {
+        portfolioPhotoInputRef.current?.click()
+      }
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [openPortfolio])
+
   // Keep a mirrored ref of activeId for streaming handlers.
   activeIdRef.current = activeId
   docsRef.current = docs
@@ -2381,21 +2391,6 @@ export default function ChatPage() {
         >
           <FacetedGlyph kind="target" className="h-3 w-3" />
           Tailor to Job
-        </button>
-        <button
-          type="button"
-          onClick={() => cvChipPhotoInputRef.current?.click()}
-          disabled={loading || cvBusy || portfolioBusy}
-          className={cn(
-            'inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors disabled:opacity-40',
-            cvPhoto
-              ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-              : 'border-border bg-card text-foreground hover:border-brand-orange/40 hover:text-brand-orange'
-          )}
-          title="Attach your photo (used in your portfolio & ATS CV)"
-        >
-          <FacetedGlyph kind="image-plus" className="h-3 w-3" />
-          {cvPhoto ? 'Photo ✓' : 'Photo'}
         </button>
         <button
           type="button"
@@ -3064,17 +3059,6 @@ export default function ChatPage() {
         onChange={(e) => {
           const f = e.target.files?.[0]
           if (f) handleCvFile(f)
-        }}
-      />
-      <input
-        ref={cvChipPhotoInputRef}
-        type="file"
-        accept="image/*"
-        className="hidden"
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          if (f) handlePhotoFile(f)
-          e.target.value = ''
         }}
       />
       <button
@@ -3903,6 +3887,19 @@ export default function ChatPage() {
                 }}
               />
 
+              {portfolioViewTab === 'preview' && !openPortfolio.meta.hasPhoto && (
+                <button
+                  type="button"
+                  onClick={() => portfolioPhotoInputRef.current?.click()}
+                  disabled={portfolioCodeSaving}
+                  className="absolute right-3 top-3 z-10 inline-flex items-center gap-1.5 rounded-full border border-emerald-500/40 bg-card/95 px-3 py-1.5 text-xs font-semibold text-foreground shadow-lg backdrop-blur transition-colors hover:border-emerald-500 hover:bg-emerald-500/10 disabled:opacity-50"
+                  title="Click to upload your photo onto the portfolio image"
+                >
+                  <FacetedGlyph kind="image-plus" className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
+                  {portfolioCodeSaving ? 'Saving photo…' : 'Add your photo'}
+                </button>
+              )}
+
               {portfolioViewTab === 'preview' ? (
                 <iframe
                   title={openPortfolio.meta.title}
@@ -4302,24 +4299,6 @@ export default function ChatPage() {
                     {promoFeedback.text}
                   </p>
                 )}
-                <div className="mt-3 flex items-center justify-between gap-2 border-t border-emerald-500/20 pt-2.5">
-                  <div className="flex items-center gap-2 min-w-0">
-                    {cvPhoto ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={cvPhoto} alt="Your photo" className="h-7 w-7 rounded-md object-cover border border-border" />
-                    ) : null}
-                    <span className="truncate text-[11px] text-muted-foreground">
-                      {cvPhoto ? 'Your photo is attached for the portfolio' : 'Add your photo for the portfolio (optional)'}
-                    </span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => cvChipPhotoInputRef.current?.click()}
-                    className="shrink-0 rounded-lg border border-border bg-card px-2.5 py-1 text-[11px] font-medium text-foreground hover:bg-muted"
-                  >
-                    {cvPhoto ? 'Change photo' : 'Upload photo'}
-                  </button>
-                </div>
               </div>
             )}
 

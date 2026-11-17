@@ -295,7 +295,9 @@ export function renderPortfolioHtml(
       color: userPhotoUri,
       w: 760,
       h: 760,
-      note: `${fullName.toLowerCase()} — ${primaryRole.toLowerCase()}`,
+      note: hasRealPhoto
+        ? `${fullName.toLowerCase()} — ${primaryRole.toLowerCase()}`
+        : `${fullName.toLowerCase()} — click photo to upload portrait`,
       isUserPhoto: true,
     },
     ...projectItems.slice(0, 2).map((proj, idx) => {
@@ -507,17 +509,28 @@ export function injectPortfolioPhoto(html: string, photoDataUrl: string): string
     if (ko === null || !To || !Eo || !ro || !lo) return html
 
     if (Array.isArray(Eo.items) && Eo.items.length > 0) {
-      Eo.items[0] = { ...Eo.items[0]!, src: photoDataUrl, color: photoDataUrl, isUserPhoto: true }
+      const cleanNote = (Eo.items[0]!.note || '').replace(/\s*—\s*click photo to upload portrait/i, '').trim()
+      Eo.items[0] = {
+        ...Eo.items[0]!,
+        src: photoDataUrl,
+        color: photoDataUrl,
+        note: cleanNote || `${ro.name || 'me'} — portrait`,
+        isUserPhoto: true,
+      }
     }
     if (Array.isArray(ro.kids)) {
       const meNode = ro.kids.find((k) => k && k.name === 'me') as
         | { photos?: { items?: NatochiPhotoItem[] } }
         | undefined
       if (meNode?.photos?.items && meNode.photos.items.length > 0) {
+        const cleanNote = (meNode.photos.items[0]!.note || '')
+          .replace(/\s*—\s*click photo to upload portrait/i, '')
+          .trim()
         meNode.photos.items[0] = {
           ...meNode.photos.items[0]!,
           src: photoDataUrl,
           color: photoDataUrl,
+          note: cleanNote || `${ro.name || 'me'} — portrait`,
           isUserPhoto: true,
         }
       }
