@@ -4,6 +4,7 @@ import {
   CV_CREDIT_PURCHASE_MONTHLY_LIMIT,
   reserveCvCreditPurchaseSlot,
 } from '@/lib/server/quota'
+import { isR2Configured, r2GetObject, r2PutObject } from '@/lib/server/r2'
 import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
 
 export type CvCreditRequest = {
@@ -58,6 +59,10 @@ async function writeAll(items: CvCreditRequest[]): Promise<boolean> {
 }
 
 async function saveReceipt(id: string, receipt: CvCreditReceipt): Promise<boolean> {
+  if (isR2Configured()) {
+    const ok = await r2PutObject(`receipts/${id}.json`, JSON.stringify(receipt), 'application/json')
+    if (ok) return true
+  }
   if (isRedisConfigured()) {
     const res = await redisCommand<string>([
       'SET',
@@ -74,6 +79,19 @@ async function saveReceipt(id: string, receipt: CvCreditReceipt): Promise<boolea
 
 export async function getCvCreditReceipt(id: string): Promise<CvCreditReceipt | null> {
   if (!/^[a-f0-9]{8,32}$/.test(id)) return null
+  if (isR2Configured()) {
+    const buf = await r2GetObject(`receipts/${id}.json`)
+    if (buf) {
+      try {
+        const parsed = JSON.parse(buf.toString('utf8')) as CvCreditReceipt
+        if (parsed && typeof parsed.base64 === 'string' && typeof parsed.mime === 'string') {
+          return parsed
+        }
+      } catch {
+        // Fall through to Redis
+      }
+    }
+  }
   if (isRedisConfigured()) {
     const raw = await redisCommand<string>(['GET', `${RECEIPT_KEY_PREFIX}${id}`])
     if (typeof raw === 'string' && raw.trim()) {
