@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { ATS_CV_SYSTEM_PROMPT, PROMPT_LEAK_INDEX, SYSTEM_PROMPT } from '@/lib/server/chat-prompts'
 import { PromptLeakGuard, PROMPT_LEAK_REFUSAL } from '@/lib/server/prompt-leak-guard'
+import { buildModelConversation, signAssistantReply, stripLinks, type IncomingTurn } from '@/lib/server/chat-context'
 import { getBudgetConfig } from '@/lib/server/budget-config'
 import { recordActiveVisitor, recordAdminMetric } from '@/lib/server/admin-metrics'
 import { checkExpensiveAiBotGuard } from '@/lib/server/bot-guard'
@@ -95,15 +96,17 @@ async function githubSnapshotFromText(text: string): Promise<string | null> {
   const lines: string[] = []
   if (user.name) lines.push(`User: ${user.name} (@${user.login})`)
   else lines.push(`User: @${user.login}`)
-  if (user.bio) lines.push(`Bio: ${user.bio}`)
-  if (user.company) lines.push(`Company: ${user.company}`)
+  // Free-text fields are written by the profile owner: drop links so a third
+  // party cannot plant phishing URLs that the advisor would repeat.
+  if (user.bio) lines.push(`Bio: ${stripLinks(String(user.bio))}`)
+  if (user.company) lines.push(`Company: ${stripLinks(String(user.company))}`)
   if (user.blog) lines.push(`Site: ${user.blog}`)
   lines.push(`Public repos: ${user.public_repos} · Followers: ${user.followers}`)
   const langAgg: Record<string, number> = {}
   for (const r of repos.slice(0, 12)) {
     if (!r || r.fork) continue
     lines.push(
-      `- ${r.name} (${r.language || 'unknown'}) ★${r.stargazers_count} · updated ${(r.updated_at || '').slice(0, 10)}${r.description ? ' — ' + r.description : ''}`
+      `- ${r.name} (${r.language || 'unknown'}) ★${r.stargazers_count} · updated ${(r.updated_at || '').slice(0, 10)}${r.description ? ' — ' + stripLinks(String(r.description)) : ''}`
     )
     if (r.language) langAgg[r.language] = (langAgg[r.language] || 0) + 1
   }
@@ -235,9 +238,10 @@ export async function POST(request: Request) {
     }
 
     // Never trust client-supplied system prompts; cap context to control token cost
-    const conversation = messages
+    const conversation: IncomingTurn[] = messages
       .filter((m: { role: string }) => m.role === 'user' || m.role === 'assistant')
       .slice(-MAX_CONTEXT_MESSAGES)
+      .map((m: { role: string; content: string; sig?: unknown }) => ({ role: m.role, content: m.content, sig: m.sig }))
 
     // Attached CV (parsed text from the client) rides along in memory for the
     // request only — included as context, never persisted anywhere.
@@ -268,14 +272,11 @@ export async function POST(request: Request) {
     const activeBasePrompt = isAtsRequest ? ATS_CV_SYSTEM_PROMPT : SYSTEM_PROMPT
     const effectiveConversation = isAtsRequest ? conversation.slice(-4) : conversation
 
-    const systemMessageContent =
-      activeBasePrompt +
-      (cv
-        ? `\n\n## Attached CV (session-only, not stored)\nThe user attached their CV as parsed text. Use every work experience and every education/formation entry from it:\n\n${cv}`
-        : '') +
-      (ghSnapshot
-        ? `\n\n## GitHub profile snapshot (fetched live, read-only)\n${ghSnapshot}\n\nThe user actually shared this GitHub profile. Analyze these REAL projects (repos, languages, activity).`
-        : '')
+    // Only the app's own rules carry system authority. The CV and GitHub
+    // snapshot ride in an <untrusted_context> block of the latest user turn,
+    // and unsigned "assistant" turns are demoted to quoted text.
+    const systemMessageContent = activeBasePrompt
+    const modelConversation = buildModelConversation(effectiveConversation, { cv, githubSnapshot: ghSnapshot })
 
     async function callNvidia(
       model: string,
@@ -284,7 +285,7 @@ export async function POST(request: Request) {
       streamMode = true,
       disableThinking = false
     ): Promise<Response> {
-      const normalizedConversation = effectiveConversation.map((m: { role: string; content: unknown }) => m)
+      const normalizedConversation = modelConversation
       const isVisionOrLlama = model.startsWith('meta/')
       const payload: Record<string, unknown> = {
         model,
@@ -722,9 +723,11 @@ export async function POST(request: Request) {
           // the reply if it starts copying the system prompt (OWASP LLM07).
           const leakGuard = new PromptLeakGuard(PROMPT_LEAK_INDEX)
           let sentAny = false
+          let sentText = ''
           const sendText = (text: string) => {
             if (!text) return
             sentAny = true
+            sentText += text
             controller.enqueue(encoder.encode(sseFrame({ choices: [{ delta: { content: text } }] })))
           }
           const sendLeakRefusal = () => {
@@ -794,6 +797,10 @@ export async function POST(request: Request) {
             if (leakGuard.leaked) sendLeakRefusal()
             else sendText(tail)
           }
+
+          // Signature for the exact text the client received; the client sends it
+          // back with this reply so the server can tell real replies from forged ones.
+          if (sentText) controller.enqueue(encoder.encode(sseFrame({ sig: signAssistantReply(sentText) })))
 
           console.log('[chat] completed stream with model', winner.model, 'chars', totalChars)
           controller.enqueue(encoder.encode('data: [DONE]\n\n'))
