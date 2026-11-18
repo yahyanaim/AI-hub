@@ -121,6 +121,11 @@ function slugify(raw: string, fallback: string): string {
   return s || fallback
 }
 
+function buildDeveloperFaviconUri(): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><defs><clipPath id="dev"><path d="M10.5 7 2 16l8.5 9 3-3L8 16l5.5-6zm11 0L30 16l-8.5 9-3-3L24 16l-5.5-6zM18.2 5l3.3 1.2L13.8 27l-3.3-1.2z"/></clipPath></defs><g clip-path="url(#dev)"><path d="M0 0h32v32H0z" fill="#FF7900"/><path d="m0 0 19 1-6 18z" fill="#FFD17A"/><path d="m19 1 13 0-19 18z" fill="#FFAB32"/><path d="m13 19 19-18v31z" fill="#ED5900"/><path d="m0 32 13-13 19 13z" fill="#BB3700"/></g></svg>`
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`
+}
+
 function buildFallbackPortraitSvgUri(fullName: string, role: string): string {
   const initials = initialsFrom(fullName)
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="760" height="760" viewBox="0 0 760 760">
@@ -452,12 +457,16 @@ export function renderPortfolioHtml(
 
   const ariaBranches = `${fullName.toLowerCase()}: me, projects, experience, work with me`
 
+  const faviconUri = buildDeveloperFaviconUri()
+
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>${escapeHtml(fullName)} — ${escapeHtml(primaryRole)}</title>
+  <link rel="icon" type="image/svg+xml" href="${faviconUri}" />
+  <link rel="shortcut icon" type="image/svg+xml" href="${faviconUri}" />
   <style>
     @font-face {
       font-family: "Libre Franklin";

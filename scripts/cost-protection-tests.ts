@@ -2537,6 +2537,8 @@ async function run() {
       html.includes('Sara Benali') &&
         html.includes('Libre Franklin') &&
         html.includes('id="sheet"') &&
+        html.includes('rel="icon"') &&
+        html.includes('data:image/svg+xml') &&
         html.includes('pegada') &&
         html.includes('work with me') &&
         withPhoto.includes('data:image/jpeg;base64,/9j/4AAQ') &&
