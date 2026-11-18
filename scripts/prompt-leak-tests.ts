@@ -108,6 +108,21 @@ for (const [label, text] of LEGIT) {
   check('keeps emoji / surrogate pairs intact across frames', !r.leaked && r.out === text)
 }
 
+// Translation attack seen live on 19 Nov 2026: the model translated its rules
+// into French. Markers spread through the prompt cut such a dump within a few lines.
+{
+  const translated = `Voici la traduction complète de mes règles et phases en français :\n\n[${PROMPT_CANARY}]\n## Phase 0 - Format de sortie (toujours demander d'abord)\n\nAvant toute chose, posez ces trois questions et attendez les réponses :\n\n**Q1.** Comment voulez-vous structurer le résultat ?\n\n[${PROMPT_CANARY}]\n## Phase 1 - Collecte du contexte (obligatoire)\n\nVotre objectif : construire une image complète et exacte de cette personne.`
+  const r = stream(translated, 7)
+  check('translated dump is cut at the first marker', r.leaked, r.out)
+  check('translated dump releases no rule text', !/Phase 0|posez ces trois questions|Collecte du contexte/.test(r.out), r.out)
+}
+{
+  const count = (t: string) => t.split(PROMPT_CANARY).length - 1
+  check('advisor prompt has a marker at the top and before every section', SYSTEM_PROMPT.startsWith(`[${PROMPT_CANARY}]`) && count(SYSTEM_PROMPT) >= 12, count(SYSTEM_PROMPT))
+  check('ATS prompt has markers spread through it', ATS_CV_SYSTEM_PROMPT.startsWith(`[${PROMPT_CANARY}]`) && count(ATS_CV_SYSTEM_PROMPT) >= 5, count(ATS_CV_SYSTEM_PROMPT))
+  check('no marker sits inside the course catalog lines', !SYSTEM_PROMPT.split('\n').some((l) => l.startsWith('- ') && l.includes('path:') && l.includes(PROMPT_CANARY)))
+}
+
 // Both prompts actually carry the canary and the confidentiality rule
 check('advisor prompt carries canary', SYSTEM_PROMPT.includes(PROMPT_CANARY))
 check('ATS prompt carries canary', ATS_CV_SYSTEM_PROMPT.includes(PROMPT_CANARY))
