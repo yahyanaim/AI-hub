@@ -5411,7 +5411,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'A DataCamp skill track on AI-assisted development: boosting coding with GitHub Copilot, AI-assisted debugging, testing and documentation, vibe coding with Replit, and collaborating with AI agents to ship smarter, cleaner software.',
     url: 'https://app.datacamp.com/learn/skill-tracks/ai-for-software-engineering',
-    logoUrl: 'https://icons.duckduckgo.com/ip3/github.com.ico',
+    logoUrl: '/logos/datacamp.svg',
     category: 'datacamp',
     difficulty: 'intermediate',
     duration: 'self-paced',
@@ -5438,7 +5438,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'A beginner-friendly interactive course that teaches GitHub fundamentals, including repositories, branches, commits, and pull requests in less than an hour. Hands-on exercises run directly on GitHub with no setup required.',
     url: 'https://github.com/skills/introduction-to-github',
-    logoUrl: 'https://icons.duckduckgo.com/ip3/skills.github.com.ico',
+    logoUrl: '/logos/github.svg',
     category: 'computer-science',
     difficulty: 'beginner',
     duration: '<1 hour',
