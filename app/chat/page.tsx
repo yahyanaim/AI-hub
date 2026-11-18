@@ -2987,32 +2987,6 @@ export default function ChatPage() {
             : 'Monthly CV limit reached.'}
         </span>
         {cvResetLabel && <span>· Resets {cvResetLabel} (UTC)</span>}
-        <span>·</span>
-        <button
-          type="button"
-          onClick={() => openCreditModal('cv_credits')}
-          disabled={creditReqBusy}
-          className="font-medium text-brand-orange underline-offset-2 hover:underline disabled:opacity-50"
-        >
-          {creditReqBusy ? 'Sending receipt…' : 'Get 10 more ATS CV credits for $5'}
-        </button>
-        <span>·</span>
-        <button
-          type="button"
-          onClick={() => {
-            if (portfolioCredits > 0 && cvText) {
-              void generatePortfolioFromCv()
-            } else {
-              openCreditModal('portfolio')
-            }
-          }}
-          disabled={creditReqBusy || portfolioBusy}
-          className="font-medium text-emerald-600 underline-offset-2 hover:underline disabled:opacity-50 dark:text-emerald-400"
-        >
-          {portfolioCredits > 0
-            ? `Portfolio (${portfolioCredits} free)`
-            : 'CV Portfolio ($3 / Promo)'}
-        </button>
       </p>
       {creditReqMsg && (
         <p
