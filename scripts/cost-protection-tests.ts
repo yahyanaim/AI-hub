@@ -1543,7 +1543,9 @@ async function run() {
       ])
       const rAuthBody = (await rAuth.json()) as { used?: boolean }
 
-      const logoutRes = await adminLogoutPost()
+      const logoutRes = await adminLogoutPost(
+        new NextRequest('http://localhost/api/auth/admin-logout', { method: 'POST' })
+      )
       const logoutSetCookie = logoutRes.headers.get('set-cookie') || ''
       const logoutClearsCookie =
         logoutRes.status === 200 &&
@@ -2679,6 +2681,114 @@ async function run() {
       }
     )
     __resetPromoForTests()
+  }
+
+  // ---------------------------------------------------------------------------
+  // 26. Admin hardening (double-approve race lock, login/logout CSRF, user purge, audit log)
+  // ---------------------------------------------------------------------------
+  {
+    const { signAdminJwt, ADMIN_COOKIE } = await import('../lib/server/auth')
+    const { signUserSessionToken, USER_COOKIE } = await import('../lib/server/user-session')
+    const { registerUser, deleteUserByAdmin } = await import('../lib/server/user-auth')
+    const { getPortfolioCredits } = await import('../lib/server/quota')
+    const { saveUserPortfolio, getPublicPortfolioHtmlBySlug } = await import('../lib/server/portfolio-storage')
+    const { listAdminAuditLogs } = await import('../lib/server/admin-metrics')
+    const { POST: cvCreditReqPost } = await import('../app/api/cv-credit-request/route')
+    const { POST: adminLoginPost } = await import('../app/api/auth/admin-login/route')
+    const { POST: adminLogoutPost } = await import('../app/api/auth/admin-logout/route')
+
+    const adminJwt = (await signAdminJwt())!
+    const csrfLoginRes = await adminLoginPost(
+      new NextRequest('http://localhost/api/auth/admin-login', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', origin: 'https://evil.example' },
+        body: JSON.stringify({ email: 'a@b.c', password: 'x' }),
+      })
+    )
+    const csrfLogoutRes = await adminLogoutPost(
+      new NextRequest('http://localhost/api/auth/admin-logout', {
+        method: 'POST',
+        headers: { origin: 'https://evil.example' },
+      })
+    )
+
+    const uname = 'auditpurgeuser'
+    await registerUser(uname, 'Password123!', undefined, { bypassDeviceLimit: true })
+    const userToken = signUserSessionToken(uname)
+    const pngReceipt = new File(
+      [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])],
+      'cih-race.png',
+      { type: 'image/png' }
+    )
+    const reqForm = new FormData()
+    reqForm.append('kind', 'portfolio')
+    reqForm.append('receipt', pngReceipt)
+    reqForm.append('note', 'race check')
+    const submitRes = await cvCreditReqPost(
+      new NextRequest('http://localhost/api/cv-credit-request', {
+        method: 'POST',
+        headers: { 'x-vercel-forwarded-for': '198.51.100.247', cookie: `${USER_COOKIE}=${userToken}` },
+        body: reqForm,
+      })
+    )
+    const submitBody = (await submitRes.json()) as { id?: string }
+
+    // Fire two simultaneous approve calls on the exact same pending receipt
+    const [appA, appB] = await Promise.all([
+      adminCvCreditReqPost(
+        new NextRequest('http://localhost/api/admin/cv-credit-requests', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', cookie: `${ADMIN_COOKIE}=${adminJwt}` },
+          body: JSON.stringify({ id: submitBody.id, action: 'approve' }),
+        })
+      ),
+      adminCvCreditReqPost(
+        new NextRequest('http://localhost/api/admin/cv-credit-requests', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', cookie: `${ADMIN_COOKIE}=${adminJwt}` },
+          body: JSON.stringify({ id: submitBody.id, action: 'approve' }),
+        })
+      ),
+    ])
+    const statuses = [appA.status, appB.status].sort((x, y) => x - y)
+    const creditsAfterRace = await getPortfolioCredits(uname)
+
+    // Save a portfolio then delete user via admin -> verify /p/<slug> is purged
+    const pfSaved = await saveUserPortfolio({
+      username: uname,
+      fullName: 'Audit Purge',
+      headline: 'Engineer',
+      html: '<html><body>hi</body></html>',
+      hasPhoto: false,
+    })
+    const slugBefore = pfSaved.ok ? pfSaved.meta.slug || '' : ''
+    const beforeDelete = slugBefore ? await getPublicPortfolioHtmlBySlug(slugBefore) : null
+    const deletedRes = await deleteUserByAdmin(uname)
+    const afterDelete = slugBefore ? await getPublicPortfolioHtmlBySlug(slugBefore) : null
+    const auditEntries = await listAdminAuditLogs(10)
+
+    check(
+      'admin-hardening: atomic receipt lock blocks double grant, CSRF login/logout blocked, delete purges portfolios, audit logged',
+      csrfLoginRes.status === 403 &&
+        csrfLogoutRes.status === 403 &&
+        submitRes.status === 200 &&
+        statuses[0] === 200 &&
+        statuses[1] === 409 &&
+        creditsAfterRace === 1 &&
+        beforeDelete !== null &&
+        deletedRes.ok === true &&
+        afterDelete === null &&
+        auditEntries.some((e) => e.action === 'receipt_approved'),
+      {
+        csrfLogin: csrfLoginRes.status,
+        csrfLogout: csrfLogoutRes.status,
+        statuses,
+        creditsAfterRace,
+        beforeDelete: Boolean(beforeDelete),
+        afterDelete,
+        auditCount: auditEntries.length,
+      }
+    )
   }
 
   console.log(`\n${passed} passed, ${failed} failed`)

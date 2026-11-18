@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { incrementLifetimeMetric, recordAdminMetric } from '@/lib/server/admin-metrics'
 import { isCrossSiteRequest } from '@/lib/server/auth'
 import { redeemPortfolioPromoCode } from '@/lib/server/promo'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
@@ -65,6 +66,9 @@ export async function POST(req: NextRequest) {
     if (identityObj) attachVisitorCookie(res, identityObj)
     return res
   }
+
+  void recordAdminMetric('promo_redeemed')
+  void incrementLifetimeMetric('promo_redeemed')
 
   const res = NextResponse.json(
     {

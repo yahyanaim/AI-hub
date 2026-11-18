@@ -4,12 +4,14 @@ import {
   ADMIN_COOKIE,
   ADMIN_JWT_TTL_SECONDS,
   isAdminEnvConfigured,
+  isCrossSiteRequest,
   signAdminJwt,
 } from '@/lib/server/auth'
 import { recordAdminMetric } from '@/lib/server/admin-metrics'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 
 const MAX_ATTEMPTS_PER_HOUR = 10
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
 function safeEqual(a: string, b: string): boolean {
   const ha = createHash('sha256').update(a).digest()
@@ -23,10 +25,17 @@ function safeEqual(a: string, b: string): boolean {
  * present the cookie but never inspect or forge it.
  */
 export async function POST(req: NextRequest) {
+  if (isCrossSiteRequest(req)) {
+    return NextResponse.json(
+      { error: 'forbidden-cross-site' },
+      { status: 403, headers: NO_STORE_HEADERS }
+    )
+  }
+
   if (!isAdminEnvConfigured()) {
     return NextResponse.json(
       { error: 'server-not-configured' },
-      { status: 503 }
+      { status: 503, headers: NO_STORE_HEADERS }
     )
   }
 
@@ -40,12 +49,12 @@ export async function POST(req: NextRequest) {
     bodyEmail = typeof body.email === 'string' ? body.email : ''
     bodyPassword = typeof body.password === 'string' ? body.password : ''
   } catch {
-    return NextResponse.json({ error: 'bad-request' }, { status: 400 })
+    return NextResponse.json({ error: 'bad-request' }, { status: 400, headers: NO_STORE_HEADERS })
   }
 
   const ip = getClientIp(req)
   if (await checkRateLimit('adminlogin', ip, MAX_ATTEMPTS_PER_HOUR, 60 * 60)) {
-    return NextResponse.json({ error: 'too-many-attempts' }, { status: 429 })
+    return NextResponse.json({ error: 'too-many-attempts' }, { status: 429, headers: NO_STORE_HEADERS })
   }
 
   // Constant-time comparison via SHA-256 digests so lengths/timings don't leak.
@@ -54,15 +63,15 @@ export async function POST(req: NextRequest) {
 
   if (!emailOk || !passwordOk) {
     void recordAdminMetric('auth_fail')
-    return NextResponse.json({ error: 'invalid-credentials' }, { status: 401 })
+    return NextResponse.json({ error: 'invalid-credentials' }, { status: 401, headers: NO_STORE_HEADERS })
   }
 
   const token = await signAdminJwt()
   if (!token) {
-    return NextResponse.json({ error: 'server-not-configured' }, { status: 503 })
+    return NextResponse.json({ error: 'server-not-configured' }, { status: 503, headers: NO_STORE_HEADERS })
   }
 
-  const res = NextResponse.json({ ok: true, name: 'Yahia Naim' })
+  const res = NextResponse.json({ ok: true, name: 'Yahia Naim' }, { headers: NO_STORE_HEADERS })
   res.cookies.set(ADMIN_COOKIE, token, {
     httpOnly: true,
     secure: process.env.NODE_ENV === 'production',

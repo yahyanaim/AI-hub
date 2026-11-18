@@ -351,3 +351,19 @@ export async function deleteUserPortfolio(username: string, id: string): Promise
     list.filter((p) => p.id !== id)
   )
 }
+
+export async function deleteAllUserPortfolios(username: string): Promise<number> {
+  const list = await readPortfolioList(username)
+  for (const item of list) {
+    if (item.htmlUrl && isCloudinaryConfigured()) {
+      void cloudinaryDestroyRaw(item.publicId)
+    }
+    memPortfolioHtml.delete(item.publicId)
+    void deleteSlugPointer(item.slug)
+  }
+  await writePortfolioList(username, [])
+  if (isRedisConfigured()) {
+    await redisCommand(['DEL', listKeyFor(username)]).catch(() => null)
+  }
+  return list.length
+}

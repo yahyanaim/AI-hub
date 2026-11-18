@@ -11,7 +11,7 @@ import {
   cloudinaryUploadRaw,
   isCloudinaryConfigured,
 } from '@/lib/server/cloudinary'
-import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
+import { isRedisConfigured, redisCommand, redisCommandResult } from '@/lib/server/redis'
 
 export type CreditRequestKind = 'cv_credits' | 'portfolio'
 
@@ -36,10 +36,12 @@ export type CvCreditReceipt = {
 
 const CREDIT_REQUESTS_KEY = 'aihunt:admin:cv_credit_requests'
 const RECEIPT_KEY_PREFIX = 'aihunt:admin:cv_credit_receipt:'
+const REQUEST_LOCK_PREFIX = 'aihunt:admin:cv_req_lock:'
 const RECEIPT_TTL_SECONDS = 60 * 60 * 24 * 30 // 30 days
-const MAX_REQUESTS = 50
+const MAX_REQUESTS = 200
 let memCreditRequests: CvCreditRequest[] = []
 const memReceipts = new Map<string, CvCreditReceipt>()
+const memRequestLocks = new Set<string>()
 
 async function readAll(): Promise<CvCreditRequest[]> {
   if (isRedisConfigured()) {
@@ -216,15 +218,42 @@ export async function listCvCreditRequests(): Promise<CvCreditRequest[]> {
   return readAll()
 }
 
+export async function acquireCreditRequestLock(id: string): Promise<boolean> {
+  if (!id) return false
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string | null>([
+      'SET',
+      `${REQUEST_LOCK_PREFIX}${id}`,
+      '1',
+      'EX',
+      '30',
+      'NX',
+    ])
+    return res.ok && res.result === 'OK'
+  }
+  if (memRequestLocks.has(id)) return false
+  memRequestLocks.add(id)
+  return true
+}
+
+export async function releaseCreditRequestLock(id: string): Promise<void> {
+  if (!id) return
+  if (isRedisConfigured()) {
+    await redisCommand(['DEL', `${REQUEST_LOCK_PREFIX}${id}`]).catch(() => null)
+    return
+  }
+  memRequestLocks.delete(id)
+}
+
 export async function resolveCvCreditRequest(
   id: string,
-  status: 'approved' | 'dismissed'
+  status: 'pending' | 'approved' | 'dismissed'
 ): Promise<CvCreditRequest | null> {
   const all = await readAll()
   const idx = all.findIndex((r) => r.id === id)
   if (idx === -1) return null
   const updated: CvCreditRequest = { ...all[idx]!, status }
   all[idx] = updated
-  await writeAll(all)
-  return updated
+  const saved = await writeAll(all)
+  return saved ? updated : null
 }

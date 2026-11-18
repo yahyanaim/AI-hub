@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAdminAudit } from '@/lib/server/admin-metrics'
 import { getAdminFromRequest, isCrossSiteRequest } from '@/lib/server/auth'
 import { grantCvBonusCredits, grantPortfolioCredits } from '@/lib/server/quota'
 
@@ -33,6 +34,7 @@ export async function POST(req: NextRequest) {
     if (!res.ok) {
       return NextResponse.json({ error: res.error }, { status: 503, headers: NO_STORE_HEADERS })
     }
+    void recordAdminAudit('grant_portfolio_credits', username, `+${credits} (total=${res.totalCredits})`)
     return NextResponse.json(
       { ok: true, kind, username, creditsAdded: credits, totalCredits: res.totalCredits },
       { headers: NO_STORE_HEADERS }
@@ -47,6 +49,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: res.error }, { status: 503, headers: NO_STORE_HEADERS })
   }
 
+  void recordAdminAudit('grant_cv_credits', username, `+${credits} (bonus=${res.totalBonus})`)
   return NextResponse.json(
     { ok: true, kind, username, creditsAdded: credits, totalBonus: res.totalBonus },
     { headers: NO_STORE_HEADERS }

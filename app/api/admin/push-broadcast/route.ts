@@ -13,18 +13,19 @@ import { SEED_OFFERS } from '@/lib/seed/offers'
  * subscribers, one OS notification per item (max 3 per slice, 12 total).
  */
 export async function POST(req: NextRequest) {
+  const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
   if (isCrossSiteRequest(req)) {
-    return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403 })
+    return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE_HEADERS })
   }
   const admin = await getAdminFromRequest(req)
   if (!admin) {
-    return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
   }
   if (!isPushConfigured()) {
-    return NextResponse.json({ error: 'push-not-configured' }, { status: 503 })
+    return NextResponse.json({ error: 'push-not-configured' }, { status: 503, headers: NO_STORE_HEADERS })
   }
   if (!isRedisConfigured()) {
-    return NextResponse.json({ error: 'redis-not-configured' }, { status: 503 })
+    return NextResponse.json({ error: 'redis-not-configured' }, { status: 503, headers: NO_STORE_HEADERS })
   }
 
   const body = (await req.json().catch(() => ({}))) as { maxPerSlice?: number }

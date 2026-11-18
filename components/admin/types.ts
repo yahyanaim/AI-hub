@@ -240,6 +240,13 @@ export type AdminDashboardPayload = {
     totalStoredBytes: number
     compressionSavedPct: number
   }
+  auditLogs?: Array<{
+    id: string
+    at: string
+    action: string
+    target?: string
+    details?: string
+  }>
 }
 
 export type GscDashboardPayload = {

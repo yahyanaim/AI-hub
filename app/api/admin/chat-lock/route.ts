@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAdminAudit } from '@/lib/server/admin-metrics'
 import { getAdminFromRequest, isCrossSiteRequest } from '@/lib/server/auth'
 import { getChatLockStatus, setChatLocked } from '@/lib/server/chat-lock'
 
@@ -43,5 +44,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: res.error }, { status: 503, headers: NO_STORE_HEADERS })
   }
 
+  void recordAdminAudit('chat_lock', 'global', `locked=${res.locked}`)
   return NextResponse.json({ ok: true, locked: res.locked }, { headers: NO_STORE_HEADERS })
 }

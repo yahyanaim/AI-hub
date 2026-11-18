@@ -6,6 +6,7 @@ import {
   USERS_INDEX_KEY,
 } from '@/lib/server/admin-metrics'
 import { cvBonusQuotaKey, getPortfolioCredits, portfolioCreditKey, utcMonthKey } from '@/lib/server/quota'
+import { deleteAllUserPortfolios } from '@/lib/server/portfolio-storage'
 import { hmacIdentifier } from '@/lib/server/visitor'
 import {
   isFailClosedMode,
@@ -444,7 +445,7 @@ export async function listSafeUsersPage(opts?: {
 
   // Prefer the O(log N) ZSET index; backfill once from a capped SCAN if empty.
   let usernames: string[] = []
-  const zRes = await redisCommandResult<string[]>(['ZREVRANGE', USERS_INDEX_KEY, '0', '499'])
+  const zRes = await redisCommandResult<string[]>(['ZREVRANGE', USERS_INDEX_KEY, '0', '1999'])
   if (zRes.ok && Array.isArray(zRes.result) && zRes.result.length > 0) {
     usernames = zRes.result
   } else {
@@ -660,11 +661,16 @@ export async function deleteUserByAdmin(
     return { ok: false, error: 'Invalid username.' }
   }
 
+  await deleteAllUserPortfolios(uname).catch(() => 0)
+
   if (isRedisConfigured()) {
     const key = `${USER_KEY_PREFIX}${uname}`
+    const devHash = hmacIdentifier('usr', uname)
     await redisPipeline([
       ['DEL', key],
       ['ZREM', USERS_INDEX_KEY, uname],
+      ['DEL', portfolioCreditKey(uname)],
+      ['DEL', cvBonusQuotaKey(devHash)],
     ])
     return { ok: true, username: uname }
   }

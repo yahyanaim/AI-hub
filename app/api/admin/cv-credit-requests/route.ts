@@ -1,7 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { incrementLifetimeMetric, recordAdminAudit, recordAdminMetric } from '@/lib/server/admin-metrics'
 import { getAdminFromRequest, isCrossSiteRequest } from '@/lib/server/auth'
 import {
+  acquireCreditRequestLock,
   listCvCreditRequests,
+  releaseCreditRequestLock,
   resolveCvCreditRequest,
 } from '@/lib/server/cv-credit-requests'
 import { grantCvBonusCredits, grantPortfolioCredits } from '@/lib/server/quota'
@@ -41,26 +44,63 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'id and action (approve|dismiss) are required' }, { status: 400, headers: NO_STORE_HEADERS })
   }
 
-  const all = await listCvCreditRequests()
-  const target = all.find((r) => r.id === id)
-  if (!target) {
-    return NextResponse.json({ error: 'request not found' }, { status: 404, headers: NO_STORE_HEADERS })
+  const locked = await acquireCreditRequestLock(id)
+  if (!locked) {
+    return NextResponse.json(
+      { error: 'Request is already being processed.' },
+      { status: 409, headers: NO_STORE_HEADERS }
+    )
   }
 
-  if (action === 'approve' && target.username && target.status === 'pending') {
-    if (target.kind === 'portfolio') {
-      const granted = await grantPortfolioCredits(target.username, 1)
-      if (!granted.ok) {
-        return NextResponse.json({ error: granted.error }, { status: 503, headers: NO_STORE_HEADERS })
-      }
-    } else {
-      const granted = await grantCvBonusCredits(target.username, 10)
-      if (!granted.ok) {
-        return NextResponse.json({ error: granted.error }, { status: 503, headers: NO_STORE_HEADERS })
+  try {
+    const all = await listCvCreditRequests()
+    const target = all.find((r) => r.id === id)
+    if (!target) {
+      return NextResponse.json({ error: 'request not found' }, { status: 404, headers: NO_STORE_HEADERS })
+    }
+    if (target.status !== 'pending') {
+      return NextResponse.json(
+        { error: `Request already ${target.status}.`, request: target },
+        { status: 409, headers: NO_STORE_HEADERS }
+      )
+    }
+
+    const nextStatus = action === 'approve' ? 'approved' : 'dismissed'
+    const updated = await resolveCvCreditRequest(id, nextStatus)
+    if (!updated) {
+      return NextResponse.json(
+        { error: 'Could not persist request status change.' },
+        { status: 503, headers: NO_STORE_HEADERS }
+      )
+    }
+
+    if (action === 'approve' && target.username) {
+      if (target.kind === 'portfolio') {
+        const granted = await grantPortfolioCredits(target.username, 1)
+        if (!granted.ok) {
+          await resolveCvCreditRequest(id, 'pending')
+          return NextResponse.json({ error: granted.error }, { status: 503, headers: NO_STORE_HEADERS })
+        }
+        void recordAdminMetric('portfolio_paid_ok')
+        void incrementLifetimeMetric('portfolio_paid_ok')
+      } else {
+        const granted = await grantCvBonusCredits(target.username, 10)
+        if (!granted.ok) {
+          await resolveCvCreditRequest(id, 'pending')
+          return NextResponse.json({ error: granted.error }, { status: 503, headers: NO_STORE_HEADERS })
+        }
+        void recordAdminMetric('cv_pack_paid_ok')
+        void incrementLifetimeMetric('cv_pack_paid_ok')
       }
     }
-  }
 
-  const updated = await resolveCvCreditRequest(id, action === 'approve' ? 'approved' : 'dismissed')
-  return NextResponse.json({ ok: true, request: updated }, { headers: NO_STORE_HEADERS })
+    void recordAdminAudit(
+      `receipt_${nextStatus}`,
+      target.username || id,
+      `${target.kind === 'portfolio' ? 'portfolio($3)' : 'cv_pack($5)'} id=${id}`
+    )
+    return NextResponse.json({ ok: true, request: updated }, { headers: NO_STORE_HEADERS })
+  } finally {
+    await releaseCreditRequestLock(id)
+  }
 }

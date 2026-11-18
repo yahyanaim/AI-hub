@@ -69,9 +69,9 @@ export function isCrossSiteRequest(req: NextRequest): boolean {
   const fetchSite = req.headers.get('sec-fetch-site')
   if (fetchSite === 'cross-site') return true
 
+  const expectedHost = req.headers.get('host') || req.nextUrl.host
   const origin = req.headers.get('origin')
   if (origin) {
-    const expectedHost = req.headers.get('host') || req.nextUrl.host
     try {
       const originHost = new URL(origin).host
       if (expectedHost && originHost !== expectedHost) {
@@ -79,6 +79,18 @@ export function isCrossSiteRequest(req: NextRequest): boolean {
       }
     } catch {
       return true
+    }
+  } else {
+    const referer = req.headers.get('referer')
+    if (referer) {
+      try {
+        const refererHost = new URL(referer).host
+        if (expectedHost && refererHost !== expectedHost) {
+          return true
+        }
+      } catch {
+        return true
+      }
     }
   }
 

@@ -395,6 +395,7 @@ export function AdminDashboardClient({
     receiptName?: string | null
   } | null>(null)
   const [resolvingCreditId, setResolvingCreditId] = useState<string | null>(null)
+  const [creditActionError, setCreditActionError] = useState<string | null>(null)
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [toastCreditReq, setToastCreditReq] = useState<{
     id: string
@@ -584,12 +585,27 @@ export function AdminDashboardClient({
     action: 'approve' | 'dismiss'
   ) => {
     setResolvingCreditId(reqItem.id)
+    setCreditActionError(null)
     try {
       const r = await fetch('/api/admin/cv-credit-requests', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ id: reqItem.id, action }),
       })
+      if (r.status === 401) {
+        router.replace('/admin/login')
+        return
+      }
+      if (!r.ok) {
+        const errJson = (await r.json().catch(() => null)) as { error?: string; request?: { status?: string } } | null
+        setCreditActionError(errJson?.error || `Failed to ${action} request (HTTP ${r.status}).`)
+        if (r.status === 409 && errJson?.request?.status) {
+          const st = errJson.request.status as 'pending' | 'approved' | 'dismissed'
+          setCreditRequests((prev) => prev.map((x) => (x.id === reqItem.id ? { ...x, status: st } : x)))
+          setToastCreditReq((prev) => (prev?.id === reqItem.id ? null : prev))
+        }
+        return
+      }
       if (r.ok) {
         const nextStatus = action === 'approve' ? 'approved' : 'dismissed'
         setCreditRequests((prev) =>
@@ -636,6 +652,8 @@ export function AdminDashboardClient({
           }
         }
       }
+    } catch {
+      setCreditActionError('Network error communicating with admin server.')
     } finally {
       setResolvingCreditId(null)
     }
@@ -691,12 +709,20 @@ export function AdminDashboardClient({
     return () => clearTimeout(t)
   }, [section, usersQuery, usersPage, quotaFilter, userSort, fetchUsers])
 
+  const csvCell = (v: unknown): string => {
+    const s = String(v ?? '')
+    const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s
+    return `"${safe.replace(/"/g, '""')}"`
+  }
+
   const exportSeriesCsv = () => {
     if (!data) return
     const header = 'date,pageviews,dau,signups,aiChatTotal,goalMatchTotal,cv_ok,portfolio_ok,rl_429,bot_403,err_503\n'
     const body = data.series
       .map((r) =>
-        [r.date, r.pageviews, r.dau, r.signups, r.aiChatTotal, r.goalMatchTotal, r.cv_ok, r.portfolio_ok ?? 0, r.rl_429, r.bot_403, r.err_503].join(',')
+        [r.date, r.pageviews, r.dau, r.signups, r.aiChatTotal, r.goalMatchTotal, r.cv_ok, r.portfolio_ok ?? 0, r.rl_429, r.bot_403, r.err_503]
+          .map(csvCell)
+          .join(',')
       )
       .join('\n')
     const blob = new Blob([header + body], { type: 'text/csv;charset=utf-8;' })
@@ -1552,6 +1578,11 @@ export function AdminDashboardClient({
                     </p>
                   ) : (
                     <div className="max-h-80 space-y-2 overflow-y-auto pr-0.5">
+                      {creditActionError && (
+                        <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 px-2.5 py-1.5 text-[11px] font-medium text-rose-700 dark:text-rose-300">
+                          {creditActionError}
+                        </div>
+                      )}
                       {creditRequests
                         .filter((r) => r.status === 'pending')
                         .map((reqItem) => (
@@ -2787,7 +2818,7 @@ export function AdminDashboardClient({
                                 r.portfoliosCount ?? 0,
                                 r.portfolioCredits ?? 0,
                               ]
-                                .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+                                .map(csvCell)
                                 .join(',')
                             )
                             .join('\n')
@@ -3812,6 +3843,48 @@ export function AdminDashboardClient({
                             ))
                           })()}
                         </div>
+                      </div>
+                    </div>
+
+                    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                      <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                        Admin Audit Log
+                      </h3>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        Recent sensitive admin actions (approvals, grants, user updates/deletes, promo changes, and chat lock toggles).
+                      </p>
+                      <div className="mt-4 space-y-2 text-xs">
+                        {!data.auditLogs || data.auditLogs.length === 0 ? (
+                          <p className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-slate-400 dark:border-white/10">
+                            No admin audit events recorded yet.
+                          </p>
+                        ) : (
+                          data.auditLogs.map((entry) => (
+                            <div
+                              key={entry.id}
+                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-3.5 py-2.5 dark:border-white/10"
+                            >
+                              <div className="flex min-w-0 items-center gap-2">
+                                <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800 dark:bg-white/10 dark:text-slate-200">
+                                  {entry.action}
+                                </span>
+                                {entry.target && (
+                                  <span className="truncate font-medium text-slate-900 dark:text-white">
+                                    {entry.target}
+                                  </span>
+                                )}
+                                {entry.details && (
+                                  <span className="truncate text-slate-500 dark:text-slate-400">
+                                    · {entry.details}
+                                  </span>
+                                )}
+                              </div>
+                              <span className="shrink-0 font-mono text-[11px] text-slate-400">
+                                {entry.at.slice(0, 19).replace('T', ' ')} UTC
+                              </span>
+                            </div>
+                          ))
+                        )}
                       </div>
                     </div>
                   </div>

@@ -21,11 +21,12 @@ export async function GET(req: NextRequest) {
   }
 
   const bytes = Buffer.from(receipt.base64, 'base64')
+  const safeFilename = (receipt.name || 'receipt').replace(/[\r\n"\\;]+/g, '_').slice(0, 120) || 'receipt'
   return new NextResponse(bytes, {
     status: 200,
     headers: {
       'Content-Type': receipt.mime,
-      'Content-Disposition': `inline; filename="${receipt.name.replace(/"/g, '')}"`,
+      'Content-Disposition': `inline; filename="${safeFilename}"`,
       'X-Content-Type-Options': 'nosniff',
       'Content-Security-Policy': "default-src 'none'; sandbox",
       ...NO_STORE_HEADERS,

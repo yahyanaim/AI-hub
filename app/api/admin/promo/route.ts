@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { recordAdminAudit } from '@/lib/server/admin-metrics'
 import { getAdminFromRequest, isCrossSiteRequest } from '@/lib/server/auth'
 import {
   createOrUpdatePromoCode,
@@ -49,6 +50,7 @@ export async function POST(req: NextRequest) {
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: 400, headers: NO_STORE_HEADERS })
   }
+  void recordAdminAudit('promo_upsert', res.promo.displayCode, `credits=${res.promo.credits} days=${validDays}`)
   return NextResponse.json({ ok: true, promo: res.promo }, { headers: NO_STORE_HEADERS })
 }
 
@@ -74,6 +76,7 @@ export async function PATCH(req: NextRequest) {
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: 404, headers: NO_STORE_HEADERS })
   }
+  void recordAdminAudit('promo_toggle', res.promo.displayCode, `active=${res.promo.active}`)
   return NextResponse.json({ ok: true, promo: res.promo }, { headers: NO_STORE_HEADERS })
 }
 
@@ -90,5 +93,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: 'code is required' }, { status: 400, headers: NO_STORE_HEADERS })
   }
   const ok = await deletePromoCode(code)
+  if (ok) void recordAdminAudit('promo_delete', code)
   return NextResponse.json({ ok }, { status: ok ? 200 : 404, headers: NO_STORE_HEADERS })
 }

@@ -8,10 +8,12 @@ import {
   ACTIVE_HLL_PREFIX,
   buildEmptyDailyRow,
   getInMemorySyncMaxBytes,
+  getLifetimeMetrics,
   getMemMetricsSnapshot,
   getMemTrackingStartedAt,
   getMemVisitorCounts,
   getTopPages,
+  listAdminAuditLogs,
   LIVE_VISITORS_KEY,
   LIVE_WINDOW_MS,
   METRIC_FIELDS,
@@ -462,20 +464,29 @@ export async function buildAdminDashboardPayload(opts?: {
     }
   }
 
-  const [topPages, cloudinaryUsage, allCreditRequests, promoCodes] = await Promise.all([
+  const [topPages, cloudinaryUsage, allCreditRequests, promoCodes, lifetimeMetrics, auditLogs] = await Promise.all([
     getTopPages(days, 10),
     getCloudinaryUsage(),
     listCvCreditRequests().catch(() => []),
     listPromoCodes().catch(() => []),
+    getLifetimeMetrics().catch(() => ({} as Record<string, number>)),
+    listAdminAuditLogs(25).catch(() => []),
   ])
 
   const portfolioRequests = allCreditRequests.filter((r) => r.kind === 'portfolio')
   const cvPackRequests = allCreditRequests.filter((r) => r.kind !== 'portfolio')
   const requestsPending = portfolioRequests.filter((r) => r.status === 'pending').length
-  const requestsApproved = portfolioRequests.filter((r) => r.status === 'approved').length
+  const listPortfolioApproved = portfolioRequests.filter((r) => r.status === 'approved').length
+  const requestsApproved = Math.max(listPortfolioApproved, lifetimeMetrics.portfolio_paid_ok ?? 0)
   const requestsRejected = portfolioRequests.filter((r) => r.status === 'dismissed').length
-  const cvPackApproved = cvPackRequests.filter((r) => r.status === 'approved').length
-  const promoRedemptionsTotal = promoCodes.reduce((sum, p) => sum + (p.redemptions || 0), 0)
+  const cvPackApproved = Math.max(
+    cvPackRequests.filter((r) => r.status === 'approved').length,
+    lifetimeMetrics.cv_pack_paid_ok ?? 0
+  )
+  const promoRedemptionsTotal = Math.max(
+    promoCodes.reduce((sum, p) => sum + (p.redemptions || 0), 0),
+    lifetimeMetrics.promo_redeemed ?? 0
+  )
 
   const syncGets = series.reduce((acc, r) => acc + r.sync_get, 0)
   const sync304 = series.reduce((acc, r) => acc + r.sync_304, 0)
@@ -596,5 +607,6 @@ export async function buildAdminDashboardPayload(opts?: {
       totalStoredBytes: syncStoredBytes,
       compressionSavedPct,
     },
+    auditLogs,
   }
 }

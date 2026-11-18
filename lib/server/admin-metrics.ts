@@ -1,5 +1,5 @@
 import 'server-only'
-import { isRedisConfigured, redisPipeline } from '@/lib/server/redis'
+import { isRedisConfigured, redisCommandResult, redisPipeline } from '@/lib/server/redis'
 
 export type AdminMetricField =
   | 'signups'
@@ -25,6 +25,9 @@ export type AdminMetricField =
   | 'sync_stored_bytes'
   | 'portfolio_ok'
   | 'portfolio_err'
+  | 'portfolio_paid_ok'
+  | 'cv_pack_paid_ok'
+  | 'promo_redeemed'
 
 export const METRIC_FIELDS: readonly AdminMetricField[] = [
   'signups',
@@ -50,7 +53,13 @@ export const METRIC_FIELDS: readonly AdminMetricField[] = [
   'sync_stored_bytes',
   'portfolio_ok',
   'portfolio_err',
+  'portfolio_paid_ok',
+  'cv_pack_paid_ok',
+  'promo_redeemed',
 ]
+
+export const LIFETIME_METRICS_KEY = 'aihunt:metrics:lifetime'
+export const ADMIN_AUDIT_KEY = 'aihunt:admin:audit'
 
 export const SYNC_MAX_BYTES_KEY = 'aihunt:metrics:sync_max_bytes'
 
@@ -75,6 +84,8 @@ export type DailyMetricRow = Record<AdminMetricField, number> & {
 }
 
 const memMetricsByDay = new Map<string, Partial<Record<AdminMetricField, number>>>()
+const memLifetimeMetrics = new Map<string, number>()
+let memAdminAudit: AdminAuditEntry[] = []
 const memActiveByDay = new Map<string, Set<string>>()
 const memPagesByDay = new Map<string, Map<string, number>>()
 const memLiveVisitors = new Map<string, number>()
@@ -112,6 +123,9 @@ export function buildEmptyDailyRow(date: string): DailyMetricRow {
     sync_stored_bytes: 0,
     portfolio_ok: 0,
     portfolio_err: 0,
+    portfolio_paid_ok: 0,
+    cv_pack_paid_ok: 0,
+    promo_redeemed: 0,
     aiChatTotal: 0,
     goalMatchTotal: 0,
     cvUploadsTotal: 0,
@@ -407,8 +421,98 @@ export function getMemVisitorCounts(now = new Date()): { liveNow: number; totalV
   }
 }
 
+export type AdminAuditEntry = {
+  id: string
+  at: string
+  action: string
+  target?: string
+  details?: string
+}
+
+export async function incrementLifetimeMetric(field: AdminMetricField, amount = 1): Promise<void> {
+  if (!Number.isFinite(amount) || amount <= 0) return
+  if (!isRedisConfigured()) {
+    memLifetimeMetrics.set(field, (memLifetimeMetrics.get(field) ?? 0) + Math.floor(amount))
+    return
+  }
+  await redisCommandResult(['HINCRBY', LIFETIME_METRICS_KEY, field, String(Math.floor(amount))]).catch(() => null)
+}
+
+export async function getLifetimeMetrics(): Promise<Record<string, number>> {
+  if (!isRedisConfigured()) {
+    const out: Record<string, number> = {}
+    for (const [k, v] of memLifetimeMetrics.entries()) out[k] = v
+    return out
+  }
+  const res = await redisCommandResult<unknown>(['HGETALL', LIFETIME_METRICS_KEY])
+  const out: Record<string, number> = {}
+  const raw = res.ok ? res.result : null
+  if (Array.isArray(raw)) {
+    for (let i = 0; i < raw.length - 1; i += 2) {
+      const k = String(raw[i])
+      const v = Number.parseInt(String(raw[i + 1] ?? '0'), 10)
+      if (k && Number.isFinite(v)) out[k] = v
+    }
+  } else if (raw && typeof raw === 'object') {
+    for (const [k, val] of Object.entries(raw as Record<string, unknown>)) {
+      const v = Number.parseInt(String(val ?? '0'), 10)
+      if (Number.isFinite(v)) out[k] = v
+    }
+  }
+  return out
+}
+
+export async function recordAdminAudit(
+  action: string,
+  target?: string,
+  details?: string
+): Promise<void> {
+  const entry: AdminAuditEntry = {
+    id: `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    at: new Date().toISOString(),
+    action: action.slice(0, 64),
+    ...(target ? { target: target.slice(0, 64) } : {}),
+    ...(details ? { details: details.slice(0, 140) } : {}),
+  }
+  if (!isRedisConfigured()) {
+    memAdminAudit = [entry, ...memAdminAudit].slice(0, 200)
+    return
+  }
+  await redisPipeline([
+    ['LPUSH', ADMIN_AUDIT_KEY, JSON.stringify(entry)],
+    ['LTRIM', ADMIN_AUDIT_KEY, '0', '199'],
+  ]).catch(() => null)
+}
+
+export async function listAdminAuditLogs(limit = 25): Promise<AdminAuditEntry[]> {
+  const cap = Math.max(1, Math.min(100, Math.floor(limit)))
+  if (!isRedisConfigured()) {
+    return memAdminAudit.slice(0, cap)
+  }
+  const res = await redisCommandResult<string[]>(['LRANGE', ADMIN_AUDIT_KEY, '0', String(cap - 1)])
+  if (!res.ok || !Array.isArray(res.result)) return []
+  const out: AdminAuditEntry[] = []
+  for (const raw of res.result) {
+    try {
+      const parsed = JSON.parse(raw) as Partial<AdminAuditEntry>
+      if (parsed && typeof parsed.action === 'string' && typeof parsed.at === 'string') {
+        out.push({
+          id: typeof parsed.id === 'string' ? parsed.id : parsed.at,
+          at: parsed.at,
+          action: parsed.action,
+          ...(typeof parsed.target === 'string' ? { target: parsed.target } : {}),
+          ...(typeof parsed.details === 'string' ? { details: parsed.details } : {}),
+        })
+      }
+    } catch {}
+  }
+  return out
+}
+
 export function __resetAdminMetricsForTests(): void {
   memMetricsByDay.clear()
+  memLifetimeMetrics.clear()
+  memAdminAudit = []
   memActiveByDay.clear()
   memPagesByDay.clear()
   memLiveVisitors.clear()

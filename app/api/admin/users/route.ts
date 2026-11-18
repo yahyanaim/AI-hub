@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { recordAdminMetric } from '@/lib/server/admin-metrics'
+import { recordAdminAudit, recordAdminMetric } from '@/lib/server/admin-metrics'
 import { getAdminFromRequest, isCrossSiteRequest } from '@/lib/server/auth'
 import { getBudgetConfig } from '@/lib/server/budget-config'
 import { deleteUserByAdmin, listSafeUsersPage, updateUserByAdmin } from '@/lib/server/user-auth'
@@ -66,6 +66,11 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: result.error }, { status: 400, headers: NO_STORE })
   }
 
+  void recordAdminAudit(
+    'user_update',
+    result.username,
+    `disabled=${result.disabled} displayName=${result.displayName}`
+  )
   return NextResponse.json(result, { status: 200, headers: NO_STORE })
 }
 
@@ -92,5 +97,6 @@ export async function DELETE(req: NextRequest) {
     return NextResponse.json({ error: result.error }, { status: 400, headers: NO_STORE })
   }
 
+  void recordAdminAudit('user_delete', result.username, 'account + portfolios purged')
   return NextResponse.json(result, { status: 200, headers: NO_STORE })
 }
