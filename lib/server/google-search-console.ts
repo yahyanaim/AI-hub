@@ -359,7 +359,7 @@ export async function getGscDashboardData(opts?: {
       querySearchAnalytics(accessToken, siteUrl, {
         ...baseQuery,
         dimensions: ['country'],
-        rowLimit: 20,
+        rowLimit: 50,
       }),
     ])
 

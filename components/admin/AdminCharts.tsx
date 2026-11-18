@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { cn, formatNumber } from '@/lib/utils'
 
 function formatCompact(n: number): string {
@@ -92,9 +92,14 @@ export function BarTrendChart({
     series.some((s) => (Number(row[s.key]) || 0) > 0)
   )
   const activeSpan = firstActiveIdx >= 0 ? data.length - firstActiveIdx : 0
-  const [windowDays, setWindowDays] = useState<7 | 14 | 30>(
-    activeSpan > 0 && activeSpan <= 7 ? 7 : activeSpan <= 14 ? 14 : 30
-  )
+  const preferredWindow: 7 | 14 | 30 =
+    activeSpan > 0 && activeSpan <= 7 ? 7 : activeSpan > 0 && activeSpan <= 14 ? 14 : 30
+  const [windowDays, setWindowDays] = useState<7 | 14 | 30>(preferredWindow)
+
+  useEffect(() => {
+    setWindowDays(preferredWindow)
+    setHoveredIdx(null)
+  }, [data, preferredWindow])
 
   const effectiveDays = Math.min(windowDays, data.length)
   const visibleData = data.slice(Math.max(0, data.length - effectiveDays))
@@ -288,9 +293,14 @@ export function LineTrendChart({
   const [hoveredIdx, setHoveredIdx] = useState<number | null>(null)
   const firstActiveIdx = data.findIndex((r) => (Number(r[valueKey]) || 0) > 0)
   const activeSpan = firstActiveIdx >= 0 ? data.length - firstActiveIdx : 0
-  const [windowDays, setWindowDays] = useState<7 | 14 | 30>(
-    activeSpan > 0 && activeSpan <= 7 ? 7 : activeSpan <= 14 ? 14 : 30
-  )
+  const preferredWindow: 7 | 14 | 30 =
+    activeSpan > 0 && activeSpan <= 7 ? 7 : activeSpan > 0 && activeSpan <= 14 ? 14 : 30
+  const [windowDays, setWindowDays] = useState<7 | 14 | 30>(preferredWindow)
+
+  useEffect(() => {
+    setWindowDays(preferredWindow)
+    setHoveredIdx(null)
+  }, [data, preferredWindow])
   const effectiveDays = Math.min(windowDays, data.length)
   const visibleData = data.slice(Math.max(0, data.length - effectiveDays))
 

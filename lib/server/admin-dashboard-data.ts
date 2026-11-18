@@ -341,12 +341,6 @@ export async function buildAdminDashboardPayload(opts?: {
     }
   }
 
-  const totals = summarizeRows(series)
-  const hasPreviousData = Boolean(
-    trackingStartedAt && prevDays.length > 0 && prevDays[prevDays.length - 1]! >= trackingStartedAt
-  )
-  const previousTotals = hasPreviousData ? summarizeRows(prevRows) : null
-
   const usersPage: {
     users: SafeUserSummary[]
     total: number
@@ -359,6 +353,27 @@ export async function buildAdminDashboardPayload(opts?: {
     limit: 10,
     cvMonthlyLimit: cfg.cvMonthlyLimit,
   })
+
+  // Backfill daily portfolio generations from actual saved Cloudinary/Redis records
+  // so historical creations before metric instrumentation appear accurately on charts.
+  for (const row of series) {
+    const savedOnDay = usersPage.portfolioStats.dailyCounts[row.date] ?? 0
+    if (savedOnDay > (row.portfolio_ok ?? 0)) {
+      row.portfolio_ok = savedOnDay
+    }
+  }
+  for (const row of prevRows) {
+    const savedOnDay = usersPage.portfolioStats.dailyCounts[row.date] ?? 0
+    if (savedOnDay > (row.portfolio_ok ?? 0)) {
+      row.portfolio_ok = savedOnDay
+    }
+  }
+
+  const totals = summarizeRows(series)
+  const hasPreviousData = Boolean(
+    trackingStartedAt && prevDays.length > 0 && prevDays[prevDays.length - 1]! >= trackingStartedAt
+  )
+  const previousTotals = hasPreviousData ? summarizeRows(prevRows) : null
 
   const content = {
     counts: {

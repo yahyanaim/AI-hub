@@ -397,6 +397,7 @@ export async function POST(req: NextRequest) {
 
   const budget = await acquireAiExecutionBudget('chat', identity, visitorSpecs, cfg.chatMaxConcurrent, 120)
   if (!budget.ok) {
+    void recordAdminMetric('portfolio_err')
     return respond(
       { error: budget.error },
       budget.status,

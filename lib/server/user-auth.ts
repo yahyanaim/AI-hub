@@ -368,6 +368,7 @@ export type UserPortfolioSummaryStats = {
   totalHtmlBytes: number
   totalCreditsRemaining: number
   usersWithCredits: number
+  dailyCounts: Record<string, number>
 }
 
 export async function listSafeUsersPage(opts?: {
@@ -401,6 +402,7 @@ export async function listSafeUsersPage(opts?: {
     totalHtmlBytes: 0,
     totalCreditsRemaining: 0,
     usersWithCredits: 0,
+    dailyCounts: {},
   })
 
   if (!isRedisConfigured()) {
@@ -519,7 +521,7 @@ export async function listSafeUsersPage(opts?: {
         let portfoliosCount = 0
         if (typeof rawPortfolios === 'string' && rawPortfolios.trim()) {
           try {
-            const pList = JSON.parse(rawPortfolios) as Array<{ hasPhoto?: boolean; bytes?: number }>
+            const pList = JSON.parse(rawPortfolios) as Array<{ hasPhoto?: boolean; bytes?: number; createdAt?: number }>
             if (Array.isArray(pList)) {
               portfoliosCount = pList.length
               if (pList.length > 0) {
@@ -529,6 +531,10 @@ export async function listSafeUsersPage(opts?: {
                   if (item?.hasPhoto) portfolioStats.portfoliosWithPhoto++
                   if (typeof item?.bytes === 'number' && Number.isFinite(item.bytes)) {
                     portfolioStats.totalHtmlBytes += Math.max(0, item.bytes)
+                  }
+                  if (typeof item?.createdAt === 'number' && Number.isFinite(item.createdAt) && item.createdAt > 0) {
+                    const day = new Date(item.createdAt).toISOString().slice(0, 10)
+                    portfolioStats.dailyCounts[day] = (portfolioStats.dailyCounts[day] ?? 0) + 1
                   }
                 }
               }
