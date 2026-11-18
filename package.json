@@ -12,7 +12,8 @@
     "test:goal": "tsx --conditions=react-server scripts/goal-finder-tests.ts",
     "test:api": "tsx --conditions=react-server scripts/api-security-tests.ts",
     "test:cost": "tsx --conditions=react-server scripts/cost-protection-tests.ts",
-    "seed:check": "node scripts/validate-seed.mjs"
+    "seed:check": "node scripts/validate-seed.mjs",
+    "test:leak": "tsx --conditions=react-server scripts/prompt-leak-tests.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",
