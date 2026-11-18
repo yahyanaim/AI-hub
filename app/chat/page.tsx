@@ -17,6 +17,8 @@ import { getTurnstileHeaders } from '@/lib/client/turnstile'
 type Message = {
   role: 'user' | 'assistant'
   content: string
+  /** Server signature of an assistant reply; sent back so the server can trust it. */
+  sig?: string
 }
 
 type ChatSession = {
@@ -2242,11 +2244,14 @@ export default function ChatPage() {
     )
     if (isSeed) setActiveId(sid)
 
-    const patch = (content: string) =>
+    const patch = (content: string, sig?: string) =>
       setSessions((prev) =>
         prev.map((s) =>
           s.id === sid
-            ? { ...s, messages: [...s.messages.slice(0, -1), { role: 'assistant' as const, content }] }
+            ? {
+                ...s,
+                messages: [...s.messages.slice(0, -1), { role: 'assistant' as const, content, ...(sig ? { sig } : {}) }],
+              }
             : s
         )
       )
@@ -2255,7 +2260,7 @@ export default function ChatPage() {
     if (isMobile) inputRef.current?.blur()
     setLoading(true)
 
-    const runOnce = async (): Promise<string> => {
+    const runOnce = async (): Promise<{ text: string; sig?: string }> => {
       const turnstileHeaders = await getTurnstileHeaders({ action: 'chat' })
       const res = await fetch('/api/chat', {
         method: 'POST',
@@ -2263,7 +2268,11 @@ export default function ChatPage() {
         body: JSON.stringify({
           cv: cvText || undefined,
           messages: withUser
-            .map(({ role, content }) => ({ role, content: content.length > 18_000 ? content.slice(0, 18_000) : content }))
+            .map(({ role, content, sig }) => ({
+              role,
+              content: content.length > 18_000 ? content.slice(0, 18_000) : content,
+              ...(role === 'assistant' && sig ? { sig } : {}),
+            }))
             .slice(-MAX_CONTEXT_MESSAGES),
         }),
       })
@@ -2278,6 +2287,7 @@ export default function ChatPage() {
       const decoder = new TextDecoder()
       let buffer = ''
       let acc = ''
+      let sig: string | undefined
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
@@ -2289,13 +2299,14 @@ export default function ChatPage() {
           if (!trimmed.startsWith('data: ')) continue
           const data = trimmed.slice(6)
           if (data === '[DONE]') break
-          let json: { error?: string; choices?: { delta?: { content?: string } }[] }
+          let json: { error?: string; sig?: string; choices?: { delta?: { content?: string } }[] }
           try {
             json = JSON.parse(data)
           } catch {
             continue
           }
           if (json.error) throw new Error(json.error)
+          if (typeof json.sig === 'string') sig = json.sig
           const chunk = json.choices?.[0]?.delta?.content
           if (chunk) {
             acc += chunk
@@ -2304,13 +2315,14 @@ export default function ChatPage() {
         }
       }
       if (!acc) throw new Error('Empty response from AI')
-      return acc
+      return { text: acc, sig }
     }
 
     let assistantMsg = ''
     try {
+      let reply: { text: string; sig?: string }
       try {
-        assistantMsg = await runOnce()
+        reply = await runOnce()
       } catch (firstErr: any) {
         const em = String(firstErr?.message || '')
         // Only retry transient network/empty errors; if the server already
@@ -2318,8 +2330,10 @@ export default function ChatPage() {
         if (em.includes('temporarily unavailable') || em.includes('auth failed') || em.includes('rate limited')) {
           throw firstErr
         }
-        assistantMsg = await runOnce()
+        reply = await runOnce()
       }
+      assistantMsg = reply.text
+      if (reply.sig) patch(reply.text, reply.sig)
       // A complete roadmap in this reply becomes a document (auto-opens, ChatGPT-like)
       const docBody = extractDocBody(assistantMsg)
       if (docBody) setOpenDocId(ensureDoc(docBody))

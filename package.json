@@ -13,7 +13,8 @@
     "test:api": "tsx --conditions=react-server scripts/api-security-tests.ts",
     "test:cost": "tsx --conditions=react-server scripts/cost-protection-tests.ts",
     "seed:check": "node scripts/validate-seed.mjs",
-    "test:leak": "tsx --conditions=react-server scripts/prompt-leak-tests.ts"
+    "test:leak": "tsx --conditions=react-server scripts/prompt-leak-tests.ts",
+    "test:context": "tsx --conditions=react-server scripts/chat-context-tests.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

@@ -12,6 +12,8 @@ import { hmacIdentifier } from '@/lib/server/visitor'
 export type SyncedChatMessage = {
   role: 'user' | 'assistant'
   content: string
+  /** Server signature of an assistant reply (see lib/server/chat-context.ts). */
+  sig?: string
 }
 
 export type SyncedChatSession = {
@@ -85,7 +87,11 @@ function sanitizeSessions(rawList: unknown[]): SyncedChatSession[] {
       if (!m || typeof m !== 'object') continue
       const mr = m as Record<string, unknown>
       if ((mr.role === 'user' || mr.role === 'assistant') && typeof mr.content === 'string') {
-        messages.push({ role: mr.role, content: mr.content.slice(0, 60_000) })
+        const sig =
+          mr.role === 'assistant' && typeof mr.sig === 'string' && /^[A-Za-z0-9_-]{43}$/.test(mr.sig)
+            ? mr.sig
+            : undefined
+        messages.push({ role: mr.role, content: mr.content.slice(0, 60_000), ...(sig ? { sig } : {}) })
       }
     }
     out.push({
