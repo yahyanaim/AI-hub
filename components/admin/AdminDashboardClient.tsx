@@ -279,6 +279,10 @@ export function AdminDashboardClient({
           params.set('refresh', '1')
         }
         const res = await fetch(`/api/admin/gsc?${params.toString()}`, { cache: 'no-store' })
+        if (res.status === 401) {
+          router.replace('/admin/login')
+          return
+        }
         if (res.ok) {
           const json = (await res.json()) as GscDashboardPayload
           setGscData(json)
@@ -289,13 +293,17 @@ export function AdminDashboardClient({
         setGscLoading(false)
       }
     },
-    [preset, customFrom, customTo]
+    [preset, customFrom, customTo, router]
   )
 
   useEffect(() => {
     if (section !== 'google-analytics') return
     if (preset === 'custom' && (!customFrom || !customTo)) return
-    void fetchGsc()
+    void fetchGsc({ forceRefresh: true })
+    const timer = setInterval(() => {
+      void fetchGsc({ forceRefresh: true })
+    }, 120_000)
+    return () => clearInterval(timer)
   }, [section, preset, customFrom, customTo, fetchGsc])
 
   // Paginated tables state
@@ -1527,8 +1535,11 @@ export function AdminDashboardClient({
           <div className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-white p-1 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
             <button
               type="button"
-              onClick={() => void fetchDashboard({ silent: true })}
-              disabled={refreshing}
+              onClick={() => {
+                void fetchDashboard({ silent: true })
+                if (section === 'google-analytics') void fetchGsc({ forceRefresh: true })
+              }}
+              disabled={refreshing || gscLoading}
               title="Refresh metrics"
               className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50 dark:text-slate-300 dark:hover:bg-white/10"
             >
@@ -2014,8 +2025,11 @@ export function AdminDashboardClient({
               )}
               <button
                 type="button"
-                onClick={() => void fetchDashboard({ silent: true })}
-                disabled={refreshing}
+                onClick={() => {
+                  void fetchDashboard({ silent: true })
+                  if (section === 'google-analytics') void fetchGsc({ forceRefresh: true })
+                }}
+                disabled={refreshing || gscLoading}
                 className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
               >
                 <FacetedGlyph kind="refresh" className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
@@ -2490,13 +2504,17 @@ export function AdminDashboardClient({
                               )}
                               {gscData?.configured && !gscData.error && (
                                 <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                                  Connected
+                                  {gscData.cached ? 'Connected · Cached' : 'Connected · Live'}
                                 </span>
                               )}
                             </div>
                             <p className="text-xs text-slate-500 dark:text-slate-400">
                               {gscData
-                                ? `Organic search clicks, impressions, CTR, and rankings (${gscData.range.startDate} → ${gscData.range.endDate})`
+                                ? `Organic search clicks, impressions, CTR, and rankings (${gscData.range.startDate} → ${gscData.range.endDate}) · Synced ${gscData.fetchedAt.slice(11, 19)} UTC${
+                                    gscData.daily.length > 0
+                                      ? ` · Latest day: ${gscData.daily[gscData.daily.length - 1]!.date}`
+                                      : ''
+                                  }`
                                 : 'Loading organic search performance from Google Search Console…'}
                             </p>
                           </div>

@@ -4,7 +4,7 @@ import { isRedisConfigured, redisPipeline } from '@/lib/server/redis'
 
 const GSC_SCOPE = 'https://www.googleapis.com/auth/webmasters.readonly'
 const GOOGLE_TOKEN_URL = 'https://oauth2.googleapis.com/token'
-const GSC_CACHE_TTL_SEC = 900 // 15 minutes
+const GSC_CACHE_TTL_SEC = 120 // 2 minutes max so fresh hourly GSC data stays current
 
 export type GscQueryRow = {
   query: string
@@ -95,15 +95,23 @@ const memGscCache = new Map<string, { payload: GscDashboardPayload; expiresAtMs:
 
 function resolveSiteUrl(): string {
   const explicit = process.env.GSC_SITE_URL?.trim()
-  if (explicit) return explicit
+  if (explicit) {
+    if (!explicit.startsWith('sc-domain:') && /^https?:\/\/[^/]+$/i.test(explicit)) {
+      return `${explicit}/`
+    }
+    return explicit
+  }
   const site = process.env.NEXT_PUBLIC_SITE_URL?.trim()
   if (site) return site.endsWith('/') ? site : `${site}/`
   return 'https://www.aihubtools.ma/'
 }
 
 function readServiceAccountCreds(): ServiceAccountCreds | null {
-  const rawJson = process.env.GSC_SERVICE_ACCOUNT_JSON?.trim()
+  let rawJson = process.env.GSC_SERVICE_ACCOUNT_JSON?.trim()
   if (rawJson) {
+    if ((rawJson.startsWith('"') && rawJson.endsWith('"')) || (rawJson.startsWith("'") && rawJson.endsWith("'"))) {
+      rawJson = rawJson.slice(1, -1).trim()
+    }
     try {
       const decoded = rawJson.startsWith('{')
         ? rawJson
@@ -164,6 +172,7 @@ async function getGoogleAccessToken(creds: ServiceAccountCreds): Promise<string>
     headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
     body: body.toString(),
     cache: 'no-store',
+    signal: AbortSignal.timeout(10_000),
   })
 
   const json = (await res.json()) as {
@@ -239,6 +248,7 @@ async function querySearchAnalytics(
     },
     body: JSON.stringify(body),
     cache: 'no-store',
+    signal: AbortSignal.timeout(10_000),
   })
 
   const json = (await res.json()) as GscApiResponse
@@ -282,7 +292,7 @@ export async function getGscDashboardData(opts?: {
     }
   }
 
-  const cacheKey = `aihunt:gsc:v1:${siteUrl}:${startDate}:${endDate}`
+  const cacheKey = `aihunt:gsc:v2:${siteUrl}:${startDate}:${endDate}`
 
   if (!opts?.forceRefresh) {
     const memHit = memGscCache.get(cacheKey)
@@ -296,11 +306,17 @@ export async function getGscDashboardData(opts?: {
         const raw = res?.[0]?.result
         if (typeof raw === 'string' && raw.length > 0) {
           const parsed = JSON.parse(raw) as GscDashboardPayload
-          memGscCache.set(cacheKey, {
-            payload: parsed,
-            expiresAtMs: Date.now() + GSC_CACHE_TTL_SEC * 1000,
-          })
-          return { ...parsed, cached: true }
+          const fetchedMs = Date.parse(parsed.fetchedAt || '')
+          const expiresAtMs = Number.isFinite(fetchedMs)
+            ? fetchedMs + GSC_CACHE_TTL_SEC * 1000
+            : Date.now() + 30_000
+          if (expiresAtMs > Date.now()) {
+            memGscCache.set(cacheKey, {
+              payload: parsed,
+              expiresAtMs,
+            })
+            return { ...parsed, cached: true }
+          }
         }
       } catch {
         // Ignore cache read failures
@@ -316,31 +332,34 @@ export async function getGscDashboardData(opts?: {
       dataState: 'all',
     }
 
-    const [dailyRows, queryRows, pageRows, deviceRows, countryRows] = await Promise.all([
+    const [summaryRows, dailyRows, queryRows, pageRows, deviceRows, countryRows] = await Promise.all([
+      querySearchAnalytics(accessToken, siteUrl, {
+        ...baseQuery,
+      }),
       querySearchAnalytics(accessToken, siteUrl, {
         ...baseQuery,
         dimensions: ['date'],
-        rowLimit: 120,
+        rowLimit: 400,
       }),
       querySearchAnalytics(accessToken, siteUrl, {
         ...baseQuery,
         dimensions: ['query'],
-        rowLimit: 10,
+        rowLimit: 25,
       }),
       querySearchAnalytics(accessToken, siteUrl, {
         ...baseQuery,
         dimensions: ['page'],
-        rowLimit: 10,
+        rowLimit: 25,
       }),
       querySearchAnalytics(accessToken, siteUrl, {
         ...baseQuery,
         dimensions: ['device'],
-        rowLimit: 5,
+        rowLimit: 10,
       }),
       querySearchAnalytics(accessToken, siteUrl, {
         ...baseQuery,
         dimensions: ['country'],
-        rowLimit: 12,
+        rowLimit: 20,
       }),
     ])
 
@@ -357,15 +376,25 @@ export async function getGscDashboardData(opts?: {
 
     let totalClicks = 0
     let totalImpressions = 0
-    let weightedPosSum = 0
-    for (const d of daily) {
-      totalClicks += d.clicks
-      totalImpressions += d.impressions
-      weightedPosSum += d.position * d.impressions
-    }
+    let avgCtr = 0
+    let avgPosition = 0
 
-    const avgCtr = totalImpressions > 0 ? totalClicks / totalImpressions : 0
-    const avgPosition = totalImpressions > 0 ? weightedPosSum / totalImpressions : 0
+    const aggRow = summaryRows[0]
+    if (aggRow && (typeof aggRow.clicks === 'number' || typeof aggRow.impressions === 'number')) {
+      totalClicks = aggRow.clicks ?? 0
+      totalImpressions = aggRow.impressions ?? 0
+      avgCtr = typeof aggRow.ctr === 'number' ? aggRow.ctr : totalImpressions > 0 ? totalClicks / totalImpressions : 0
+      avgPosition = typeof aggRow.position === 'number' ? aggRow.position : 0
+    } else {
+      let weightedPosSum = 0
+      for (const d of daily) {
+        totalClicks += d.clicks
+        totalImpressions += d.impressions
+        weightedPosSum += d.position * d.impressions
+      }
+      avgCtr = totalImpressions > 0 ? totalClicks / totalImpressions : 0
+      avgPosition = totalImpressions > 0 ? weightedPosSum / totalImpressions : 0
+    }
 
     const payload: GscDashboardPayload = {
       configured: true,
