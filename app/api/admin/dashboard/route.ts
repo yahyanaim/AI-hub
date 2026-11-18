@@ -19,6 +19,7 @@ export async function GET(req: NextRequest) {
     range: sp.get('range'),
     from: sp.get('from'),
     to: sp.get('to'),
+    forceRefresh: sp.get('refresh') === '1',
   })
 
   return NextResponse.json(payload, { status: 200, headers: NO_STORE })

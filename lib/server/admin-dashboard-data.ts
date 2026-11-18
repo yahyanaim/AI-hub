@@ -1,4 +1,5 @@
 import 'server-only'
+import type { AdminDashboardPayload } from '@/components/admin/types'
 import { SEED_COURSES } from '@/lib/seed/courses'
 import { SEED_DEV_TOOLS } from '@/lib/seed/dev-tools'
 import { SEED_OFFERS } from '@/lib/seed/offers'
@@ -205,17 +206,33 @@ function topCategories(items: Array<{ category: string }>): Array<{ category: st
     .slice(0, 8)
 }
 
+const DASHBOARD_CACHE_TTL_MS = 120_000 // 2 minutes server cache to protect Upstash quota
+const memDashboardCache = new Map<string, { payload: AdminDashboardPayload; expiresAtMs: number }>()
+
+export function invalidateAdminDashboardCache(): void {
+  memDashboardCache.clear()
+}
+
 export async function buildAdminDashboardPayload(opts?: {
   range?: string | null
   from?: string | null
   to?: string | null
-}) {
+  forceRefresh?: boolean
+}): Promise<AdminDashboardPayload> {
+  const redisConfigured = isRedisConfigured()
+  const cacheKey = `${opts?.range ?? '30d'}|${opts?.from ?? ''}|${opts?.to ?? ''}`
+  if (redisConfigured && !opts?.forceRefresh) {
+    const hit = memDashboardCache.get(cacheKey)
+    if (hit && hit.expiresAtMs > Date.now()) {
+      return hit.payload
+    }
+  }
+
   const { preset, days, prevDays } = resolveDateRange(opts)
   const now = new Date()
   const today = utcDayKey(now)
   const month = utcMonthKey(now)
   const cfg = getBudgetConfig()
-  const redisConfigured = isRedisConfigured()
 
   let redisHealthy = false
   let redisLatencyMs: number | null = null
@@ -513,7 +530,7 @@ export async function buildAdminDashboardPayload(opts?: {
   const compressionSavedPct =
     syncRawBytes > 0 ? Math.max(0, Math.round(((syncRawBytes - syncStoredBytes) / syncRawBytes) * 100)) : 0
 
-  return {
+  const payload: AdminDashboardPayload = {
     generatedAt: now.toISOString(),
     range: {
       preset,
@@ -572,7 +589,7 @@ export async function buildAdminDashboardPayload(opts?: {
         active: p.active,
         expiresAt: p.expiresAt,
         redemptions: p.redemptions,
-        maxRedemptions: p.maxRedemptions,
+        maxRedemptions: p.maxRedemptions ?? null,
       })),
     },
     usersPreview: usersPage,
@@ -624,4 +641,11 @@ export async function buildAdminDashboardPayload(opts?: {
     },
     auditLogs,
   }
+
+  if (redisConfigured) {
+    if (memDashboardCache.size > 10) memDashboardCache.clear()
+    memDashboardCache.set(cacheKey, { payload, expiresAtMs: Date.now() + DASHBOARD_CACHE_TTL_MS })
+  }
+
+  return payload
 }

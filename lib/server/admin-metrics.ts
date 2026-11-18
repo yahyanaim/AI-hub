@@ -92,6 +92,21 @@ const memLiveVisitors = new Map<string, number>()
 const memTotalVisitors = new Set<string>()
 let memTrackingStartedAt: string | null = null
 let memSyncMaxBytes = 0
+let memStartedDaySent = false
+const memExpiredKeys = new Set<string>()
+let memLiveExpireAtMs = 0
+
+function pushOnceStartedAndExpire(cmds: string[][], day: string, key: string, ttlSeconds: number) {
+  if (!memStartedDaySent) {
+    memStartedDaySent = true
+    cmds.push(['SET', METRICS_STARTED_KEY, day, 'NX'])
+  }
+  if (!memExpiredKeys.has(key)) {
+    if (memExpiredKeys.size > 200) memExpiredKeys.clear()
+    memExpiredKeys.add(key)
+    cmds.push(['EXPIRE', key, String(ttlSeconds)])
+  }
+}
 
 export function utcDayKey(date = new Date()): string {
   return date.toISOString().slice(0, 10)
@@ -150,11 +165,9 @@ export async function recordAdminMetric(
   }
 
   const key = `${METRICS_DAY_PREFIX}${day}`
-  await redisPipeline([
-    ['SET', METRICS_STARTED_KEY, day, 'NX'],
-    ['HINCRBY', key, field, String(amount)],
-    ['EXPIRE', key, String(METRICS_TTL_SECONDS)],
-  ]).catch(() => null)
+  const cmds: string[][] = [['HINCRBY', key, field, String(amount)]]
+  pushOnceStartedAndExpire(cmds, day, key, METRICS_TTL_SECONDS)
+  await redisPipeline(cmds).catch(() => null)
 }
 
 export async function recordAdminMetricsBatch(
@@ -182,11 +195,11 @@ export async function recordAdminMetricsBatch(
   }
 
   const key = `${METRICS_DAY_PREFIX}${day}`
-  const cmds: string[][] = [['SET', METRICS_STARTED_KEY, day, 'NX']]
+  const cmds: string[][] = []
   for (const [k, v] of entries) {
     cmds.push(['HINCRBY', key, k, String(Math.floor(v))])
   }
-  cmds.push(['EXPIRE', key, String(METRICS_TTL_SECONDS)])
+  pushOnceStartedAndExpire(cmds, day, key, METRICS_TTL_SECONDS)
   if (typeof maxSyncBytes === 'number' && maxSyncBytes > 0) {
     if (maxSyncBytes > memSyncMaxBytes) {
       memSyncMaxBytes = Math.floor(maxSyncBytes)
@@ -216,10 +229,13 @@ export async function recordActiveVisitor(
   }
 
   const key = `${ACTIVE_HLL_PREFIX}${day}`
-  await redisPipeline([
-    ['PFADD', key, opaqueActorId],
-    ['EXPIRE', key, String(METRICS_TTL_SECONDS)],
-  ]).catch(() => null)
+  const cmds: string[][] = [['PFADD', key, opaqueActorId]]
+  if (!memExpiredKeys.has(key)) {
+    if (memExpiredKeys.size > 200) memExpiredKeys.clear()
+    memExpiredKeys.add(key)
+    cmds.push(['EXPIRE', key, String(METRICS_TTL_SECONDS)])
+  }
+  await redisPipeline(cmds).catch(() => null)
 }
 
 export async function indexUserAccount(
@@ -300,13 +316,16 @@ export async function recordPageview(rawPath: string, date = new Date()): Promis
 
   const metricKey = `${METRICS_DAY_PREFIX}${day}`
   const pagesKey = `${PAGES_DAY_PREFIX}${day}`
-  await redisPipeline([
-    ['SET', METRICS_STARTED_KEY, day, 'NX'],
+  const cmds: string[][] = [
     ['HINCRBY', metricKey, 'pageviews', '1'],
-    ['EXPIRE', metricKey, String(METRICS_TTL_SECONDS)],
     ['ZINCRBY', pagesKey, '1', path],
-    ['EXPIRE', pagesKey, String(PAGES_TTL_SECONDS)],
-  ]).catch(() => null)
+  ]
+  pushOnceStartedAndExpire(cmds, day, metricKey, METRICS_TTL_SECONDS)
+  if (!memExpiredKeys.has(pagesKey)) {
+    memExpiredKeys.add(pagesKey)
+    cmds.push(['EXPIRE', pagesKey, String(PAGES_TTL_SECONDS)])
+  }
+  await redisPipeline(cmds).catch(() => null)
 }
 
 export async function getTopPages(
@@ -390,22 +409,29 @@ export async function recordLiveVisit(
   const metricKey = `${METRICS_DAY_PREFIX}${day}`
   const activeKey = `${ACTIVE_HLL_PREFIX}${day}`
   const cmds: string[][] = [
-    ['SET', METRICS_STARTED_KEY, day, 'NX'],
     ['ZADD', LIVE_VISITORS_KEY, String(nowMs), cleanToken],
-    ['ZREMRANGEBYSCORE', LIVE_VISITORS_KEY, '-inf', String(cutoffMs)],
-    ['EXPIRE', LIVE_VISITORS_KEY, '600'],
     ['PFADD', TOTAL_VISITORS_HLL_KEY, cleanToken],
     ['PFADD', activeKey, cleanToken],
-    ['EXPIRE', activeKey, String(METRICS_TTL_SECONDS)],
   ]
+  if (nowMs > memLiveExpireAtMs) {
+    memLiveExpireAtMs = nowMs + 120_000
+    cmds.push(['EXPIRE', LIVE_VISITORS_KEY, '600'])
+  }
+  if (!memExpiredKeys.has(activeKey)) {
+    memExpiredKeys.add(activeKey)
+    cmds.push(['EXPIRE', activeKey, String(METRICS_TTL_SECONDS)])
+  }
   if (path) {
     const pagesKey = `${PAGES_DAY_PREFIX}${day}`
     cmds.push(
       ['HINCRBY', metricKey, 'pageviews', '1'],
-      ['EXPIRE', metricKey, String(METRICS_TTL_SECONDS)],
-      ['ZINCRBY', pagesKey, '1', path],
-      ['EXPIRE', pagesKey, String(PAGES_TTL_SECONDS)]
+      ['ZINCRBY', pagesKey, '1', path]
     )
+    pushOnceStartedAndExpire(cmds, day, metricKey, METRICS_TTL_SECONDS)
+    if (!memExpiredKeys.has(pagesKey)) {
+      memExpiredKeys.add(pagesKey)
+      cmds.push(['EXPIRE', pagesKey, String(PAGES_TTL_SECONDS)])
+    }
   }
   await redisPipeline(cmds).catch(() => null)
 }
@@ -518,4 +544,7 @@ export function __resetAdminMetricsForTests(): void {
   memLiveVisitors.clear()
   memTotalVisitors.clear()
   memTrackingStartedAt = null
+  memStartedDaySent = false
+  memExpiredKeys.clear()
+  memLiveExpireAtMs = 0
 }

@@ -183,10 +183,14 @@ export function AdminBadge({
     load()
   }, [load])
 
-  // Refresh the count & verify admin session while the admin stays on the profile page.
+  // Refresh the count & verify admin session gently while the admin stays on the profile page.
   useEffect(() => {
     if (status !== 'authed') return
-    const t = setInterval(load, 30_000)
+    const tick = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      void load()
+    }
+    const t = setInterval(tick, 180_000)
     return () => clearInterval(t)
   }, [status, load])
 

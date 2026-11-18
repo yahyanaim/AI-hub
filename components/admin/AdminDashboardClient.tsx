@@ -457,8 +457,10 @@ export function AdminDashboardClient({
   usersPageRef.current = usersPage
   quotaFilterRef.current = quotaFilter
 
+  const lastDashboardFetchAtRef = useRef<number>(0)
+
   const fetchDashboard = useCallback(
-    async (opts?: { silent?: boolean }) => {
+    async (opts?: { silent?: boolean; force?: boolean }) => {
       if (opts?.silent) setRefreshing(true)
       else setLoading(true)
       setError(null)
@@ -468,6 +470,10 @@ export function AdminDashboardClient({
           params.set('from', customFrom)
           params.set('to', customTo)
         }
+        if (opts?.force) {
+          params.set('refresh', '1')
+        }
+        lastDashboardFetchAtRef.current = Date.now()
         const [res, reqsRes, promosRes] = await Promise.all([
           fetch(`/api/admin/dashboard?${params.toString()}`, {
             cache: 'no-store',
@@ -537,9 +543,10 @@ export function AdminDashboardClient({
     const syncNow = () => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
       if (preset === 'custom' && (!customFrom || !customTo)) return
+      if (Date.now() - lastDashboardFetchAtRef.current < 120_000) return
       void fetchDashboard({ silent: true })
     }
-    const timer = setInterval(syncNow, 30000)
+    const timer = setInterval(syncNow, 300_000)
     document.addEventListener('visibilitychange', syncNow)
     return () => {
       clearInterval(timer)
@@ -584,7 +591,7 @@ export function AdminDashboardClient({
     }
     const timer = setInterval(() => {
       void pollCreditRequests()
-    }, 15000)
+    }, 60_000)
     return () => clearInterval(timer)
   }, [])
 
@@ -1536,7 +1543,7 @@ export function AdminDashboardClient({
             <button
               type="button"
               onClick={() => {
-                void fetchDashboard({ silent: true })
+                void fetchDashboard({ silent: true, force: true })
                 if (section === 'google-analytics') void fetchGsc({ forceRefresh: true })
               }}
               disabled={refreshing || gscLoading}
@@ -2026,7 +2033,7 @@ export function AdminDashboardClient({
               <button
                 type="button"
                 onClick={() => {
-                  void fetchDashboard({ silent: true })
+                  void fetchDashboard({ silent: true, force: true })
                   if (section === 'google-analytics') void fetchGsc({ forceRefresh: true })
                 }}
                 disabled={refreshing || gscLoading}

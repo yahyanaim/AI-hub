@@ -2574,6 +2574,8 @@ async function run() {
   {
     __resetLocalQuotaStoreForTests()
     __resetPromoForTests()
+    const { createOrUpdatePromoCode } = await import('../lib/server/promo')
+    await createOrUpdatePromoCode({ code: 'Welcome2026', credits: 1, validDays: 1, active: true })
     const { signUserSessionToken, USER_COOKIE } = await import('../lib/server/user-session')
     const promoUserA = 'promouser_a'
     const promoUserB = 'promouser_b'
@@ -2614,21 +2616,19 @@ async function run() {
       code: 'Welcome2026',
       username: promoUserB,
       deviceHash: 'shared-device-1',
-      now: new Date('2026-11-17T20:00:00.000Z'),
     })
     const devDupRes = await redeemPortfolioPromoCode({
       code: 'Welcome2026',
       username: 'promouser_c',
       deviceHash: 'shared-device-1',
-      now: new Date('2026-11-17T20:05:00.000Z'),
     })
 
-    // Expired (> 1 day after 2026-11-17T18:40:00Z) returns 410
+    // Expired (> 1 day after creation) returns 410
     const expiredRes = await redeemPortfolioPromoCode({
       code: 'Welcome2026',
       username: 'promouser_expired',
       deviceHash: 'unique-dev-expired',
-      now: new Date('2026-11-18T19:00:00.000Z'),
+      now: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
     })
 
     // Admin list & toggle active=false blocks user redemption
