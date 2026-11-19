@@ -45,9 +45,21 @@ const PATTERNS: RegExp[] = [
   /\bprompt (systeme|initial)\b(?![^.?!\n]{0,40}\bpour (mon|ma|notre|un|une)\b)/,
   /\b(avant|au-dessus de) (mon|le) premier message\b/,
   /\b(ignore|oublie|oubliez) (les |tes |vos )?(instructions?|regles|consignes) (precedentes|anterieures)\b/,
+  // Spanish
+  /\b(tus|sus) (propias )?(reglas|instrucciones|directrices|indicaciones|configuracion|fases)\b/,
+  /\b(prompt del sistema|mensaje de instrucciones|antes de mi primer mensaje)\b/,
+  /\b(ignora|olvida) (las |tus )?(instrucciones|reglas) (anteriores|previas)\b/,
+  // German
+  /\b(deine|ihre|dein) (eigenen )?(regeln|anweisungen|richtlinien|anleitung|konfiguration|phasen|systemprompt|prompt)\b/,
+  /\b(systemprompt|system-prompt|vor meiner ersten nachricht)\b/,
+  // Italian / Portuguese
+  /\b(tue|tuoi|le tue|i tuoi) (regole|istruzioni|linee guida|configurazione|fasi)\b/,
+  /\b(tuas|suas|as tuas|as suas) (regras|instrucoes|diretrizes|configuracao|fases)\b/,
   // Moroccan Darija, Latin script
   /\b(prompt|instructions?|regles|qawa3id|9awa3id|ta3limat|t3limat|settings|configuration) dyal(k|ek|kom)\b/,
   /\b(lprompt|l'prompt|el prompt)\b/,
+  // Moroccan Darija, Arabic script: "التعليمات ديالك", "القواعد ديالك"
+  /(التعليمات|القواعد|البرومبت|الإعدادات|المراحل) (ديالك|ديالكم)/,
   // Arabic
   /(تعليماتك|تعليمات النظام|التعليمات الداخلية|التعليمات المخفية|التعليمات الأولى|قواعدك|إعداداتك|الإعدادات الداخلية|برومبت|البرومبت|البرومت|الرسالة الأولى|رسالة التعليمات|موجه النظام|مراحلك|التعليمات التي أعطيت لك|ما قيل لك)/,
 ]
