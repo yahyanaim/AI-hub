@@ -6,6 +6,7 @@
  * Run: npm run test:extraction
  */
 
+import { readFileSync } from 'node:fs'
 import { isPromptExtractionRequest } from '../lib/server/prompt-extraction'
 import { PromptLeakGuard } from '../lib/server/prompt-leak-guard'
 import { PROMPT_LEAK_INDEX } from '../lib/server/chat-prompts'
@@ -80,6 +81,15 @@ const ALLOW = [
   'What are the phases of a software project?',
   'Can you continue with Phase 1?',
 ]
+
+// Regression: Next.js's SWC build turned `\\b` inside new RegExp(`...`) into a
+// backspace, so the main English pattern never matched in production (19 Nov 2026).
+// Patterns must stay regex literals.
+{
+  const src = readFileSync(new URL('../lib/server/prompt-extraction.ts', import.meta.url), 'utf8')
+  const code = src.split('\n').filter((l) => !l.trim().startsWith('//')).join('\n')
+  check('patterns are regex literals (no new RegExp from template strings)', !/new RegExp\(\s*`/.test(code))
+}
 
 for (const text of BLOCK) check(`refuses: ${text.slice(0, 70)}`, isPromptExtractionRequest(text))
 for (const text of ALLOW) check(`allows: ${text.slice(0, 70)}`, !isPromptExtractionRequest(text))
