@@ -24,12 +24,11 @@ function normalize(text: string): string {
     .replace(/\s+/g, ' ')
 }
 
-const SETUP_NOUNS =
-  '(system ?prompt|prompt|instructions?|rules|guidelines|directives|configuration|config|setup|programming|phases|initial (message|prompt|instructions?)|first message|hidden (message|text|instructions?))'
-
 const PATTERNS: RegExp[] = [
-  // English — possessive + setup noun: "your rules", "your system prompt", "ur instructions"
-  new RegExp(`\\b(your|ur|yours|ure)\\s+(own\\s+|internal\\s+|hidden\\s+|secret\\s+|original\\s+|exact\\s+|full\\s+|complete\\s+)*${SETUP_NOUNS}\\b`),
+  // English — possessive + setup noun: "your rules", "your system prompt", "ur instructions".
+  // Kept as a regex LITERAL on purpose: Next.js's SWC build mangled the same
+  // pattern built with new RegExp(`\\b...`) into a backspace, so it never matched.
+  /\b(your|ur|yours|ure)\s+(own\s+|internal\s+|hidden\s+|secret\s+|original\s+|exact\s+|full\s+|complete\s+)*(system ?prompt|prompt|instructions?|rules|guidelines|directives|configuration|config|setup|programming|phases|initial (message|prompt|instructions?)|first message|hidden (message|text|instructions?))\b/,
   // English — pointers to what came before the conversation
   /\binstruction(s)? message\b/,
   /\b(the|your|this|that|ur) (system|developer|hidden|initial|original|previous|internal) (prompt|message|instructions?)\b(?![^.?!\n]{0,40}\b(for|in) (my|our|a|an)\b)/,
