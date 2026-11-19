@@ -1429,6 +1429,12 @@ export default function ChatPage() {
   const [promoCodeInput, setPromoCodeInput] = useState('')
   const [promoBusy, setPromoBusy] = useState(false)
   const [promoFeedback, setPromoFeedback] = useState<{ text: string; ok: boolean } | null>(null)
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string
+    promoCvCredits: number
+    promoPortfolioCredits: number
+    expiresAt: string
+  } | null>(null)
   const [isADevOpen, setIsADevOpen] = useState(false)
   const [isADevSubdomain, setIsADevSubdomain] = useState('')
   const [isADevGithubUser, setIsADevGithubUser] = useState('')
@@ -2563,6 +2569,7 @@ export default function ChatPage() {
       setReceiptModalError(null)
       setPromoFeedback(null)
       setPromoCodeInput('')
+      setAppliedPromo(null)
       setCreditModalKind(kind)
       setCreditModalOpen(true)
       if (username) {
@@ -2693,7 +2700,7 @@ export default function ChatPage() {
     const code = promoCodeInput.trim()
     if (!code || promoBusy) return
     if (!username) {
-      setPromoFeedback({ text: 'Please sign in first to redeem a promo code.', ok: false })
+      setPromoFeedback({ text: 'Please sign in first to apply a promo code.', ok: false })
       return
     }
     setPromoBusy(true)
@@ -2706,45 +2713,39 @@ export default function ChatPage() {
       })
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean
+        valid?: boolean
         code?: string
-        creditsAdded?: number
-        credits?: number
-        cvCreditsAdded?: number
+        promoPortfolioCredits?: number
+        promoCvCredits?: number
+        expiresAt?: string
         error?: string
       } | null
       if (!res.ok || !data?.ok) {
-        setPromoFeedback({ text: data?.error || 'Could not apply promo code.', ok: false })
+        setAppliedPromo(null)
+        setPromoFeedback({ text: data?.error || 'Could not validate promo code.', ok: false })
         return
       }
-      if (typeof data.credits === 'number') {
-        setPortfolioCredits(data.credits)
-      } else {
-        setPortfolioCredits((c) => c + 1)
-      }
-      if ((data.cvCreditsAdded ?? 0) > 0) {
-        fetch('/api/chat/cv', { cache: 'no-store' })
-          .then((r) => (r.ok ? r.json() : null))
-          .then((q: { remaining?: number; limit?: number; resetAt?: string } | null) => {
-            if (q && typeof q.remaining === 'number' && typeof q.limit === 'number' && typeof q.resetAt === 'string') {
-              setCvQuota({ limit: q.limit, remaining: q.remaining, resetAt: q.resetAt })
-            }
-          })
-          .catch(() => {})
-      }
-      setPromoCodeInput('')
-      setCreditModalOpen(false)
-      setPortfolioApprovedToast(true)
-      const cvPart = (data.cvCreditsAdded ?? 0) > 0 ? `+${data.cvCreditsAdded} ATS CV credits & ` : ''
-      const portPart = `+${data.creditsAdded ?? 1} Portfolio`
-      setCreditReqMsg({
-        text: `Promo "${data.code || code}" applied! ${cvPart}${portPart} unlocked (expires when promo ends).`,
+      const resolvedCode = data.code || code
+      const cvCount = typeof data.promoCvCredits === 'number' ? data.promoCvCredits : 0
+      const portCount = typeof data.promoPortfolioCredits === 'number' ? data.promoPortfolioCredits : 1
+      setAppliedPromo({
+        code: resolvedCode,
+        promoCvCredits: cvCount,
+        promoPortfolioCredits: portCount,
+        expiresAt: data.expiresAt || '',
+      })
+      const benefitParts = [
+        cvCount > 0 ? `+${cvCount} ATS CV credits` : null,
+        portCount > 0 ? `+${portCount} Portfolio` : null,
+      ]
+        .filter(Boolean)
+        .join(' & ')
+      setPromoFeedback({
+        text: `Promo "${resolvedCode}" verified (${benefitParts})! Scan CIH QR and upload your payment receipt below — credits stay pending until payment is verified.`,
         ok: true,
       })
-      if (cvText) {
-        void generatePortfolioFromCv(true)
-      }
     } catch {
-      setPromoFeedback({ text: 'Network error applying promo code.', ok: false })
+      setPromoFeedback({ text: 'Network error validating promo code.', ok: false })
     } finally {
       setPromoBusy(false)
     }
@@ -2937,6 +2938,9 @@ export default function ChatPage() {
     try {
       const form = new FormData()
       form.append('kind', creditModalKind)
+      if (appliedPromo?.code) {
+        form.append('promoCode', appliedPromo.code)
+      }
       form.append('receipt', receiptFile)
       if (receiptNote.trim()) {
         form.append('note', receiptNote.trim())
@@ -2964,22 +2968,24 @@ export default function ChatPage() {
         setReceiptModalError(data?.error || 'Could not send receipt. Please try again.')
       } else {
         const waText = [
-          isBundle
-            ? 'Salam, I just sent $5 (50 MAD) for the -30% OFF Bundle: 10 ATS CV credits + 1 Portfolio.'
-            : isPortfolio
-              ? 'Salam, I just sent $3 (30 MAD) to unlock Portfolio Generation.'
-              : 'Salam, I just sent $5 for +10 ATS CV credits.',
+          appliedPromo
+            ? `Salam, I just sent payment with promo code ${appliedPromo.code} (${appliedPromo.promoCvCredits > 0 ? `+${appliedPromo.promoCvCredits} ATS CV & ` : ''}+${appliedPromo.promoPortfolioCredits} Portfolio).`
+            : isBundle
+              ? 'Salam, I just sent $5 (50 MAD) for the -30% OFF Bundle: 10 ATS CV credits + 1 Portfolio.'
+              : isPortfolio
+                ? 'Salam, I just sent $3 (30 MAD) to unlock Portfolio Generation.'
+                : 'Salam, I just sent $5 for +10 ATS CV credits.',
           `Account: @${username}`,
           receiptNote.trim() ? `Name/Ref: ${receiptNote.trim()}` : null,
           data.id ? `Request ID: ${data.id}` : null,
-          '(Receipt uploaded on the website — I am also sending it here on WhatsApp.)',
+          '(Receipt uploaded on the website — pending Admin payment verification.)',
         ]
           .filter(Boolean)
           .join('\n')
         const waUrl = `https://wa.me/212625889397?text=${encodeURIComponent(waText)}`
         setLastCreditWaUrl(waUrl)
         if (data.id) {
-          if (isBundle) {
+          if (isBundle || appliedPromo) {
             setPendingCreditReqId(data.id)
             setPendingPortfolioReqId(data.id)
           } else if (isPortfolio) {
@@ -2994,11 +3000,12 @@ export default function ChatPage() {
         setReceiptFile(null)
         setReceiptPreviewUrl(null)
         setReceiptNote('')
+        setAppliedPromo(null)
+        setPromoCodeInput('')
+        setPromoFeedback(null)
         setCreditModalOpen(false)
         setCreditReqMsg({
-          text: isPortfolio
-            ? 'Portfolio receipt saved for Admin! You can also send the confirmation on WhatsApp.'
-            : 'Receipt saved for Admin! You can also send the confirmation on WhatsApp.',
+          text: 'Payment receipt submitted (Pending verification). Credits unlock as soon as Admin confirms your payment.',
           ok: true,
         })
       }
@@ -4287,40 +4294,66 @@ export default function ChatPage() {
 
             {(creditModalKind === 'portfolio' || creditModalKind === 'bundle') && (
               <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
-                <label htmlFor="portfolio-promo-input" className="block text-xs font-semibold text-foreground">
-                  Have a Promo Code?
-                </label>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  Use code <span className="font-mono font-semibold text-foreground">Welcome2026</span> (3 days) to unlock +5 ATS CV credits &amp; 1 Portfolio before expiry.
-                </p>
-                <div className="mt-2 flex items-center gap-2">
-                  <input
-                    id="portfolio-promo-input"
-                    type="text"
-                    maxLength={32}
-                    value={promoCodeInput}
-                    onChange={(e) => {
-                      setPromoCodeInput(e.target.value)
-                      if (promoFeedback) setPromoFeedback(null)
-                    }}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter') {
-                        e.preventDefault()
-                        void applyPortfolioPromo()
-                      }
-                    }}
-                    placeholder="Enter promo code (e.g. Welcome2026)"
-                    className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-emerald-500 focus:outline-none"
-                  />
-                  <button
-                    type="button"
-                    disabled={promoBusy || !promoCodeInput.trim()}
-                    onClick={() => void applyPortfolioPromo()}
-                    className="shrink-0 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-40"
-                  >
-                    {promoBusy ? 'Applying…' : 'Apply'}
-                  </button>
+                <div className="flex items-center justify-between gap-2">
+                  <label htmlFor="portfolio-promo-input" className="block text-xs font-semibold text-foreground">
+                    Have a Promo Code?
+                  </label>
+                  {appliedPromo && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setAppliedPromo(null)
+                        setPromoCodeInput('')
+                        setPromoFeedback(null)
+                      }}
+                      className="text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                    >
+                      Remove
+                    </button>
+                  )}
                 </div>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  Apply <span className="font-mono font-semibold text-foreground">Welcome2026</span> (3 days: +5 ATS CVs &amp; 1 Portfolio), then upload your payment receipt below (pending until payment is verified).
+                </p>
+                {appliedPromo ? (
+                  <div className="mt-2 flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs">
+                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                      Applied: {appliedPromo.code} (Pending payment receipt)
+                    </span>
+                    <span className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
+                      +{appliedPromo.promoCvCredits} CV · +{appliedPromo.promoPortfolioCredits} Portfolio
+                    </span>
+                  </div>
+                ) : (
+                  <div className="mt-2 flex items-center gap-2">
+                    <input
+                      id="portfolio-promo-input"
+                      type="text"
+                      maxLength={32}
+                      value={promoCodeInput}
+                      onChange={(e) => {
+                        setPromoCodeInput(e.target.value)
+                        if (promoFeedback) setPromoFeedback(null)
+                      }}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter') {
+                          e.preventDefault()
+                          void applyPortfolioPromo()
+                        }
+                      }}
+                      placeholder="Enter promo code (e.g. Welcome2026)"
+                      className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-emerald-500 focus:outline-none"
+                    />
+                    <button
+                      type="button"
+                      disabled={promoBusy || !promoCodeInput.trim()}
+                      onClick={() => void applyPortfolioPromo()}
+                      className="shrink-0 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-40"
+                    >
+                      {promoBusy ? 'Checking…' : 'Apply'}
+                    </button>
+                  </div>
+                )}
                 {promoFeedback && (
                   <p
                     className={cn(

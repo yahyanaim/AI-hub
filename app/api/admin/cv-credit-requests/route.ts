@@ -7,6 +7,7 @@ import {
   releaseCreditRequestLock,
   resolveCvCreditRequest,
 } from '@/lib/server/cv-credit-requests'
+import { redeemPortfolioPromoCode } from '@/lib/server/promo'
 import { grantCvBonusCredits, grantPortfolioCredits } from '@/lib/server/quota'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
@@ -75,7 +76,27 @@ export async function POST(req: NextRequest) {
     }
 
     if (action === 'approve' && target.username) {
-      if (target.kind === 'portfolio') {
+      if (target.promoCode) {
+        const redeemed = await redeemPortfolioPromoCode({
+          code: target.promoCode,
+          username: target.username,
+          deviceHash: target.deviceHash ?? undefined,
+        })
+        if (!redeemed.ok) {
+          await resolveCvCreditRequest(id, 'pending')
+          return NextResponse.json({ error: redeemed.error }, { status: redeemed.status, headers: NO_STORE_HEADERS })
+        }
+        void recordAdminMetric('promo_redeemed')
+        void incrementLifetimeMetric('promo_redeemed')
+        if (redeemed.cvCreditsAdded > 0) {
+          void recordAdminMetric('cv_pack_paid_ok')
+          void incrementLifetimeMetric('cv_pack_paid_ok')
+        }
+        if (redeemed.creditsAdded > 0) {
+          void recordAdminMetric('portfolio_paid_ok')
+          void incrementLifetimeMetric('portfolio_paid_ok')
+        }
+      } else if (target.kind === 'portfolio') {
         const granted = await grantPortfolioCredits(target.username, 1)
         if (!granted.ok) {
           await resolveCvCreditRequest(id, 'pending')
@@ -109,8 +130,9 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const kindAuditLabel =
-      target.kind === 'portfolio'
+    const kindAuditLabel = target.promoCode
+      ? `promo(${target.promoCode})`
+      : target.kind === 'portfolio'
         ? 'portfolio($3)'
         : target.kind === 'bundle'
           ? 'bundle_10cv_1portfolio($5)'

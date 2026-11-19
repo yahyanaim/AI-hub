@@ -7,6 +7,7 @@ import {
   type CreditRequestKind,
   type CvCreditReceipt,
 } from '@/lib/server/cv-credit-requests'
+import { validatePromoCodeForPayment } from '@/lib/server/promo'
 import {
   getCvCreditPurchaseStatus,
   getPortfolioCredits,
@@ -14,6 +15,7 @@ import {
 } from '@/lib/server/quota'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import { getUserSessionFromRequest } from '@/lib/server/user-session'
+import { attachVisitorCookie, resolveVisitorIdentity, VisitorSecretError } from '@/lib/server/visitor'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024 // 2 MB
@@ -120,6 +122,8 @@ export async function POST(req: NextRequest) {
   let receipt: CvCreditReceipt | null = null
   let note: string | null = null
   let kind: CreditRequestKind = 'cv_credits'
+  let promoCode: string | null = null
+  let identityObj: ReturnType<typeof resolveVisitorIdentity> | null = null
 
   const contentType = req.headers.get('content-type') || ''
   if (contentType.includes('multipart/form-data')) {
@@ -134,6 +138,35 @@ export async function POST(req: NextRequest) {
     }
 
     kind = normalizeCreditRequestKind(form.get('kind'))
+
+    const rawPromo = form.get('promoCode')
+    if (typeof rawPromo === 'string' && rawPromo.trim()) {
+      try {
+        identityObj = resolveVisitorIdentity(req)
+      } catch (err) {
+        if (err instanceof VisitorSecretError) {
+          return NextResponse.json(
+            { error: 'Promo service temporarily unavailable due to incomplete security configuration.' },
+            { status: 503, headers: NO_STORE_HEADERS }
+          )
+        }
+        throw err
+      }
+      const validPromo = await validatePromoCodeForPayment({
+        code: rawPromo,
+        username: user.username,
+        deviceHash: identityObj.deviceHash,
+      })
+      if (!validPromo.ok) {
+        const errRes = NextResponse.json(
+          { error: validPromo.error },
+          { status: validPromo.status, headers: NO_STORE_HEADERS }
+        )
+        attachVisitorCookie(errRes, identityObj)
+        return errRes
+      }
+      promoCode = validPromo.promo.displayCode
+    }
 
     const rawNote = form.get('note')
     if (typeof rawNote === 'string' && rawNote.trim()) {
@@ -174,6 +207,8 @@ export async function POST(req: NextRequest) {
     username: user.username,
     displayName: user.username,
     kind,
+    promoCode,
+    deviceHash: identityObj?.deviceHash ?? null,
     note,
     receipt,
   })
@@ -186,8 +221,19 @@ export async function POST(req: NextRequest) {
     getPortfolioPurchaseStatus(user.username),
     getPortfolioCredits(user.username),
   ])
-  return NextResponse.json(
-    { ok: true, id: res.item.id, kind, purchaseQuota, portfolioPurchaseQuota, portfolioCredits },
+  const okRes = NextResponse.json(
+    {
+      ok: true,
+      id: res.item.id,
+      status: res.item.status,
+      kind,
+      promoCode: res.item.promoCode ?? null,
+      purchaseQuota,
+      portfolioPurchaseQuota,
+      portfolioCredits,
+    },
     { headers: NO_STORE_HEADERS }
   )
+  if (identityObj) attachVisitorCookie(okRes, identityObj)
+  return okRes
 }

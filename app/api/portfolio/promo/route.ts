@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { incrementLifetimeMetric, recordAdminMetric } from '@/lib/server/admin-metrics'
 import { isCrossSiteRequest } from '@/lib/server/auth'
-import { redeemPortfolioPromoCode } from '@/lib/server/promo'
+import { validatePromoCodeForPayment } from '@/lib/server/promo'
+import { getPortfolioCredits } from '@/lib/server/quota'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import { getUserSessionFromRequest } from '@/lib/server/user-session'
 import { attachVisitorCookie, resolveVisitorIdentity, VisitorSecretError } from '@/lib/server/visitor'
@@ -24,7 +24,7 @@ export async function POST(req: NextRequest) {
   const user = getUserSessionFromRequest(req)
   if (!user) {
     return NextResponse.json(
-      { error: 'Please sign in first to redeem a promo code.' },
+      { error: 'Please sign in first to apply a promo code.' },
       { status: 401, headers: NO_STORE_HEADERS }
     )
   }
@@ -52,7 +52,7 @@ export async function POST(req: NextRequest) {
   }
 
   const code = typeof body?.code === 'string' ? body.code : ''
-  const result = await redeemPortfolioPromoCode({
+  const result = await validatePromoCodeForPayment({
     code,
     username: user.username,
     deviceHash: identityDeviceHash,
@@ -67,17 +67,22 @@ export async function POST(req: NextRequest) {
     return res
   }
 
-  void recordAdminMetric('promo_redeemed')
-  void incrementLifetimeMetric('promo_redeemed')
+  const currentCredits = await getPortfolioCredits(user.username)
+  const cvCredits = Math.max(0, Math.floor(result.promo.cvCredits ?? 0))
 
+  // Promo is ONLY validated here; credits are never granted until payment receipt is submitted and approved by Admin.
   const res = NextResponse.json(
     {
       ok: true,
+      valid: true,
+      requiresPayment: true,
+      status: 'payment_required',
       code: result.promo.displayCode,
-      creditsAdded: result.creditsAdded,
-      credits: result.totalCredits,
-      cvCreditsAdded: result.cvCreditsAdded,
-      cvBonusTotal: result.totalCvBonus,
+      promoPortfolioCredits: result.promo.credits,
+      promoCvCredits: cvCredits,
+      creditsAdded: 0,
+      cvCreditsAdded: 0,
+      credits: currentCredits,
       expiresAt: result.promo.expiresAt,
     },
     { headers: NO_STORE_HEADERS }

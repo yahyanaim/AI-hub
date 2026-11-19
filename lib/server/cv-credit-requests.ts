@@ -28,6 +28,8 @@ export type CvCreditRequest = {
   createdAt: string
   status: 'pending' | 'approved' | 'dismissed'
   kind?: CreditRequestKind
+  promoCode?: string | null
+  deviceHash?: string | null
   note?: string | null
   hasReceipt?: boolean
   receiptMime?: string | null
@@ -134,11 +136,15 @@ export async function createCvCreditRequest(input: {
   username: string | null
   displayName: string | null
   kind?: CreditRequestKind
+  promoCode?: string | null
+  deviceHash?: string | null
   note?: string | null
   receipt?: CvCreditReceipt | null
 }): Promise<{ ok: true; item: CvCreditRequest } | { ok: false; error: string; status?: number }> {
   const all = await readAll()
   const kind = normalizeCreditRequestKind(input.kind)
+  const cleanPromoCode = input.promoCode ? input.promoCode.trim().slice(0, 32) : null
+  const cleanDeviceHash = input.deviceHash ? input.deviceHash.trim().slice(0, 128) : null
   const cleanNote = input.note ? input.note.trim().slice(0, 160) : null
 
   // If the same signed-in user already has a pending request of this kind, update it when a new receipt/note is provided
@@ -157,6 +163,8 @@ export async function createCvCreditRequest(input: {
       const updated: CvCreditRequest = {
         ...existing,
         kind,
+        promoCode: cleanPromoCode ?? existing.promoCode ?? null,
+        deviceHash: cleanDeviceHash ?? existing.deviceHash ?? null,
         createdAt: new Date().toISOString(),
         note: cleanNote ?? existing.note ?? null,
         hasReceipt: Boolean(input.receipt) || Boolean(existing.hasReceipt),
@@ -207,6 +215,8 @@ export async function createCvCreditRequest(input: {
     createdAt: new Date().toISOString(),
     status: 'pending',
     kind,
+    promoCode: cleanPromoCode,
+    deviceHash: cleanDeviceHash,
     note: cleanNote,
     hasReceipt: Boolean(input.receipt),
     receiptMime: input.receipt?.mime ?? null,

@@ -387,7 +387,8 @@ export function AdminDashboardClient({
       displayName: string | null
       createdAt: string
       status: 'pending' | 'approved' | 'dismissed'
-      kind?: 'cv_credits' | 'portfolio' | 'bundle' | 'bundle'
+      kind?: 'cv_credits' | 'portfolio' | 'bundle'
+      promoCode?: string | null
       note?: string | null
       hasReceipt?: boolean
       receiptMime?: string | null
@@ -410,6 +411,7 @@ export function AdminDashboardClient({
     username: string | null
     displayName: string | null
     kind?: 'cv_credits' | 'portfolio' | 'bundle'
+    promoCode?: string | null
     note?: string | null
     hasReceipt?: boolean
     receiptMime?: string | null
@@ -598,7 +600,7 @@ export function AdminDashboardClient({
   }, [])
 
   const handleCreditRequestAction = async (
-    reqItem: { id: string; username: string | null; kind?: 'cv_credits' | 'portfolio' | 'bundle' },
+    reqItem: { id: string; username: string | null; kind?: 'cv_credits' | 'portfolio' | 'bundle'; promoCode?: string | null },
     action: 'approve' | 'dismiss'
   ) => {
     setResolvingCreditId(reqItem.id)
@@ -630,8 +632,8 @@ export function AdminDashboardClient({
         )
         setToastCreditReq((prev) => (prev?.id === reqItem.id ? null : prev))
         if (action === 'approve' && reqItem.username) {
-          const addPortfolio = reqItem.kind === 'portfolio' || reqItem.kind === 'bundle' ? 1 : 0
-          const addCv = reqItem.kind !== 'portfolio' ? 10 : 0
+          const addPortfolio = reqItem.promoCode || reqItem.kind === 'portfolio' || reqItem.kind === 'bundle' ? 1 : 0
+          const addCv = reqItem.promoCode ? 5 : reqItem.kind !== 'portfolio' ? 10 : 0
           setUsersData((prev) =>
             prev
               ? {
@@ -1612,11 +1614,13 @@ export function AdminDashboardClient({
                                   @{reqItem.username || reqItem.displayName || 'user'}
                                 </p>
                                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                  {reqItem.kind === 'bundle'
-                                    ? 'Bundle: 10 CV + 1 Portfolio ($5)'
-                                    : reqItem.kind === 'portfolio'
-                                      ? 'Portfolio ($3)'
-                                      : '+10 CV ATS ($5)'}{' '}
+                                  {reqItem.promoCode
+                                    ? `Promo ${reqItem.promoCode}: +5 CV + 1 Portfolio`
+                                    : reqItem.kind === 'bundle'
+                                      ? 'Bundle: 10 CV + 1 Portfolio ($5)'
+                                      : reqItem.kind === 'portfolio'
+                                        ? 'Portfolio ($3)'
+                                        : '+10 CV ATS ($5)'}{' '}
                                   · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
                                 </p>
                                 {reqItem.note && (
@@ -1891,11 +1895,13 @@ export function AdminDashboardClient({
                             )}
                           </p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {reqItem.kind === 'bundle'
-                              ? 'Requested -30% Bundle: 10 CV ATS + 1 Portfolio ($5)'
-                              : reqItem.kind === 'portfolio'
-                                ? 'Requested Portfolio Generation ($3 / 30 MAD)'
-                                : 'Requested +10 CV ATS credits ($5)'}{' '}
+                            {reqItem.promoCode
+                              ? `Promo ${reqItem.promoCode} Paid Receipt (+5 CV + 1 Portfolio · 3d)`
+                              : reqItem.kind === 'bundle'
+                                ? 'Requested -30% Bundle: 10 CV ATS + 1 Portfolio ($5)'
+                                : reqItem.kind === 'portfolio'
+                                  ? 'Requested Portfolio Generation ($3 / 30 MAD)'
+                                  : 'Requested +10 CV ATS credits ($5)'}{' '}
                             · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
                             {reqItem.note ? ` · Note: ${reqItem.note}` : ''}
                           </p>

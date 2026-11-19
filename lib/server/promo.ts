@@ -158,6 +158,16 @@ export async function deletePromoCode(rawCode: string): Promise<boolean> {
   return writePromos(next)
 }
 
+async function hasClaimKey(key: string): Promise<'free' | 'exists' | 'unavailable'> {
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string | null>(['GET', key])
+    if (!res.ok) return 'unavailable'
+    return res.result ? 'exists' : 'free'
+  }
+  if (isFailClosedMode()) return 'unavailable'
+  return memUsedKeys.has(key) ? 'exists' : 'free'
+}
+
 async function claimKeyOnce(key: string, ttlSeconds: number): Promise<'ok' | 'exists' | 'unavailable'> {
   if (isRedisConfigured()) {
     const res = await redisCommandResult<string | null>([
@@ -185,22 +195,25 @@ async function releaseKey(key: string): Promise<void> {
   }
 }
 
-export async function redeemPortfolioPromoCode(input: {
+type PromoCheckOk = {
+  ok: true
+  promo: PromoCodeRecord
+  list: PromoCodeRecord[]
+  cleanUser: string
+  nowDate: Date
+  expMs: number
+  remainingSeconds: number
+  ttlSeconds: number
+  userClaimKey: string
+  devClaimKey: string | null
+}
+
+async function checkPromoEligibility(input: {
   code: string
   username: string
   deviceHash?: string
   now?: Date
-}): Promise<
-  | {
-      ok: true
-      promo: PromoCodeRecord
-      creditsAdded: number
-      cvCreditsAdded: number
-      totalCredits: number
-      totalCvBonus: number
-    }
-  | { ok: false; status: number; error: string }
-> {
+}): Promise<PromoCheckOk | { ok: false; status: number; error: string }> {
   const cleanCode = normalizePromoCode(input.code)
   const cleanUser = input.username.trim().toLowerCase()
   if (!cleanCode) {
@@ -235,6 +248,78 @@ export async function redeemPortfolioPromoCode(input: {
   const userHash = hmacIdentifier('usr', cleanUser)
   const userClaimKey = `${PROMO_USED_USER_PREFIX}${promo.code}:${userHash}`
   const devClaimKey = input.deviceHash ? `${PROMO_USED_DEV_PREFIX}${promo.code}:${input.deviceHash}` : null
+
+  return {
+    ok: true,
+    promo,
+    list,
+    cleanUser,
+    nowDate,
+    expMs,
+    remainingSeconds,
+    ttlSeconds,
+    userClaimKey,
+    devClaimKey,
+  }
+}
+
+/**
+ * Validates that a promo code is eligible before the user uploads their payment receipt.
+ * Never claims the promo or grants credits — credits remain pending until admin verifies payment.
+ */
+export async function validatePromoCodeForPayment(input: {
+  code: string
+  username: string
+  deviceHash?: string
+  now?: Date
+}): Promise<{ ok: true; promo: PromoCodeRecord } | { ok: false; status: number; error: string }> {
+  const elig = await checkPromoEligibility(input)
+  if (!elig.ok) return elig
+
+  const userState = await hasClaimKey(elig.userClaimKey)
+  if (userState === 'unavailable') {
+    return { ok: false, status: 503, error: 'Promo service is temporarily unavailable.' }
+  }
+  if (userState === 'exists') {
+    return { ok: false, status: 409, error: 'You have already redeemed this promo code.' }
+  }
+
+  if (elig.devClaimKey) {
+    const devState = await hasClaimKey(elig.devClaimKey)
+    if (devState === 'unavailable') {
+      return { ok: false, status: 503, error: 'Promo service is temporarily unavailable.' }
+    }
+    if (devState === 'exists') {
+      return { ok: false, status: 409, error: 'This promo code has already been redeemed on this device.' }
+    }
+  }
+
+  return { ok: true, promo: elig.promo }
+}
+
+/**
+ * Claims the promo code and grants timed promo credits ONLY upon verified payment approval.
+ */
+export async function redeemPortfolioPromoCode(input: {
+  code: string
+  username: string
+  deviceHash?: string
+  now?: Date
+}): Promise<
+  | {
+      ok: true
+      promo: PromoCodeRecord
+      creditsAdded: number
+      cvCreditsAdded: number
+      totalCredits: number
+      totalCvBonus: number
+    }
+  | { ok: false; status: number; error: string }
+> {
+  const elig = await checkPromoEligibility(input)
+  if (!elig.ok) return elig
+
+  const { promo, list, cleanUser, nowDate, remainingSeconds, ttlSeconds, userClaimKey, devClaimKey } = elig
 
   const userClaim = await claimKeyOnce(userClaimKey, ttlSeconds)
   if (userClaim === 'unavailable') {

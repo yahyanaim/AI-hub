@@ -2597,7 +2597,7 @@ async function run() {
       accountUsername: promoUserA,
     }
 
-    // Case-insensitive "welcome2026" grants +1 portfolio & +5 CV credits via API
+    // 1) Applying "welcome2026" validates eligibility ONLY (requiresPayment=true, 0 credits granted yet)
     const redeemRes = await promoPost(
       new NextRequest('http://localhost/api/portfolio/promo', {
         method: 'POST',
@@ -2611,17 +2611,58 @@ async function run() {
     )
     const redeemBody = (await redeemRes.json()) as {
       ok?: boolean
-      credits?: number
+      valid?: boolean
+      requiresPayment?: boolean
+      creditsAdded?: number
       cvCreditsAdded?: number
+      promoPortfolioCredits?: number
+      promoCvCredits?: number
       code?: string
     }
+    const creditsAfterValidate = await getPortfolioCredits(promoUserA)
+    const cvAfterValidate = await getCvMonthlyQuotaStatus(identityA)
+
+    // 2) Submitting a payment receipt with promoCode="Welcome2026" keeps request PENDING with 0 credits granted
+    const promoReceipt = new File(
+      [Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0])],
+      'promo-cih.png',
+      { type: 'image/png' }
+    )
+    const promoForm = new FormData()
+    promoForm.append('kind', 'bundle')
+    promoForm.append('promoCode', 'Welcome2026')
+    promoForm.append('receipt', promoReceipt)
+    const pendingRes = await cvCreditReqPost(
+      new NextRequest('http://localhost/api/cv-credit-request', {
+        method: 'POST',
+        headers: { 'x-vercel-forwarded-for': '198.51.100.245', cookie: `${USER_COOKIE}=${tokenA}` },
+        body: promoForm,
+      })
+    )
+    const pendingBody = (await pendingRes.json()) as {
+      ok?: boolean
+      id?: string
+      status?: string
+      promoCode?: string | null
+    }
+    const creditsWhilePending = await getPortfolioCredits(promoUserA)
+    const cvWhilePending = await getCvMonthlyQuotaStatus(identityA)
+
+    // 3) Admin approves payment receipt -> NOW grants 5 CV + 1 Portfolio (expiring to 0 after 3 days)
+    const approvePromoRes = await adminCvCreditReqPost(
+      new NextRequest('http://localhost/api/admin/cv-credit-requests', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', cookie: `${ADMIN_COOKIE}=${adminJwt}` },
+        body: JSON.stringify({ id: pendingBody.id, action: 'approve' }),
+      })
+    )
     const creditsA = await getPortfolioCredits(promoUserA)
     const cvDuringPromo = await getCvMonthlyQuotaStatus(identityA)
     const afterExpiry = new Date(Date.now() + 4 * 24 * 60 * 60 * 1000)
     const creditsAfterExpiry = await getPortfolioCredits(promoUserA, afterExpiry)
     const cvAfterExpiry = await getCvMonthlyQuotaStatus(identityA, afterExpiry)
 
-    // Repeat redemption by same user returns 409
+    // Repeat validation/redemption by same user returns 409
     const repeatRes = await promoPost(
       new NextRequest('http://localhost/api/portfolio/promo', {
         method: 'POST',
@@ -2654,7 +2695,7 @@ async function run() {
       now: afterExpiry,
     })
 
-    // Admin list & toggle active=false blocks user redemption
+    // Admin list & toggle active=false blocks user promo validation
     const adminListRes = await adminPromoGet(
       new NextRequest('http://localhost/api/admin/promo', {
         headers: { cookie: `${ADMIN_COOKIE}=${adminJwt}` },
@@ -2681,11 +2722,25 @@ async function run() {
     )
 
     check(
-      'promo: Welcome2026 (3d) grants 5 CV + 1 portfolio, expires unused promo quota to 0, blocks repeat/device/expired',
+      'promo: Welcome2026 requires payment receipt & admin approval (pending=0), then grants 5 CV + 1 portfolio & expires to 0',
       redeemRes.status === 200 &&
         redeemBody.ok === true &&
-        redeemBody.credits === 1 &&
-        redeemBody.cvCreditsAdded === 5 &&
+        redeemBody.valid === true &&
+        redeemBody.requiresPayment === true &&
+        redeemBody.creditsAdded === 0 &&
+        redeemBody.cvCreditsAdded === 0 &&
+        redeemBody.promoCvCredits === 5 &&
+        redeemBody.promoPortfolioCredits === 1 &&
+        creditsAfterValidate === 0 &&
+        cvAfterValidate.ok &&
+        cvAfterValidate.status.limit === 3 &&
+        pendingRes.status === 200 &&
+        pendingBody.status === 'pending' &&
+        pendingBody.promoCode === 'Welcome2026' &&
+        creditsWhilePending === 0 &&
+        cvWhilePending.ok &&
+        cvWhilePending.status.limit === 3 &&
+        approvePromoRes.status === 200 &&
         creditsA === 1 &&
         cvDuringPromo.ok &&
         cvDuringPromo.status.limit === 8 &&
@@ -2704,6 +2759,10 @@ async function run() {
       {
         redeemStatus: redeemRes.status,
         redeemBody,
+        creditsAfterValidate,
+        pendingBody,
+        creditsWhilePending,
+        approveStatus: approvePromoRes.status,
         cvDuringPromo,
         creditsAfterExpiry,
         cvAfterExpiry,
