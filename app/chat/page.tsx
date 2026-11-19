@@ -2734,14 +2734,8 @@ export default function ChatPage() {
         promoPortfolioCredits: portCount,
         expiresAt: data.expiresAt || '',
       })
-      const benefitParts = [
-        cvCount > 0 ? `+${cvCount} ATS CV credits` : null,
-        portCount > 0 ? `+${portCount} Portfolio` : null,
-      ]
-        .filter(Boolean)
-        .join(' & ')
       setPromoFeedback({
-        text: `Promo "${resolvedCode}" verified (${benefitParts})! Scan CIH QR and upload your payment receipt below — credits stay pending until payment is verified.`,
+        text: 'Upload your receipt below (pending confirmation).',
         ok: true,
       })
     } catch {
@@ -4313,12 +4307,12 @@ export default function ChatPage() {
                   )}
                 </div>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  Apply <span className="font-mono font-semibold text-foreground">Welcome2026</span> (3 days: +5 ATS CVs &amp; 1 Portfolio), then upload your payment receipt below (pending until payment is verified).
+                  Apply a promo code, then upload your payment receipt below.
                 </p>
                 {appliedPromo ? (
                   <div className="mt-2 flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs">
                     <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                      Applied: {appliedPromo.code} (Pending payment receipt)
+                      {appliedPromo.code} applied
                     </span>
                     <span className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
                       +{appliedPromo.promoCvCredits} CV · +{appliedPromo.promoPortfolioCredits} Portfolio
