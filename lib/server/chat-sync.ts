@@ -254,7 +254,9 @@ export async function getUserChatHistory(username: string): Promise<SyncedChatHi
 
   return {
     rev: stored.rev,
-    sessions: stored.sessions,
+    // Defense in depth: every write is sanitized already, but re-check what
+    // comes back from Redis so a bad or legacy record can't reach the client.
+    sessions: sanitizeSessions(stored.sessions),
     docs,
     activeId: stored.activeId,
     updatedAt: stored.updatedAt,
