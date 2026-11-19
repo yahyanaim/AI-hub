@@ -39,11 +39,11 @@ export function PromoBanner() {
         </span>
 
         <p className="text-center text-xs font-medium text-foreground sm:text-[13px]">
-          Get <span className="font-semibold">10 ATS CVs</span> &amp;{' '}
+          Get <span className="font-semibold">3 ATS CVs</span> &amp;{' '}
           <span className="font-semibold">1 Portfolio</span> for only{' '}
           <span className="font-bold text-brand-orange">$5</span>
           <span className="hidden text-muted-foreground md:inline">
-            {' '}· Promo code <span className="font-mono font-semibold text-foreground">Welcome2026</span> (+5 CVs &amp; 1 Portfolio · 3d)
+            {' '}· Promo code <span className="font-mono font-semibold text-foreground">Welcome2026</span> · 3d
           </span>
         </p>
 
