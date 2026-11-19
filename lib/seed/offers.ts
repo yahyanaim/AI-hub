@@ -18735,21 +18735,21 @@ export const SEED_OFFERS: Offer[] = [
     nameAr: 'احصل على 3 أشهر من Google AI Pro مجاناً عبر Coursera وRe:Coded',
     taglineAr: 'ثلاثة أشهر من Google AI Pro عبر برنامج Re:Coded المجاني على Coursera',
     descriptionAr:
-      'عرض ترويجي محدود المدة من جوجل يمنح المتعلّمين ثلاثة أشهر من Google AI Pro دون أي تكلفة عبر دورة Google AI Essentials على Coursera. سجّل في برنامج Re:Coded التعليمي المجاني، وفعّل وصولك إلى Coursera إن كنت مؤهلاً، ثم التحق بدورة Google AI Essentials - فتعليمات الاسترداد داخل الدورة تقودك إلى تجربة AI Pro لمدة ثلاثة أشهر. ترفع خطة AI Pro حدود استخدام Gemini وتضيف Gemini داخل Gmail وDocs وSheets، وDeep Research، وتوليد فيديو Veo، و2 تيرابايت من مساحة Google One، وأولوية الوصول إلى الميزات الجديدة. يعتمد توفّر العرض على الأهلية وطريقة التسجيل والمنطقة وشروط جوجل الترويجية، لذا قد لا تظهر التجربة في كل حساب، كما أن الوصول إلى نماذج Gemini محددة غير مضمون.',
+      'عرض ترويجي محدود المدة من جوجل يمنح المتعلّمين ثلاثة أشهر من Google AI Pro دون أي تكلفة عبر دورة Google AI Essentials على Coursera. املأ استمارة التقديم في برنامج Re:Coded المجاني، وفعّل وصولك إلى Coursera إن كنت مؤهلاً، ثم التحق بدورة Google AI Essentials - فتعليمات الاسترداد داخل الدورة تقودك إلى تجربة AI Pro لمدة ثلاثة أشهر. ترفع خطة AI Pro حدود استخدام Gemini وتضيف Gemini داخل Gmail وDocs وSheets، وDeep Research، وتوليد فيديو Veo، و2 تيرابايت من مساحة Google One، وأولوية الوصول إلى الميزات الجديدة. يعتمد توفّر العرض على الأهلية وطريقة التسجيل والمنطقة وشروط جوجل الترويجية، لذا قد لا تظهر التجربة في كل حساب، كما أن الوصول إلى نماذج Gemini محددة غير مضمون.',
     name: 'Get 3 Months of Google AI Pro for Free via Coursera & Re:Coded',
     tagline: "Three months of Google AI Pro through Re:Coded's free Coursera program",
     description:
-      "Google's limited-time promotion gives learners three months of Google AI Pro at no cost through the Google AI Essentials course on Coursera. Register with Re:Coded's free learning program, activate your Coursera access if you qualify, then enroll in Google AI Essentials - the redemption instructions inside the course take you to the 3-month AI Pro trial. AI Pro raises Gemini usage limits and adds Gemini in Gmail, Docs and Sheets, Deep Research, Veo video generation, 2 TB of Google One storage and priority access to new features. Availability depends on eligibility, sign-up route, region and Google's promotional terms, so the trial may not appear on every account, and access to specific Gemini models is not guaranteed.",
-    url: 'https://re-coded.com/',
+      "Google's limited-time promotion gives learners three months of Google AI Pro at no cost through the Google AI Essentials course on Coursera. Fill out the Re:Coded application form, activate your Coursera access if you qualify, then enroll in Google AI Essentials - the redemption instructions inside the course take you to the 3-month AI Pro trial. AI Pro raises Gemini usage limits and adds Gemini in Gmail, Docs and Sheets, Deep Research, Veo video generation, 2 TB of Google One storage and priority access to new features. Availability depends on eligibility, sign-up route, region and Google's promotional terms, so the trial may not appear on every account, and access to specific Gemini models is not guaranteed.",
+    url: 'https://www.coursera.org/specializations/ai-essentials-google',
     logoUrl: 'https://www.google.com/s2/favicons?domain=gemini.google.com&sz=64',
     category: 'ai-perks',
     tags: ['free', 'google-ai-pro', 'gemini', 'coursera', 're-coded', 'free-trial', 'education'],
     pricing: 'free',
     steps: [
       {
-        title: 'Register with Re:Coded',
+        title: 'Fill out the Re:Coded form',
         description:
-          'Create a free account on re-coded.com and apply to its learning program. Re:Coded runs the on-ramp for the Coursera access that unlocks the promotion.',
+          'Complete the free application form on re-coded.com to request your place in the program. Re:Coded reviews it and, if you are accepted, grants the Coursera access that unlocks the promotion.',
         url: 'https://re-coded.com/',
       },
       {
@@ -18771,9 +18771,9 @@ export const SEED_OFFERS: Offer[] = [
     ],
     stepsAr: [
       {
-        title: 'سجّل في Re:Coded',
+        title: 'املأ استمارة Re:Coded',
         description:
-          'أنشئ حساباً مجانياً على re-coded.com وقدّم إلى برنامجه التعليمي. تتولى Re:Coded تمهيد الوصول إلى Coursera الذي يفتح العرض.',
+          'املأ استمارة التقديم المجانية على re-coded.com لطلب مقعدك في البرنامج. تراجع Re:Coded طلبك، وإذا قُبلت تمنحك وصول Coursera الذي يفتح العرض.',
         url: 'https://re-coded.com/',
       },
       {
