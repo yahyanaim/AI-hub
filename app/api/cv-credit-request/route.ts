@@ -3,6 +3,7 @@ import { isCrossSiteRequest } from '@/lib/server/auth'
 import {
   createCvCreditRequest,
   listCvCreditRequests,
+  normalizeCreditRequestKind,
   type CreditRequestKind,
   type CvCreditReceipt,
 } from '@/lib/server/cv-credit-requests'
@@ -29,9 +30,15 @@ export async function GET(req: NextRequest) {
     listCvCreditRequests(),
   ])
   const latestCv =
-    allRequests.find((r) => r.username === user.username && (r.kind ?? 'cv_credits') === 'cv_credits') ?? null
+    allRequests.find(
+      (r) =>
+        r.username === user.username &&
+        ((r.kind ?? 'cv_credits') === 'cv_credits' || r.kind === 'bundle')
+    ) ?? null
   const latestPortfolio =
-    allRequests.find((r) => r.username === user.username && r.kind === 'portfolio') ?? null
+    allRequests.find(
+      (r) => r.username === user.username && (r.kind === 'portfolio' || r.kind === 'bundle')
+    ) ?? null
   const latestRequest = latestCv
     ? { id: latestCv.id, status: latestCv.status, createdAt: latestCv.createdAt }
     : null
@@ -126,10 +133,7 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const rawKind = form.get('kind')
-    if (rawKind === 'portfolio') {
-      kind = 'portfolio'
-    }
+    kind = normalizeCreditRequestKind(form.get('kind'))
 
     const rawNote = form.get('note')
     if (typeof rawNote === 'string' && rawNote.trim()) {

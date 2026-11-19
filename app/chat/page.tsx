@@ -1395,7 +1395,7 @@ export default function ChatPage() {
   const [creditReqBusy, setCreditReqBusy] = useState(false)
   const [creditReqMsg, setCreditReqMsg] = useState<{ text: string; ok: boolean } | null>(null)
   const [creditModalOpen, setCreditModalOpen] = useState(false)
-  const [creditModalKind, setCreditModalKind] = useState<'cv_credits' | 'portfolio'>('cv_credits')
+  const [creditModalKind, setCreditModalKind] = useState<'cv_credits' | 'portfolio' | 'bundle'>('cv_credits')
   const autoPromptedCreditModalRef = useRef(false)
   const [receiptFile, setReceiptFile] = useState<File | null>(null)
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null)
@@ -2559,7 +2559,7 @@ export default function ChatPage() {
   }
 
   const openCreditModal = useCallback(
-    (kind: 'cv_credits' | 'portfolio' = 'cv_credits') => {
+    (kind: 'cv_credits' | 'portfolio' | 'bundle' = 'cv_credits') => {
       setReceiptModalError(null)
       setPromoFeedback(null)
       setPromoCodeInput('')
@@ -2598,6 +2598,16 @@ export default function ChatPage() {
     },
     [username]
   )
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    if (url.searchParams.get('promo') === 'bundle') {
+      openCreditModal('bundle')
+      url.searchParams.delete('promo')
+      window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+    }
+  }, [openCreditModal])
 
   const generatePortfolioFromCv = async (skipCreditCheck = false) => {
     if (!cvText || portfolioBusy) return
@@ -2891,11 +2901,14 @@ export default function ChatPage() {
     e.preventDefault()
     if (creditReqBusy) return
     const isPortfolio = creditModalKind === 'portfolio'
+    const isBundle = creditModalKind === 'bundle'
     if (!username) {
       setReceiptModalError(
-        isPortfolio
-          ? 'Please sign in first so we can unlock Portfolio Generation on your account.'
-          : 'Please sign in first so we can add +10 CV credits to your account.'
+        isBundle
+          ? 'Please sign in first so we can unlock 10 ATS CV credits + 1 Portfolio on your account.'
+          : isPortfolio
+            ? 'Please sign in first so we can unlock Portfolio Generation on your account.'
+            : 'Please sign in first so we can add +10 CV credits to your account.'
       )
       return
     }
@@ -2918,7 +2931,7 @@ export default function ChatPage() {
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean
         id?: string
-        kind?: 'cv_credits' | 'portfolio'
+        kind?: 'cv_credits' | 'portfolio' | 'bundle'
         error?: string
         purchaseQuota?: { limit: number; used: number; remaining: number; resetAt: string }
         portfolioPurchaseQuota?: { limit: number; used: number; remaining: number; resetAt: string }
@@ -2937,9 +2950,11 @@ export default function ChatPage() {
         setReceiptModalError(data?.error || 'Could not send receipt. Please try again.')
       } else {
         const waText = [
-          isPortfolio
-            ? 'Salam, I just sent $3 (30 MAD) to unlock Portfolio Generation.'
-            : 'Salam, I just sent $5 for +10 ATS CV credits.',
+          isBundle
+            ? 'Salam, I just sent $5 (50 MAD) for the -30% OFF Bundle: 10 ATS CV credits + 1 Portfolio.'
+            : isPortfolio
+              ? 'Salam, I just sent $3 (30 MAD) to unlock Portfolio Generation.'
+              : 'Salam, I just sent $5 for +10 ATS CV credits.',
           `Account: @${username}`,
           receiptNote.trim() ? `Name/Ref: ${receiptNote.trim()}` : null,
           data.id ? `Request ID: ${data.id}` : null,
@@ -2950,8 +2965,14 @@ export default function ChatPage() {
         const waUrl = `https://wa.me/212625889397?text=${encodeURIComponent(waText)}`
         setLastCreditWaUrl(waUrl)
         if (data.id) {
-          if (isPortfolio) setPendingPortfolioReqId(data.id)
-          else setPendingCreditReqId(data.id)
+          if (isBundle) {
+            setPendingCreditReqId(data.id)
+            setPendingPortfolioReqId(data.id)
+          } else if (isPortfolio) {
+            setPendingPortfolioReqId(data.id)
+          } else {
+            setPendingCreditReqId(data.id)
+          }
         }
         window.open(waUrl, '_blank', 'noopener,noreferrer')
 
@@ -4219,15 +4240,24 @@ export default function ChatPage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
+                {creditModalKind === 'bundle' && (
+                  <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-brand-orange px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white">
+                    -30% OFF BUNDLE
+                  </span>
+                )}
                 <h2 id="cv-credit-modal-title" className="font-heading text-base font-semibold text-foreground">
-                  {creditModalKind === 'portfolio'
-                    ? 'Generate Your Portfolio ($3)'
-                    : 'Get +10 ATS CV Credits ($5)'}
+                  {creditModalKind === 'bundle'
+                    ? '10 ATS CVs + 1 Portfolio ($5)'
+                    : creditModalKind === 'portfolio'
+                      ? 'Generate Your Portfolio ($3)'
+                      : 'Get +10 ATS CV Credits ($5)'}
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {creditModalKind === 'portfolio'
-                    ? 'Scan the CIH Bank QR code below, then attach your payment receipt to unlock your CV portfolio.'
-                    : 'Scan the CIH Bank QR code below, then attach your payment receipt.'}
+                  {creditModalKind === 'bundle'
+                    ? 'Scan the CIH Bank QR code below (50 MAD / $5), then attach your payment receipt to unlock 10 ATS CV credits and 1 Portfolio.'
+                    : creditModalKind === 'portfolio'
+                      ? 'Scan the CIH Bank QR code below, then attach your payment receipt to unlock your CV portfolio.'
+                      : 'Scan the CIH Bank QR code below, then attach your payment receipt.'}
                 </p>
               </div>
               <button

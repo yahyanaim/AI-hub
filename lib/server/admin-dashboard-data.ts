@@ -505,7 +505,7 @@ export async function buildAdminDashboardPayload(opts?: {
     listAdminAuditLogs(25).catch(() => []),
   ])
 
-  const portfolioRequests = allCreditRequests.filter((r) => r.kind === 'portfolio')
+  const portfolioRequests = allCreditRequests.filter((r) => r.kind === 'portfolio' || r.kind === 'bundle')
   const cvPackRequests = allCreditRequests.filter((r) => r.kind !== 'portfolio')
   const requestsPending = portfolioRequests.filter((r) => r.status === 'pending').length
   const listPortfolioApproved = portfolioRequests.filter((r) => r.status === 'approved').length

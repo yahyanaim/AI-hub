@@ -13,7 +13,13 @@ import {
 } from '@/lib/server/cloudinary'
 import { isRedisConfigured, redisCommand, redisCommandResult } from '@/lib/server/redis'
 
-export type CreditRequestKind = 'cv_credits' | 'portfolio'
+export type CreditRequestKind = 'cv_credits' | 'portfolio' | 'bundle'
+
+export function normalizeCreditRequestKind(raw: unknown): CreditRequestKind {
+  if (raw === 'portfolio') return 'portfolio'
+  if (raw === 'bundle') return 'bundle'
+  return 'cv_credits'
+}
 
 export type CvCreditRequest = {
   id: string
@@ -132,7 +138,7 @@ export async function createCvCreditRequest(input: {
   receipt?: CvCreditReceipt | null
 }): Promise<{ ok: true; item: CvCreditRequest } | { ok: false; error: string; status?: number }> {
   const all = await readAll()
-  const kind: CreditRequestKind = input.kind === 'portfolio' ? 'portfolio' : 'cv_credits'
+  const kind = normalizeCreditRequestKind(input.kind)
   const cleanNote = input.note ? input.note.trim().slice(0, 160) : null
 
   // If the same signed-in user already has a pending request of this kind, update it when a new receipt/note is provided

@@ -83,6 +83,21 @@ export async function POST(req: NextRequest) {
         }
         void recordAdminMetric('portfolio_paid_ok')
         void incrementLifetimeMetric('portfolio_paid_ok')
+      } else if (target.kind === 'bundle') {
+        const grantedCv = await grantCvBonusCredits(target.username, 10)
+        if (!grantedCv.ok) {
+          await resolveCvCreditRequest(id, 'pending')
+          return NextResponse.json({ error: grantedCv.error }, { status: 503, headers: NO_STORE_HEADERS })
+        }
+        const grantedPortfolio = await grantPortfolioCredits(target.username, 1)
+        if (!grantedPortfolio.ok) {
+          await resolveCvCreditRequest(id, 'pending')
+          return NextResponse.json({ error: grantedPortfolio.error }, { status: 503, headers: NO_STORE_HEADERS })
+        }
+        void recordAdminMetric('cv_pack_paid_ok')
+        void incrementLifetimeMetric('cv_pack_paid_ok')
+        void recordAdminMetric('portfolio_paid_ok')
+        void incrementLifetimeMetric('portfolio_paid_ok')
       } else {
         const granted = await grantCvBonusCredits(target.username, 10)
         if (!granted.ok) {
@@ -94,10 +109,16 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    const kindAuditLabel =
+      target.kind === 'portfolio'
+        ? 'portfolio($3)'
+        : target.kind === 'bundle'
+          ? 'bundle_10cv_1portfolio($5)'
+          : 'cv_pack($5)'
     void recordAdminAudit(
       `receipt_${nextStatus}`,
       target.username || id,
-      `${target.kind === 'portfolio' ? 'portfolio($3)' : 'cv_pack($5)'} id=${id}`
+      `${kindAuditLabel} id=${id}`
     )
     return NextResponse.json({ ok: true, request: updated }, { headers: NO_STORE_HEADERS })
   } finally {

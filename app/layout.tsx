@@ -5,6 +5,7 @@ import './globals.css'
 import { AppProvider } from '@/lib/store'
 import { SITE_URL } from '@/lib/site'
 import { Navbar } from '@/components/layout/Navbar'
+import { PromoBanner } from '@/components/layout/PromoBanner'
 import { ChatBare } from '@/components/layout/ChatBare'
 import { FooterGate } from '@/components/layout/FooterGate'
 import { SupportReminder } from '@/components/layout/SupportReminder'
@@ -199,6 +200,7 @@ export default function RootLayout({
         <AppProvider>
           <div className="relative z-10 flex min-h-screen flex-col">
             <ChatBare>
+              <PromoBanner />
               <Navbar />
             </ChatBare>
             <main className="flex-1">{children}</main>

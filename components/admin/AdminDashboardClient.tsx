@@ -387,7 +387,7 @@ export function AdminDashboardClient({
       displayName: string | null
       createdAt: string
       status: 'pending' | 'approved' | 'dismissed'
-      kind?: 'cv_credits' | 'portfolio'
+      kind?: 'cv_credits' | 'portfolio' | 'bundle' | 'bundle'
       note?: string | null
       hasReceipt?: boolean
       receiptMime?: string | null
@@ -409,7 +409,7 @@ export function AdminDashboardClient({
     id: string
     username: string | null
     displayName: string | null
-    kind?: 'cv_credits' | 'portfolio'
+    kind?: 'cv_credits' | 'portfolio' | 'bundle'
     note?: string | null
     hasReceipt?: boolean
     receiptMime?: string | null
@@ -596,7 +596,7 @@ export function AdminDashboardClient({
   }, [])
 
   const handleCreditRequestAction = async (
-    reqItem: { id: string; username: string | null; kind?: 'cv_credits' | 'portfolio' },
+    reqItem: { id: string; username: string | null; kind?: 'cv_credits' | 'portfolio' | 'bundle' },
     action: 'approve' | 'dismiss'
   ) => {
     setResolvingCreditId(reqItem.id)
@@ -628,43 +628,33 @@ export function AdminDashboardClient({
         )
         setToastCreditReq((prev) => (prev?.id === reqItem.id ? null : prev))
         if (action === 'approve' && reqItem.username) {
-          if (reqItem.kind === 'portfolio') {
-            setUsersData((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    users: prev.users.map((u) =>
-                      u.username === reqItem.username
-                        ? { ...u, portfolioCredits: (u.portfolioCredits ?? 0) + 1 }
-                        : u
-                    ),
-                  }
-                : prev
-            )
-            setInspectedUser((prev) =>
-              prev && prev.username === reqItem.username
-                ? { ...prev, portfolioCredits: (prev.portfolioCredits ?? 0) + 1 }
-                : prev
-            )
-          } else {
-            setUsersData((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    users: prev.users.map((u) =>
-                      u.username === reqItem.username
-                        ? { ...u, cvMonthlyLimit: u.cvMonthlyLimit + 10 }
-                        : u
-                    ),
-                  }
-                : prev
-            )
-            setInspectedUser((prev) =>
-              prev && prev.username === reqItem.username
-                ? { ...prev, cvMonthlyLimit: prev.cvMonthlyLimit + 10 }
-                : prev
-            )
-          }
+          const addPortfolio = reqItem.kind === 'portfolio' || reqItem.kind === 'bundle' ? 1 : 0
+          const addCv = reqItem.kind !== 'portfolio' ? 10 : 0
+          setUsersData((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  users: prev.users.map((u) =>
+                    u.username === reqItem.username
+                      ? {
+                          ...u,
+                          cvMonthlyLimit: u.cvMonthlyLimit + addCv,
+                          portfolioCredits: (u.portfolioCredits ?? 0) + addPortfolio,
+                        }
+                      : u
+                  ),
+                }
+              : prev
+          )
+          setInspectedUser((prev) =>
+            prev && prev.username === reqItem.username
+              ? {
+                  ...prev,
+                  cvMonthlyLimit: prev.cvMonthlyLimit + addCv,
+                  portfolioCredits: (prev.portfolioCredits ?? 0) + addPortfolio,
+                }
+              : prev
+          )
         }
       }
     } catch {
@@ -901,13 +891,19 @@ export function AdminDashboardClient({
           <div className="flex items-start justify-between gap-2">
             <div>
               <p className="text-xs font-semibold text-brand-orange">
-                {toastCreditReq.kind === 'portfolio' ? 'New Portfolio Payment Receipt' : 'New CV Credit Receipt'}
+                {toastCreditReq.kind === 'bundle'
+                  ? 'New -30% Bundle Receipt'
+                  : toastCreditReq.kind === 'portfolio'
+                    ? 'New Portfolio Payment Receipt'
+                    : 'New CV Credit Receipt'}
               </p>
               <p className="mt-0.5 text-xs font-medium text-slate-900 dark:text-white">
                 @{toastCreditReq.username || toastCreditReq.displayName || 'user'}{' '}
-                {toastCreditReq.kind === 'portfolio'
-                  ? 'requested Portfolio Generation ($3)'
-                  : 'requested +10 credits ($5)'}
+                {toastCreditReq.kind === 'bundle'
+                  ? 'requested 10 CV + 1 Portfolio Bundle ($5)'
+                  : toastCreditReq.kind === 'portfolio'
+                    ? 'requested Portfolio Generation ($3)'
+                    : 'requested +10 credits ($5)'}
               </p>
               {toastCreditReq.note && (
                 <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -1614,7 +1610,12 @@ export function AdminDashboardClient({
                                   @{reqItem.username || reqItem.displayName || 'user'}
                                 </p>
                                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                                  {reqItem.kind === 'portfolio' ? 'Portfolio ($3)' : '+10 CV ATS ($5)'} · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
+                                  {reqItem.kind === 'bundle'
+                                    ? 'Bundle: 10 CV + 1 Portfolio ($5)'
+                                    : reqItem.kind === 'portfolio'
+                                      ? 'Portfolio ($3)'
+                                      : '+10 CV ATS ($5)'}{' '}
+                                  · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
                                 </p>
                                 {reqItem.note && (
                                   <p className="mt-0.5 text-[11px] text-slate-600 dark:text-slate-300">
@@ -1651,9 +1652,11 @@ export function AdminDashboardClient({
                               >
                                 {resolvingCreditId === reqItem.id
                                   ? 'Granting…'
-                                  : reqItem.kind === 'portfolio'
-                                    ? 'Approve ($3)'
-                                    : 'Approve +10'}
+                                  : reqItem.kind === 'bundle'
+                                    ? 'Approve Bundle ($5)'
+                                    : reqItem.kind === 'portfolio'
+                                      ? 'Approve ($3)'
+                                      : 'Approve +10'}
                               </button>
                               <button
                                 type="button"
@@ -1886,9 +1889,11 @@ export function AdminDashboardClient({
                             )}
                           </p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
-                            {reqItem.kind === 'portfolio'
-                              ? 'Requested Portfolio Generation ($3 / 30 MAD)'
-                              : 'Requested +10 CV ATS credits ($5)'}{' '}
+                            {reqItem.kind === 'bundle'
+                              ? 'Requested -30% Bundle: 10 CV ATS + 1 Portfolio ($5)'
+                              : reqItem.kind === 'portfolio'
+                                ? 'Requested Portfolio Generation ($3 / 30 MAD)'
+                                : 'Requested +10 CV ATS credits ($5)'}{' '}
                             · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
                             {reqItem.note ? ` · Note: ${reqItem.note}` : ''}
                           </p>
@@ -1921,9 +1926,11 @@ export function AdminDashboardClient({
                         >
                           {resolvingCreditId === reqItem.id
                             ? 'Granting…'
-                            : reqItem.kind === 'portfolio'
-                              ? 'Approve Portfolio ($3)'
-                              : 'Approve +10 Credits'}
+                            : reqItem.kind === 'bundle'
+                              ? 'Approve Bundle ($5)'
+                              : reqItem.kind === 'portfolio'
+                                ? 'Approve Portfolio ($3)'
+                                : 'Approve +10 Credits'}
                         </button>
                         <button
                           type="button"
@@ -2937,13 +2944,13 @@ export function AdminDashboardClient({
                                       const pendingCv = creditRequests.some(
                                         (r) =>
                                           r.status === 'pending' &&
-                                          (r.kind ?? 'cv_credits') === 'cv_credits' &&
+                                          ((r.kind ?? 'cv_credits') === 'cv_credits' || r.kind === 'bundle') &&
                                           r.username?.toLowerCase() === u.username.toLowerCase()
                                       )
                                       const pendingPortfolio = creditRequests.some(
                                         (r) =>
                                           r.status === 'pending' &&
-                                          r.kind === 'portfolio' &&
+                                          (r.kind === 'portfolio' || r.kind === 'bundle') &&
                                           r.username?.toLowerCase() === u.username.toLowerCase()
                                       )
                                       const bonusCredits = Math.max(0, u.cvMonthlyLimit - 3)
