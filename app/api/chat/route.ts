@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { ATS_CV_SYSTEM_PROMPT, PROMPT_LEAK_INDEX, SYSTEM_PROMPT } from '@/lib/server/chat-prompts'
 import { PromptLeakGuard, PROMPT_LEAK_REFUSAL } from '@/lib/server/prompt-leak-guard'
 import { buildModelConversation, signAssistantReply, stripLinks, type IncomingTurn } from '@/lib/server/chat-context'
+import { isPromptExtractionRequest } from '@/lib/server/prompt-extraction'
 import { getBudgetConfig } from '@/lib/server/budget-config'
 import { recordActiveVisitor, recordAdminMetric } from '@/lib/server/admin-metrics'
 import { checkExpensiveAiBotGuard } from '@/lib/server/bot-guard'
@@ -227,6 +228,32 @@ export async function POST(request: Request) {
         { error: `Invalid messages payload (max ${MAX_MESSAGES_COUNT} messages, ${MAX_MESSAGE_CHARS} characters each).` },
         400
       )
+    }
+
+    // Requests for the hidden instructions (in any wording or language the
+    // detector knows) get a refusal without calling the model at all: the
+    // output guard cannot see translations or paraphrases (OWASP LLM07).
+    const latestUserText =
+      [...messages].reverse().find((m: { role: string }) => m.role === 'user')?.content ?? ''
+    if (isPromptExtractionRequest(String(latestUserText))) {
+      await releaseBudget()
+      releaseBudget = null
+      console.warn('[chat] prompt-extraction request refused before model call')
+      const enc = new TextEncoder()
+      const frame = (obj: unknown) => enc.encode(`data: ${JSON.stringify(obj)}\n\n`)
+      const refusal = new ReadableStream({
+        start(c) {
+          c.enqueue(frame({ choices: [{ delta: { content: PROMPT_LEAK_REFUSAL } }] }))
+          c.enqueue(frame({ sig: signAssistantReply(PROMPT_LEAK_REFUSAL) }))
+          c.enqueue(enc.encode('data: [DONE]\n\n'))
+          c.close()
+        },
+      })
+      const refusalRes = new Response(refusal, {
+        headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' },
+      })
+      attachVisitorCookie(refusalRes, identity)
+      return refusalRes
     }
 
     const API_KEY = process.env.NVIDIA_API_KEY || process.env.DAHL_API_KEY
