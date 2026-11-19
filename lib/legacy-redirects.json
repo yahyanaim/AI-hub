@@ -1351,7 +1351,8 @@
   "awesome-productivity": "productivity",
   "prompts-chat": "ai-skills",
   "markdown-guide": "writing",
-  "awesome-public-datasets": "data"
+  "awesome-public-datasets": "data",
+  "auphonic": "audio"
  },
  "devtools": {
   "vs-code": "ide",
@@ -2271,7 +2272,8 @@
   "fontshare": "library",
   "github-desktop": "source-control",
   "github-pages-minimal-theme": "templates",
-  "github-stats-extended": "analytics"
+  "github-stats-extended": "analytics",
+  "modern-web-guidance": "developer-tools"
  },
  "courses": {
   "cs50x-intro-cs": "computer-science",
@@ -2822,7 +2824,8 @@
   "azure-free-account-200-credit": "api-access",
   "lattice-opencode-free-ai-latex-editor": "api-access",
   "simular-box-free-cloud-computer": "api-access",
-  "skilling-africa-with-google": "learning"
+  "skilling-africa-with-google": "learning",
+  "google-ai-pro-recoded-coursera": "ai-perks"
  },
  "categories": {
   "coding": "/tools",

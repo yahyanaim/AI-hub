@@ -25261,4 +25261,30 @@ export const SEED_TOOLS: Tool[] = [
     createdAt: daysAgo(0),
     updatedAt: daysAgo(0),
   },
+
+  {
+    id: 't1958',
+    slug: 'auphonic',
+    name: 'Auphonic',
+    tagline: 'AI sound engineer for podcasts, video and audiobooks',
+    description: `Auphonic is an automatic audio post-production service: upload a raw recording and it comes back leveled, cleaned and mastered.
+
+- Noise, reverb and hum reduction, plus automatic removal of filler words, coughs and silence
+- Loudness normalization to broadcast specs and intelligent multitrack leveling
+- Speech-to-text transcripts, chapters, subtitles and automatic show notes
+- Publishing to podcast hosts, watch folders, a REST API and a DaVinci Resolve panel
+
+The free tier covers 2 hours of processed audio per month.`,
+    url: 'https://auphonic.com/',
+    logoUrl: 'https://icons.duckduckgo.com/ip3/auphonic.com.ico',
+    category: 'audio',
+    tags: ['podcast', 'audio-post-production', 'noise-reduction', 'loudness', 'transcription', 'shownotes'],
+    pricing: 'freemium',
+    upvotes: 0,
+    bookmarks: 0,
+    submittedBy: 'u6',
+    featured: false,
+    createdAt: daysAgo(0),
+    updatedAt: daysAgo(0),
+  },
 ]

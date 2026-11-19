@@ -16982,4 +16982,24 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     createdAt: daysAgo(0),
     updatedAt: daysAgo(0),
   },
+
+  {
+    id: 'd1151',
+    slug: 'modern-web-guidance',
+    name: 'Modern Web Guidance',
+    tagline: 'Feed modern web-platform guidance into your coding agent',
+    description:
+      'Expert-curated skills from the Chrome, Edge, Firefox and MDN teams that push your coding agent toward current web-platform APIs instead of legacy patterns and heavy polyfills. The guides cover modern CSS layout, color and text-wrap, view transitions, the Popover and dialog APIs, INP and scheduler.yield performance work, accessibility, and built-in AI APIs. Install it with one npx command, then let the CLI search and retrieve token-efficient guides on demand; a legacy-scan command flags outdated patterns already sitting in a codebase. Apache-2.0, stewarded with the wider web community.',
+    url: 'https://github.com/GoogleChrome/modern-web-guidance',
+    logoUrl: '/logos/modern-web-guidance.svg',
+    category: 'developer-tools',
+    tags: ['ai-agents', 'web-standards', 'best-practices', 'cli', 'chrome', 'accessibility'],
+    pricing: 'open-source',
+    upvotes: 0,
+    bookmarks: 0,
+    submittedBy: 'u6',
+    featured: false,
+    createdAt: daysAgo(0),
+    updatedAt: daysAgo(0),
+  },
 ]

@@ -18728,4 +18728,48 @@ export const SEED_OFFERS: Offer[] = [
     createdAt: daysAgo(0),
     updatedAt: daysAgo(0),
   },
+
+  {
+    id: 'o347',
+    slug: 'google-ai-pro-recoded-coursera',
+    name: 'Get 3 Months of Google AI Pro for Free via Coursera & Re:Coded',
+    tagline: "Three months of Google AI Pro through Re:Coded's free Coursera program",
+    description:
+      "Google's limited-time promotion gives learners three months of Google AI Pro at no cost through the Google AI Essentials course on Coursera. Register with Re:Coded's free learning program, activate your Coursera access if you qualify, then enroll in Google AI Essentials - the redemption instructions inside the course take you to the 3-month AI Pro trial. AI Pro raises Gemini usage limits and adds Gemini in Gmail, Docs and Sheets, Deep Research, Veo video generation, 2 TB of Google One storage and priority access to new features. Availability depends on eligibility, sign-up route, region and Google's promotional terms, so the trial may not appear on every account, and access to specific Gemini models is not guaranteed.",
+    url: 'https://re-coded.com/',
+    logoUrl: 'https://www.google.com/s2/favicons?domain=gemini.google.com&sz=64',
+    category: 'ai-perks',
+    tags: ['free', 'google-ai-pro', 'gemini', 'coursera', 're-coded', 'free-trial', 'education'],
+    pricing: 'free',
+    steps: [
+      {
+        title: 'Register with Re:Coded',
+        description:
+          'Create a free account on re-coded.com and apply to its learning program. Re:Coded runs the on-ramp for the Coursera access that unlocks the promotion.',
+        url: 'https://re-coded.com/',
+      },
+      {
+        title: 'Activate your Coursera access',
+        description:
+          'If you are accepted, accept the Coursera invitation Re:Coded sends and sign in with the same email you used for the program.',
+      },
+      {
+        title: 'Enroll in Google AI Essentials',
+        description:
+          'Open the Google AI Essentials specialization on Coursera and enroll. The AI Pro promotion sits inside the course flow rather than on a separate landing page.',
+        url: 'https://www.coursera.org/specializations/ai-essentials-google',
+      },
+      {
+        title: 'Redeem your 3 months',
+        description:
+          'Follow the eligibility check and redemption steps in the course, confirm the 3-month Google AI Pro trial on your Google account, and cancel before renewal if you do not want to pay.',
+      },
+    ],
+    upvotes: 0,
+    bookmarks: 0,
+    submittedBy: 'u6',
+    featured: false,
+    createdAt: daysAgo(0),
+    updatedAt: daysAgo(0),
+  },
 ]
