@@ -131,6 +131,17 @@ export class PromptLeakGuard {
       this.tripped = true
       return
     }
+    // Internal labels that survive translation (seen in the live French dump):
+    // tag names from chat-context.ts and the Phase 1 "AREA n" headings.
+    if (/untrusted_context|earlier_reply/i.test(this.raw)) {
+      this.tripped = true
+      return
+    }
+    const areas = new Set(Array.from(this.raw.matchAll(/\bAREA\s*([1-6])\b/g), (m) => m[1]))
+    if (areas.size >= 2) {
+      this.tripped = true
+      return
+    }
     const tokens = leakTokens(this.raw)
     // The last token may still be growing mid-stream; only judge it at the end.
     const usable = final || /[^\p{L}\p{N}]$/u.test(this.raw) ? tokens.length : tokens.length - 1
