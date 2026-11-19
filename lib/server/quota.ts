@@ -256,7 +256,7 @@ end
 return recovered
 `
 
-// KEYS = [ipKey, devKey, globalKey, bonusKey, reservationKey, pendingKey]
+// KEYS = [ipKey, devKey, globalKey, bonusKey, reservationKey, pendingKey, promoBonusKey?]
 // ARGV = [ipLimit, ipTtl, devLimit, devTtl, globalLimit, globalTtl, resTtl, resValue, nowMs, staleAtMs, reservationId, resPrefix]
 export const LUA_CV_RESERVE = `
 local ipLimit = tonumber(ARGV[1])
@@ -297,7 +297,12 @@ for _, resId in ipairs(staleIds) do
   end
 end
 
-local bonus = math.max(0, tonumber(redis.call('GET', KEYS[4]) or '0'))
+local permBonus = math.max(0, tonumber(redis.call('GET', KEYS[4]) or '0'))
+local promoBonus = 0
+if KEYS[7] and KEYS[7] ~= '' then
+  promoBonus = math.max(0, tonumber(redis.call('GET', KEYS[7]) or '0'))
+end
+local bonus = permBonus + promoBonus
 local effectiveDevLimit = devLimit + bonus
 local effectiveIpLimit = math.max(ipLimit, effectiveDevLimit)
 
@@ -581,6 +586,44 @@ export function cvBonusQuotaKey(deviceHash: string, now = new Date()): string {
   return `aihunt:cv:m:${utcMonthKey(now)}:bonus:${deviceHash}`
 }
 
+export function cvPromoBonusQuotaKey(deviceHash: string, now = new Date()): string {
+  return `aihunt:cv:m:${utcMonthKey(now)}:promo_bonus:${deviceHash}`
+}
+
+export async function grantPromoCvCredits(
+  username: string,
+  credits: number,
+  ttlSeconds: number,
+  now = new Date()
+): Promise<{ ok: true; totalBonus: number } | { ok: false; error: string }> {
+  const cleanUser = username.trim().toLowerCase()
+  if (!cleanUser) return { ok: false, error: 'Username is required.' }
+  const ttl = Math.floor(ttlSeconds)
+  if (ttl <= 0) return { ok: false, error: 'This promo code has expired.' }
+  const amount = Math.max(1, Math.min(100, Math.floor(credits)))
+  const deviceHash = hmacIdentifier('usr', cleanUser)
+  const key = cvPromoBonusQuotaKey(deviceHash, now)
+  const boundedTtl = Math.min(ttl, secondsUntilNextUtcMonth(now) + 3600)
+
+  if (isRedisConfigured()) {
+    const res = await redisCommand<number>(['INCRBY', key, String(amount)])
+    if (typeof res === 'number') {
+      await redisCommand(['EXPIRE', key, String(boundedTtl)])
+      return { ok: true, totalBonus: res }
+    }
+    if (isFailClosedMode()) {
+      return { ok: false, error: 'Quota service is temporarily unavailable.' }
+    }
+  } else if (isFailClosedMode()) {
+    return { ok: false, error: 'Quota service is not configured.' }
+  }
+
+  const nowMs = now.getTime()
+  const nextVal = memGet(key, nowMs) + amount
+  memStore.set(key, { count: nextVal, expiresAt: nowMs + boundedTtl * 1000 })
+  return { ok: true, totalBonus: nextVal }
+}
+
 export async function grantCvBonusCredits(
   username: string,
   credits = 10,
@@ -659,18 +702,31 @@ export async function reserveCvCreditPurchaseSlot(
 const PORTFOLIO_CREDIT_TTL_SECONDS = 60 * 60 * 24 * 365 // 1 year
 export const PORTFOLIO_PURCHASE_MONTHLY_LIMIT = 10
 
+// KEYS = [permKey, promoKey], ARGV = [permTtlSeconds]
+// Consumes expiring promo portfolio credits first without extending their TTL.
 const LUA_CONSUME_PORTFOLIO_CREDIT = `
+local promoCur = tonumber(redis.call('GET', KEYS[2]) or '0')
+if promoCur >= 1 then
+  local remPromo = redis.call('DECR', KEYS[2])
+  local pttl = redis.call('PTTL', KEYS[2])
+  if remPromo <= 0 then
+    redis.call('DEL', KEYS[2])
+    remPromo = 0
+  end
+  local permCur = math.max(0, tonumber(redis.call('GET', KEYS[1]) or '0'))
+  return {1, permCur + remPromo, 1, pttl}
+end
 local cur = tonumber(redis.call('GET', KEYS[1]) or '0')
 if cur < 1 then
-  return {0, 0}
+  return {0, 0, 0, 0}
 end
 local rem = redis.call('DECR', KEYS[1])
 if rem < 0 then
   redis.call('SET', KEYS[1], '0')
-  return {0, 0}
+  return {0, 0, 0, 0}
 end
 redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1]))
-return {1, rem}
+return {1, rem, 0, 0}
 `
 
 export function portfolioCreditKey(username: string): string {
@@ -678,20 +734,65 @@ export function portfolioCreditKey(username: string): string {
   return `aihunt:portfolio:credits:${hmacIdentifier('usr', cleanUser)}`
 }
 
+export function promoPortfolioCreditKey(username: string): string {
+  const cleanUser = username.trim().toLowerCase()
+  return `aihunt:portfolio:promo_credits:${hmacIdentifier('usr', cleanUser)}`
+}
+
 export function portfolioPurchaseKey(username: string, now = new Date()): string {
   const cleanUser = username.trim().toLowerCase()
   return `aihunt:portfolio:m:${utcMonthKey(now)}:credit_buy:${hmacIdentifier('usr', cleanUser)}`
 }
 
-export async function getPortfolioCredits(username: string): Promise<number> {
+export async function getPortfolioCredits(username: string, now = new Date()): Promise<number> {
   const cleanUser = username.trim().toLowerCase()
   if (!cleanUser) return 0
-  const key = portfolioCreditKey(cleanUser)
+  const permKey = portfolioCreditKey(cleanUser)
+  const promoKey = promoPortfolioCreditKey(cleanUser)
   if (isRedisConfigured()) {
-    const raw = await redisCommand<string | number>(['GET', key])
-    return Math.max(0, Number(raw ?? 0) || 0)
+    const res = await redisPipeline([
+      ['get', permKey],
+      ['get', promoKey],
+    ])
+    const perm = Math.max(0, Number(res[0]?.result ?? 0) || 0)
+    const promo = Math.max(0, Number(res[1]?.result ?? 0) || 0)
+    return perm + promo
   }
-  return memGet(key, Date.now())
+  const nowMs = now.getTime()
+  return memGet(permKey, nowMs) + memGet(promoKey, nowMs)
+}
+
+export async function grantPromoPortfolioCredits(
+  username: string,
+  credits: number,
+  ttlSeconds: number,
+  now = new Date()
+): Promise<{ ok: true; totalCredits: number } | { ok: false; error: string }> {
+  const cleanUser = username.trim().toLowerCase()
+  if (!cleanUser) return { ok: false, error: 'Username is required.' }
+  const ttl = Math.floor(ttlSeconds)
+  if (ttl <= 0) return { ok: false, error: 'This promo code has expired.' }
+  const amount = Math.max(1, Math.min(100, Math.floor(credits)))
+  const promoKey = promoPortfolioCreditKey(cleanUser)
+
+  if (isRedisConfigured()) {
+    const res = await redisCommand<number>(['INCRBY', promoKey, String(amount)])
+    if (typeof res === 'number') {
+      await redisCommand(['EXPIRE', promoKey, String(ttl)])
+      const totalCredits = await getPortfolioCredits(cleanUser, now)
+      return { ok: true, totalCredits }
+    }
+    if (isFailClosedMode()) {
+      return { ok: false, error: 'Portfolio credit service is temporarily unavailable.' }
+    }
+  } else if (isFailClosedMode()) {
+    return { ok: false, error: 'Portfolio credit service is not configured.' }
+  }
+
+  const nowMs = now.getTime()
+  const nextVal = memGet(promoKey, nowMs) + amount
+  memStore.set(promoKey, { count: nextVal, expiresAt: nowMs + ttl * 1000 })
+  return { ok: true, totalCredits: memGet(portfolioCreditKey(cleanUser), nowMs) + nextVal }
 }
 
 export async function grantPortfolioCredits(
@@ -707,7 +808,8 @@ export async function grantPortfolioCredits(
     const res = await redisCommand<number>(['INCRBY', key, String(amount)])
     if (typeof res === 'number') {
       await redisCommand(['EXPIRE', key, String(PORTFOLIO_CREDIT_TTL_SECONDS)])
-      return { ok: true, totalCredits: res }
+      const totalCredits = await getPortfolioCredits(cleanUser)
+      return { ok: true, totalCredits }
     }
     if (isFailClosedMode()) {
       return { ok: false, error: 'Portfolio credit service is temporarily unavailable.' }
@@ -719,25 +821,37 @@ export async function grantPortfolioCredits(
   const nowMs = Date.now()
   const nextVal = memGet(key, nowMs) + amount
   memStore.set(key, { count: nextVal, expiresAt: nowMs + PORTFOLIO_CREDIT_TTL_SECONDS * 1000 })
-  return { ok: true, totalCredits: nextVal }
+  return { ok: true, totalCredits: nextVal + memGet(promoPortfolioCreditKey(cleanUser), nowMs) }
 }
 
 export async function consumePortfolioCredit(
-  username: string
-): Promise<{ ok: true; remaining: number } | { ok: false; empty?: boolean; error: string }> {
+  username: string,
+  now = new Date()
+): Promise<
+  | { ok: true; remaining: number; source: 'promo' | 'paid'; promoTtlSeconds?: number }
+  | { ok: false; empty?: boolean; error: string }
+> {
   const cleanUser = username.trim().toLowerCase()
   if (!cleanUser) return { ok: false, error: 'Username is required.' }
-  const key = portfolioCreditKey(cleanUser)
+  const permKey = portfolioCreditKey(cleanUser)
+  const promoKey = promoPortfolioCreditKey(cleanUser)
 
   if (isRedisConfigured()) {
-    const res = await redisEval<[number, number]>(
+    const res = await redisEval<[number, number, number?, number?]>(
       LUA_CONSUME_PORTFOLIO_CREDIT,
-      [key],
+      [permKey, promoKey],
       [PORTFOLIO_CREDIT_TTL_SECONDS]
     )
     if (Array.isArray(res)) {
       if (Number(res[0]) === 1) {
-        return { ok: true, remaining: Math.max(0, Number(res[1] ?? 0)) }
+        const usedPromo = Number(res[2] ?? 0) === 1
+        const pttlMs = Number(res[3] ?? 0)
+        return {
+          ok: true,
+          remaining: Math.max(0, Number(res[1] ?? 0)),
+          source: usedPromo ? 'promo' : 'paid',
+          promoTtlSeconds: usedPromo && pttlMs > 0 ? Math.ceil(pttlMs / 1000) : undefined,
+        }
       }
       return {
         ok: false,
@@ -752,8 +866,26 @@ export async function consumePortfolioCredit(
     return { ok: false, error: 'Portfolio credit service is not configured.' }
   }
 
-  const nowMs = Date.now()
-  const cur = memGet(key, nowMs)
+  const nowMs = now.getTime()
+  const promoCur = memGet(promoKey, nowMs)
+  if (promoCur >= 1) {
+    const entry = memStore.get(promoKey)
+    const remTtlSec = entry ? Math.max(1, Math.ceil((entry.expiresAt - nowMs) / 1000)) : 60
+    const nextPromo = promoCur - 1
+    if (nextPromo <= 0) {
+      memStore.delete(promoKey)
+    } else if (entry) {
+      entry.count = nextPromo
+    }
+    return {
+      ok: true,
+      remaining: nextPromo + memGet(permKey, nowMs),
+      source: 'promo',
+      promoTtlSeconds: remTtlSec,
+    }
+  }
+
+  const cur = memGet(permKey, nowMs)
   if (cur < 1) {
     return {
       ok: false,
@@ -762,11 +894,21 @@ export async function consumePortfolioCredit(
     }
   }
   const rem = cur - 1
-  memStore.set(key, { count: rem, expiresAt: nowMs + PORTFOLIO_CREDIT_TTL_SECONDS * 1000 })
-  return { ok: true, remaining: rem }
+  memStore.set(permKey, { count: rem, expiresAt: nowMs + PORTFOLIO_CREDIT_TTL_SECONDS * 1000 })
+  return { ok: true, remaining: rem, source: 'paid' }
 }
 
-export async function refundPortfolioCredit(username: string): Promise<void> {
+export async function refundPortfolioCredit(
+  username: string,
+  source: 'promo' | 'paid' = 'paid',
+  promoTtlSeconds?: number
+): Promise<void> {
+  if (source === 'promo') {
+    if (promoTtlSeconds && promoTtlSeconds > 0) {
+      await grantPromoPortfolioCredits(username, 1, promoTtlSeconds)
+    }
+    return
+  }
   await grantPortfolioCredits(username, 1)
 }
 
@@ -878,7 +1020,8 @@ export async function getCvMonthlyQuotaStatus(
   const [ipKey, devKey] = cvQuotaKeys(identity, now)
   const globalKey = cvGlobalQuotaKey(now)
   const bonusKey = cvBonusQuotaKey(identity.deviceHash, now)
-  const keys = [ipKey, devKey, globalKey, bonusKey]
+  const promoBonusKey = cvPromoBonusQuotaKey(identity.deviceHash, now)
+  const keys = [ipKey, devKey, globalKey, bonusKey, promoBonusKey]
   const resetAt = nextUtcMonthResetIso(now)
 
   if (isRedisConfigured()) {
@@ -887,7 +1030,9 @@ export async function getCvMonthlyQuotaStatus(
       const ipUsed = Math.max(0, Number(res[0]?.result ?? 0) || 0)
       const devUsed = Math.max(0, Number(res[1]?.result ?? 0) || 0)
       const globalUsed = Math.max(0, Number(res[2]?.result ?? 0) || 0)
-      const bonusCredits = Math.max(0, Number(res[3]?.result ?? 0) || 0)
+      const permBonus = Math.max(0, Number(res[3]?.result ?? 0) || 0)
+      const promoBonus = Math.max(0, Number(res[4]?.result ?? 0) || 0)
+      const bonusCredits = permBonus + promoBonus
       const effectiveDevLimit = cvMonthlyLimit + bonusCredits
       const effectiveIpLimit = Math.max(cvIpMonthlyLimit, effectiveDevLimit)
       return {
@@ -914,7 +1059,7 @@ export async function getCvMonthlyQuotaStatus(
   const ipUsed = memGet(ipKey, nowMs)
   const devUsed = memGet(devKey, nowMs)
   const globalUsed = memGet(globalKey, nowMs)
-  const bonusCredits = memGet(bonusKey, nowMs)
+  const bonusCredits = memGet(bonusKey, nowMs) + memGet(promoBonusKey, nowMs)
   const effectiveDevLimit = cvMonthlyLimit + bonusCredits
   const effectiveIpLimit = Math.max(cvIpMonthlyLimit, effectiveDevLimit)
   return {
@@ -941,6 +1086,7 @@ export async function reserveCvMonthlyQuota(
   const [ipKey, devKey] = cvQuotaKeys(identity, now)
   const globalKey = cvGlobalQuotaKey(now)
   const bonusKey = cvBonusQuotaKey(identity.deviceHash, now)
+  const promoBonusKey = cvPromoBonusQuotaKey(identity.deviceHash, now)
   const reservationId = randomBytes(12).toString('hex')
   const resKey = cvReservationKey(reservationId)
   const nowMs = now.getTime()
@@ -950,7 +1096,7 @@ export async function reserveCvMonthlyQuota(
   if (isRedisConfigured()) {
     const res = await redisEval<[number, number, number?]>(
       LUA_CV_RESERVE,
-      [ipKey, devKey, globalKey, bonusKey, resKey, CV_PENDING_ZSET],
+      [ipKey, devKey, globalKey, bonusKey, resKey, CV_PENDING_ZSET, promoBonusKey],
       [
         cvIpMonthlyLimit,
         ttl,
@@ -991,7 +1137,7 @@ export async function reserveCvMonthlyQuota(
   }
 
   memRecoverExpiredCvReservations(nowMs, 10)
-  const bonusCredits = memGet(bonusKey, nowMs)
+  const bonusCredits = memGet(bonusKey, nowMs) + memGet(promoBonusKey, nowMs)
   const effectiveDevLimit = cvMonthlyLimit + bonusCredits
   const effectiveIpLimit = Math.max(cvIpMonthlyLimit, effectiveDevLimit)
   const check = memCheckAndIncr(

@@ -5,7 +5,14 @@ import {
   recordAdminMetric,
   USERS_INDEX_KEY,
 } from '@/lib/server/admin-metrics'
-import { cvBonusQuotaKey, getPortfolioCredits, portfolioCreditKey, utcMonthKey } from '@/lib/server/quota'
+import {
+  cvBonusQuotaKey,
+  cvPromoBonusQuotaKey,
+  getPortfolioCredits,
+  portfolioCreditKey,
+  promoPortfolioCreditKey,
+  utcMonthKey,
+} from '@/lib/server/quota'
 import { deleteAllUserPortfolios } from '@/lib/server/portfolio-storage'
 import { hmacIdentifier } from '@/lib/server/visitor'
 import {
@@ -485,7 +492,9 @@ export async function listSafeUsersPage(opts?: {
     cmds.push(['GET', `${USER_KEY_PREFIX}${u}`])
     cmds.push(['GET', `aihunt:cv:m:${month}:dev:${devHash}`])
     cmds.push(['GET', cvBonusQuotaKey(devHash)])
+    cmds.push(['GET', cvPromoBonusQuotaKey(devHash)])
     cmds.push(['GET', portfolioCreditKey(u)])
+    cmds.push(['GET', promoPortfolioCreditKey(u)])
     cmds.push(['GET', `aihunt:portfolios:${devHash}`])
   }
   const pipe = await redisPipeline(cmds)
@@ -496,11 +505,13 @@ export async function listSafeUsersPage(opts?: {
 
   if (pipe.length > 0) {
     for (let i = 0; i < usernames.length; i++) {
-      const rawUser = pipe[i * 5]?.result
-      const rawCv = pipe[i * 5 + 1]?.result
-      const rawBonus = pipe[i * 5 + 2]?.result
-      const rawPortfolioCredits = pipe[i * 5 + 3]?.result
-      const rawPortfolios = pipe[i * 5 + 4]?.result
+      const rawUser = pipe[i * 7]?.result
+      const rawCv = pipe[i * 7 + 1]?.result
+      const rawBonus = pipe[i * 7 + 2]?.result
+      const rawPromoBonus = pipe[i * 7 + 3]?.result
+      const rawPortfolioCredits = pipe[i * 7 + 4]?.result
+      const rawPromoPortfolioCredits = pipe[i * 7 + 5]?.result
+      const rawPortfolios = pipe[i * 7 + 6]?.result
       if (typeof rawUser !== 'string') continue
       try {
         const parsed = JSON.parse(rawUser) as Partial<StoredUser>
@@ -511,9 +522,13 @@ export async function listSafeUsersPage(opts?: {
             : uname
         const createdAt = typeof parsed.createdAt === 'string' ? parsed.createdAt : ''
         const cvUsed = Math.max(0, Number.parseInt(String(rawCv ?? '0'), 10) || 0)
-        const bonusCredits = Math.max(0, Number.parseInt(String(rawBonus ?? '0'), 10) || 0)
+        const bonusCredits =
+          Math.max(0, Number.parseInt(String(rawBonus ?? '0'), 10) || 0) +
+          Math.max(0, Number.parseInt(String(rawPromoBonus ?? '0'), 10) || 0)
         const effectiveLimit = cvLimit + bonusCredits
-        const portfolioCredits = Math.max(0, Number.parseInt(String(rawPortfolioCredits ?? '0'), 10) || 0)
+        const portfolioCredits =
+          Math.max(0, Number.parseInt(String(rawPortfolioCredits ?? '0'), 10) || 0) +
+          Math.max(0, Number.parseInt(String(rawPromoPortfolioCredits ?? '0'), 10) || 0)
         if (portfolioCredits > 0) {
           portfolioStats.totalCreditsRemaining += portfolioCredits
           portfolioStats.usersWithCredits++
@@ -676,7 +691,9 @@ export async function deleteUserByAdmin(
       ['DEL', key],
       ['ZREM', USERS_INDEX_KEY, uname],
       ['DEL', portfolioCreditKey(uname)],
+      ['DEL', promoPortfolioCreditKey(uname)],
       ['DEL', cvBonusQuotaKey(devHash)],
+      ['DEL', cvPromoBonusQuotaKey(devHash)],
     ])
     return { ok: true, username: uname }
   }

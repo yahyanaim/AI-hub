@@ -28,11 +28,18 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
   }
 
-  let body: { code?: unknown; credits?: unknown; validDays?: unknown; maxRedemptions?: unknown } | null = null
+  let body: {
+    code?: unknown
+    credits?: unknown
+    cvCredits?: unknown
+    validDays?: unknown
+    maxRedemptions?: unknown
+  } | null = null
   try {
     body = (await req.json()) as {
       code?: unknown
       credits?: unknown
+      cvCredits?: unknown
       validDays?: unknown
       maxRedemptions?: unknown
     }
@@ -42,15 +49,27 @@ export async function POST(req: NextRequest) {
 
   const code = typeof body?.code === 'string' ? body.code : ''
   const credits = typeof body?.credits === 'number' ? body.credits : 1
-  const validDays = typeof body?.validDays === 'number' ? body.validDays : 1
+  const cvCredits = typeof body?.cvCredits === 'number' ? body.cvCredits : 0
+  const validDays = typeof body?.validDays === 'number' ? body.validDays : 3
   const maxRedemptions =
     typeof body?.maxRedemptions === 'number' && body.maxRedemptions > 0 ? body.maxRedemptions : null
 
-  const res = await createOrUpdatePromoCode({ code, credits, validDays, maxRedemptions, active: true })
+  const res = await createOrUpdatePromoCode({
+    code,
+    credits,
+    cvCredits,
+    validDays,
+    maxRedemptions,
+    active: true,
+  })
   if (!res.ok) {
     return NextResponse.json({ error: res.error }, { status: 400, headers: NO_STORE_HEADERS })
   }
-  void recordAdminAudit('promo_upsert', res.promo.displayCode, `credits=${res.promo.credits} days=${validDays}`)
+  void recordAdminAudit(
+    'promo_upsert',
+    res.promo.displayCode,
+    `credits=${res.promo.credits} cv=${res.promo.cvCredits ?? 0} days=${validDays}`
+  )
   return NextResponse.json({ ok: true, promo: res.promo }, { headers: NO_STORE_HEADERS })
 }
 

@@ -1,5 +1,9 @@
 import 'server-only'
-import { grantPortfolioCredits } from '@/lib/server/quota'
+import {
+  getPortfolioCredits,
+  grantPromoCvCredits,
+  grantPromoPortfolioCredits,
+} from '@/lib/server/quota'
 import { isFailClosedMode, isRedisConfigured, redisCommand, redisCommandResult } from '@/lib/server/redis'
 import { hmacIdentifier } from '@/lib/server/visitor'
 
@@ -7,6 +11,7 @@ export type PromoCodeRecord = {
   code: string
   displayCode: string
   credits: number
+  cvCredits?: number
   createdAt: string
   expiresAt: string
   active: boolean
@@ -15,17 +20,18 @@ export type PromoCodeRecord = {
 }
 
 const PROMO_LIST_KEY = 'aihunt:promo:codes'
-const PROMO_SEEDED_KEY = 'aihunt:promo:seeded_welcome2026'
+const PROMO_SEEDED_KEY = 'aihunt:promo:seeded_welcome2026_v2'
 const PROMO_USED_USER_PREFIX = 'aihunt:promo:used:usr:'
 const PROMO_USED_DEV_PREFIX = 'aihunt:promo:used:dev:'
 
-// Valid for 1 day (24 hours) from launch: 2026-11-17T18:40:00Z -> 2026-11-18T18:40:00Z
+// Valid for 3 days (72 hours): 5 ATS CV credits + 1 Portfolio (unused promo quota expires to 0)
 const DEFAULT_WELCOME_PROMO: PromoCodeRecord = {
   code: 'WELCOME2026',
   displayCode: 'Welcome2026',
   credits: 1,
-  createdAt: '2026-11-17T18:40:00.000Z',
-  expiresAt: '2026-11-18T18:40:00.000Z',
+  cvCredits: 5,
+  createdAt: '2026-11-19T14:15:00.000Z',
+  expiresAt: '2026-11-22T14:15:00.000Z',
   active: true,
   redemptions: 0,
   maxRedemptions: null,
@@ -58,8 +64,8 @@ async function readPromos(): Promise<PromoCodeRecord[]> {
         list = []
       }
     }
-    if (!seeded && !list.some((p) => p.code === DEFAULT_WELCOME_PROMO.code)) {
-      list = [{ ...DEFAULT_WELCOME_PROMO }, ...list]
+    if (!seeded) {
+      list = [{ ...DEFAULT_WELCOME_PROMO }, ...list.filter((p) => p.code !== DEFAULT_WELCOME_PROMO.code)]
       await redisCommand(['SET', PROMO_LIST_KEY, JSON.stringify(list)])
       await redisCommand(['SET', PROMO_SEEDED_KEY, '1'])
     }
@@ -91,6 +97,7 @@ export async function listPromoCodes(): Promise<PromoCodeRecord[]> {
 export async function createOrUpdatePromoCode(input: {
   code: string
   credits?: number
+  cvCredits?: number
   validDays?: number
   active?: boolean
   maxRedemptions?: number | null
@@ -100,8 +107,9 @@ export async function createOrUpdatePromoCode(input: {
   if (code.length < 3) {
     return { ok: false, error: 'Promo code must be at least 3 letters/numbers.' }
   }
-  const credits = Math.max(1, Math.min(10, Math.floor(input.credits ?? 1)))
-  const validDays = Math.max(1, Math.min(90, Math.floor(input.validDays ?? 1)))
+  const credits = Math.max(0, Math.min(10, Math.floor(input.credits ?? 1)))
+  const cvCredits = Math.max(0, Math.min(100, Math.floor(input.cvCredits ?? 0)))
+  const validDays = Math.max(1, Math.min(90, Math.floor(input.validDays ?? 3)))
   const now = Date.now()
   const expiresAt = new Date(now + validDays * 24 * 60 * 60 * 1000).toISOString()
 
@@ -111,6 +119,7 @@ export async function createOrUpdatePromoCode(input: {
     code,
     displayCode: displayCode || code,
     credits,
+    cvCredits,
     createdAt: existing?.createdAt ?? new Date(now).toISOString(),
     expiresAt,
     active: input.active ?? true,
@@ -182,7 +191,14 @@ export async function redeemPortfolioPromoCode(input: {
   deviceHash?: string
   now?: Date
 }): Promise<
-  | { ok: true; promo: PromoCodeRecord; creditsAdded: number; totalCredits: number }
+  | {
+      ok: true
+      promo: PromoCodeRecord
+      creditsAdded: number
+      cvCreditsAdded: number
+      totalCredits: number
+      totalCvBonus: number
+    }
   | { ok: false; status: number; error: string }
 > {
   const cleanCode = normalizePromoCode(input.code)
@@ -203,9 +219,11 @@ export async function redeemPortfolioPromoCode(input: {
     return { ok: false, status: 410, error: 'This promo code is currently disabled.' }
   }
 
-  const nowMs = (input.now ?? new Date()).getTime()
+  const nowDate = input.now ?? new Date()
+  const nowMs = nowDate.getTime()
   const expMs = Date.parse(promo.expiresAt)
-  if (!Number.isFinite(expMs) || nowMs > expMs) {
+  const remainingSeconds = Number.isFinite(expMs) ? Math.floor((expMs - nowMs) / 1000) : 0
+  if (!Number.isFinite(expMs) || remainingSeconds <= 0) {
     return { ok: false, status: 410, error: 'This promo code has expired.' }
   }
 
@@ -242,11 +260,27 @@ export async function redeemPortfolioPromoCode(input: {
     }
   }
 
-  const granted = await grantPortfolioCredits(cleanUser, promo.credits)
-  if (!granted.ok) {
-    await releaseKey(userClaimKey)
-    if (devClaimKey) await releaseKey(devClaimKey)
-    return { ok: false, status: 503, error: granted.error }
+  const cvCreditsToGrant = Math.max(0, Math.floor(promo.cvCredits ?? 0))
+  let totalCvBonus = 0
+  if (cvCreditsToGrant > 0) {
+    const cvGranted = await grantPromoCvCredits(cleanUser, cvCreditsToGrant, remainingSeconds, nowDate)
+    if (!cvGranted.ok) {
+      await releaseKey(userClaimKey)
+      if (devClaimKey) await releaseKey(devClaimKey)
+      return { ok: false, status: 503, error: cvGranted.error }
+    }
+    totalCvBonus = cvGranted.totalBonus
+  }
+
+  let totalCredits = await getPortfolioCredits(cleanUser, nowDate)
+  if (promo.credits > 0) {
+    const granted = await grantPromoPortfolioCredits(cleanUser, promo.credits, remainingSeconds, nowDate)
+    if (!granted.ok) {
+      await releaseKey(userClaimKey)
+      if (devClaimKey) await releaseKey(devClaimKey)
+      return { ok: false, status: 503, error: granted.error }
+    }
+    totalCredits = granted.totalCredits
   }
 
   const updatedList = list.map((p) =>
@@ -258,6 +292,8 @@ export async function redeemPortfolioPromoCode(input: {
     ok: true,
     promo,
     creditsAdded: promo.credits,
-    totalCredits: granted.totalCredits,
+    cvCreditsAdded: cvCreditsToGrant,
+    totalCredits,
+    totalCvBonus,
   }
 }

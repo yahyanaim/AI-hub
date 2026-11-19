@@ -405,7 +405,7 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  let creditConsumed = false
+  let creditConsumed: { source: 'promo' | 'paid'; promoTtlSeconds?: number } | null = null
   try {
     const consumed = await consumePortfolioCredit(user.username)
     if (!consumed.ok) {
@@ -419,7 +419,7 @@ export async function POST(req: NextRequest) {
         consumed.empty ? 402 : 503
       )
     }
-    creditConsumed = true
+    creditConsumed = { source: consumed.source, promoTtlSeconds: consumed.promoTtlSeconds }
 
     const gh = await fetchGithubSnapshot(cvText)
     const userPrompt = `Extract this CV into the exact portfolio JSON schema:\n\nCV TEXT:\n${cvText}${gh ? `\n\nGITHUB SNAPSHOT:\n${gh.text}` : ''}`
@@ -475,8 +475,8 @@ export async function POST(req: NextRequest) {
     }
 
     if (!extracted) {
-      await refundPortfolioCredit(user.username)
-      creditConsumed = false
+      await refundPortfolioCredit(user.username, creditConsumed.source, creditConsumed.promoTtlSeconds)
+      creditConsumed = null
       void recordAdminMetric('chat_err')
       void recordAdminMetric('portfolio_err')
       return respond(
@@ -497,13 +497,13 @@ export async function POST(req: NextRequest) {
     })
 
     if (!saved.ok) {
-      await refundPortfolioCredit(user.username)
-      creditConsumed = false
+      await refundPortfolioCredit(user.username, creditConsumed.source, creditConsumed.promoTtlSeconds)
+      creditConsumed = null
       void recordAdminMetric('portfolio_err')
       return respond({ error: saved.error }, saved.status ?? 503)
     }
 
-    creditConsumed = false
+    creditConsumed = null
     void recordAdminMetric('chat_ok')
     void recordAdminMetric('portfolio_ok')
     void recordActiveVisitor(identity.deviceHash)
@@ -519,7 +519,7 @@ export async function POST(req: NextRequest) {
     )
   } catch (err) {
     if (creditConsumed) {
-      await refundPortfolioCredit(user.username).catch(() => {})
+      await refundPortfolioCredit(user.username, creditConsumed.source, creditConsumed.promoTtlSeconds).catch(() => {})
     }
     console.error('[portfolio] error:', err)
     return respond({ error: 'Unexpected error generating portfolio. Your credit was preserved.' }, 500)

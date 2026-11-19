@@ -586,6 +586,7 @@ export async function buildAdminDashboardPayload(opts?: {
         code: p.code,
         displayCode: p.displayCode,
         credits: p.credits,
+        cvCredits: p.cvCredits ?? 0,
         active: p.active,
         expiresAt: p.expiresAt,
         redemptions: p.redemptions,

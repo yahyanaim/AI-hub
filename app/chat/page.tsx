@@ -2707,7 +2707,9 @@ export default function ChatPage() {
       const data = (await res.json().catch(() => null)) as {
         ok?: boolean
         code?: string
+        creditsAdded?: number
         credits?: number
+        cvCreditsAdded?: number
         error?: string
       } | null
       if (!res.ok || !data?.ok) {
@@ -2719,11 +2721,23 @@ export default function ChatPage() {
       } else {
         setPortfolioCredits((c) => c + 1)
       }
+      if ((data.cvCreditsAdded ?? 0) > 0) {
+        fetch('/api/chat/cv', { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((q: { remaining?: number; limit?: number; resetAt?: string } | null) => {
+            if (q && typeof q.remaining === 'number' && typeof q.limit === 'number' && typeof q.resetAt === 'string') {
+              setCvQuota({ limit: q.limit, remaining: q.remaining, resetAt: q.resetAt })
+            }
+          })
+          .catch(() => {})
+      }
       setPromoCodeInput('')
       setCreditModalOpen(false)
       setPortfolioApprovedToast(true)
+      const cvPart = (data.cvCreditsAdded ?? 0) > 0 ? `+${data.cvCreditsAdded} ATS CV credits & ` : ''
+      const portPart = `+${data.creditsAdded ?? 1} Portfolio`
       setCreditReqMsg({
-        text: `Promo "${data.code || code}" applied! +1 Free Portfolio unlocked.`,
+        text: `Promo "${data.code || code}" applied! ${cvPart}${portPart} unlocked (expires when promo ends).`,
         ok: true,
       })
       if (cvText) {
@@ -4271,13 +4285,13 @@ export default function ChatPage() {
               </button>
             </div>
 
-            {creditModalKind === 'portfolio' && (
+            {(creditModalKind === 'portfolio' || creditModalKind === 'bundle') && (
               <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
                 <label htmlFor="portfolio-promo-input" className="block text-xs font-semibold text-foreground">
                   Have a Promo Code?
                 </label>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  Enter a valid promo code to unlock 1 free portfolio generation.
+                  Use code <span className="font-mono font-semibold text-foreground">Welcome2026</span> (3 days) to unlock +5 ATS CV credits &amp; 1 Portfolio before expiry.
                 </p>
                 <div className="mt-2 flex items-center gap-2">
                   <input

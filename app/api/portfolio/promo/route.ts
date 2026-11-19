@@ -76,6 +76,8 @@ export async function POST(req: NextRequest) {
       code: result.promo.displayCode,
       creditsAdded: result.creditsAdded,
       credits: result.totalCredits,
+      cvCreditsAdded: result.cvCreditsAdded,
+      cvBonusTotal: result.totalCvBonus,
       expiresAt: result.promo.expiresAt,
     },
     { headers: NO_STORE_HEADERS }

@@ -423,6 +423,7 @@ export function AdminDashboardClient({
       code: string
       displayCode: string
       credits: number
+      cvCredits?: number
       createdAt: string
       expiresAt: string
       active: boolean
@@ -430,7 +431,8 @@ export function AdminDashboardClient({
     }>
   >([])
   const [newPromoCode, setNewPromoCode] = useState('')
-  const [newPromoDays, setNewPromoDays] = useState(1)
+  const [newPromoDays, setNewPromoDays] = useState(3)
+  const [newPromoCvCredits, setNewPromoCvCredits] = useState(5)
   const [promoAdminBusy, setPromoAdminBusy] = useState(false)
   const [promoAdminMsg, setPromoAdminMsg] = useState<string | null>(null)
   const [dismissedBanner, setDismissedBanner] = useState(false)
@@ -3140,6 +3142,7 @@ export function AdminDashboardClient({
                                 body: JSON.stringify({
                                   code: newPromoCode.trim(),
                                   credits: 1,
+                                  cvCredits: newPromoCvCredits,
                                   validDays: newPromoDays,
                                 }),
                               })
@@ -3147,7 +3150,9 @@ export function AdminDashboardClient({
                               if (r.ok && j.promo) {
                                 setPromos((prev) => [j.promo!, ...prev.filter((x) => x.code !== j.promo!.code)])
                                 setNewPromoCode('')
-                                setPromoAdminMsg(`Promo "${j.promo.displayCode}" saved (${newPromoDays}d).`)
+                                setPromoAdminMsg(
+                                  `Promo "${j.promo.displayCode}" saved (${newPromoCvCredits} CV + 1 Portfolio, ${newPromoDays}d).`
+                                )
                               } else {
                                 setPromoAdminMsg(j.error || 'Could not save promo.')
                               }
@@ -3161,10 +3166,21 @@ export function AdminDashboardClient({
                             maxLength={32}
                             value={newPromoCode}
                             onChange={(e) => setNewPromoCode(e.target.value)}
-                            placeholder="New code (e.g. Launch2026)"
+                            placeholder="New code (e.g. Welcome2026)"
                             className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-white/5"
                           />
                           <select
+                            aria-label="Promo CV credits"
+                            value={newPromoCvCredits}
+                            onChange={(e) => setNewPromoCvCredits(Number(e.target.value) || 0)}
+                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs outline-none dark:border-white/10 dark:bg-white/5"
+                          >
+                            <option value={0}>0 CV</option>
+                            <option value={5}>5 CV</option>
+                            <option value={10}>10 CV</option>
+                          </select>
+                          <select
+                            aria-label="Promo validity days"
                             value={newPromoDays}
                             onChange={(e) => setNewPromoDays(Number(e.target.value) || 1)}
                             className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs outline-none dark:border-white/10 dark:bg-white/5"
@@ -3213,7 +3229,8 @@ export function AdminDashboardClient({
                                   {!p.active ? 'Paused' : expired ? 'Expired' : 'Active'}
                                 </span>
                                 <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                  {p.redemptions} redeemed · expires {p.expiresAt.slice(0, 16).replace('T', ' ')} UTC
+                                  {(p.cvCredits ?? 0) > 0 ? `+${p.cvCredits} CV · ` : ''}
+                                  +{p.credits} Portfolio · {p.redemptions} redeemed · expires {p.expiresAt.slice(0, 16).replace('T', ' ')} UTC
                                 </span>
                               </div>
                               <button

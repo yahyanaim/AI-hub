@@ -2569,21 +2569,35 @@ async function run() {
   }
 
   // ---------------------------------------------------------------------------
-  // 25. Promo code "Welcome2026" (1-day validity, 1 free portfolio per user/device)
+  // 25. Promo code "Welcome2026" (3-day validity, 5 CV + 1 Portfolio, expires to 0)
   // ---------------------------------------------------------------------------
   {
     __resetLocalQuotaStoreForTests()
     __resetPromoForTests()
     const { createOrUpdatePromoCode } = await import('../lib/server/promo')
-    await createOrUpdatePromoCode({ code: 'Welcome2026', credits: 1, validDays: 1, active: true })
+    const { hmacIdentifier } = await import('../lib/server/visitor')
+    await createOrUpdatePromoCode({
+      code: 'Welcome2026',
+      credits: 1,
+      cvCredits: 5,
+      validDays: 3,
+      active: true,
+    })
     const { signUserSessionToken, USER_COOKIE } = await import('../lib/server/user-session')
     const promoUserA = 'promouser_a'
     const promoUserB = 'promouser_b'
     const tokenA = signUserSessionToken(promoUserA)
     const tokenB = signUserSessionToken(promoUserB)
     const adminJwt = await signAdminJwt()
+    const identityA = {
+      ipHash: hmacIdentifier('ip', '198.51.100.245'),
+      deviceHash: hmacIdentifier('usr', promoUserA),
+      rawDeviceId: 'promo-dev-a',
+      cookieTokenToSet: null,
+      accountUsername: promoUserA,
+    }
 
-    // Case-insensitive "welcome2026" grants +1 portfolio credit via API
+    // Case-insensitive "welcome2026" grants +1 portfolio & +5 CV credits via API
     const redeemRes = await promoPost(
       new NextRequest('http://localhost/api/portfolio/promo', {
         method: 'POST',
@@ -2595,8 +2609,17 @@ async function run() {
         body: JSON.stringify({ code: 'welcome2026' }),
       })
     )
-    const redeemBody = (await redeemRes.json()) as { ok?: boolean; credits?: number; code?: string }
+    const redeemBody = (await redeemRes.json()) as {
+      ok?: boolean
+      credits?: number
+      cvCreditsAdded?: number
+      code?: string
+    }
     const creditsA = await getPortfolioCredits(promoUserA)
+    const cvDuringPromo = await getCvMonthlyQuotaStatus(identityA)
+    const afterExpiry = new Date(Date.now() + 4 * 24 * 60 * 60 * 1000)
+    const creditsAfterExpiry = await getPortfolioCredits(promoUserA, afterExpiry)
+    const cvAfterExpiry = await getCvMonthlyQuotaStatus(identityA, afterExpiry)
 
     // Repeat redemption by same user returns 409
     const repeatRes = await promoPost(
@@ -2623,12 +2646,12 @@ async function run() {
       deviceHash: 'shared-device-1',
     })
 
-    // Expired (> 1 day after creation) returns 410
+    // Expired (> 3 days after creation) returns 410
     const expiredRes = await redeemPortfolioPromoCode({
       code: 'Welcome2026',
       username: 'promouser_expired',
       deviceHash: 'unique-dev-expired',
-      now: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000),
+      now: afterExpiry,
     })
 
     // Admin list & toggle active=false blocks user redemption
@@ -2658,11 +2681,17 @@ async function run() {
     )
 
     check(
-      'promo: Welcome2026 grants 1 free portfolio credit, blocks repeat/same-device/expired, admin can pause',
+      'promo: Welcome2026 (3d) grants 5 CV + 1 portfolio, expires unused promo quota to 0, blocks repeat/device/expired',
       redeemRes.status === 200 &&
         redeemBody.ok === true &&
         redeemBody.credits === 1 &&
+        redeemBody.cvCreditsAdded === 5 &&
         creditsA === 1 &&
+        cvDuringPromo.ok &&
+        cvDuringPromo.status.limit === 8 &&
+        creditsAfterExpiry === 0 &&
+        cvAfterExpiry.ok &&
+        cvAfterExpiry.status.limit === 3 &&
         repeatRes.status === 409 &&
         devRes.ok === true &&
         devDupRes.ok === false &&
@@ -2675,6 +2704,9 @@ async function run() {
       {
         redeemStatus: redeemRes.status,
         redeemBody,
+        cvDuringPromo,
+        creditsAfterExpiry,
+        cvAfterExpiry,
         repeatStatus: repeatRes.status,
         devRes,
         devDupRes,
