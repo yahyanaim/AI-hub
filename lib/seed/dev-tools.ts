@@ -16999,7 +16999,10 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     bookmarks: 0,
     submittedBy: 'u6',
     featured: false,
-    createdAt: daysAgo(0),
-    updatedAt: daysAgo(0),
+    // Real add date, not the frozen seed date: `daysAgo(0)` resolves to
+    // 2026-06-25, which ties with the whole recent backlog and buried the
+    // entry below the first page of every "newest" listing.
+    createdAt: '2026-11-19T09:00:00.000Z',
+    updatedAt: '2026-11-19T09:00:00.000Z',
   },
 ]
