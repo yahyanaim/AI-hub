@@ -18732,6 +18732,10 @@ export const SEED_OFFERS: Offer[] = [
   {
     id: 'o347',
     slug: 'google-ai-pro-recoded-coursera',
+    nameAr: 'احصل على 3 أشهر من Google AI Pro مجاناً عبر Coursera وRe:Coded',
+    taglineAr: 'ثلاثة أشهر من Google AI Pro عبر برنامج Re:Coded المجاني على Coursera',
+    descriptionAr:
+      'عرض ترويجي محدود المدة من جوجل يمنح المتعلّمين ثلاثة أشهر من Google AI Pro دون أي تكلفة عبر دورة Google AI Essentials على Coursera. سجّل في برنامج Re:Coded التعليمي المجاني، وفعّل وصولك إلى Coursera إن كنت مؤهلاً، ثم التحق بدورة Google AI Essentials - فتعليمات الاسترداد داخل الدورة تقودك إلى تجربة AI Pro لمدة ثلاثة أشهر. ترفع خطة AI Pro حدود استخدام Gemini وتضيف Gemini داخل Gmail وDocs وSheets، وDeep Research، وتوليد فيديو Veo، و2 تيرابايت من مساحة Google One، وأولوية الوصول إلى الميزات الجديدة. يعتمد توفّر العرض على الأهلية وطريقة التسجيل والمنطقة وشروط جوجل الترويجية، لذا قد لا تظهر التجربة في كل حساب، كما أن الوصول إلى نماذج Gemini محددة غير مضمون.',
     name: 'Get 3 Months of Google AI Pro for Free via Coursera & Re:Coded',
     tagline: "Three months of Google AI Pro through Re:Coded's free Coursera program",
     description:
@@ -18763,6 +18767,30 @@ export const SEED_OFFERS: Offer[] = [
         title: 'Redeem your 3 months',
         description:
           'Follow the eligibility check and redemption steps in the course, confirm the 3-month Google AI Pro trial on your Google account, and cancel before renewal if you do not want to pay.',
+      },
+    ],
+    stepsAr: [
+      {
+        title: 'سجّل في Re:Coded',
+        description:
+          'أنشئ حساباً مجانياً على re-coded.com وقدّم إلى برنامجه التعليمي. تتولى Re:Coded تمهيد الوصول إلى Coursera الذي يفتح العرض.',
+        url: 'https://re-coded.com/',
+      },
+      {
+        title: 'فعّل وصولك إلى Coursera',
+        description:
+          'إذا قُبلت، اقبل دعوة Coursera التي ترسلها Re:Coded وسجّل الدخول بالبريد الإلكتروني نفسه الذي استخدمته في البرنامج.',
+      },
+      {
+        title: 'التحق بدورة Google AI Essentials',
+        description:
+          'افتح تخصص Google AI Essentials على Coursera والتحق به. عرض AI Pro موجود داخل مسار الدورة وليس في صفحة هبوط منفصلة.',
+        url: 'https://www.coursera.org/specializations/ai-essentials-google',
+      },
+      {
+        title: 'استردّ ثلاثة أشهرك',
+        description:
+          'اتبع خطوات التحقق من الأهلية والاسترداد داخل الدورة، وأكّد تجربة Google AI Pro لمدة ثلاثة أشهر على حساب جوجل، وألغِ التجديد قبل انتهائها إن لم ترغب في الدفع.',
       },
     ],
     upvotes: 0,
