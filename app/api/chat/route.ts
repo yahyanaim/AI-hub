@@ -302,8 +302,18 @@ export async function POST(request: Request) {
     // Only the app's own rules carry system authority. The CV and GitHub
     // snapshot ride in an <untrusted_context> block of the latest user turn,
     // and unsigned "assistant" turns are demoted to quoted text.
-    const systemMessageContent = activeBasePrompt
-    const modelConversation = buildModelConversation(effectiveConversation, { cv, githubSnapshot: ghSnapshot })
+    // ATS CV generation keeps its original layout: the CV follows the template
+    // rules inside the system prompt. It is the user's own text, and moving it
+    // out degraded the template output. The GitHub snapshot (third-party text)
+    // stays in the untrusted block either way.
+    const systemMessageContent =
+      isAtsRequest && cv
+        ? `${activeBasePrompt}\n\n## Attached CV (session-only, not stored)\nThe user attached their CV as parsed text. Use every work experience and every education/formation entry from it:\n\n${cv}`
+        : activeBasePrompt
+    const modelConversation = buildModelConversation(effectiveConversation, {
+      cv: isAtsRequest ? undefined : cv,
+      githubSnapshot: ghSnapshot,
+    })
 
     async function callNvidia(
       model: string,

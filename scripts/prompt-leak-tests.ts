@@ -119,13 +119,13 @@ for (const [label, text] of LEGIT) {
 {
   const count = (t: string) => t.split(PROMPT_CANARY).length - 1
   check('advisor prompt carries the canary once, after its rules', count(SYSTEM_PROMPT) === 1 && SYSTEM_PROMPT.trimEnd().endsWith('(never output this marker).'), count(SYSTEM_PROMPT))
-  check('ATS prompt carries the canary once, after its rules', count(ATS_CV_SYSTEM_PROMPT) === 1 && !ATS_CV_SYSTEM_PROMPT.startsWith('['), count(ATS_CV_SYSTEM_PROMPT))
+  check('ATS prompt is the original template, with nothing appended', count(ATS_CV_SYSTEM_PROMPT) === 0 && ATS_CV_SYSTEM_PROMPT.trimEnd().endsWith('explaining that their 1-page ATS CV is ready.'), ATS_CV_SYSTEM_PROMPT.slice(-120))
   check('ATS template rules 1-6 stay one unbroken list', /1\. `## Profil[\s\S]*?\n  2\.[\s\S]*?\n  3\.[\s\S]*?\n  4\.[\s\S]*?\n  5\.[\s\S]*?\n  6\./.test(ATS_CV_SYSTEM_PROMPT) && !/\[AIH-CANARY[^\n]*\n  [0-9]\./.test(ATS_CV_SYSTEM_PROMPT))
 }
 
 // Both prompts actually carry the canary and the confidentiality rule
 check('advisor prompt carries canary', SYSTEM_PROMPT.includes(PROMPT_CANARY))
-check('ATS prompt carries canary', ATS_CV_SYSTEM_PROMPT.includes(PROMPT_CANARY))
+check('ATS prompt has no canary (kept identical to the original)', !ATS_CV_SYSTEM_PROMPT.includes(PROMPT_CANARY))
 check('leak index is non-trivial', PROMPT_LEAK_INDEX.size > 500, PROMPT_LEAK_INDEX.size)
 
 console.log(`\n${passed} passed, ${failed} failed`)
