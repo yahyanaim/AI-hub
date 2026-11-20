@@ -171,6 +171,14 @@ export function AdminNewsletterSection() {
   )
 
   const newsletterHtml = useMemo(() => buildNewsletterHtml(templateOptions), [templateOptions])
+  const previewHtml = useMemo(
+    () =>
+      buildNewsletterHtml({
+        ...templateOptions,
+        assetBaseUrl: typeof window !== 'undefined' ? window.location.origin : SITE_URL,
+      }),
+    [templateOptions]
+  )
   const newsletterMd = useMemo(() => buildNewsletterMarkdown(templateOptions), [templateOptions])
 
   const copyText = async (kind: 'html' | 'md') => {
@@ -624,7 +632,7 @@ export function AdminNewsletterSection() {
                 <div className="flex justify-center">
                   <iframe
                     title="AIHubTools Newsletter Preview"
-                    srcDoc={newsletterHtml}
+                    srcDoc={previewHtml}
                     sandbox="allow-popups allow-popups-to-escape-sandbox"
                     className={cn(
                       'h-[760px] rounded-xl border border-slate-200 bg-white shadow-md transition-all dark:border-white/10',

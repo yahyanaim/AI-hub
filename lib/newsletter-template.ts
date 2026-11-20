@@ -28,7 +28,12 @@ export interface NewsletterTemplateOptions {
   devTools: NewsletterItem[]
   editTools: NewsletterItem[]
   includeUnsubscribe?: boolean
+  /** Override origin for local/preview rendering of /logo.png & /newsletter-banner.jpg. */
+  assetBaseUrl?: string
 }
+
+const FONT_STACK =
+  "'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif"
 
 function escapeHtml(raw: string): string {
   return raw
@@ -39,11 +44,11 @@ function escapeHtml(raw: string): string {
     .replace(/'/g, '&#39;')
 }
 
-function safeHttpUrl(raw: string, fallback = SITE_URL): string {
+function safeHttpUrl(raw: string, fallback = SITE_URL, baseUrl = SITE_URL): string {
   const trimmed = raw.trim()
   if (!trimmed) return fallback
   if (trimmed.startsWith('/')) {
-    return `${SITE_URL}${trimmed}`
+    return `${baseUrl.replace(/\/$/, '')}${trimmed}`
   }
   try {
     const parsed = new URL(trimmed)
@@ -67,7 +72,7 @@ function pricingBadgeStyle(pricing: string): { label: string; bg: string; fg: st
   if (p === 'freemium') {
     return { label: 'Freemium', bg: '#FFF7ED', fg: '#C2410C', border: '#FED7AA' }
   }
-  return { label: 'Paid', bg: '#F1F5F9', fg: '#334155', border: '#CBD5E1' }
+  return { label: 'Paid', bg: '#F8FAFC', fg: '#475569', border: '#E2E8F0' }
 }
 
 function briefSummary(item: NewsletterItem): string {
@@ -78,7 +83,7 @@ function briefSummary(item: NewsletterItem): string {
     .replace(/^[-*•]\s*/g, '')
     .trim()
 
-  if (tagline.length >= 65) {
+  if (tagline.length >= 60) {
     return tagline.length > 155 ? `${tagline.slice(0, 152).trimEnd()}…` : tagline
   }
   if (descClean && descClean.toLowerCase() !== tagline.toLowerCase()) {
@@ -89,51 +94,46 @@ function briefSummary(item: NewsletterItem): string {
   return tagline || descClean
 }
 
-function renderItemRow(item: NewsletterItem, accentColor: string, ctaText: string): string {
-  const href = escapeHtml(safeHttpUrl(item.pageUrl))
-  const logoSrc = escapeHtml(safeHttpUrl(item.logoUrl, `${SITE_URL}/icons/icon-192.png`))
+function renderItemRow(
+  item: NewsletterItem,
+  accentColor: string,
+  ctaText: string,
+  isLast: boolean,
+  assetBase: string
+): string {
+  const href = escapeHtml(safeHttpUrl(item.pageUrl, SITE_URL, SITE_URL))
+  const logoSrc = escapeHtml(safeHttpUrl(item.logoUrl, `${assetBase}/icons/icon-192.png`, assetBase))
   const name = escapeHtml(item.name)
   const summary = escapeHtml(briefSummary(item))
   const badge = pricingBadgeStyle(item.pricing)
   const categoryLabel = escapeHtml(item.category.replace(/-/g, ' '))
+  const divider = isLast ? '' : 'border-bottom:1px solid #F1F5F9;'
 
   return `
 <tr>
-  <td style="padding:0 0 12px 0;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:12px;">
+  <td style="padding:16px 20px;${divider}">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:collapse;">
       <tr>
-        <td width="64" valign="top" style="padding:16px 0 16px 16px;width:64px;">
-          <a href="${href}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block;">
-            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:separate;width:46px;height:46px;border-radius:10px;border:1px solid #E2E8F0;background-color:#F8FAFC;">
+        <td width="56" valign="top" style="width:56px;padding-right:14px;">
+          <a href="${href}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:block;">
+            <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="width:44px;height:44px;border-collapse:separate;border-radius:11px;border:1px solid #E5E7EB;background-color:#FFFFFF;">
               <tr>
                 <td align="center" valign="middle" style="padding:5px;">
-                  <img src="${logoSrc}" alt="${name}" width="34" height="34" style="display:block;width:34px;height:34px;border-radius:6px;object-fit:contain;border:0;outline:none;" />
+                  <img src="${logoSrc}" alt="${name}" width="32" height="32" style="display:block;width:32px;height:32px;border-radius:6px;object-fit:contain;border:0;outline:none;" />
                 </td>
               </tr>
             </table>
           </a>
         </td>
-        <td valign="top" style="padding:14px 16px 14px 10px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-            <tr>
-              <td style="padding:0 0 4px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-                <a href="${href}" target="_blank" rel="noopener noreferrer" style="font-size:15px;font-weight:700;color:#0F172A;text-decoration:none;line-height:1.3;">${name}</a>
-                &nbsp;
-                <span style="display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:600;line-height:1.4;background-color:${badge.bg};color:${badge.fg};border:1px solid ${badge.border};vertical-align:middle;">${badge.label}</span>
-                <span style="display:inline-block;padding:2px 6px;font-size:11px;font-weight:500;color:#64748B;text-transform:capitalize;vertical-align:middle;">${categoryLabel}</span>
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:2px 0 8px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13.5px;line-height:1.55;color:#475569;">
-                ${summary}
-              </td>
-            </tr>
-            <tr>
-              <td style="padding:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-                <a href="${href}" target="_blank" rel="noopener noreferrer" style="font-size:12.5px;font-weight:600;color:${accentColor};text-decoration:none;">${escapeHtml(ctaText)} &rarr;</a>
-              </td>
-            </tr>
-          </table>
+        <td valign="top" style="font-family:${FONT_STACK};">
+          <div style="margin:0 0 4px 0;line-height:1.35;">
+            <a href="${href}" target="_blank" rel="noopener noreferrer" style="font-family:${FONT_STACK};font-size:15.5px;font-weight:700;color:#0F172A;text-decoration:none;letter-spacing:-0.015em;">${name}</a>
+            &nbsp;
+            <span style="display:inline-block;padding:1.5px 8px;border-radius:999px;font-family:${FONT_STACK};font-size:10.5px;font-weight:600;line-height:1.45;background-color:${badge.bg};color:${badge.fg};border:1px solid ${badge.border};vertical-align:middle;">${badge.label}</span>
+            <span style="display:inline-block;padding-left:4px;font-family:${FONT_STACK};font-size:11px;font-weight:500;color:#94A3B8;text-transform:capitalize;vertical-align:middle;">${categoryLabel}</span>
+          </div>
+          <p style="margin:0 0 8px 0;font-family:${FONT_STACK};font-size:13.5px;font-weight:400;line-height:1.58;color:#475569;">${summary}</p>
+          <a href="${href}" target="_blank" rel="noopener noreferrer" style="font-family:${FONT_STACK};font-size:12.5px;font-weight:600;color:${accentColor};text-decoration:none;">${escapeHtml(ctaText)} &rarr;</a>
         </td>
       </tr>
     </table>
@@ -146,90 +146,122 @@ function renderSection(opts: {
   subtitle: string
   pillLabel: string
   accentColor: string
+  headerBg: string
   pillBg: string
+  pillBorder: string
   browseUrl: string
   ctaText: string
   items: NewsletterItem[]
+  assetBase: string
 }): string {
   if (opts.items.length === 0) return ''
 
   return `
 <tr>
-  <td style="padding:26px 28px 6px 28px;">
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+  <td style="padding:10px 28px 18px 28px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:16px;overflow:hidden;">
+      <!-- Section Header -->
       <tr>
-        <td style="padding:0 0 14px 0;">
+        <td style="background-color:${opts.headerBg};border-bottom:1px solid #F1F5F9;padding:16px 20px;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
             <tr>
-              <td valign="middle">
-                <span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:${opts.pillBg};color:${opts.accentColor};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">${escapeHtml(opts.pillLabel)}</span>
-                <h2 style="margin:8px 0 2px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:20px;font-weight:800;color:#0F172A;letter-spacing:-0.02em;line-height:1.25;">${escapeHtml(opts.title)}</h2>
-                <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;color:#64748B;line-height:1.45;">${escapeHtml(opts.subtitle)}</p>
+              <td valign="middle" style="font-family:${FONT_STACK};">
+                <span style="display:inline-block;padding:2.5px 9px;border-radius:999px;background-color:${opts.pillBg};border:1px solid ${opts.pillBorder};color:${opts.accentColor};font-family:${FONT_STACK};font-size:10.5px;font-weight:700;letter-spacing:0.06em;text-transform:uppercase;">${escapeHtml(opts.pillLabel)}</span>
+                <h2 style="margin:6px 0 2px 0;font-family:${FONT_STACK};font-size:18px;font-weight:800;color:#0F172A;letter-spacing:-0.025em;line-height:1.25;">${escapeHtml(opts.title)}</h2>
+                <p style="margin:0;font-family:${FONT_STACK};font-size:12.5px;color:#64748B;line-height:1.45;">${escapeHtml(opts.subtitle)}</p>
               </td>
               <td align="right" valign="bottom" style="padding-left:12px;white-space:nowrap;">
-                <a href="${escapeHtml(safeHttpUrl(opts.browseUrl))}" target="_blank" rel="noopener noreferrer" style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12.5px;font-weight:600;color:${opts.accentColor};text-decoration:none;">View all &rarr;</a>
+                <a href="${escapeHtml(safeHttpUrl(opts.browseUrl))}" target="_blank" rel="noopener noreferrer" style="font-family:${FONT_STACK};font-size:12px;font-weight:700;color:${opts.accentColor};text-decoration:none;">View all &rarr;</a>
               </td>
             </tr>
           </table>
         </td>
       </tr>
-      ${opts.items.map((item) => renderItemRow(item, opts.accentColor, opts.ctaText)).join('\n')}
+      <!-- Items -->
+      ${opts.items
+        .map((item, idx) =>
+          renderItemRow(item, opts.accentColor, opts.ctaText, idx === opts.items.length - 1, opts.assetBase)
+        )
+        .join('\n')}
     </table>
   </td>
 </tr>`
 }
 
 export function buildNewsletterHtml(opts: NewsletterTemplateOptions): string {
-  const logoUrl = `${SITE_URL}/logo.png`
+  const assetBase = (opts.assetBaseUrl || SITE_URL).replace(/\/$/, '')
+  const logoUrl = `${assetBase}/logo.png`
+  const bannerUrl = `${assetBase}/newsletter-banner.jpg`
+
   const subject = escapeHtml(opts.subject.trim() || 'New AI Tools, Dev Tools & Editing Tools — AIHubTools')
   const preheader = escapeHtml(
     opts.preheader.trim() || 'Freshly vetted AI tools, developer tools, and editing tools curated on AIHubTools.'
   )
-  const issueLabel = escapeHtml(opts.issueLabel.trim() || 'AIHUBTOOLS WEEKLY DROP')
-  const headline = escapeHtml(opts.headline.trim() || 'Freshly Curated AI, Dev & Editing Tools')
+  const issueLabel = escapeHtml(opts.issueLabel.trim() || 'AIHUBTOOLS DROP')
+  const headline = escapeHtml(opts.headline.trim() || 'Fresh AI, Dev & Editing Tools Worth Trying')
   const intro = escapeHtml(
     opts.intro.trim() ||
-      'We hand-picked and verified the most useful new tools added to AIHubTools this week—no hype, no dead links, just practical software you can use today.'
+      'We hand-picked and verified the most useful new tools added to AIHubTools—no hype, no dead links, just practical software you can use today.'
   )
-  const ctaLabel = escapeHtml(opts.ctaLabel.trim() || 'Explore Full Directory on AIHubTools')
+  const ctaLabel = escapeHtml(opts.ctaLabel.trim() || 'Browse All Curated Tools')
   const ctaUrl = escapeHtml(safeHttpUrl(opts.ctaUrl || `${SITE_URL}/tools`))
 
-  const summaryParts: string[] = []
-  if (opts.aiTools.length > 0) summaryParts.push(`${opts.aiTools.length} AI Tool${opts.aiTools.length === 1 ? '' : 's'}`)
-  if (opts.devTools.length > 0) summaryParts.push(`${opts.devTools.length} Dev Tool${opts.devTools.length === 1 ? '' : 's'}`)
-  if (opts.editTools.length > 0) summaryParts.push(`${opts.editTools.length} Editing Tool${opts.editTools.length === 1 ? '' : 's'}`)
-  const summaryLine = summaryParts.length > 0 ? summaryParts.join(' &middot; ') : 'Hand-picked tools for builders'
+  const summaryPills: string[] = []
+  if (opts.aiTools.length > 0) {
+    summaryPills.push(
+      `<span style="display:inline-block;padding:5px 12px;margin:0 6px 6px 0;border-radius:999px;background-color:#FFF7ED;border:1px solid #FED7AA;font-family:${FONT_STACK};font-size:12px;font-weight:700;color:#EA580C;">${opts.aiTools.length} AI Tool${opts.aiTools.length === 1 ? '' : 's'}</span>`
+    )
+  }
+  if (opts.devTools.length > 0) {
+    summaryPills.push(
+      `<span style="display:inline-block;padding:5px 12px;margin:0 6px 6px 0;border-radius:999px;background-color:#EFF6FF;border:1px solid #BFDBFE;font-family:${FONT_STACK};font-size:12px;font-weight:700;color:#2563EB;">${opts.devTools.length} Dev Tool${opts.devTools.length === 1 ? '' : 's'}</span>`
+    )
+  }
+  if (opts.editTools.length > 0) {
+    summaryPills.push(
+      `<span style="display:inline-block;padding:5px 12px;margin:0 6px 6px 0;border-radius:999px;background-color:#ECFDF5;border:1px solid #A7F3D0;font-family:${FONT_STACK};font-size:12px;font-weight:700;color:#059669;">${opts.editTools.length} Editing Tool${opts.editTools.length === 1 ? '' : 's'}</span>`
+    )
+  }
 
   const sectionsHtml = [
     renderSection({
       title: 'New AI Tools',
-      subtitle: 'Vetted AI assistants, agents, video, SEO, data, and productivity software.',
+      subtitle: 'Vetted AI assistants, agents, video, SEO, data, and productivity tools.',
       pillLabel: 'AI Tools',
-      accentColor: '#EA580C',
+      accentColor: '#FF6B00',
+      headerBg: '#FFFBF7',
       pillBg: '#FFF7ED',
+      pillBorder: '#FED7AA',
       browseUrl: `${SITE_URL}/tools`,
       ctaText: 'Explore AI Tool',
       items: opts.aiTools,
+      assetBase,
     }),
     renderSection({
       title: 'Developer Tools',
-      subtitle: 'APIs, frameworks, sandboxes, and engineering utilities for faster shipping.',
+      subtitle: 'APIs, frameworks, cloud sandboxes, and engineering utilities for faster shipping.',
       pillLabel: 'Dev Tools',
       accentColor: '#2563EB',
+      headerBg: '#F8FAFF',
       pillBg: '#EFF6FF',
+      pillBorder: '#BFDBFE',
       browseUrl: `${SITE_URL}/dev-tools`,
       ctaText: 'Inspect Dev Tool',
       items: opts.devTools,
+      assetBase,
     }),
     renderSection({
       title: 'Editing & Creator Tools',
-      subtitle: 'Media editors, converters, design studios, and workflow utilities.',
+      subtitle: 'Design studios, media editors, converters, and daily creator utilities.',
       pillLabel: 'Editing Tools',
       accentColor: '#059669',
+      headerBg: '#F6FDF9',
       pillBg: '#ECFDF5',
+      pillBorder: '#A7F3D0',
       browseUrl: `${SITE_URL}/edittools`,
       ctaText: 'Open Editing Tool',
       items: opts.editTools,
+      assetBase,
     }),
   ].join('\n')
 
@@ -237,17 +269,17 @@ export function buildNewsletterHtml(opts: NewsletterTemplateOptions): string {
     opts.aiTools.length === 0 && opts.devTools.length === 0 && opts.editTools.length === 0
       ? `
 <tr>
-  <td style="padding:36px 28px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;color:#64748B;">
-    Select AI tools, Dev tools, or Editing tools from the left panel to populate this newsletter.
+  <td style="padding:36px 28px;text-align:center;font-family:${FONT_STACK};font-size:14px;color:#64748B;">
+    Pick AI Tools, Dev Tools, or Editing Tools on the left to build your newsletter.
   </td>
 </tr>`
       : ''
 
   const unsubscribeHtml =
     opts.includeUnsubscribe !== false
-      ? `<p style="margin:12px 0 0 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11.5px;color:#94A3B8;line-height:1.5;">
-          You received this email because you subscribed to AIHubTools updates.
-          <a href="{{ unsubscribe_url }}" style="color:#64748B;text-decoration:underline;">Unsubscribe anytime</a>.
+      ? `<p style="margin:12px 0 0 0;font-family:${FONT_STACK};font-size:11.5px;color:#94A3B8;line-height:1.5;">
+          You received this email because you subscribed to AIHubTools.
+          <a href="{{ unsubscribe_url }}" style="color:#64748B;text-decoration:underline;">Unsubscribe</a>
         </p>`
       : ''
 
@@ -258,87 +290,88 @@ export function buildNewsletterHtml(opts: NewsletterTemplateOptions): string {
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <meta name="x-apple-disable-message-reformatting" />
   <title>${subject}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    body, table, td, p, a, h1, h2 { font-family: ${FONT_STACK} !important; }
+  </style>
 </head>
-<body style="margin:0;padding:0;background-color:#F1F5F9;-webkit-font-smoothing:antialiased;">
+<body style="margin:0;padding:0;background-color:#F8FAFC;font-family:${FONT_STACK};-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;">
   <!-- Hidden Preheader -->
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${preheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#F1F5F9;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;background-color:#F8FAFC;">
     <tr>
-      <td align="center" style="padding:28px 12px 40px 12px;">
-        <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:640px;background-color:#FFFFFF;border:1px solid #E2E8F0;border-radius:18px;overflow:hidden;box-shadow:0 8px 30px rgba(15,23,42,0.06);">
+      <td align="center" style="padding:28px 12px 44px 12px;">
+        <table role="presentation" width="640" cellpadding="0" cellspacing="0" border="0" style="width:100%;max-width:640px;background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:20px;overflow:hidden;box-shadow:0 12px 36px -14px rgba(15,23,42,0.08);">
           <!-- Top Brand Accent Bar -->
           <tr>
-            <td style="height:5px;background:linear-gradient(90deg,#FF6B00 0%,#FB923C 55%,#F59E0B 100%);background-color:#FF6B00;font-size:0;line-height:0;">&nbsp;</td>
+            <td style="height:4px;background:linear-gradient(90deg,#FF6B00 0%,#FB923C 55%,#FDBA74 100%);background-color:#FF6B00;font-size:0;line-height:0;">&nbsp;</td>
           </tr>
 
-          <!-- Branded Hero Header -->
+          <!-- Clean Branded Masthead (Matches aihubtools.ma Navbar) -->
           <tr>
-            <td style="background-color:#0F172A;padding:28px 28px 30px 28px;">
+            <td style="background-color:#FFFFFF;padding:18px 28px;border-bottom:1px solid #F1F5F9;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td valign="middle" style="padding-bottom:20px;">
-                    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                      <tr>
-                        <td valign="middle">
-                          <a href="${SITE_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block;">
-                            <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-                              <tr>
-                                <td valign="middle" style="background-color:#FFFFFF;border-radius:10px;padding:4px 8px;">
-                                  <img src="${logoUrl}" alt="AIHubTools" width="72" height="36" style="display:block;width:72px;height:36px;object-fit:contain;border:0;" />
-                                </td>
-                                <td valign="middle" style="padding-left:12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-                                  <div style="font-size:17px;font-weight:800;color:#FFFFFF;letter-spacing:-0.02em;line-height:1.1;">AIHubTools</div>
-                                  <div style="font-size:11.5px;font-weight:500;color:#94A3B8;margin-top:2px;">aihubtools.ma &middot; AI Hunt</div>
-                                </td>
-                              </tr>
-                            </table>
-                          </a>
-                        </td>
-                        <td align="right" valign="middle">
-                          <span style="display:inline-block;padding:5px 11px;border-radius:999px;background-color:#1E293B;border:1px solid #334155;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:10.5px;font-weight:700;letter-spacing:0.07em;color:#FDBA74;text-transform:uppercase;">${issueLabel}</span>
-                        </td>
-                      </tr>
-                    </table>
+                  <td valign="middle">
+                    <a href="${SITE_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block;">
+                      <img src="${logoUrl}" alt="AIHubTools" width="96" height="48" style="display:block;width:96px;height:48px;object-fit:contain;border:0;" />
+                    </a>
                   </td>
-                </tr>
-                <tr>
-                  <td style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-                    <h1 style="margin:0 0 10px 0;font-size:26px;font-weight:800;color:#FFFFFF;letter-spacing:-0.025em;line-height:1.2;">${headline}</h1>
-                    <p style="margin:0 0 18px 0;font-size:14.5px;line-height:1.6;color:#CBD5E1;">${intro}</p>
-                    <table role="presentation" cellpadding="0" cellspacing="0" border="0">
-                      <tr>
-                        <td style="padding:7px 14px;border-radius:999px;background-color:#1E293B;border:1px solid #334155;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;font-weight:600;color:#F8FAFC;">
-                          &#10024;&nbsp; ${summaryLine}
-                        </td>
-                      </tr>
-                    </table>
+                  <td align="right" valign="middle">
+                    <span style="display:inline-block;padding:5px 12px;border-radius:999px;background-color:#FFF7ED;border:1px solid #FED7AA;font-family:${FONT_STACK};font-size:10.5px;font-weight:700;letter-spacing:0.06em;color:#EA580C;text-transform:uppercase;">${issueLabel}</span>
                   </td>
                 </tr>
               </table>
             </td>
           </tr>
 
-          <!-- Tool Sections -->
+          <!-- Nano Banana Custom Editorial Hero Banner -->
+          <tr>
+            <td style="padding:0;background-color:#FFFBF7;border-bottom:1px solid #F1F5F9;">
+              <a href="${SITE_URL}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;">
+                <img src="${bannerUrl}" alt="AIHubTools — New AI Tools, Dev Tools &amp; Editing Tools" width="640" style="display:block;width:100%;max-width:640px;height:auto;border:0;outline:none;" />
+              </a>
+            </td>
+          </tr>
+
+          <!-- Editorial Headline & Intro -->
+          <tr>
+            <td style="padding:28px 28px 18px 28px;font-family:${FONT_STACK};">
+              <div style="margin:0 0 10px 0;">
+                <span style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:#F8FAFC;border:1px solid #E2E8F0;font-family:${FONT_STACK};font-size:11px;font-weight:600;color:#475569;">
+                  <span style="color:#10B981;">&#9679;</span>&nbsp; Curated on aihubtools.ma
+                </span>
+              </div>
+              <h1 style="margin:0 0 10px 0;font-family:${FONT_STACK};font-size:27px;font-weight:800;color:#0F172A;letter-spacing:-0.03em;line-height:1.2;">${headline}</h1>
+              <p style="margin:0 0 18px 0;font-family:${FONT_STACK};font-size:14.5px;font-weight:400;line-height:1.65;color:#475569;">${intro}</p>
+              ${summaryPills.length > 0 ? `<div style="margin:0;">${summaryPills.join('')}</div>` : ''}
+            </td>
+          </tr>
+
+          <!-- Categorized Tool Sections -->
           ${sectionsHtml}
           ${emptyStateHtml}
 
           <!-- Bottom Primary CTA Card -->
           <tr>
-            <td style="padding:20px 28px 28px 28px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;background-color:#FFF7ED;border:1px solid #FED7AA;border-radius:14px;">
+            <td style="padding:12px 28px 28px 28px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="width:100%;border-collapse:separate;background:linear-gradient(135deg,#FFF7ED 0%,#FFFFFF 100%);background-color:#FFF7ED;border:1px solid #FED7AA;border-radius:16px;">
                 <tr>
-                  <td align="center" style="padding:24px 20px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
-                    <div style="font-size:16px;font-weight:800;color:#0F172A;margin-bottom:6px;">Discover 2,700+ Vetted AI, Dev &amp; Editing Tools</div>
-                    <div style="font-size:13.5px;color:#475569;line-height:1.5;margin-bottom:18px;">Browse by category, filter free &amp; open-source picks, or ask our free AI Career Advisor for a custom stack.</div>
+                  <td align="center" style="padding:26px 22px;font-family:${FONT_STACK};">
+                    <div style="font-family:${FONT_STACK};font-size:17px;font-weight:800;color:#0F172A;letter-spacing:-0.02em;margin-bottom:6px;">Explore 2,700+ Vetted Tools on AIHubTools</div>
+                    <div style="font-family:${FONT_STACK};font-size:13.5px;color:#475569;line-height:1.55;margin-bottom:18px;max-width:460px;">Filter free &amp; open-source picks by category, or ask our free AI Career Advisor to recommend the best stack for your goals.</div>
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0">
                       <tr>
-                        <td align="center" style="border-radius:10px;background-color:#FF6B00;">
-                          <a href="${ctaUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 24px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:10px;">${ctaLabel} &rarr;</a>
+                        <td align="center" style="border-radius:10px;background-color:#FF6B00;box-shadow:0 6px 18px rgba(255,107,0,0.24);">
+                          <a href="${ctaUrl}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:12px 26px;font-family:${FONT_STACK};font-size:14px;font-weight:700;color:#FFFFFF;text-decoration:none;border-radius:10px;">${ctaLabel} &rarr;</a>
                         </td>
                       </tr>
                     </table>
-                    <div style="margin-top:14px;font-size:12.5px;">
+                    <div style="margin-top:14px;font-family:${FONT_STACK};font-size:12.5px;">
                       <a href="${SITE_URL}/chat" target="_blank" rel="noopener noreferrer" style="color:#EA580C;font-weight:600;text-decoration:none;">Try the Free AI Career Advisor &amp; ATS CV Builder &rarr;</a>
                     </div>
                   </td>
@@ -347,21 +380,21 @@ export function buildNewsletterHtml(opts: NewsletterTemplateOptions): string {
             </td>
           </tr>
 
-          <!-- Footer -->
+          <!-- Minimalist Footer -->
           <tr>
-            <td style="background-color:#F8FAFC;border-top:1px solid #E2E8F0;padding:22px 28px;text-align:center;">
-              <a href="${SITE_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block;margin-bottom:8px;">
-                <img src="${logoUrl}" alt="AIHubTools" width="56" height="28" style="display:block;margin:0 auto;width:56px;height:28px;object-fit:contain;border:0;" />
+            <td style="background-color:#FAFAFA;border-top:1px solid #F1F5F9;padding:24px 28px;text-align:center;">
+              <a href="${SITE_URL}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;display:inline-block;margin-bottom:10px;">
+                <img src="${logoUrl}" alt="AIHubTools" width="76" height="38" style="display:block;margin:0 auto;width:76px;height:38px;object-fit:contain;border:0;" />
               </a>
-              <p style="margin:4px 0 10px 0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12.5px;font-weight:600;color:#334155;">
+              <p style="margin:0 0 10px 0;font-family:${FONT_STACK};font-size:12.5px;font-weight:600;color:#334155;">
                 <a href="${SITE_URL}/tools" style="color:#334155;text-decoration:none;">AI Tools</a> &nbsp;&middot;&nbsp;
                 <a href="${SITE_URL}/dev-tools" style="color:#334155;text-decoration:none;">Dev Tools</a> &nbsp;&middot;&nbsp;
                 <a href="${SITE_URL}/edittools" style="color:#334155;text-decoration:none;">Editing Tools</a> &nbsp;&middot;&nbsp;
                 <a href="${SITE_URL}/courses" style="color:#334155;text-decoration:none;">Courses</a> &nbsp;&middot;&nbsp;
                 <a href="${SITE_URL}/chat" style="color:#334155;text-decoration:none;">AI Advisor</a>
               </p>
-              <p style="margin:0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11.5px;color:#64748B;">
-                &copy; ${new Date().getFullYear()} AIHubTools (AI Hunt) &middot; Curated in Morocco for builders worldwide
+              <p style="margin:0;font-family:${FONT_STACK};font-size:11.5px;color:#64748B;">
+                &copy; ${new Date().getFullYear()} AIHubTools (aihubtools.ma) &middot; Curated in Morocco for builders worldwide
               </p>
               ${unsubscribeHtml}
             </td>
@@ -376,7 +409,9 @@ export function buildNewsletterHtml(opts: NewsletterTemplateOptions): string {
 
 export function buildNewsletterMarkdown(opts: NewsletterTemplateOptions): string {
   const lines: string[] = [
-    `# ${opts.headline.trim() || 'Freshly Curated AI, Dev & Editing Tools'}`,
+    `![AIHubTools Newsletter](${SITE_URL}/newsletter-banner.jpg)`,
+    '',
+    `# ${opts.headline.trim() || 'Fresh AI, Dev & Editing Tools Worth Trying'}`,
     '',
     opts.intro.trim(),
     '',
@@ -394,7 +429,7 @@ export function buildNewsletterMarkdown(opts: NewsletterTemplateOptions): string
 
   appendSection('New AI Tools', opts.aiTools)
   appendSection('Developer Tools', opts.devTools)
-  appendSection('Editing Tools', opts.editTools)
+  appendSection('Editing & Creator Tools', opts.editTools)
 
   lines.push(
     `---`,
