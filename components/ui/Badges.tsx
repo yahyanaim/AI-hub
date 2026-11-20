@@ -80,9 +80,12 @@ export function RecodedBadge({ className }: { className?: string }) {
   )
 }
 
-/** True for DataCamp skill tracks, which include free-tier access. */
+/** True for DataCamp skill and career tracks, which include free-tier access. */
 export function isDatacampFreeWithPlan(url: string): boolean {
-  return url.includes('datacamp.com/learn/skill-tracks/')
+  return (
+    url.includes('datacamp.com/learn/skill-tracks/') ||
+    url.includes('datacamp.com/learn/career-tracks/')
+  )
 }
 
 /** Badge shown on DataCamp skill tracks: free tier available in DataCamp. */
