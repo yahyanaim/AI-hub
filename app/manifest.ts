@@ -2,9 +2,9 @@ import type { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'AI Hunt - Discover AI Tools & Developer Resources',
-    short_name: 'AI Hunt',
-    description: 'Community-driven directory of AI tools, dev tools, repos and courses.',
+    name: 'AIHubTools — AI Tools, Dev Tools & Courses',
+    short_name: 'AIHubTools',
+    description: 'Community-driven directory of AI tools, dev tools, editing tools, courses, and developer offers.',
     start_url: '/',
     display: 'standalone',
     background_color: '#ffffff',

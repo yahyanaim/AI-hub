@@ -11,15 +11,17 @@ import { HOME_FAQS } from '@/components/home/FaqSection'
 import { safeJsonLd } from '@/lib/json-ld'
 
 export const metadata: Metadata = {
-  title: 'AI Hunt - Discover the Best AI Tools in Morocco',
+  title: {
+    absolute: 'AIHubTools — AI Tools, Dev Tools, Editing Tools & Courses',
+  },
   description:
-    'AI Hunt (AI Hub Tools) is a Morocco-first directory to discover AI tools, dev tools, coding courses and developer offers. Free, community-ranked resources for developers and students.',
+    'AIHubTools (AI Hunt) is a Morocco-first directory to discover 2,700+ AI tools, developer tools, editing tools, coding courses, and developer offers. Free and community-ranked.',
   openGraph: {
-    title: 'AI Hunt - Discover the Best AI Tools in Morocco',
+    title: 'AIHubTools — AI Tools, Dev Tools, Editing Tools & Courses',
     description:
-      'Morocco-first directory of AI tools, dev tools, coding courses and developer offers. Free, ranked by the community.',
+      'Morocco-first directory of 2,700+ AI tools, dev tools, editing tools, coding courses, and developer offers. Free, ranked by the community.',
     url: SITE_URL,
-    siteName: 'AI Hunt',
+    siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
     images: [
@@ -27,15 +29,15 @@ export const metadata: Metadata = {
         url: `${SITE_URL}/og-hero.png`,
         width: 1200,
         height: 630,
-        alt: 'AI Hunt homepage - discover AI tools, courses and developer resources',
+        alt: 'AIHubTools homepage — discover AI tools, dev tools, courses and developer resources',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AI Hunt - Discover the Best AI Tools in Morocco',
+    title: 'AIHubTools — AI Tools, Dev Tools, Editing Tools & Courses',
     description:
-      'Morocco-first directory of AI tools, dev tools, coding courses and developer offers. Free, ranked by the community.',
+      'Morocco-first directory of AI tools, dev tools, editing tools, coding courses and developer offers. Free, ranked by the community.',
     images: [`${SITE_URL}/og-hero.png`],
   },
   alternates: { canonical: SITE_URL },

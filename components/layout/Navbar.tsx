@@ -101,28 +101,33 @@ export function Navbar() {
                   )}
                 />
               </button>
-              {toolsOpen && (
-                <div className="absolute left-0 top-10 z-50 w-44 overflow-hidden rounded-xl border border-border bg-background p-1 shadow-xl">
-                  {TOOLS_SELECTOR.map((t) => {
-                    const active = pathname === t.href || pathname?.startsWith(t.href)
-                    return (
-                      <Link
-                        key={t.href}
-                        href={t.href}
-                        onClick={() => setToolsOpen(false)}
-                        className={cn(
-                          'block rounded-lg px-3 py-2 text-sm transition-colors',
-                          active
-                            ? 'bg-secondary font-semibold text-foreground'
-                            : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
-                        )}
-                      >
-                        {t.label}
-                      </Link>
-                    )
-                  })}
-                </div>
-              )}
+              <div
+                aria-hidden={!toolsOpen}
+                className={cn(
+                  'absolute left-0 top-10 z-50 w-44 overflow-hidden rounded-xl border border-border bg-background p-1 shadow-xl transition-opacity',
+                  toolsOpen ? 'visible opacity-100' : 'invisible pointer-events-none opacity-0'
+                )}
+              >
+                {TOOLS_SELECTOR.map((t) => {
+                  const active = pathname === t.href || pathname?.startsWith(t.href)
+                  return (
+                    <Link
+                      key={t.href}
+                      href={t.href}
+                      tabIndex={toolsOpen ? 0 : -1}
+                      onClick={() => setToolsOpen(false)}
+                      className={cn(
+                        'block rounded-lg px-3 py-2 text-sm transition-colors',
+                        active
+                          ? 'bg-secondary font-semibold text-foreground'
+                          : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                      )}
+                    >
+                      {t.label}
+                    </Link>
+                  )
+                })}
+              </div>
             </div>
             {NAV_LINKS.map((link) => {
               const active =

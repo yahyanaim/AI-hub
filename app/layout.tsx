@@ -38,15 +38,16 @@ const ChatBot = dynamic(() => import('@/components/chat/ChatBot').then((m) => m.
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
+  applicationName: 'AIHubTools',
   title: {
-    default: 'AI Hunt - Discover AI Tools, Dev Tools & Learning Resources',
-    template: '%s - AI Hunt',
+    default: 'AIHubTools — AI Tools, Dev Tools, Editing Tools & Courses',
+    template: '%s — AIHubTools',
   },
   description:
-    'AI Hunt is a community-driven platform to discover and share the best AI tools, n8n automation, developer tools, open-source GitHub repos, and coding courses. Learn AI skills, development, and freelancing with top-rated resources for developers and students in Morocco and worldwide, ranked by the community.',
+    'AIHubTools (AI Hunt) is a community-driven platform to discover the best AI tools, developer tools, editing tools, coding courses, and free AI career advisor resources in Morocco and worldwide.',
   authors: [{ name: 'Yahia Naim' }],
   creator: 'Yahia Naim',
-  publisher: 'AI Hunt',
+  publisher: 'AIHubTools',
   robots: {
     index: true,
     follow: true,
@@ -63,14 +64,15 @@ export const metadata: Metadata = {
       { url: '/icons/favicon-192.png?v=5', sizes: '192x192', type: 'image/png' },
       { url: '/icons/favicon-512.png?v=5', sizes: '512x512', type: 'image/png' },
     ],
+    shortcut: [{ url: '/icons/favicon-192.png?v=5', type: 'image/png' }],
     apple: [{ url: '/icons/icon-180.png?v=5', sizes: '180x180', type: 'image/png' }],
   },
   openGraph: {
-    title: 'AI Hunt - Discover AI Tools, n8n Automation & Developer Resources',
+    title: 'AIHubTools — AI Tools, Dev Tools, Editing Tools & Courses',
     description:
-      'Community-driven platform to discover and share AI tools, n8n workflows, dev tools, GitHub repos, and coding courses. Learn AI, automation, and freelancing skills - trusted by developers in Morocco and worldwide.',
+      'Discover the best AI tools, developer tools, editing tools, coding courses, and free AI career advisor on AIHubTools — built in Morocco for developers and students worldwide.',
     url: baseUrl,
-    siteName: 'AI Hunt',
+    siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
     images: [
@@ -78,15 +80,15 @@ export const metadata: Metadata = {
         url: `${baseUrl}/og.png`,
         width: 1200,
         height: 630,
-        alt: 'AI Hunt - Discover AI Tools & Developer Resources',
+        alt: 'AIHubTools — Discover AI Tools, Dev Tools & Courses',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AI Hunt - AI Tools, n8n Automation & Courses',
+    title: 'AIHubTools — AI Tools, Dev Tools & Courses',
     description:
-      'Community-driven platform for AI tools, n8n automation, dev tools, courses, and freelancing skills - Morocco and worldwide.',
+      'Community-driven directory of AI tools, dev tools, editing tools, courses, and free AI career advisor.',
     images: [`${baseUrl}/og.png`],
     creator: '@yahianaim',
   },
@@ -127,10 +129,10 @@ export default function RootLayout({
               '@context': 'https://schema.org',
               '@type': 'WebSite',
               '@id': `${baseUrl}/#website`,
-              alternateName: 'AI Hub Tools',
-              name: 'AI Hunt',
+              name: 'AIHubTools',
+              alternateName: ['AI Hub Tools', 'AI Hunt', 'aihubtools.ma'],
               url: baseUrl,
-              description: 'Community-driven discovery platform for AI tools, n8n automation, developer tools, open-source repos, coding courses, and freelancing skills - popular with developers and students in Morocco.',
+              description: 'AIHubTools is a community-driven directory of AI tools, developer tools, editing tools, coding courses, developer offers, and a free AI Career Advisor — built in Morocco for builders worldwide.',
               inLanguage: 'en',
               publisher: { '@id': `${baseUrl}/#organization` },
               potentialAction: {
@@ -160,9 +162,15 @@ export default function RootLayout({
               '@context': 'https://schema.org',
               '@type': 'Organization',
               '@id': `${baseUrl}/#organization`,
-              name: 'AI Hunt',
+              name: 'AIHubTools',
+              alternateName: ['AI Hub Tools', 'AI Hunt'],
               url: baseUrl,
-              logo: `${baseUrl}/logo.png`,
+              logo: {
+                '@type': 'ImageObject',
+                url: `${baseUrl}/icons/favicon-192.png`,
+                width: 192,
+                height: 192,
+              },
               founder: {
                 '@type': 'Person',
                 name: 'Yahia Naim',
@@ -170,6 +178,62 @@ export default function RootLayout({
               sameAs: [
                 'https://github.com/yahyanaim/AI-hub',
                 'https://x.com/yahianaim',
+              ],
+            }),
+          }}
+        />
+        <script
+          id="schema-navigation"
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: safeJsonLd({
+              '@context': 'https://schema.org',
+              '@type': 'ItemList',
+              '@id': `${baseUrl}/#navigation`,
+              name: 'AIHubTools Main Navigation',
+              itemListElement: [
+                {
+                  '@type': 'SiteNavigationElement',
+                  position: 1,
+                  name: 'AI Tools',
+                  description: 'Browse 1,390+ community-ranked AI tools by category and pricing.',
+                  url: `${baseUrl}/tools`,
+                },
+                {
+                  '@type': 'SiteNavigationElement',
+                  position: 2,
+                  name: 'Dev Tools',
+                  description: 'Discover 910+ developer tools, APIs, frameworks, and cloud utilities.',
+                  url: `${baseUrl}/dev-tools`,
+                },
+                {
+                  '@type': 'SiteNavigationElement',
+                  position: 3,
+                  name: 'Editing Tools',
+                  description: 'Explore 470+ free online photo, video, PDF, design, and audio editing tools.',
+                  url: `${baseUrl}/edittools`,
+                },
+                {
+                  '@type': 'SiteNavigationElement',
+                  position: 4,
+                  name: 'Courses',
+                  description: 'Learn AI, SQL, coding, and data skills with curated free and certificate courses.',
+                  url: `${baseUrl}/courses`,
+                },
+                {
+                  '@type': 'SiteNavigationElement',
+                  position: 5,
+                  name: 'AI Career Advisor',
+                  description: 'Free AI Career Advisor, ATS CV builder, and developer portfolio studio.',
+                  url: `${baseUrl}/chat`,
+                },
+                {
+                  '@type': 'SiteNavigationElement',
+                  position: 6,
+                  name: 'Offers',
+                  description: 'Student perks, free cloud credits, fellowships, and developer offers.',
+                  url: `${baseUrl}/offers`,
+                },
               ],
             }),
           }}
