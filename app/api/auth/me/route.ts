@@ -1,6 +1,11 @@
 import { NextResponse } from 'next/server'
 import { getStoredUserDisplayName } from '@/lib/server/user-auth'
-import { getUserSessionFromRequest, UserSessionSecretError } from '@/lib/server/user-session'
+import {
+  clearUserCookie,
+  getUserSessionFromRequest,
+  isUserSessionRevokedLocal,
+  UserSessionSecretError,
+} from '@/lib/server/user-session'
 
 export const dynamic = 'force-dynamic'
 
@@ -12,6 +17,16 @@ export async function GET(req: Request) {
         { user: null },
         { headers: { 'Cache-Control': 'no-store' } }
       )
+    }
+    // Keep /api/auth/me at 0 Redis commands for signed cookies (authoritative
+    // Redis revocation runs on all data/mutation endpoints & clears the cookie).
+    if (isUserSessionRevokedLocal(session.username)) {
+      const res = NextResponse.json(
+        { user: null },
+        { headers: { 'Cache-Control': 'no-store' } }
+      )
+      clearUserCookie(res)
+      return res
     }
     // Signed HttpOnly cookie carries displayName for new sessions (0 Redis cmds);
     // fall back to Redis lookup only for legacy cookies issued prior to this field.

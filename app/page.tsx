@@ -1,6 +1,10 @@
 import type { Metadata } from 'next'
 import { SITE_URL } from '@/lib/site'
-import { SEED_TOOLS, SEED_DEV_TOOLS, SEED_REPOS, SEED_COURSES, SEED_OFFERS } from '@/lib/seed'
+import { getTopTools, TOOLS_COUNT } from '@/lib/server/index-tools'
+import { getTopDevTools, DEV_TOOLS_COUNT } from '@/lib/server/index-dev-tools'
+import { getTopRepos, REPOS_COUNT } from '@/lib/server/index-repos'
+import { COURSES_COUNT } from '@/lib/server/index-courses'
+import { OFFERS_COUNT } from '@/lib/server/index-offers'
 import { HomeView } from '@/components/home/HomeView'
 import { PartnersMarquee } from '@/components/layout/PartnersMarquee'
 import { HOME_FAQS } from '@/components/home/FaqSection'
@@ -38,18 +42,17 @@ export const metadata: Metadata = {
 }
 
 export default function HomePage() {
-  // Server-rendered first paint for crawlers: top-ranked items + full counts.
+  // Server-rendered first paint for crawlers: pre-sorted top-ranked items + counts.
   // Sorts mirror HomeView exactly so hydration never reshuffles the grid.
-  const byUpvotes = (a: { upvotes: number }, b: { upvotes: number }) => b.upvotes - a.upvotes
-  const initialTools = [...SEED_TOOLS].sort(byUpvotes).slice(0, 12)
-  const initialDevTools = [...SEED_DEV_TOOLS].sort(byUpvotes).slice(0, 8)
-  const initialRepos = [...SEED_REPOS].sort(byUpvotes).slice(0, 8)
+  const initialTools = getTopTools(12)
+  const initialDevTools = getTopDevTools(8)
+  const initialRepos = getTopRepos(8)
   const initialCounts = {
-    tools: SEED_TOOLS.length,
-    devTools: SEED_DEV_TOOLS.length,
-    repos: SEED_REPOS.length,
-    courses: SEED_COURSES.length,
-    offers: SEED_OFFERS.length,
+    tools: TOOLS_COUNT,
+    devTools: DEV_TOOLS_COUNT,
+    repos: REPOS_COUNT,
+    courses: COURSES_COUNT,
+    offers: OFFERS_COUNT,
   }
   return (
     <>

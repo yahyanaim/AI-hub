@@ -3992,17 +3992,17 @@ export function AdminDashboardClient({
                         <div className="flex gap-2">
                           <input
                             type="password"
-                            minLength={6}
+                            minLength={8}
                             maxLength={128}
                             value={recoverPassword}
                             onChange={(e) => setRecoverPassword(e.target.value)}
-                            placeholder="New password (min 6 chars)"
+                            placeholder="New password (min 8 chars)"
                             className="min-w-0 flex-1 rounded-lg border border-border bg-background px-3 py-2 text-xs outline-none focus:border-brand-orange"
                             required
                           />
                           <button
                             type="submit"
-                            disabled={recoverBusy || recoverPassword.length < 6}
+                            disabled={recoverBusy || recoverPassword.length < 8}
                             className="btn-primary px-4 py-2 text-xs"
                           >
                             {recoverBusy ? 'Saving…' : 'Set Password'}

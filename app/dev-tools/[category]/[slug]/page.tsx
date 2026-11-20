@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { redirect, notFound } from 'next/navigation'
-import { SEED_DEV_TOOLS, SEED_USERS } from '@/lib/seed'
+import { findDevToolBySlug } from '@/lib/server/index-dev-tools'
+import { findSeedUserById } from '@/lib/server/index-users'
+import { DEVTOOL_CATEGORY_LABELS } from '@/types'
 import { DevToolDetail } from '@/components/detail/DevToolDetail'
 import { safeJsonLd } from '@/lib/json-ld'
 import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd } from '@/lib/seo'
@@ -19,7 +21,7 @@ export async function generateMetadata({
   params: { category: string; slug: string }
 }): Promise<Metadata> {
   const { category, slug } = params
-  const tool = SEED_DEV_TOOLS.find((t) => t.slug === slug)
+  const tool = findDevToolBySlug(slug)
   if (!tool) return { title: 'Dev Tool Not Found', robots: { index: false, follow: false } }
 
   // Never redirect() inside generateMetadata — it throws during metadata
@@ -67,7 +69,7 @@ export default async function DevToolDetailPage({
   params: { category: string; slug: string }
 }) {
   const { category, slug } = params
-  const tool = SEED_DEV_TOOLS.find((t) => t.slug === slug)
+  const tool = findDevToolBySlug(slug)
 
   if (!tool) notFound()
 
@@ -75,7 +77,7 @@ export default async function DevToolDetailPage({
     redirect(`/dev-tools/${tool.category}/${tool.slug}`)
   }
 
-  const user = SEED_USERS.find((u) => u.id === tool.submittedBy) ?? null
+  const user = findSeedUserById(tool.submittedBy) ?? null
 
   const jsonLd = {
     '@context': 'https://schema.org',
@@ -118,6 +120,7 @@ export default async function DevToolDetailPage({
             breadcrumbJsonLd(SITE_URL, [
               { name: 'Home', path: '/' },
               { name: 'Dev Tools', path: '/dev-tools' },
+              { name: DEVTOOL_CATEGORY_LABELS[tool.category] ?? tool.category, path: `/dev-tools/${tool.category}` },
               { name: tool.name, path: `/dev-tools/${tool.category}/${tool.slug}` },
             ])
           ),

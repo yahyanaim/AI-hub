@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { redirect, notFound } from 'next/navigation'
-import { SEED_OFFERS } from '@/lib/seed'
+import { findOfferByCategorySlug, findOfferBySlug } from '@/lib/server/index-offers'
 import { OFFER_CATEGORY_LABELS } from '@/types'
 import { OfferDetail } from '@/components/detail/OfferDetail'
 import { safeJsonLd } from '@/lib/json-ld'
@@ -16,7 +16,7 @@ export async function generateStaticParams() {
 }
 
 async function findOffer(category: string, slug: string) {
-  return SEED_OFFERS.find((o) => o.slug === slug && o.category === category)
+  return findOfferByCategorySlug(category, slug)
 }
 
 export async function generateMetadata({
@@ -66,7 +66,7 @@ export default async function OfferDetailPage({
   const { category, slug } = params
   // Renamed category: competition → forstartups (keep old links working)
   if (category === 'competition') {
-    const moved = SEED_OFFERS.find((o) => o.slug === slug)
+    const moved = findOfferBySlug(slug)
     redirect(moved ? `/offers/forstartups/${moved.slug}` : '/offers/forstartups')
   }
   if (!OFFER_CATEGORY_LABELS[category as keyof typeof OFFER_CATEGORY_LABELS]) {
@@ -75,7 +75,7 @@ export default async function OfferDetailPage({
   const offer = await findOffer(category, slug)
   if (!offer) {
     // Same slug under a different category (or legacy link): send to canonical URL.
-    const canonical = SEED_OFFERS.find((o) => o.slug === slug)
+    const canonical = findOfferBySlug(slug)
     if (canonical) redirect(`/offers/${canonical.category}/${canonical.slug}`)
     notFound()
   }
@@ -108,6 +108,7 @@ export default async function OfferDetailPage({
             breadcrumbJsonLd(SITE_URL, [
               { name: 'Home', path: '/' },
               { name: 'Offers', path: '/offers' },
+              { name: OFFER_CATEGORY_LABELS[offer.category] ?? offer.category, path: `/offers/${offer.category}` },
               { name: offer.name, path: `/offers/${offer.category}/${offer.slug}` },
             ])
           ),

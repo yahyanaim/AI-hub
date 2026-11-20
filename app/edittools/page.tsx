@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { SITE_URL } from '@/lib/site'
 import { ReposView } from '@/components/listing/ReposView'
-import { SEED_REPOS } from '@/lib/seed'
+import { SEED_REPOS } from '@/lib/seed/repos'
 import { safeJsonLd } from '@/lib/json-ld'
 import { reposFirstPage } from '@/lib/listing-static'
 import { breadcrumbJsonLd } from '@/lib/seo'

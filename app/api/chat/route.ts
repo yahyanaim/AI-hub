@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { isCrossSiteRequest } from '@/lib/server/auth'
 import { ATS_CV_SYSTEM_PROMPT, PROMPT_LEAK_INDEX, SYSTEM_PROMPT } from '@/lib/server/chat-prompts'
 import { PromptLeakGuard, PROMPT_LEAK_REFUSAL } from '@/lib/server/prompt-leak-guard'
 import { buildModelConversation, signAssistantReply, stripLinks, type IncomingTurn } from '@/lib/server/chat-context'
@@ -119,14 +120,27 @@ async function githubSnapshotFromText(text: string): Promise<string | null> {
     .map(([l, c]) => `${l} (${c})`)
   if (langs.length) lines.push(`Most-used languages by repo count: ${langs.join(', ')}`)
   const snapshot = lines.join('\n').slice(0, 4000)
-  GH_CACHE.set(login, { at: Date.now(), text: snapshot })
-  if (GH_CACHE.size > 200) GH_CACHE.clear()
+  const now = Date.now()
+  if (GH_CACHE.size >= 200) {
+    for (const [k, v] of GH_CACHE) {
+      if (now - v.at >= 10 * 60_000) GH_CACHE.delete(k)
+    }
+    if (GH_CACHE.size >= 200) {
+      const oldestKey = GH_CACHE.keys().next().value
+      if (oldestKey) GH_CACHE.delete(oldestKey)
+    }
+  }
+  GH_CACHE.delete(login)
+  GH_CACHE.set(login, { at: now, text: snapshot })
   return snapshot
 }
 
 export const maxDuration = 300
 
 export async function POST(request: Request) {
+  if (isCrossSiteRequest(request)) {
+    return NextResponse.json({ error: 'Forbidden cross-site request.' }, { status: 403 })
+  }
   let identity: VisitorIdentity
   try {
     identity = resolveVisitorIdentity(request)

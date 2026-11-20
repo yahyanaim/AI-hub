@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { SEED_REPOS } from '@/lib/seed'
+import { SEED_REPOS } from '@/lib/seed/repos'
 import { RepoDetail } from '@/components/detail/RepoDetail'
 import { safeJsonLd } from '@/lib/json-ld'
 import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd } from '@/lib/seo'

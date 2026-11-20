@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { SITE_URL } from '@/lib/site'
 import { redirect, notFound } from 'next/navigation'
-import { SEED_DEV_TOOLS } from '@/lib/seed'
+import { SEED_DEV_TOOLS } from '@/lib/seed/dev-tools'
 import { DEVTOOL_CATEGORY_LABELS } from '@/types'
 import { DevToolsView } from '@/components/listing/DevToolsView'
 import { safeJsonLd } from '@/lib/json-ld'

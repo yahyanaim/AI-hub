@@ -2,14 +2,14 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 import { SITE_URL } from '@/lib/site'
 import { ToolsView } from '@/components/listing/ToolsView'
-import { SEED_TOOLS } from '@/lib/seed'
+import { getTopTools } from '@/lib/server/index-tools'
 import { safeJsonLd } from '@/lib/json-ld'
 import { toolsFirstPage } from '@/lib/listing-static'
 import { breadcrumbJsonLd } from '@/lib/seo'
 
 const baseUrl = SITE_URL
 
-const topTools = [...SEED_TOOLS].sort((a, b) => b.upvotes - a.upvotes).slice(0, 10)
+const topTools = getTopTools(10)
 
 // Prerendered first page: this is what non-JS crawlers (GPTBot, ClaudeBot,
 // PerplexityBot, CCBot) and the Suspense fallback render. See lib/listing-static.ts.

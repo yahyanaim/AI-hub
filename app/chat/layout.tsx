@@ -1,4 +1,5 @@
 import type { Metadata } from 'next'
+import { SITE_URL } from '@/lib/site'
 
 // Static metadata for the standalone advisor so shared /chat links show the
 // mascot OG card on Facebook/WhatsApp/X previews. (page.tsx itself is a client
@@ -7,11 +8,14 @@ export const metadata: Metadata = {
   title: 'AI Career Advisor',
   description:
     'Chat with the free AI Career Advisor on AI Hunt: build your career roadmap and discover the AI tools, dev tools and courses that fit your goals.',
+  alternates: {
+    canonical: `${SITE_URL}/chat`,
+  },
   openGraph: {
     title: 'AI Career Advisor — AI Hunt',
     description:
       'Your free AI coach for skills, tools and courses — powered by the AI Hunt community.',
-    url: 'https://www.aihubtools.ma/chat',
+    url: `${SITE_URL}/chat`,
     siteName: 'AI Hunt',
     type: 'website',
     images: [

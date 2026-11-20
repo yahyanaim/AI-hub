@@ -9,12 +9,7 @@ import { PromoBanner } from '@/components/layout/PromoBanner'
 import { ChatBare } from '@/components/layout/ChatBare'
 import { FooterGate } from '@/components/layout/FooterGate'
 import { SupportReminder } from '@/components/layout/SupportReminder'
-import { ReferralDonateModal } from '@/components/layout/ReferralDonateModal'
-import { CommandPalette } from '@/components/search/CommandPalette'
-import { AuthModal } from '@/components/auth/AuthModal'
-import { ToolDetailModal } from '@/components/detail/ToolDetailModal'
-import { RepoDetailModal } from '@/components/detail/RepoDetail'
-import { CourseDetailModal } from '@/components/detail/CourseDetail'
+import { GlobalModals } from '@/components/layout/GlobalModals'
 import { Analytics } from '@vercel/analytics/react'
 import { PageviewTracker } from '@/components/analytics/PageviewTracker'
 import dynamic from 'next/dynamic'
@@ -49,16 +44,6 @@ export const metadata: Metadata = {
   },
   description:
     'AI Hunt is a community-driven platform to discover and share the best AI tools, n8n automation, developer tools, open-source GitHub repos, and coding courses. Learn AI skills, development, and freelancing with top-rated resources for developers and students in Morocco and worldwide, ranked by the community.',
-  keywords: [
-    'AI tools', 'AI Hunt', 'developer tools', 'dev tools', 'open source', 'GitHub repos',
-    'best AI tools 2026', 'free AI tools', 'AI for developers',
-    'LLM tools', 'machine learning tools', 'AI SaaS',
-    'code editors', 'AI search', 'coding courses', 'developer platform',
-    'n8n', 'n8n automation', 'n8n Morocco', 'workflow automation', 'AI automation',
-    'AI skills', 'learn AI', 'AI courses Morocco', 'online courses Morocco',
-    'freelancing', 'freelancing skills', 'freelance Morocco', 'development skills',
-    'Moroccan developers', 'Morocco tech', 'تعلم الذكاء الاصطناعي',
-  ],
   authors: [{ name: 'Yahia Naim' }],
   creator: 'Yahia Naim',
   publisher: 'AI Hunt',
@@ -104,9 +89,6 @@ export const metadata: Metadata = {
       'Community-driven platform for AI tools, n8n automation, dev tools, courses, and freelancing skills - Morocco and worldwide.',
     images: [`${baseUrl}/og.png`],
     creator: '@yahianaim',
-  },
-  alternates: {
-    canonical: baseUrl,
   },
   other: {
     'geo.region': 'MA',
@@ -211,12 +193,7 @@ export default function RootLayout({
               <FooterGate />
             </ChatBare>
           </div>
-          <CommandPalette />
-          <AuthModal />
-          <ReferralDonateModal />
-          <ToolDetailModal />
-          <RepoDetailModal />
-          <CourseDetailModal />
+          <GlobalModals />
           <Analytics />
           <PageviewTracker />
           {process.env.NEXT_PUBLIC_GA_ID && (

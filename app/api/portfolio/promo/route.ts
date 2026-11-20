@@ -3,7 +3,7 @@ import { isCrossSiteRequest } from '@/lib/server/auth'
 import { validatePromoCodeForPayment } from '@/lib/server/promo'
 import { getPortfolioCredits } from '@/lib/server/quota'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
-import { getUserSessionFromRequest } from '@/lib/server/user-session'
+import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
 import { attachVisitorCookie, resolveVisitorIdentity, VisitorSecretError } from '@/lib/server/visitor'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
@@ -21,7 +21,7 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const user = getUserSessionFromRequest(req)
+  const user = await getActiveUserSessionFromRequest(req)
   if (!user) {
     return NextResponse.json(
       { error: 'Please sign in first to apply a promo code.' },

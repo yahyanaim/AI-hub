@@ -45,6 +45,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${baseUrl}/support`, changeFrequency: 'monthly' as const, priority: 0.5 },
     { url: `${baseUrl}/about`, changeFrequency: 'monthly' as const, priority: 0.6 },
     { url: `${baseUrl}/find-by-goal`, changeFrequency: 'monthly' as const, priority: 0.7 },
+    { url: `${baseUrl}/chat`, changeFrequency: 'weekly' as const, priority: 0.8 },
   ]
 
   const byDevToolCategory = new Map<string, Date>()

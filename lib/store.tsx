@@ -25,6 +25,7 @@ import type {
   Pricing,
 } from '@/types'
 import { SEED_USERS } from '@/lib/seed/users'
+import { fetchAuthMe, invalidateAuthMeCache } from '@/lib/client/auth-me'
 import { uuid, slugify } from '@/lib/utils'
 
 const STORAGE_KEY = 'ai-hunt-state-v4' // v4+: stores only user deltas, not seed data
@@ -417,10 +418,22 @@ const SLICE_LOADERS: Record<SliceKey, () => Promise<{ id: string }[]>> = {
 
 const ALL_SLICES = Object.keys(SLICE_LOADERS) as SliceKey[]
 
+/** Routes that do not render directory catalog items (avoid downloading ~3.1 MB of seed chunks). */
+function isNonCatalogRoute(pathname: string | null): boolean {
+  if (!pathname) return false
+  return (
+    pathname.startsWith('/chat') ||
+    pathname.startsWith('/admin') ||
+    pathname.startsWith('/about') ||
+    pathname.startsWith('/support')
+  )
+}
+
 /** Slices needed for first interaction on a route; the rest are idle-loaded. */
 function prioritySlicesFor(pathname: string | null): SliceKey[] {
   const tiny: SliceKey[] = ['prompts', 'comments'] // ~8 KB combined, always worth it
   if (!pathname) return ALL_SLICES
+  if (isNonCatalogRoute(pathname)) return []
   if (pathname.startsWith('/tools')) return ['tools', ...tiny]
   if (pathname.startsWith('/dev-tools')) return ['devTools', ...tiny]
   if (pathname.startsWith('/edittools')) return ['repos', ...tiny]
@@ -710,8 +723,38 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
       if (cancelled) return
       deltaRef.current = delta
-      await loadSliceSet(new Set(prioritySlicesFor(pathname)))
+      const initialSlices = prioritySlicesFor(pathname)
+      if (initialSlices.length > 0) {
+        await loadSliceSet(new Set(initialSlices))
+      } else if (delta && !restoredUsersRef.current) {
+        restoredUsersRef.current = true
+        setState((prev) => ({
+          ...prev,
+          users: [
+            ...prev.users.map((seedU) => {
+              const saved = delta.users?.find(
+                (x) => x.username.toLowerCase() === seedU.username.toLowerCase()
+              )
+              return saved ? { ...saved, signupNumber: saved.signupNumber ?? seedU.signupNumber } : seedU
+            }),
+            ...(delta.users?.filter(
+              (x) => !prev.users.some((s) => s.username.toLowerCase() === x.username.toLowerCase())
+            ) ?? []),
+          ],
+          currentUserId:
+            authGenerationRef.current === 0 ? (delta.currentUserId ?? prev.currentUserId) : prev.currentUserId,
+          recentSearches: delta.recentSearches ?? prev.recentSearches,
+          notifications: delta.notifications
+            ? [...delta.notifications].sort((a, b) => dateValue(b.createdAt) - dateValue(a.createdAt))
+            : prev.notifications,
+          seenCatalogIds: { ...prev.seenCatalogIds, ...delta.seenCatalogIds },
+        }))
+      }
       if (cancelled) return
+      // Non-catalog routes (/chat, /admin, /about, /support) do NOT eagerly
+      // download the ~3.1 MB catalog on idle — slices load on demand only if
+      // the user opens CommandPalette or navigates to a catalog route.
+      if (isNonCatalogRoute(pathname)) return
       const scheduleIdle = (cb: () => void) => {
         try {
           const w = window as Window & {
@@ -742,11 +785,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
   // (deduped against the mount load by loadedSlicesRef/inflightSlicesRef).
   // Views render server-provided initialItems meanwhile, so there is no flash.
   useEffect(() => {
+    if (isNonCatalogRoute(pathname)) return
     const want = new Set(prioritySlicesFor(pathname))
     if ([...want].some((k) => !loadedSlicesRef.current.has(k))) {
       void loadSliceSet(want)
     }
-  }, [pathname, loadSliceSet])
+    if (!hydrated) {
+      void loadSliceSet(new Set(ALL_SLICES)).then(() => setHydrated(true))
+    }
+  }, [pathname, loadSliceSet, hydrated])
+
+  // Opening CommandPalette on a non-catalog route loads the full catalog on demand.
+  useEffect(() => {
+    if (!paletteOpen || hydrated) return
+    void loadSliceSet(new Set(ALL_SLICES)).then(() => setHydrated(true))
+  }, [paletteOpen, hydrated, loadSliceSet])
 
   // Cross-tab sync: when another tab writes deltas, merge them in.
   useEffect(() => {
@@ -1107,6 +1160,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       }
     } catch {}
     setState((prev) => ({ ...prev, currentUserId: null }))
+    invalidateAuthMeCache()
     try {
       const res = await fetch('/api/auth/logout', { method: 'POST', cache: 'no-store' })
       if (!res.ok) {
@@ -1126,9 +1180,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true
     const gen = authGenerationRef.current
-    fetch('/api/auth/me', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { user?: { username?: string; displayName?: string } | null } | null) => {
+    fetchAuthMe()
+      .then((d) => {
         if (!alive || gen !== authGenerationRef.current || !d) return
         if (d.user?.username) {
           const serverUser = d.user.username.toLowerCase()
@@ -1566,6 +1619,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingAction(null)
   }, [pendingAction])
 
+  const openDetailModal = useCallback((toolId: string) => setDetailModalToolId(toolId), [])
+  const closeDetailModal = useCallback(() => setDetailModalToolId(null), [])
+  const openDetailModalForRepo = useCallback((repoId: string) => setDetailModalRepoId(repoId), [])
+  const closeDetailModalForRepo = useCallback(() => setDetailModalRepoId(null), [])
+
   // Memoized so provider-local UI state (modals, palette, lang…) doesn't
   // re-render every consumer of useApp(); data consumers still update on
   // state changes, which is unavoidable with a single combined store.
@@ -1617,11 +1675,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setPendingAction,
       resolvePendingAction,
       detailModalToolId,
-      openDetailModal: (toolId: string) => setDetailModalToolId(toolId),
-      closeDetailModal: () => setDetailModalToolId(null),
+      openDetailModal,
+      closeDetailModal,
       detailModalRepoId,
-      openDetailModalForRepo: (repoId: string) => setDetailModalRepoId(repoId),
-      closeDetailModalForRepo: () => setDetailModalRepoId(null),
+      openDetailModalForRepo,
+      closeDetailModalForRepo,
       courses: state.courses,
       offers: state.offers,
       hydrated,
@@ -1665,7 +1723,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
       paletteOpen,
       pendingAction,
       detailModalToolId,
+      openDetailModal,
+      closeDetailModal,
       detailModalRepoId,
+      openDetailModalForRepo,
+      closeDetailModalForRepo,
       detailModalCourseId,
       hydrated,
       openDetailModalForCourse,

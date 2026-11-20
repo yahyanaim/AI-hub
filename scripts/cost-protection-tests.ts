@@ -1191,7 +1191,12 @@ async function run() {
         }
       )
 
-      const logoutRes = await userLogoutPost()
+      const logoutRes = await userLogoutPost(
+        new NextRequest('http://localhost/api/auth/logout', {
+          method: 'POST',
+          headers: { origin: 'http://localhost', host: 'localhost' },
+        })
+      )
       const clearedCookie = logoutRes.headers.get('set-cookie') || ''
       check(
         'user-auth: logout clears aihunt_user cookie',
@@ -1714,9 +1719,19 @@ async function run() {
       )
       const meBeforeBody = (await meBefore.json()) as { user: { username: string } | null }
 
-      const logout1 = await userLogoutPost()
+      const logout1 = await userLogoutPost(
+        new NextRequest('http://localhost/api/auth/logout', {
+          method: 'POST',
+          headers: { origin: 'http://localhost', host: 'localhost' },
+        })
+      )
       const setCookie1 = logout1.headers.get('set-cookie') || ''
-      const logout2 = await userLogoutPost()
+      const logout2 = await userLogoutPost(
+        new NextRequest('http://localhost/api/auth/logout', {
+          method: 'POST',
+          headers: { origin: 'http://localhost', host: 'localhost' },
+        })
+      )
       const setCookie2 = logout2.headers.get('set-cookie') || ''
 
       // Simulate browser refresh after cookie expiration (empty aihunt_user= or omitted cookie)

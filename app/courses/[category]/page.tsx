@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { SITE_URL } from '@/lib/site'
 import { redirect, notFound } from 'next/navigation'
-import { SEED_COURSES } from '@/lib/seed'
+import { SEED_COURSES } from '@/lib/seed/courses'
 import { COURSE_CATEGORY_LABELS } from '@/types'
 import { CoursesView } from '@/components/listing/CoursesView'
 import { safeJsonLd } from '@/lib/json-ld'

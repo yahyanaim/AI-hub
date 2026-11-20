@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { isCrossSiteRequest } from '@/lib/server/auth'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
@@ -6,6 +7,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const MAX_EMAIL_LENGTH = 255
 
 export async function POST(req: Request) {
+  if (isCrossSiteRequest(req)) {
+    return NextResponse.json({ message: 'Forbidden cross-site request.' }, { status: 403 })
+  }
   const ip = getClientIp(req)
   if (await checkRateLimit('newsletter', ip, 10, 60 * 60)) {
     return NextResponse.json(

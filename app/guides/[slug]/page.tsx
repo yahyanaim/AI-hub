@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { SEED_OFFERS } from '@/lib/seed'
+import { SEED_OFFERS } from '@/lib/seed/offers'
 import { isPaidGuide, GUIDE_PRICE_LABEL, GUIDES_ENABLED } from '@/lib/guides'
 import { GuideLanding } from '@/components/guides/GuideLanding'
 import { safeJsonLd } from '@/lib/json-ld'

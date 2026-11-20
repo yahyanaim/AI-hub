@@ -65,33 +65,64 @@ export async function getAdminFromRequest(
   return verifyAdminJwt(req.cookies.get(ADMIN_COOKIE)?.value)
 }
 
-export function isCrossSiteRequest(req: NextRequest): boolean {
-  const fetchSite = req.headers.get('sec-fetch-site')
+export function isCrossSiteRequest(req: NextRequest | Request): boolean {
+  const fetchSite = req.headers.get('sec-fetch-site')?.toLowerCase() ?? ''
   if (fetchSite === 'cross-site') return true
 
-  const expectedHost = req.headers.get('host') || req.nextUrl.host
-  const origin = req.headers.get('origin')
+  let urlHost = ''
+  try {
+    urlHost = 'nextUrl' in req ? req.nextUrl.host : new URL(req.url).host
+  } catch {
+    urlHost = ''
+  }
+  const expectedHost = (
+    req.headers.get('x-forwarded-host') ||
+    req.headers.get('host') ||
+    urlHost
+  )
+    .trim()
+    .toLowerCase()
+  const origin = req.headers.get('origin')?.trim()
   if (origin) {
     try {
-      const originHost = new URL(origin).host
+      const originHost = new URL(origin).host.toLowerCase()
       if (expectedHost && originHost !== expectedHost) {
         return true
       }
+      return false
     } catch {
       return true
     }
-  } else {
-    const referer = req.headers.get('referer')
-    if (referer) {
-      try {
-        const refererHost = new URL(referer).host
-        if (expectedHost && refererHost !== expectedHost) {
-          return true
-        }
-      } catch {
+  }
+
+  const referer = req.headers.get('referer')?.trim()
+  if (referer) {
+    try {
+      const refererHost = new URL(referer).host.toLowerCase()
+      if (expectedHost && refererHost !== expectedHost) {
         return true
       }
+      return false
+    } catch {
+      return true
     }
+  }
+
+  // If browser explicitly declared same-origin / same-site, allow.
+  if (fetchSite === 'same-origin' || fetchSite === 'same-site') {
+    return false
+  }
+
+  // In production, fail closed on state-changing requests missing Origin,
+  // Referer, and a same-origin Sec-Fetch-Site header.
+  const method = req.method.toUpperCase()
+  if (
+    process.env.NODE_ENV === 'production' &&
+    method !== 'GET' &&
+    method !== 'HEAD' &&
+    method !== 'OPTIONS'
+  ) {
+    return true
   }
 
   return false

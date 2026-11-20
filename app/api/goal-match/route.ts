@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { createHash, randomBytes } from 'node:crypto'
+import { isCrossSiteRequest } from '@/lib/server/auth'
 import { getBudgetConfig } from '@/lib/server/budget-config'
 import { recordAdminMetric, recordAdminMetricWithActiveVisitor } from '@/lib/server/admin-metrics'
 import { checkExpensiveAiBotGuard } from '@/lib/server/bot-guard'
@@ -92,6 +93,9 @@ function candidateLine(kind: GoalItemKind, t: { id: string; name: string; catego
 
 
 export async function POST(req: Request) {
+  if (isCrossSiteRequest(req)) {
+    return NextResponse.json({ error: 'Forbidden cross-site request.' }, { status: 403 })
+  }
   const requestId = randomBytes(4).toString('hex')
   const meta = {
     requestId,

@@ -6,36 +6,36 @@ import { redirect } from 'next/navigation'
 // NOTE: keep `generateMetadata` minimal — this route ships no indexable content.
 export const dynamic = 'force-dynamic'
 
-const CATEGORY_TO_TYPE: Record<string, string> = {
-  coding: '/tools',
-  writing: '/tools',
-  image: '/tools',
-  video: '/tools',
-  audio: '/tools',
-  productivity: '/tools',
-  research: '/tools',
-  marketing: '/tools',
-  data: '/tools',
-  agents: '/tools',
-  education: '/tools',
-  ide: '/prompts',
-  debugging: '/prompts',
-  testing: '/prompts',
-  'ci-cd': '/prompts',
-  monitoring: '/prompts',
-  database: '/prompts',
-  api: '/prompts',
-  cli: '/prompts',
-  containers: '/prompts',
-  collaboration: '/prompts',
-  llm: '/edittools',
-  'fine-tuning': '/edittools',
-  tooling: '/edittools',
-  datasets: '/edittools',
-  evaluation: '/edittools',
-  'ui-frameworks': '/edittools',
-  infrastructure: '/edittools',
-  rag: '/edittools',
+const CATEGORY_TO_HUB: Record<string, string> = {
+  coding: '/tools/coding',
+  writing: '/tools/writing',
+  image: '/tools/image',
+  video: '/tools/video',
+  audio: '/tools/audio',
+  productivity: '/tools/productivity',
+  research: '/tools/research',
+  marketing: '/tools/marketing',
+  data: '/tools/data',
+  agents: '/tools/agents',
+  education: '/tools/education',
+  ide: '/dev-tools/ide',
+  debugging: '/dev-tools/debugging',
+  testing: '/dev-tools/testing',
+  'ci-cd': '/dev-tools/ci-cd',
+  monitoring: '/dev-tools/monitoring',
+  database: '/dev-tools/database',
+  api: '/dev-tools/api',
+  cli: '/dev-tools/cli',
+  containers: '/dev-tools/containers',
+  collaboration: '/dev-tools/collaboration',
+  llm: '/edittools?category=llm',
+  'fine-tuning': '/edittools?category=fine-tuning',
+  tooling: '/edittools?category=tooling',
+  datasets: '/edittools?category=datasets',
+  evaluation: '/edittools?category=evaluation',
+  'ui-frameworks': '/edittools?category=ui-frameworks',
+  infrastructure: '/edittools?category=infrastructure',
+  rag: '/edittools?category=rag',
 }
 
 export async function generateMetadata({ params }: { params: { category: string } }): Promise<Metadata> {
@@ -52,9 +52,9 @@ export default function CategoryPage({
 }: {
   params: { category: string }
 }) {
-  const type = CATEGORY_TO_TYPE[params.category]
-  if (type) {
-    redirect(`${type}?category=${params.category}`)
+  const target = CATEGORY_TO_HUB[params.category]
+  if (target) {
+    redirect(target)
   }
   redirect('/tools')
 }

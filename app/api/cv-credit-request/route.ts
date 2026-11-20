@@ -24,25 +24,30 @@ import {
 } from '@/lib/server/quota'
 import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
-import { getUserSessionFromRequest } from '@/lib/server/user-session'
+import {
+  clearUserCookie,
+  getActiveUserSessionFromRequest,
+  getUserSessionFromRequest,
+  userRevokedKey,
+} from '@/lib/server/user-session'
 import { attachVisitorCookie, resolveVisitorIdentity, VisitorSecretError } from '@/lib/server/visitor'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024 // 2 MB
 
 export async function GET(req: NextRequest) {
-  const user = getUserSessionFromRequest(req)
-  if (!user) {
-    return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
-  }
-
+  let user: { username: string; displayName?: string } | null
   let purchaseQuota: { limit: number; used: number; remaining: number; resetAt: string }
   let portfolioPurchaseQuota: { limit: number; used: number; remaining: number; resetAt: string }
   let portfolioCredits: number
   let allRequests: CvCreditRequest[]
 
   if (isRedisConfigured()) {
-    // 1 single MGET fetches all 5 keys (1 billable command instead of 5 across 4 round-trips)
+    user = getUserSessionFromRequest(req)
+    if (!user) {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
+    }
+    // 1 single MGET fetches all 5 keys + revocation flag (1 billable command total)
     const now = new Date()
     const resetAt = nextUtcMonthResetIso(now)
     const vals = await redisCommand<Array<string | number | null>>([
@@ -52,7 +57,13 @@ export async function GET(req: NextRequest) {
       portfolioCreditKey(user.username),
       promoPortfolioCreditKey(user.username),
       CREDIT_REQUESTS_KEY,
+      userRevokedKey(user.username),
     ])
+    if (vals?.[5]) {
+      const res = NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
+      clearUserCookie(res)
+      return res
+    }
     const cvUsed = Math.max(0, Number(vals?.[0] ?? 0) || 0)
     const pfUsed = Math.max(0, Number(vals?.[1] ?? 0) || 0)
     purchaseQuota = {
@@ -79,6 +90,10 @@ export async function GET(req: NextRequest) {
       }
     }
   } else {
+    user = await getActiveUserSessionFromRequest(req)
+    if (!user) {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
+    }
     ;[purchaseQuota, portfolioPurchaseQuota, portfolioCredits, allRequests] = await Promise.all([
       getCvCreditPurchaseStatus(user.username),
       getPortfolioPurchaseStatus(user.username),
@@ -166,7 +181,7 @@ export async function POST(req: NextRequest) {
     )
   }
 
-  const user = getUserSessionFromRequest(req)
+  const user = await getActiveUserSessionFromRequest(req)
   if (!user) {
     return NextResponse.json(
       { error: 'Please sign in first so we can add +10 CV credits to your account.' },

@@ -1,5 +1,6 @@
 import Link from 'next/link'
-import { SEED_TOOLS, SEED_DEV_TOOLS } from '@/lib/seed'
+import { getTopTools } from '@/lib/server/index-tools'
+import { getTopDevTools } from '@/lib/server/index-dev-tools'
 
 interface MarqueeItem {
   href: string
@@ -7,15 +8,17 @@ interface MarqueeItem {
   logoUrl: string
 }
 
-const ROW_ONE: MarqueeItem[] = [...SEED_TOOLS]
-  .sort((a, b) => b.upvotes - a.upvotes)
-  .slice(0, 10)
-  .map((t) => ({ href: `/tools/${t.category}/${t.slug}`, name: t.name, logoUrl: t.logoUrl }))
+const ROW_ONE: MarqueeItem[] = getTopTools(10).map((t) => ({
+  href: `/tools/${t.category}/${t.slug}`,
+  name: t.name,
+  logoUrl: t.logoUrl,
+}))
 
-const ROW_TWO: MarqueeItem[] = [...SEED_DEV_TOOLS]
-  .sort((a, b) => b.upvotes - a.upvotes)
-  .slice(0, 10)
-  .map((t) => ({ href: `/dev-tools/${t.category}/${t.slug}`, name: t.name, logoUrl: t.logoUrl }))
+const ROW_TWO: MarqueeItem[] = getTopDevTools(10).map((t) => ({
+  href: `/dev-tools/${t.category}/${t.slug}`,
+  name: t.name,
+  logoUrl: t.logoUrl,
+}))
 
 function LogoRow({ items, reverse = false }: { items: MarqueeItem[]; reverse?: boolean }) {
   const loop = [...items, ...items, ...items, ...items]
@@ -33,7 +36,7 @@ function LogoRow({ items, reverse = false }: { items: MarqueeItem[]; reverse?: b
                 className="flex shrink-0 items-center gap-2 opacity-90 grayscale-0 drop-shadow-xl transition duration-300 hover:opacity-100"
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- tiny remote favicons in a decorative marquee */}
-                <img src={item.logoUrl} alt={`${item.name} logo`} loading="lazy" className="h-8 w-8 shrink-0 object-contain" />
+                <img src={item.logoUrl} alt={`${item.name} logo`} width={32} height={32} loading="lazy" decoding="async" className="h-8 w-8 shrink-0 object-contain" />
                 <span className="whitespace-nowrap text-sm font-semibold text-foreground">{item.name}</span>
               </Link>
             </div>

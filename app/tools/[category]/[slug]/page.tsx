@@ -1,6 +1,8 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { SEED_TOOLS, SEED_USERS } from '@/lib/seed'
+import { findToolByCategorySlug, getRelatedTools } from '@/lib/server/index-tools'
+import { findSeedUserById } from '@/lib/server/index-users'
+import { TOOL_CATEGORY_LABELS } from '@/types'
 import { ToolDetail } from '@/components/detail/ToolDetail'
 import { safeJsonLd } from '@/lib/json-ld'
 import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd } from '@/lib/seo'
@@ -14,7 +16,7 @@ export async function generateStaticParams() {
 }
 
 async function findTool(category: string, slug: string) {
-  return SEED_TOOLS.find((t) => t.slug === slug && t.category === category)
+  return findToolByCategorySlug(category, slug)
 }
 
 export async function generateMetadata({
@@ -59,15 +61,10 @@ export default async function ToolDetailPage({
   const tool = await findTool(category, slug)
   // Unknown slugs 404 at the middleware layer; this is the fallback.
   if (!tool) notFound()
-  const user = tool ? SEED_USERS.find((u) => u.id === tool.submittedBy) : null
+  const user = tool ? findSeedUserById(tool.submittedBy) ?? null : null
   // Same-category neighbours for the Related tools block: real internal links
-  // computed on the server so crawlers follow them without JavaScript.
-  const relatedTools = tool
-    ? [...SEED_TOOLS]
-        .filter((t) => t.category === tool.category && t.slug !== tool.slug)
-        .sort((a, b) => b.upvotes - a.upvotes)
-        .slice(0, 4)
-    : []
+  // computed on the server via O(1) pre-sorted category index.
+  const relatedTools = tool ? getRelatedTools(tool.category, tool.slug, 4) : []
 
   const jsonLd = tool
     ? {
@@ -117,6 +114,7 @@ export default async function ToolDetailPage({
               breadcrumbJsonLd(SITE_URL, [
                 { name: 'Home', path: '/' },
                 { name: 'AI Tools', path: '/tools' },
+                { name: TOOL_CATEGORY_LABELS[tool.category] ?? tool.category, path: `/tools/${tool.category}` },
                 { name: tool.name, path: `/tools/${tool.category}/${tool.slug}` },
               ])
             ),

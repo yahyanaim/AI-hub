@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
+import { invalidateAuthMeCache } from '@/lib/client/auth-me'
 import Image from 'next/image'
 import { useApp } from '@/lib/store'
 
@@ -49,8 +50,9 @@ export function AuthModal() {
       setNameError('Use at least 2 letters, numbers or underscores.')
       return
     }
-    if (password.length < 6) {
-      setNameError('Password must be at least 6 characters.')
+    const minPwdLen = mode === 'signup' ? 8 : 6
+    if (password.length < minPwdLen) {
+      setNameError(`Password must be at least ${minPwdLen} characters.`)
       return
     }
     setNameError(null)
@@ -81,6 +83,7 @@ export function AuthModal() {
         }
         return
       }
+      invalidateAuthMeCache()
       signIn(data.user.username, {
         skipSignupPing: true,
         displayName: data.user.displayName,
@@ -174,7 +177,7 @@ export function AuthModal() {
               type="password"
               value={password}
               onChange={(e) => { setPassword(e.target.value); setNameError(null) }}
-              placeholder="Password (min. 6 characters)"
+              placeholder={mode === 'signup' ? 'Password (min. 8 characters)' : 'Password'}
               maxLength={128}
               autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
               className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-input"
@@ -184,7 +187,7 @@ export function AuthModal() {
             )}
             <button
               type="submit"
-              disabled={!username.trim() || password.length < 6 || submitting}
+              disabled={!username.trim() || password.length < (mode === 'signup' ? 8 : 6) || submitting}
               className="btn-primary w-full"
             >
               <FacetedGlyph onAccent kind="sparkles" className="h-4 w-4" />

@@ -1,5 +1,6 @@
 import 'server-only'
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto'
+import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
+import { promisify } from 'node:util'
 import {
   indexUserAccount,
   recordAdminMetric,
@@ -14,6 +15,7 @@ import {
   utcMonthKey,
 } from '@/lib/server/quota'
 import { deleteAllUserPortfolios } from '@/lib/server/portfolio-storage'
+import { revokeUserSessions, unrevokeUserSessions } from '@/lib/server/user-session'
 import { hmacIdentifier } from '@/lib/server/visitor'
 import {
   isFailClosedMode,
@@ -22,6 +24,16 @@ import {
   redisPipeline,
   SIGNUP_COUNT_KEY,
 } from '@/lib/server/redis'
+
+const scryptAsync = promisify(scryptCallback) as (
+  password: string,
+  salt: string,
+  keylen: number,
+  options: { N: number; r: number; p: number }
+) => Promise<Buffer>
+const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1 } as const
+const MIN_SIGNUP_PASSWORD_LENGTH = 8
+const MIN_LEGACY_LOGIN_PASSWORD_LENGTH = 6
 
 const USER_KEY_PREFIX = 'aihunt:user:'
 const DEVICE_ACCOUNT_PREFIX = 'aihunt:device:acct:'
@@ -49,7 +61,8 @@ export function normalizeUsername(raw: string): string {
 
 export function validateCredentials(
   rawUsername: string,
-  password: string
+  password: string,
+  minPasswordLength = MIN_SIGNUP_PASSWORD_LENGTH
 ): { ok: true; username: string; displayName: string } | { ok: false; error: string } {
   const username = normalizeUsername(rawUsername)
   if (username.length < 2 || username.length > 32) {
@@ -58,19 +71,21 @@ export function validateCredentials(
       error: 'Username must be 2–32 characters (letters, numbers, or underscores).',
     }
   }
-  if (typeof password !== 'string' || password.length < 6 || password.length > 128) {
-    return { ok: false, error: 'Password must be 6–128 characters.' }
+  if (typeof password !== 'string' || password.length < minPasswordLength || password.length > 128) {
+    return { ok: false, error: `Password must be ${minPasswordLength}–128 characters.` }
   }
   const displayName = rawUsername.trim().slice(0, 40) || username
   return { ok: true, username, displayName }
 }
 
-function hashPassword(password: string, salt: string): string {
-  return scryptSync(password, salt, 64).toString('hex')
+async function hashPassword(password: string, salt: string): Promise<string> {
+  const derived = await scryptAsync(password, salt, 64, SCRYPT_OPTIONS)
+  return derived.toString('hex')
 }
 
-function verifyPassword(password: string, salt: string, expectedHex: string): boolean {
-  const actual = Buffer.from(hashPassword(password, salt), 'hex')
+async function verifyPassword(password: string, salt: string, expectedHex: string): Promise<boolean> {
+  const actualHex = await hashPassword(password, salt)
+  const actual = Buffer.from(actualHex, 'hex')
   const expected = Buffer.from(expectedHex, 'hex')
   return actual.length === expected.length && timingSafeEqual(actual, expected)
 }
@@ -85,7 +100,7 @@ export async function registerUser(
   deviceHash?: string,
   options?: { bypassDeviceLimit?: boolean }
 ): Promise<AuthUserResult> {
-  const v = validateCredentials(rawUsername, password)
+  const v = validateCredentials(rawUsername, password, MIN_SIGNUP_PASSWORD_LENGTH)
   if (!v.ok) return { ok: false, status: 400, error: v.error }
 
   const salt = randomBytes(16).toString('hex')
@@ -93,7 +108,7 @@ export async function registerUser(
     username: v.username,
     displayName: v.displayName,
     salt,
-    passwordHash: hashPassword(password, salt),
+    passwordHash: await hashPassword(password, salt),
     createdAt: new Date().toISOString(),
   }
 
@@ -181,6 +196,7 @@ export async function registerUser(
 
   // Keep the admin signup counter accurate for every real new account
   // regardless of whether signup happened via AuthModal or /chat.
+  await unrevokeUserSessions(record.username)
   await redisCommandResult(['incr', SIGNUP_COUNT_KEY]).catch(() => {})
   void recordAdminMetric('signups')
   void indexUserAccount(record.username, Date.parse(record.createdAt) || Date.now())
@@ -191,7 +207,7 @@ export async function authenticateUser(
   rawUsername: string,
   password: string
 ): Promise<AuthUserResult> {
-  const v = validateCredentials(rawUsername, password)
+  const v = validateCredentials(rawUsername, password, MIN_LEGACY_LOGIN_PASSWORD_LENGTH)
   if (!v.ok) return { ok: false, status: 400, error: v.error }
 
   let record: StoredUser | null = null
@@ -227,7 +243,7 @@ export async function authenticateUser(
     }
   }
 
-  if (!verifyPassword(password, record.salt, record.passwordHash)) {
+  if (!(await verifyPassword(password, record.salt, record.passwordHash))) {
     void recordAdminMetric('auth_fail')
     return { ok: false, status: 401, error: 'Invalid username or password.' }
   }
@@ -266,12 +282,12 @@ export async function isAdminRecoveryUsed(): Promise<boolean> {
 }
 
 export async function recoverAdminUserPassword(newPassword: string): Promise<AuthUserResult> {
-  if (typeof newPassword !== 'string' || newPassword.length < 6 || newPassword.length > 128) {
-    return { ok: false, status: 400, error: 'Password must be 6–128 characters.' }
+  if (typeof newPassword !== 'string' || newPassword.length < MIN_SIGNUP_PASSWORD_LENGTH || newPassword.length > 128) {
+    return { ok: false, status: 400, error: `Password must be ${MIN_SIGNUP_PASSWORD_LENGTH}–128 characters.` }
   }
 
   const salt = randomBytes(16).toString('hex')
-  const passwordHash = hashPassword(newPassword, salt)
+  const passwordHash = await hashPassword(newPassword, salt)
 
   if (!isRedisConfigured()) {
     if (isFailClosedMode()) {
@@ -657,6 +673,10 @@ export async function updateUserByAdmin(input: {
       if (!saveRes.ok) {
         return { ok: false, error: 'Failed to update user.' }
       }
+      if (typeof input.disabled === 'boolean') {
+        if (input.disabled) await revokeUserSessions(uname)
+        else await unrevokeUserSessions(uname)
+      }
       return {
         ok: true,
         username: uname,
@@ -680,6 +700,10 @@ export async function updateUserByAdmin(input: {
     disabled: typeof input.disabled === 'boolean' ? input.disabled : mem.disabled,
   }
   memUsers.set(uname, updated)
+  if (typeof input.disabled === 'boolean') {
+    if (input.disabled) await revokeUserSessions(uname)
+    else await unrevokeUserSessions(uname)
+  }
   return {
     ok: true,
     username: uname,
@@ -698,6 +722,7 @@ export async function deleteUserByAdmin(
   }
 
   await deleteAllUserPortfolios(uname).catch(() => 0)
+  await revokeUserSessions(uname)
 
   if (isRedisConfigured()) {
     const key = `${USER_KEY_PREFIX}${uname}`

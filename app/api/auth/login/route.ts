@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { getAdminFromRequest } from '@/lib/server/auth'
+import { getAdminFromRequest, isCrossSiteRequest } from '@/lib/server/auth'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import { authenticateUser, normalizeUsername, registerUser } from '@/lib/server/user-auth'
 import { attachUserCookie, UserSessionSecretError } from '@/lib/server/user-session'
@@ -16,6 +16,9 @@ const MAX_AUTH_ATTEMPTS_PER_HOUR = 20
 const MAX_SIGNUPS_PER_IP_PER_DAY = 5
 
 export async function POST(req: NextRequest) {
+  if (isCrossSiteRequest(req)) {
+    return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE_HEADERS })
+  }
   let body: { username?: unknown; password?: unknown; mode?: unknown } | null = null
   try {
     body = (await req.json()) as { username?: unknown; password?: unknown; mode?: unknown }

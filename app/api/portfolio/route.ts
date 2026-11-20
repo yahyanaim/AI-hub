@@ -34,7 +34,12 @@ import {
   type QuotaWindowSpec,
 } from '@/lib/server/quota'
 import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
-import { getUserSessionFromRequest } from '@/lib/server/user-session'
+import {
+  clearUserCookie,
+  getActiveUserSessionFromRequest,
+  getUserSessionFromRequest,
+  userRevokedKey,
+} from '@/lib/server/user-session'
 import { attachVisitorCookie, resolveVisitorIdentity, VisitorSecretError, type VisitorIdentity } from '@/lib/server/visitor'
 
 export const maxDuration = 120
@@ -291,13 +296,12 @@ function normalizeProfile(raw: Record<string, unknown>, cvText: string, activity
 }
 
 export async function GET(req: NextRequest) {
-  const user = getUserSessionFromRequest(req)
-  if (!user) {
-    return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
-  }
-
   const id = req.nextUrl.searchParams.get('id')?.trim()
   if (id) {
+    const user = await getActiveUserSessionFromRequest(req)
+    if (!user) {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
+    }
     const found = await getUserPortfolioWithHtml(user.username, id)
     if (!found) {
       return NextResponse.json({ error: 'Portfolio not found.' }, { status: 404, headers: NO_STORE_HEADERS })
@@ -309,13 +313,23 @@ export async function GET(req: NextRequest) {
   }
 
   if (isRedisConfigured()) {
-    // 1 single MGET fetches paid credits + promo credits + portfolio list (1 billable cmd vs 3)
+    const user = getUserSessionFromRequest(req)
+    if (!user) {
+      return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
+    }
+    // 1 single MGET fetches paid credits + promo credits + portfolio list + revocation flag (1 billable cmd)
     const vals = await redisCommand<Array<string | number | null>>([
       'MGET',
       portfolioCreditKey(user.username),
       promoPortfolioCreditKey(user.username),
       portfolioListKeyFor(user.username),
+      userRevokedKey(user.username),
     ])
+    if (vals?.[3]) {
+      const res = NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
+      clearUserCookie(res)
+      return res
+    }
     const credits =
       Math.max(0, Number(vals?.[0] ?? 0) || 0) + Math.max(0, Number(vals?.[1] ?? 0) || 0)
     let portfolios: StoredPortfolioMeta[] = []
@@ -330,6 +344,10 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ ok: true, credits, portfolios }, { headers: NO_STORE_HEADERS })
   }
 
+  const user = await getActiveUserSessionFromRequest(req)
+  if (!user) {
+    return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
+  }
   const [credits, portfolios] = await Promise.all([
     getPortfolioCredits(user.username),
     listUserPortfolios(user.username),
@@ -342,7 +360,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE_HEADERS })
   }
 
-  const user = getUserSessionFromRequest(req)
+  const user = await getActiveUserSessionFromRequest(req)
   if (!user) {
     return NextResponse.json(
       { error: 'Please sign in first to generate and save your portfolio.' },
@@ -559,7 +577,7 @@ export async function PUT(req: NextRequest) {
   if (isCrossSiteRequest(req)) {
     return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE_HEADERS })
   }
-  const user = getUserSessionFromRequest(req)
+  const user = await getActiveUserSessionFromRequest(req)
   if (!user) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
   }
@@ -612,7 +630,7 @@ export async function DELETE(req: NextRequest) {
   if (isCrossSiteRequest(req)) {
     return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE_HEADERS })
   }
-  const user = getUserSessionFromRequest(req)
+  const user = await getActiveUserSessionFromRequest(req)
   if (!user) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
   }

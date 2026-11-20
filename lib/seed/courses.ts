@@ -5481,8 +5481,8 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     bookmarks: 0,
     submittedBy: 'u6',
     featured: false,
-    createdAt: daysAgo(0),
-    updatedAt: daysAgo(0),
+    createdAt: '2026-11-20T12:00:00.000Z',
+    updatedAt: '2026-11-20T12:00:00.000Z',
   },
   {
     id: 'c217',
@@ -5508,8 +5508,8 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     bookmarks: 0,
     submittedBy: 'u1',
     featured: false,
-    createdAt: daysAgo(0),
-    updatedAt: daysAgo(0),
+    createdAt: '2026-11-20T12:00:00.000Z',
+    updatedAt: '2026-11-20T12:00:00.000Z',
   },
   {
     id: 'c218',
@@ -5536,7 +5536,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     bookmarks: 0,
     submittedBy: 'u1',
     featured: false,
-    createdAt: daysAgo(0),
-    updatedAt: daysAgo(0),
+    createdAt: '2026-11-20T12:00:00.000Z',
+    updatedAt: '2026-11-20T12:00:00.000Z',
   },
 ]

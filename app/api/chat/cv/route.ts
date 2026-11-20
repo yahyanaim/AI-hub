@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { extractText, getDocumentProxy } from 'unpdf'
+import { isCrossSiteRequest } from '@/lib/server/auth'
 import { getBudgetConfig, isAiEmergencyDisabled } from '@/lib/server/budget-config'
 import { recordAdminMetric, recordAdminMetricWithActiveVisitor } from '@/lib/server/admin-metrics'
 import { checkExpensiveAiBotGuard } from '@/lib/server/bot-guard'
@@ -70,6 +71,9 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  if (isCrossSiteRequest(request)) {
+    return NextResponse.json({ error: 'Forbidden cross-site request.' }, { status: 403 })
+  }
   let identity: VisitorIdentity
   try {
     identity = resolveVisitorIdentity(request)

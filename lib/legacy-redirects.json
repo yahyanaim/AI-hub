@@ -2481,7 +2481,10 @@
   "java-fundamentals-datacamp": "datacamp",
   "git-fundamentals-datacamp": "datacamp",
   "ai-for-software-engineering-datacamp": "datacamp",
-  "introduction-to-github": "computer-science"
+  "introduction-to-github": "computer-science",
+  "associate-data-analyst-in-sql-datacamp": "datacamp",
+  "microsoft-sql-server-professional-certificate": "data-science",
+  "ibm-data-analyst-professional-certificate": "data-science"
  },
  "offers": {
   "future-skills-academy": "learning",

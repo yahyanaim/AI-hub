@@ -1,7 +1,9 @@
 import type { Metadata } from 'next'
 import { SITE_URL, resolveOgImage } from '@/lib/site'
 import { redirect, notFound } from 'next/navigation'
-import { SEED_COURSES, SEED_USERS } from '@/lib/seed'
+import { findCourseByCategorySlug, findCourseBySlug } from '@/lib/server/index-courses'
+import { findSeedUserById } from '@/lib/server/index-users'
+import { COURSE_CATEGORY_LABELS } from '@/types'
 import { CourseDetail } from '@/components/detail/CourseDetail'
 import { safeJsonLd } from '@/lib/json-ld'
 import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd } from '@/lib/seo'
@@ -17,7 +19,7 @@ export function generateStaticParams() {
 
 export async function generateMetadata({ params }: { params: { category: string; slug: string } }): Promise<Metadata> {
   const { category, slug } = params
-  const course = SEED_COURSES.find((c) => c.slug === slug && c.category === category)
+  const course = findCourseByCategorySlug(category, slug)
 
   if (!course) return { title: 'Course Not Found', robots: { index: false, follow: false } }
 
@@ -49,18 +51,19 @@ export async function generateMetadata({ params }: { params: { category: string;
 
 export default async function CourseDetailPage({ params }: { params: { category: string; slug: string } }) {
   const { category, slug } = params
-  const course = SEED_COURSES.find((c) => c.slug === slug && c.category === category)
+  const course = findCourseByCategorySlug(category, slug)
 
-  if (!course) notFound()
-
-  // If only the category segment is wrong but the slug exists elsewhere,
-  // redirect to the canonical category instead of 404.
-  const canonical = SEED_COURSES.find((c) => c.slug === slug)
-  if (canonical && canonical.category !== category) {
-    redirect(`/courses/${canonical.category}/${canonical.slug}`)
+  if (!course) {
+    // If only the category segment is wrong but the slug exists elsewhere,
+    // redirect to the canonical category instead of 404.
+    const canonical = findCourseBySlug(slug)
+    if (canonical && canonical.category !== category) {
+      redirect(`/courses/${canonical.category}/${canonical.slug}`)
+    }
+    notFound()
   }
 
-  const user = SEED_USERS.find((u) => u.id === course.submittedBy)
+  const user = findSeedUserById(course.submittedBy)
 
   // Provider must be a real organization, not words sliced from the course
   // title. Derive it from the course URL host (e.g. udemy.com -> Udemy).
@@ -120,6 +123,7 @@ export default async function CourseDetailPage({ params }: { params: { category:
             breadcrumbJsonLd(baseUrl, [
               { name: 'Home', path: '/' },
               { name: 'Courses', path: '/courses' },
+              { name: COURSE_CATEGORY_LABELS[course.category] ?? course.category, path: `/courses/${course.category}` },
               { name: course.name, path: `/courses/${course.category}/${course.slug}` },
             ])
           ),

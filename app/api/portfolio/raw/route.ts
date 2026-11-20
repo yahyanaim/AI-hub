@@ -1,9 +1,12 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getUserPortfolioWithHtml } from '@/lib/server/portfolio-storage'
-import { getUserSessionFromRequest } from '@/lib/server/user-session'
+import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
+
+const PORTFOLIO_SANDBOX_CSP =
+  "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline' https:; style-src 'unsafe-inline' https:; img-src https: data: blob:; font-src https: data:; media-src https: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 
 export async function GET(req: NextRequest) {
-  const user = getUserSessionFromRequest(req)
+  const user = await getActiveUserSessionFromRequest(req)
   if (!user) {
     return new NextResponse('Unauthorized — please sign in to view your portfolio.', {
       status: 401,
@@ -32,6 +35,9 @@ export async function GET(req: NextRequest) {
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
       'X-Content-Type-Options': 'nosniff',
+      'Referrer-Policy': 'no-referrer',
+      'X-Robots-Tag': 'noindex, nofollow, noarchive',
+      'Content-Security-Policy': PORTFOLIO_SANDBOX_CSP,
       'Cache-Control': 'no-store',
     },
   })

@@ -9,7 +9,7 @@ import {
   type ChatHistoryPatchInput,
 } from '@/lib/server/chat-sync'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
-import { getUserSessionFromRequest } from '@/lib/server/user-session'
+import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
@@ -22,7 +22,7 @@ function parseIfNoneMatchRev(header: string | null): number | undefined {
 }
 
 export async function GET(req: NextRequest) {
-  const user = getUserSessionFromRequest(req)
+  const user = await getActiveUserSessionFromRequest(req)
   if (!user) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
   }
@@ -61,7 +61,7 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE_HEADERS })
   }
 
-  const user = getUserSessionFromRequest(req)
+  const user = await getActiveUserSessionFromRequest(req)
   if (!user) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
   }
@@ -119,7 +119,7 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE_HEADERS })
   }
 
-  const user = getUserSessionFromRequest(req)
+  const user = await getActiveUserSessionFromRequest(req)
   if (!user) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
   }

@@ -1,11 +1,15 @@
 import 'server-only'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import type { NextResponse } from 'next/server'
-import { isFailClosedMode } from '@/lib/server/redis'
+import { isFailClosedMode, isRedisConfigured, redisCommandResult } from '@/lib/server/redis'
 
 export const USER_COOKIE = 'aihunt_user'
 export const USER_SESSION_MAX_AGE = 60 * 60 * 24 * 30 // 30 days
+const USER_REVOKED_PREFIX = 'aihunt:user:revoked:'
+const USER_REVOKED_TTL_SECONDS = USER_SESSION_MAX_AGE + 60 * 60 * 24 // 31 days
 const MIN_SECRET_LENGTH = 32
+
+const memRevokedUsers = new Set<string>()
 
 const DEV_FALLBACK_SECRET = randomBytes(32).toString('hex')
 
@@ -108,6 +112,70 @@ export function getUserSessionFromRequest(
   return verified
     ? { username: verified.username, ...(verified.displayName ? { displayName: verified.displayName } : {}) }
     : null
+}
+
+export function userRevokedKey(username: string): string {
+  return `${USER_REVOKED_PREFIX}${username.trim().toLowerCase()}`
+}
+
+export async function revokeUserSessions(username: string): Promise<void> {
+  const clean = username.trim().toLowerCase()
+  if (!clean) return
+  memRevokedUsers.add(clean)
+  if (isRedisConfigured()) {
+    await redisCommandResult([
+      'SET',
+      userRevokedKey(clean),
+      '1',
+      'EX',
+      String(USER_REVOKED_TTL_SECONDS),
+    ]).catch(() => null)
+  }
+}
+
+export async function unrevokeUserSessions(username: string): Promise<void> {
+  const clean = username.trim().toLowerCase()
+  if (!clean) return
+  memRevokedUsers.delete(clean)
+  if (isRedisConfigured()) {
+    await redisCommandResult(['DEL', userRevokedKey(clean)]).catch(() => null)
+  }
+}
+
+export function isUserSessionRevokedLocal(username: string): boolean {
+  const clean = username.trim().toLowerCase()
+  if (!clean) return true
+  return memRevokedUsers.has(clean)
+}
+
+export async function isUserSessionRevoked(username: string): Promise<boolean> {
+  const clean = username.trim().toLowerCase()
+  if (!clean) return true
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string | null>(['GET', userRevokedKey(clean)])
+    // Fail-closed only if explicitly revoked; tolerate transient Redis blip on non-critical reads
+    if (res.ok) {
+      if (res.result) {
+        memRevokedUsers.add(clean)
+        return true
+      }
+      memRevokedUsers.delete(clean)
+      return false
+    }
+    return memRevokedUsers.has(clean)
+  }
+  return memRevokedUsers.has(clean)
+}
+
+export async function getActiveUserSessionFromRequest(
+  request: Request
+): Promise<{ username: string; displayName?: string } | null> {
+  const session = getUserSessionFromRequest(request)
+  if (!session) return null
+  if (await isUserSessionRevoked(session.username)) {
+    return null
+  }
+  return session
 }
 
 export function attachUserCookie(
