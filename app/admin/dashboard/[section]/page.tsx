@@ -21,6 +21,7 @@ const VALID_SECTIONS: ReadonlySet<AdminSectionId> = new Set<AdminSectionId>([
   'ai-usage',
   'cv-quotas',
   'content',
+  'newsletter',
   'infrastructure',
   'security',
   'settings',

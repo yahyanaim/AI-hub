@@ -8,6 +8,7 @@ export type AdminSectionId =
   | 'ai-usage'
   | 'cv-quotas'
   | 'content'
+  | 'newsletter'
   | 'infrastructure'
   | 'security'
   | 'settings'

@@ -1,6 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { FacetedGlyph, type FacetedGlyphKind } from '@/components/ui/FacetedGlyph'
@@ -8,6 +9,11 @@ import { FruitAvatar } from '@/components/ui/FruitAvatar'
 import { cn, formatNumber } from '@/lib/utils'
 import { BarTrendChart, HorizontalBreakdown, LineTrendChart, MiniSparkline } from '@/components/admin/AdminCharts'
 import { TopCountriesMap } from '@/components/admin/TopCountriesMap'
+
+const AdminNewsletterSection = dynamic(
+  () => import('@/components/admin/AdminNewsletterSection').then((m) => m.AdminNewsletterSection),
+  { ssr: false, loading: () => <div className="p-8 text-center text-xs text-muted-foreground">Loading Newsletter Studio…</div> }
+)
 import type {
   AdminDashboardPayload,
   AdminSectionId,
@@ -31,6 +37,7 @@ const NAV_ITEMS: Array<{
   { id: 'cv-quotas', label: 'CV & Portfolios', group: 'Users', subtitle: 'Monthly CV quotas, portfolio statistics (Cloudinary + $3 / promo), and payment requests.', icon: 'file' },
   { id: 'ai-usage', label: 'AI Usage', group: 'Operations', subtitle: 'AI Chat and Goal Match throughput, success rates, and rejections.', icon: 'cpu' },
   { id: 'content', label: 'Content', group: 'Operations', subtitle: 'Catalog counts across tools, dev tools, courses, offers, and repos.', icon: 'folder' },
+  { id: 'newsletter', label: 'Newsletter', group: 'Operations', subtitle: 'Build, preview, and export subscriber newsletters featuring new AI tools, dev tools, and editing tools.', icon: 'mail' },
   { id: 'infrastructure', label: 'Infrastructure & Costs', group: 'Operations', subtitle: 'Upstash Redis, Cloudinary storage, AI provider health, and Vercel Pro budget guardrails.', icon: 'server' },
   { id: 'security', label: 'Security', group: 'Security', subtitle: 'Rate limits (429), anti-bot blocks (403), auth failures, and protections.', icon: 'shield-alert' },
   { id: 'settings', label: 'Settings', group: 'Security', subtitle: 'Global AI chat lock, push broadcasts, and one-time account recovery.', icon: 'settings' },
@@ -3938,6 +3945,9 @@ export function AdminDashboardClient({
                     </div>
                   </div>
                 )}
+
+                {/* 8b. NEWSLETTER */}
+                {section === 'newsletter' && <AdminNewsletterSection />}
 
                 {/* 9. SETTINGS */}
                 {section === 'settings' && (
