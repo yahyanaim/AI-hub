@@ -138,12 +138,17 @@ export async function POST(req: NextRequest) {
   }
 
   try {
+    const headers: Record<string, string> = {
+      Authorization: `Token ${apiKey}`,
+      'Content-Type': 'application/json',
+    }
+    if (mode === 'send') {
+      headers['X-Buttondown-Live-Dangerously'] = 'true'
+    }
+
     const res = await fetch('https://api.buttondown.com/v1/emails', {
       method: 'POST',
-      headers: {
-        Authorization: `Token ${apiKey}`,
-        'Content-Type': 'application/json',
-      },
+      headers,
       body: JSON.stringify({
         subject,
         body: html,
