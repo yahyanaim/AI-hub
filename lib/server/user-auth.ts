@@ -486,32 +486,47 @@ export async function listSafeUsersPage(opts?: {
     }
   }
 
-  const cmds: string[][] = []
+  // Batch all 7 keys per user using chunked MGET commands (1 billable cmd per 30 users
+  // instead of 7 billable GET commands per user — ~99.5% fewer Upstash commands).
+  const allKeys: string[] = []
   for (const u of usernames) {
     const devHash = hmacIdentifier('usr', u)
-    cmds.push(['GET', `${USER_KEY_PREFIX}${u}`])
-    cmds.push(['GET', `aihunt:cv:m:${month}:dev:${devHash}`])
-    cmds.push(['GET', cvBonusQuotaKey(devHash)])
-    cmds.push(['GET', cvPromoBonusQuotaKey(devHash)])
-    cmds.push(['GET', portfolioCreditKey(u)])
-    cmds.push(['GET', promoPortfolioCreditKey(u)])
-    cmds.push(['GET', `aihunt:portfolios:${devHash}`])
+    allKeys.push(
+      `${USER_KEY_PREFIX}${u}`,
+      `aihunt:cv:m:${month}:dev:${devHash}`,
+      cvBonusQuotaKey(devHash),
+      cvPromoBonusQuotaKey(devHash),
+      portfolioCreditKey(u),
+      promoPortfolioCreditKey(u),
+      `aihunt:portfolios:${devHash}`
+    )
   }
-  const pipe = await redisPipeline(cmds)
+  const MGET_CHUNK_KEYS = 210 // 30 users * 7 keys per single MGET command
+  const mgetCmds: string[][] = []
+  for (let offset = 0; offset < allKeys.length; offset += MGET_CHUNK_KEYS) {
+    mgetCmds.push(['MGET', ...allKeys.slice(offset, offset + MGET_CHUNK_KEYS)])
+  }
+  const pipe = await redisPipeline(mgetCmds)
+  const flatValues: unknown[] = []
+  for (const entry of pipe) {
+    if (Array.isArray(entry?.result)) {
+      for (const val of entry.result) flatValues.push(val)
+    }
+  }
   const summaries: SafeUserSummary[] = []
   const zaddCmds: string[][] = []
   const quotaDistribution = { zero: 0, partial: 0, maxed: 0 }
   const portfolioStats = emptyPortfolioStats()
 
-  if (pipe.length > 0) {
+  if (flatValues.length > 0) {
     for (let i = 0; i < usernames.length; i++) {
-      const rawUser = pipe[i * 7]?.result
-      const rawCv = pipe[i * 7 + 1]?.result
-      const rawBonus = pipe[i * 7 + 2]?.result
-      const rawPromoBonus = pipe[i * 7 + 3]?.result
-      const rawPortfolioCredits = pipe[i * 7 + 4]?.result
-      const rawPromoPortfolioCredits = pipe[i * 7 + 5]?.result
-      const rawPortfolios = pipe[i * 7 + 6]?.result
+      const rawUser = flatValues[i * 7]
+      const rawCv = flatValues[i * 7 + 1]
+      const rawBonus = flatValues[i * 7 + 2]
+      const rawPromoBonus = flatValues[i * 7 + 3]
+      const rawPortfolioCredits = flatValues[i * 7 + 4]
+      const rawPromoPortfolioCredits = flatValues[i * 7 + 5]
+      const rawPortfolios = flatValues[i * 7 + 6]
       if (typeof rawUser !== 'string') continue
       try {
         const parsed = JSON.parse(rawUser) as Partial<StoredUser>

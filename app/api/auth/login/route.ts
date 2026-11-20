@@ -79,7 +79,7 @@ export async function POST(req: NextRequest) {
   try {
     const res = NextResponse.json({ ok: true, user: result.user }, { headers: NO_STORE_HEADERS })
     attachVisitorCookie(res, identity)
-    attachUserCookie(res, result.user.username)
+    attachUserCookie(res, result.user.username, result.user.displayName)
     return res
   } catch (err) {
     if (err instanceof UserSessionSecretError) {

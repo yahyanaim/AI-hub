@@ -1,9 +1,10 @@
 import { NextResponse } from 'next/server'
 import { extractText, getDocumentProxy } from 'unpdf'
 import { getBudgetConfig, isAiEmergencyDisabled } from '@/lib/server/budget-config'
-import { recordActiveVisitor, recordAdminMetric } from '@/lib/server/admin-metrics'
+import { recordAdminMetric, recordAdminMetricWithActiveVisitor } from '@/lib/server/admin-metrics'
 import { checkExpensiveAiBotGuard } from '@/lib/server/bot-guard'
-import { isChatLocked } from '@/lib/server/chat-lock'
+import { CHAT_LOCK_KEY, isChatLocked } from '@/lib/server/chat-lock'
+import { isRedisConfigured } from '@/lib/server/redis'
 import {
   acquireConcurrencyLease,
   atomicCheckAndIncr,
@@ -46,14 +47,20 @@ export async function GET(request: Request) {
     return res
   }
 
-  const statusRes = await getCvMonthlyQuotaStatus(identity)
+  const statusRes = await getCvMonthlyQuotaStatus(
+    identity,
+    new Date(),
+    isRedisConfigured() ? [CHAT_LOCK_KEY] : []
+  )
   if (!statusRes.ok) {
     const res = NextResponse.json({ error: statusRes.error }, { status: 503 })
     attachVisitorCookie(res, identity)
     return res
   }
 
-  const chatLocked = await isChatLocked()
+  const chatLocked = isRedisConfigured()
+    ? statusRes.extraValues[0] === '1'
+    : await isChatLocked()
   const res = NextResponse.json(
     { ...statusRes.status, chatLocked },
     { headers: { 'Cache-Control': 'no-store' } }
@@ -89,8 +96,7 @@ export async function POST(request: Request) {
     } else if (status === 503) {
       void recordAdminMetric('err_503')
     } else if (status === 200) {
-      void recordAdminMetric('cv_ok')
-      void recordActiveVisitor(identity.deviceHash)
+      void recordAdminMetricWithActiveVisitor('cv_ok', identity.deviceHash)
     } else if (status === 400 || status === 415 || status === 422) {
       void recordAdminMetric('cv_refunded')
     }

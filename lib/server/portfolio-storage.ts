@@ -108,8 +108,12 @@ function userHashFor(username: string): string {
   return hmacIdentifier('usr', username.trim().toLowerCase())
 }
 
-function listKeyFor(username: string): string {
+export function portfolioListKeyFor(username: string): string {
   return `${PORTFOLIO_LIST_PREFIX}${userHashFor(username)}`
+}
+
+function listKeyFor(username: string): string {
+  return portfolioListKeyFor(username)
 }
 
 function publicIdFor(username: string, id: string): string {

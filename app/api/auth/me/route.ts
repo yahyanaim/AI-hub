@@ -13,7 +13,9 @@ export async function GET(req: Request) {
         { headers: { 'Cache-Control': 'no-store' } }
       )
     }
-    const displayName = await getStoredUserDisplayName(session.username)
+    // Signed HttpOnly cookie carries displayName for new sessions (0 Redis cmds);
+    // fall back to Redis lookup only for legacy cookies issued prior to this field.
+    const displayName = session.displayName ?? (await getStoredUserDisplayName(session.username))
     return NextResponse.json(
       {
         user: {

@@ -42,7 +42,7 @@ export type CvCreditReceipt = {
   base64: string
 }
 
-const CREDIT_REQUESTS_KEY = 'aihunt:admin:cv_credit_requests'
+export const CREDIT_REQUESTS_KEY = 'aihunt:admin:cv_credit_requests'
 const RECEIPT_KEY_PREFIX = 'aihunt:admin:cv_credit_receipt:'
 const REQUEST_LOCK_PREFIX = 'aihunt:admin:cv_req_lock:'
 const RECEIPT_TTL_SECONDS = 60 * 60 * 24 * 30 // 30 days

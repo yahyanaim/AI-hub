@@ -1742,13 +1742,21 @@ export default function ChatPage() {
     }
 
     void hydrateFromServer(false)
+    let lastRevalAt = Date.now()
+    const REVAL_COOLDOWN_MS = 60_000
 
     const onVisibility = () => {
       if (document.visibilityState === 'visible') {
+        const now = Date.now()
+        if (now - lastRevalAt < REVAL_COOLDOWN_MS) return
+        lastRevalAt = now
         void hydrateFromServer(true)
       }
     }
-    const onOnline = () => void hydrateFromServer(true)
+    const onOnline = () => {
+      lastRevalAt = Date.now()
+      void hydrateFromServer(true)
+    }
     const onOffline = () => setSyncStatus('offline')
     const onStorage = (e: StorageEvent) => {
       if (e.key === sessionsKey(username) && e.newValue) {
@@ -2153,18 +2161,28 @@ export default function ChatPage() {
           .catch(() => {})
       }
     }
-    refreshQuota()
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') refreshQuota()
+    let lastQuotaRefreshAt = 0
+    const QUOTA_REFRESH_COOLDOWN_MS = 60_000
+    const refreshQuotaIfStale = () => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
+      const now = Date.now()
+      if (now - lastQuotaRefreshAt < QUOTA_REFRESH_COOLDOWN_MS) return
+      lastQuotaRefreshAt = now
+      refreshQuota()
     }
-    window.addEventListener('aihunt-auth-changed', refreshQuota)
-    window.addEventListener('focus', refreshQuota)
-    document.addEventListener('visibilitychange', onVisible)
+    const forceRefreshQuota = () => {
+      lastQuotaRefreshAt = Date.now()
+      refreshQuota()
+    }
+    forceRefreshQuota()
+    window.addEventListener('aihunt-auth-changed', forceRefreshQuota)
+    window.addEventListener('focus', refreshQuotaIfStale)
+    document.addEventListener('visibilitychange', refreshQuotaIfStale)
     return () => {
       alive = false
-      window.removeEventListener('aihunt-auth-changed', refreshQuota)
-      window.removeEventListener('focus', refreshQuota)
-      document.removeEventListener('visibilitychange', onVisible)
+      window.removeEventListener('aihunt-auth-changed', forceRefreshQuota)
+      window.removeEventListener('focus', refreshQuotaIfStale)
+      document.removeEventListener('visibilitychange', refreshQuotaIfStale)
     }
   }, [username])
 
@@ -2550,8 +2568,9 @@ export default function ChatPage() {
       }
     }
     const timer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
       void checkStatus()
-    }, 20000)
+    }, 45000)
     return () => {
       alive = false
       clearInterval(timer)

@@ -51,10 +51,9 @@ export function normalizePromoCode(raw: string): string {
 
 async function readPromos(): Promise<PromoCodeRecord[]> {
   if (isRedisConfigured()) {
-    const [rawList, seeded] = await Promise.all([
-      redisCommand<string>(['GET', PROMO_LIST_KEY]),
-      redisCommand<string>(['GET', PROMO_SEEDED_KEY]),
-    ])
+    const res = await redisCommand<Array<string | null>>(['MGET', PROMO_LIST_KEY, PROMO_SEEDED_KEY])
+    const rawList = Array.isArray(res) ? res[0] : null
+    const seeded = Array.isArray(res) ? res[1] : null
     let list: PromoCodeRecord[] = []
     if (typeof rawList === 'string' && rawList.trim()) {
       try {
@@ -66,8 +65,7 @@ async function readPromos(): Promise<PromoCodeRecord[]> {
     }
     if (!seeded) {
       list = [{ ...DEFAULT_WELCOME_PROMO }, ...list.filter((p) => p.code !== DEFAULT_WELCOME_PROMO.code)]
-      await redisCommand(['SET', PROMO_LIST_KEY, JSON.stringify(list)])
-      await redisCommand(['SET', PROMO_SEEDED_KEY, '1'])
+      await redisCommand(['MSET', PROMO_LIST_KEY, JSON.stringify(list), PROMO_SEEDED_KEY, '1'])
     }
     return list
   }

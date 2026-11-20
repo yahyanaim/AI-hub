@@ -3,7 +3,7 @@ import { recordAdminMetric, recordAdminMetricsBatch } from '@/lib/server/admin-m
 import { isCrossSiteRequest } from '@/lib/server/auth'
 import {
   applyChatHistoryPatch,
-  getUserChatHistory,
+  getUserChatHistoryIfModified,
   sanitizeChatHistoryPayload,
   saveUserChatHistory,
   type ChatHistoryPatchInput,
@@ -13,18 +13,25 @@ import { getUserSessionFromRequest } from '@/lib/server/user-session'
 
 const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 
+function parseIfNoneMatchRev(header: string | null): number | undefined {
+  if (!header) return undefined
+  const clean = header.trim().replace(/^W\//, '').replace(/^"|"$/g, '')
+  if (!/^\d+$/.test(clean)) return undefined
+  const n = Number.parseInt(clean, 10)
+  return Number.isFinite(n) && n >= 0 ? n : undefined
+}
+
 export async function GET(req: NextRequest) {
   const user = getUserSessionFromRequest(req)
   if (!user) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
   }
 
-  const history = await getUserChatHistory(user.username)
-  const rev = history?.rev ?? 0
-  const etag = `"${rev}"`
-  const ifNoneMatch = req.headers.get('if-none-match')?.trim()
+  const ifNoneMatchRev = parseIfNoneMatchRev(req.headers.get('if-none-match'))
+  const result = await getUserChatHistoryIfModified(user.username, ifNoneMatchRev)
 
-  if (ifNoneMatch && (ifNoneMatch === etag || ifNoneMatch === String(rev))) {
+  if (result.notModified) {
+    const etag = `"${result.rev}"`
     void recordAdminMetricsBatch({ sync_get: 1, sync_304: 1 })
     return new NextResponse(null, {
       status: 304,
@@ -32,6 +39,9 @@ export async function GET(req: NextRequest) {
     })
   }
 
+  const history = result.history
+  const rev = history?.rev ?? 0
+  const etag = `"${rev}"`
   void recordAdminMetric('sync_get', 1)
   return NextResponse.json(
     {
@@ -81,14 +91,16 @@ export async function PATCH(req: NextRequest) {
     return NextResponse.json({ error: res.error }, { status: res.status, headers: NO_STORE_HEADERS })
   }
 
-  void recordAdminMetricsBatch(
-    {
-      sync_write: 1,
-      sync_bytes: res.rawBytes,
-      sync_stored_bytes: res.storedBytes,
-    },
-    res.rawBytes
-  )
+  if (!res.unchanged) {
+    void recordAdminMetricsBatch(
+      {
+        sync_write: 1,
+        sync_bytes: res.rawBytes,
+        sync_stored_bytes: res.storedBytes,
+      },
+      res.rawBytes
+    )
+  }
 
   return NextResponse.json(
     {
@@ -143,14 +155,16 @@ export async function PUT(req: NextRequest) {
     return NextResponse.json({ error: res.error }, { status: res.status, headers: NO_STORE_HEADERS })
   }
 
-  void recordAdminMetricsBatch(
-    {
-      sync_write: 1,
-      sync_bytes: res.rawBytes,
-      sync_stored_bytes: res.storedBytes,
-    },
-    res.rawBytes
-  )
+  if (!res.unchanged) {
+    void recordAdminMetricsBatch(
+      {
+        sync_write: 1,
+        sync_bytes: res.rawBytes,
+        sync_stored_bytes: res.storedBytes,
+      },
+      res.rawBytes
+    )
+  }
 
   return NextResponse.json(
     {

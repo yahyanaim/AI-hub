@@ -426,7 +426,7 @@ export function AdminDashboardClient({
       displayCode: string
       credits: number
       cvCredits?: number
-      createdAt: string
+      createdAt?: string
       expiresAt: string
       active: boolean
       redemptions: number
@@ -478,14 +478,11 @@ export function AdminDashboardClient({
           params.set('refresh', '1')
         }
         lastDashboardFetchAtRef.current = Date.now()
-        const [res, reqsRes, promosRes] = await Promise.all([
+        const [res, reqsRes] = await Promise.all([
           fetch(`/api/admin/dashboard?${params.toString()}`, {
             cache: 'no-store',
           }),
           fetch('/api/admin/cv-credit-requests', {
-            cache: 'no-store',
-          }).catch(() => null),
-          fetch('/api/admin/promo', {
             cache: 'no-store',
           }).catch(() => null),
         ])
@@ -499,6 +496,9 @@ export function AdminDashboardClient({
         }
         const json = (await res.json()) as AdminDashboardPayload
         setData(json)
+        if (Array.isArray(json.portfolioStats?.promoCodes)) {
+          setPromos(json.portfolioStats.promoCodes)
+        }
         if (usersQueryRef.current === '' && usersPageRef.current === 1 && quotaFilterRef.current === 'all') {
           if (json.usersPreview) usersLoadedKeyRef.current = '|1|all|createdAt|desc'
           setUsersData(json.usersPreview)
@@ -520,12 +520,6 @@ export function AdminDashboardClient({
             knownPendingIdsRef.current = new Set(
               reqJson.requests.filter((r) => r.status === 'pending').map((r) => r.id)
             )
-          }
-        }
-        if (promosRes?.ok) {
-          const pJson = (await promosRes.json()) as { promos?: typeof promos }
-          if (Array.isArray(pJson.promos)) {
-            setPromos(pJson.promos)
           }
         }
       } catch {
@@ -595,7 +589,7 @@ export function AdminDashboardClient({
     }
     const timer = setInterval(() => {
       void pollCreditRequests()
-    }, 60_000)
+    }, 120_000)
     return () => clearInterval(timer)
   }, [])
 

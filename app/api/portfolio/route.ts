@@ -13,13 +13,17 @@ import {
   deleteUserPortfolio,
   getUserPortfolioWithHtml,
   listUserPortfolios,
+  portfolioListKeyFor,
   saveUserPortfolio,
   updateUserPortfolioHtml,
+  type StoredPortfolioMeta,
 } from '@/lib/server/portfolio-storage'
 import {
   acquireAiExecutionBudget,
   consumePortfolioCredit,
   getPortfolioCredits,
+  portfolioCreditKey,
+  promoPortfolioCreditKey,
   refundPortfolioCredit,
   secondsUntilNextUtcDay,
   secondsUntilNextUtcMonth,
@@ -29,6 +33,7 @@ import {
   utcMonthKey,
   type QuotaWindowSpec,
 } from '@/lib/server/quota'
+import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
 import { getUserSessionFromRequest } from '@/lib/server/user-session'
 import { attachVisitorCookie, resolveVisitorIdentity, VisitorSecretError, type VisitorIdentity } from '@/lib/server/visitor'
 
@@ -301,6 +306,28 @@ export async function GET(req: NextRequest) {
       { ok: true, portfolio: found.meta, html: found.html },
       { headers: NO_STORE_HEADERS }
     )
+  }
+
+  if (isRedisConfigured()) {
+    // 1 single MGET fetches paid credits + promo credits + portfolio list (1 billable cmd vs 3)
+    const vals = await redisCommand<Array<string | number | null>>([
+      'MGET',
+      portfolioCreditKey(user.username),
+      promoPortfolioCreditKey(user.username),
+      portfolioListKeyFor(user.username),
+    ])
+    const credits =
+      Math.max(0, Number(vals?.[0] ?? 0) || 0) + Math.max(0, Number(vals?.[1] ?? 0) || 0)
+    let portfolios: StoredPortfolioMeta[] = []
+    if (typeof vals?.[2] === 'string' && vals[2].trim()) {
+      try {
+        const parsed = JSON.parse(vals[2])
+        if (Array.isArray(parsed)) portfolios = parsed as StoredPortfolioMeta[]
+      } catch {
+        portfolios = []
+      }
+    }
+    return NextResponse.json({ ok: true, credits, portfolios }, { headers: NO_STORE_HEADERS })
   }
 
   const [credits, portfolios] = await Promise.all([

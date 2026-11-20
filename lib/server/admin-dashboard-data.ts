@@ -279,28 +279,32 @@ export async function buildAdminDashboardPayload(opts?: {
     const last7Keys = buildDayList(now, 7).map((d) => `${ACTIVE_HLL_PREFIX}${d}`)
     const last30Keys = buildDayList(now, 30).map((d) => `${ACTIVE_HLL_PREFIX}${d}`)
     const liveCutoffMs = String(now.getTime() - LIVE_WINDOW_MS)
+    // Combine all 12 scalar GETs into 1 single MGET command (-11 billable commands)
+    // and derive Redis health directly from pipeline response (-1 PING command).
+    const scalarKeys = [
+      SIGNUP_COUNT_KEY, // 0
+      METRICS_STARTED_KEY, // 1
+      CHAT_LOCK_KEY, // 2
+      'aihunt:push:last-broadcast', // 3
+      'aihunt:user:yahianaim:recovery_used', // 4
+      `aihunt:ai:global:d:${today}`, // 5
+      `aihunt:ai:global:m:${month}`, // 6
+      `aihunt:ai:ep:chat:d:${today}`, // 7
+      `aihunt:ai:ep:chat:m:${month}`, // 8
+      `aihunt:ai:ep:goal:d:${today}`, // 9
+      `aihunt:ai:ep:goal:m:${month}`, // 10
+      SYNC_MAX_BYTES_KEY, // 11
+    ]
     const cmds: string[][] = [
-      ['PING'],
-      ['GET', SIGNUP_COUNT_KEY],
-      ['GET', METRICS_STARTED_KEY],
-      ['GET', CHAT_LOCK_KEY],
-      ['SCARD', 'aihunt:push:subs'],
-      ['GET', 'aihunt:push:last-broadcast'],
-      ['GET', 'aihunt:user:yahianaim:recovery_used'],
-      ['ZCARD', 'aihunt:cv:pending'],
-      ['GET', `aihunt:ai:global:d:${today}`],
-      ['GET', `aihunt:ai:global:m:${month}`],
-      ['GET', `aihunt:ai:ep:chat:d:${today}`],
-      ['GET', `aihunt:ai:ep:chat:m:${month}`],
-      ['GET', `aihunt:ai:ep:goal:d:${today}`],
-      ['GET', `aihunt:ai:ep:goal:m:${month}`],
-      ['PFCOUNT', `${ACTIVE_HLL_PREFIX}${today}`],
-      ['PFCOUNT', ...last7Keys],
-      ['PFCOUNT', ...last30Keys],
-      ['ZREMRANGEBYSCORE', LIVE_VISITORS_KEY, '-inf', liveCutoffMs],
-      ['ZCARD', LIVE_VISITORS_KEY],
-      ['PFCOUNT', TOTAL_VISITORS_HLL_KEY],
-      ['GET', SYNC_MAX_BYTES_KEY],
+      ['MGET', ...scalarKeys], // 0
+      ['SCARD', 'aihunt:push:subs'], // 1
+      ['ZCARD', 'aihunt:cv:pending'], // 2
+      ['PFCOUNT', `${ACTIVE_HLL_PREFIX}${today}`], // 3
+      ['PFCOUNT', ...last7Keys], // 4
+      ['PFCOUNT', ...last30Keys], // 5
+      ['ZREMRANGEBYSCORE', LIVE_VISITORS_KEY, '-inf', liveCutoffMs], // 6
+      ['ZCARD', LIVE_VISITORS_KEY], // 7
+      ['PFCOUNT', TOTAL_VISITORS_HLL_KEY], // 8
     ]
     const hgetStart = cmds.length
     for (const d of prevDays) cmds.push(['HGETALL', `${METRICS_DAY_PREFIX}${d}`])
@@ -312,28 +316,30 @@ export async function buildAdminDashboardPayload(opts?: {
     const pipe = await redisPipeline(cmds)
     redisLatencyMs = Date.now() - t0
 
-    if (pipe.length > 0) {
+    if (pipe.length > 0 && !pipe[0]?.error && Array.isArray(pipe[0]?.result)) {
+      const scalars = pipe[0].result as Array<string | number | null | undefined>
+      const sNum = (idx: number) => Math.max(0, Number.parseInt(String(scalars[idx] ?? '0'), 10) || 0)
       const num = (idx: number) => Math.max(0, Number.parseInt(String(pipe[idx]?.result ?? '0'), 10) || 0)
-      redisHealthy = String(pipe[0]?.result ?? '').toUpperCase() === 'PONG'
-      totalSignups = num(1)
-      trackingStartedAt = typeof pipe[2]?.result === 'string' ? pipe[2].result : null
-      chatLocked = pipe[3]?.result === '1'
-      pushSubscribers = num(4)
-      lastBroadcastAt = typeof pipe[5]?.result === 'string' ? pipe[5].result : null
-      recoveryUsed = Boolean(pipe[6]?.result)
-      pendingCvReservations = num(7)
-      globalDailyUsed = num(8)
-      globalMonthlyUsed = num(9)
-      chatDailyUsed = num(10)
-      chatMonthlyUsed = num(11)
-      goalDailyUsed = num(12)
-      goalMonthlyUsed = num(13)
-      dau = num(14)
-      wau = num(15)
-      mau = num(16)
-      liveNow = num(18)
-      totalVisitors = num(19)
-      syncMaxBytes = Math.max(syncMaxBytes, num(20))
+      redisHealthy = true
+      totalSignups = sNum(0)
+      trackingStartedAt = typeof scalars[1] === 'string' ? scalars[1] : null
+      chatLocked = scalars[2] === '1'
+      lastBroadcastAt = typeof scalars[3] === 'string' ? scalars[3] : null
+      recoveryUsed = Boolean(scalars[4])
+      globalDailyUsed = sNum(5)
+      globalMonthlyUsed = sNum(6)
+      chatDailyUsed = sNum(7)
+      chatMonthlyUsed = sNum(8)
+      goalDailyUsed = sNum(9)
+      goalMonthlyUsed = sNum(10)
+      syncMaxBytes = Math.max(syncMaxBytes, sNum(11))
+      pushSubscribers = num(1)
+      pendingCvReservations = num(2)
+      dau = num(3)
+      wau = num(4)
+      mau = num(5)
+      liveNow = num(7)
+      totalVisitors = num(8)
 
       prevRows = prevDays.map((d, i) => {
         const row = buildEmptyDailyRow(d)

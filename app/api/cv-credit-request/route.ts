@@ -1,18 +1,28 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { isCrossSiteRequest } from '@/lib/server/auth'
 import {
+  CREDIT_REQUESTS_KEY,
   createCvCreditRequest,
   listCvCreditRequests,
   normalizeCreditRequestKind,
   type CreditRequestKind,
   type CvCreditReceipt,
+  type CvCreditRequest,
 } from '@/lib/server/cv-credit-requests'
 import { validatePromoCodeForPayment } from '@/lib/server/promo'
 import {
+  CV_CREDIT_PURCHASE_MONTHLY_LIMIT,
+  cvCreditPurchaseKey,
   getCvCreditPurchaseStatus,
   getPortfolioCredits,
   getPortfolioPurchaseStatus,
+  nextUtcMonthResetIso,
+  PORTFOLIO_PURCHASE_MONTHLY_LIMIT,
+  portfolioCreditKey,
+  portfolioPurchaseKey,
+  promoPortfolioCreditKey,
 } from '@/lib/server/quota'
+import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import { getUserSessionFromRequest } from '@/lib/server/user-session'
 import { attachVisitorCookie, resolveVisitorIdentity, VisitorSecretError } from '@/lib/server/visitor'
@@ -25,12 +35,57 @@ export async function GET(req: NextRequest) {
   if (!user) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
   }
-  const [purchaseQuota, portfolioPurchaseQuota, portfolioCredits, allRequests] = await Promise.all([
-    getCvCreditPurchaseStatus(user.username),
-    getPortfolioPurchaseStatus(user.username),
-    getPortfolioCredits(user.username),
-    listCvCreditRequests(),
-  ])
+
+  let purchaseQuota: { limit: number; used: number; remaining: number; resetAt: string }
+  let portfolioPurchaseQuota: { limit: number; used: number; remaining: number; resetAt: string }
+  let portfolioCredits: number
+  let allRequests: CvCreditRequest[]
+
+  if (isRedisConfigured()) {
+    // 1 single MGET fetches all 5 keys (1 billable command instead of 5 across 4 round-trips)
+    const now = new Date()
+    const resetAt = nextUtcMonthResetIso(now)
+    const vals = await redisCommand<Array<string | number | null>>([
+      'MGET',
+      cvCreditPurchaseKey(user.username, now),
+      portfolioPurchaseKey(user.username, now),
+      portfolioCreditKey(user.username),
+      promoPortfolioCreditKey(user.username),
+      CREDIT_REQUESTS_KEY,
+    ])
+    const cvUsed = Math.max(0, Number(vals?.[0] ?? 0) || 0)
+    const pfUsed = Math.max(0, Number(vals?.[1] ?? 0) || 0)
+    purchaseQuota = {
+      limit: CV_CREDIT_PURCHASE_MONTHLY_LIMIT,
+      used: cvUsed,
+      remaining: Math.max(0, CV_CREDIT_PURCHASE_MONTHLY_LIMIT - cvUsed),
+      resetAt,
+    }
+    portfolioPurchaseQuota = {
+      limit: PORTFOLIO_PURCHASE_MONTHLY_LIMIT,
+      used: pfUsed,
+      remaining: Math.max(0, PORTFOLIO_PURCHASE_MONTHLY_LIMIT - pfUsed),
+      resetAt,
+    }
+    portfolioCredits =
+      Math.max(0, Number(vals?.[2] ?? 0) || 0) + Math.max(0, Number(vals?.[3] ?? 0) || 0)
+    allRequests = []
+    if (typeof vals?.[4] === 'string' && vals[4].trim()) {
+      try {
+        const parsed = JSON.parse(vals[4])
+        if (Array.isArray(parsed)) allRequests = parsed as CvCreditRequest[]
+      } catch {
+        allRequests = []
+      }
+    }
+  } else {
+    ;[purchaseQuota, portfolioPurchaseQuota, portfolioCredits, allRequests] = await Promise.all([
+      getCvCreditPurchaseStatus(user.username),
+      getPortfolioPurchaseStatus(user.username),
+      getPortfolioCredits(user.username),
+      listCvCreditRequests(),
+    ])
+  }
   const latestCv =
     allRequests.find(
       (r) =>

@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { createHash, randomBytes } from 'node:crypto'
 import { getBudgetConfig } from '@/lib/server/budget-config'
-import { recordActiveVisitor, recordAdminMetric } from '@/lib/server/admin-metrics'
+import { recordAdminMetric, recordAdminMetricWithActiveVisitor } from '@/lib/server/admin-metrics'
 import { checkExpensiveAiBotGuard } from '@/lib/server/bot-guard'
 import {
   acquireAiExecutionBudget,
@@ -121,8 +121,7 @@ export async function POST(req: Request) {
     } else if (status >= 500) {
       void recordAdminMetric('goal_err')
     } else if (status === 200) {
-      void recordAdminMetric('goal_ok')
-      void recordActiveVisitor(identity.deviceHash)
+      void recordAdminMetricWithActiveVisitor('goal_ok', identity.deviceHash)
     }
     const res = NextResponse.json(body, { status, headers: extraHeaders })
     attachVisitorCookie(res, identity)

@@ -4,7 +4,7 @@ import { PromptLeakGuard, PROMPT_LEAK_REFUSAL } from '@/lib/server/prompt-leak-g
 import { buildModelConversation, signAssistantReply, stripLinks, type IncomingTurn } from '@/lib/server/chat-context'
 import { isPromptExtractionRequest } from '@/lib/server/prompt-extraction'
 import { getBudgetConfig } from '@/lib/server/budget-config'
-import { recordActiveVisitor, recordAdminMetric } from '@/lib/server/admin-metrics'
+import { recordAdminMetric, recordAdminMetricWithActiveVisitor } from '@/lib/server/admin-metrics'
 import { checkExpensiveAiBotGuard } from '@/lib/server/bot-guard'
 import { isChatLocked } from '@/lib/server/chat-lock'
 import {
@@ -865,8 +865,7 @@ export async function POST(request: Request) {
       },
     })
 
-    void recordAdminMetric('chat_ok')
-    void recordActiveVisitor(identity.deviceHash)
+    void recordAdminMetricWithActiveVisitor('chat_ok', identity.deviceHash)
     const res = new Response(stream, {
       headers: {
         'Content-Type': 'text/event-stream',

@@ -373,28 +373,76 @@ export async function getTopPages(
     .slice(0, limit)
 }
 
+export type LiveVisitOptions = {
+  touchLive?: boolean
+  trackTotal?: boolean
+  trackDailyActive?: boolean
+  trackPageview?: boolean
+}
+
+export async function recordAdminMetricWithActiveVisitor(
+  field: AdminMetricField,
+  opaqueActorId: string,
+  amount = 1,
+  date = new Date()
+): Promise<void> {
+  if (!Number.isFinite(amount) || amount <= 0) {
+    if (opaqueActorId) await recordActiveVisitor(opaqueActorId, date)
+    return
+  }
+  const day = utcDayKey(date)
+  if (!isRedisConfigured()) {
+    await recordAdminMetric(field, amount, date)
+    if (opaqueActorId) await recordActiveVisitor(opaqueActorId, date)
+    return
+  }
+
+  const metricKey = `${METRICS_DAY_PREFIX}${day}`
+  const cmds: string[][] = [['HINCRBY', metricKey, field, String(Math.floor(amount))]]
+  pushOnceStartedAndExpire(cmds, day, metricKey, METRICS_TTL_SECONDS)
+  if (opaqueActorId) {
+    const activeKey = `${ACTIVE_HLL_PREFIX}${day}`
+    cmds.push(['PFADD', activeKey, opaqueActorId])
+    if (!memExpiredKeys.has(activeKey)) {
+      if (memExpiredKeys.size > 200) memExpiredKeys.clear()
+      memExpiredKeys.add(activeKey)
+      cmds.push(['EXPIRE', activeKey, String(METRICS_TTL_SECONDS)])
+    }
+  }
+  await redisPipeline(cmds).catch(() => null)
+}
+
 export async function recordLiveVisit(
   visitorToken: string,
   rawPath: string,
-  date = new Date()
+  date = new Date(),
+  options: LiveVisitOptions = {}
 ): Promise<void> {
   const cleanToken = visitorToken.trim().slice(0, 64)
   if (!cleanToken) return
-  const path = normalizePagePath(rawPath)
+  const touchLive = options.touchLive !== false
+  const trackTotal = options.trackTotal !== false
+  const trackDailyActive = options.trackDailyActive !== false
+  const trackPageview = options.trackPageview !== false
+  const path = trackPageview ? normalizePagePath(rawPath) : null
   const day = utcDayKey(date)
   const nowMs = date.getTime()
   const cutoffMs = nowMs - LIVE_WINDOW_MS
 
   if (!isRedisConfigured()) {
     if (!memTrackingStartedAt) memTrackingStartedAt = day
-    memLiveVisitors.set(cleanToken, nowMs)
-    for (const [k, ts] of memLiveVisitors.entries()) {
-      if (ts < cutoffMs) memLiveVisitors.delete(k)
+    if (touchLive) {
+      memLiveVisitors.set(cleanToken, nowMs)
+      for (const [k, ts] of memLiveVisitors.entries()) {
+        if (ts < cutoffMs) memLiveVisitors.delete(k)
+      }
     }
-    memTotalVisitors.add(cleanToken)
-    const activeSet = memActiveByDay.get(day) ?? new Set<string>()
-    activeSet.add(cleanToken)
-    memActiveByDay.set(day, activeSet)
+    if (trackTotal) memTotalVisitors.add(cleanToken)
+    if (trackDailyActive) {
+      const activeSet = memActiveByDay.get(day) ?? new Set<string>()
+      activeSet.add(cleanToken)
+      memActiveByDay.set(day, activeSet)
+    }
     if (path) {
       const entry = memMetricsByDay.get(day) ?? {}
       entry.pageviews = (entry.pageviews ?? 0) + 1
@@ -408,18 +456,24 @@ export async function recordLiveVisit(
 
   const metricKey = `${METRICS_DAY_PREFIX}${day}`
   const activeKey = `${ACTIVE_HLL_PREFIX}${day}`
-  const cmds: string[][] = [
-    ['ZADD', LIVE_VISITORS_KEY, String(nowMs), cleanToken],
-    ['PFADD', TOTAL_VISITORS_HLL_KEY, cleanToken],
-    ['PFADD', activeKey, cleanToken],
-  ]
-  if (nowMs > memLiveExpireAtMs) {
-    memLiveExpireAtMs = nowMs + 120_000
-    cmds.push(['EXPIRE', LIVE_VISITORS_KEY, '600'])
+  const cmds: string[][] = []
+  if (touchLive) {
+    cmds.push(['ZADD', LIVE_VISITORS_KEY, String(nowMs), cleanToken])
+    if (nowMs > memLiveExpireAtMs) {
+      memLiveExpireAtMs = nowMs + 120_000
+      cmds.push(['EXPIRE', LIVE_VISITORS_KEY, '600'])
+    }
   }
-  if (!memExpiredKeys.has(activeKey)) {
-    memExpiredKeys.add(activeKey)
-    cmds.push(['EXPIRE', activeKey, String(METRICS_TTL_SECONDS)])
+  if (trackTotal) {
+    cmds.push(['PFADD', TOTAL_VISITORS_HLL_KEY, cleanToken])
+  }
+  if (trackDailyActive) {
+    cmds.push(['PFADD', activeKey, cleanToken])
+    if (!memExpiredKeys.has(activeKey)) {
+      if (memExpiredKeys.size > 200) memExpiredKeys.clear()
+      memExpiredKeys.add(activeKey)
+      cmds.push(['EXPIRE', activeKey, String(METRICS_TTL_SECONDS)])
+    }
   }
   if (path) {
     const pagesKey = `${PAGES_DAY_PREFIX}${day}`
@@ -429,10 +483,12 @@ export async function recordLiveVisit(
     )
     pushOnceStartedAndExpire(cmds, day, metricKey, METRICS_TTL_SECONDS)
     if (!memExpiredKeys.has(pagesKey)) {
+      if (memExpiredKeys.size > 200) memExpiredKeys.clear()
       memExpiredKeys.add(pagesKey)
       cmds.push(['EXPIRE', pagesKey, String(PAGES_TTL_SECONDS)])
     }
   }
+  if (cmds.length === 0) return
   await redisPipeline(cmds).catch(() => null)
 }
 

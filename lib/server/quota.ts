@@ -143,11 +143,32 @@ export function __resetLocalQuotaStoreForTests(): void {
 // KEYS = [k1, k2, ...], ARGV = [limit1, ttl1, limit2, ttl2, ...]
 // Returns [1, minRemaining] if all keys are below limit and incremented,
 // or [0, failedIndex1Based, retryAfterSeconds] without mutating any key.
+// Optimized for Upstash billing:
+// - n == 1: single INCR (+ conditional EXPIRE) avoids a separate GET (-1 cmd/call)
+// - n >= 2: single MGET replaces N separate GETs (-(N-1) cmds/call)
 export const LUA_MULTI_CHECK_AND_INCR = `
 local n = #KEYS
+if n == 1 then
+  local limit = tonumber(ARGV[1])
+  local ttl = tonumber(ARGV[2])
+  local nextVal = redis.call('INCR', KEYS[1])
+  if nextVal == 1 then
+    redis.call('EXPIRE', KEYS[1], ttl)
+  end
+  if nextVal > limit then
+    redis.call('DECR', KEYS[1])
+    local remTtl = redis.call('TTL', KEYS[1])
+    if remTtl < 1 then remTtl = ttl end
+    return {0, 1, remTtl}
+  end
+  local rem = limit - nextVal
+  if rem < 0 then rem = 0 end
+  return {1, rem}
+end
+local vals = redis.call('MGET', unpack(KEYS))
 for i = 1, n do
   local limit = tonumber(ARGV[(i - 1) * 2 + 1])
-  local cur = tonumber(redis.call('GET', KEYS[i]) or '0')
+  local cur = tonumber(vals[i] or '0')
   if cur >= limit then
     local ttl = redis.call('TTL', KEYS[i])
     if ttl < 1 then ttl = tonumber(ARGV[(i - 1) * 2 + 2]) end
@@ -297,30 +318,36 @@ for _, resId in ipairs(staleIds) do
   end
 end
 
-local permBonus = math.max(0, tonumber(redis.call('GET', KEYS[4]) or '0'))
+local vals
+if KEYS[7] and KEYS[7] ~= '' then
+  vals = redis.call('MGET', KEYS[1], KEYS[2], KEYS[3], KEYS[4], KEYS[7])
+else
+  vals = redis.call('MGET', KEYS[1], KEYS[2], KEYS[3], KEYS[4])
+end
+local ipCur = tonumber(vals[1] or '0')
+local devCur = tonumber(vals[2] or '0')
+local globalCur = tonumber(vals[3] or '0')
+local permBonus = math.max(0, tonumber(vals[4] or '0'))
 local promoBonus = 0
 if KEYS[7] and KEYS[7] ~= '' then
-  promoBonus = math.max(0, tonumber(redis.call('GET', KEYS[7]) or '0'))
+  promoBonus = math.max(0, tonumber(vals[5] or '0'))
 end
 local bonus = permBonus + promoBonus
 local effectiveDevLimit = devLimit + bonus
 local effectiveIpLimit = math.max(ipLimit, effectiveDevLimit)
 
-local ipCur = tonumber(redis.call('GET', KEYS[1]) or '0')
 if ipCur >= effectiveIpLimit then
   local ttl = redis.call('TTL', KEYS[1])
   if ttl < 1 then ttl = ipTtl end
   return {0, 1, ttl}
 end
 
-local devCur = tonumber(redis.call('GET', KEYS[2]) or '0')
 if devCur >= effectiveDevLimit then
   local ttl = redis.call('TTL', KEYS[2])
   if ttl < 1 then ttl = devTtl end
   return {0, 2, ttl}
 end
 
-local globalCur = tonumber(redis.call('GET', KEYS[3]) or '0')
 if globalCur >= globalLimit then
   local ttl = redis.call('TTL', KEYS[3])
   if ttl < 1 then ttl = globalTtl end
@@ -511,7 +538,9 @@ export async function acquireConcurrencyLease(specs: QuotaWindowSpec[]): Promise
         release: async () => {
           if (released) return
           released = true
-          await redisEval(LUA_LEASE_RELEASE, keys, [token])
+          // ZREM of a unique random token per key is independent & idempotent;
+          // pipelining saves 1 billable EVAL command compared to LUA_LEASE_RELEASE.
+          await redisPipeline(keys.map((k) => ['ZREM', k, token]))
         },
         renew: async (overrideTtlSeconds?: number) => {
           if (released) return false
@@ -750,13 +779,13 @@ export async function getPortfolioCredits(username: string, now = new Date()): P
   const permKey = portfolioCreditKey(cleanUser)
   const promoKey = promoPortfolioCreditKey(cleanUser)
   if (isRedisConfigured()) {
-    const res = await redisPipeline([
-      ['get', permKey],
-      ['get', promoKey],
-    ])
-    const perm = Math.max(0, Number(res[0]?.result ?? 0) || 0)
-    const promo = Math.max(0, Number(res[1]?.result ?? 0) || 0)
-    return perm + promo
+    const res = await redisCommand<Array<string | number | null>>(['MGET', permKey, promoKey])
+    if (Array.isArray(res)) {
+      const perm = Math.max(0, Number(res[0] ?? 0) || 0)
+      const promo = Math.max(0, Number(res[1] ?? 0) || 0)
+      return perm + promo
+    }
+    return 0
   }
   const nowMs = now.getTime()
   return memGet(permKey, nowMs) + memGet(promoKey, nowMs)
@@ -1010,43 +1039,78 @@ function computeEffectiveCvStatus(
 
 export async function getCvMonthlyQuotaStatus(
   identity: VisitorIdentity,
-  now = new Date()
-): Promise<{ ok: true; status: CvQuotaStatus } | { ok: false; error: string }> {
-  // Recover any stale/crashed reservations before reporting remaining quota
-  const rec = await recoverExpiredCvReservations(now.getTime(), 10)
-  if (!rec.ok) return rec
-
+  now = new Date(),
+  extraKeys: string[] = []
+): Promise<
+  | { ok: true; status: CvQuotaStatus; extraValues: Array<string | null> }
+  | { ok: false; error: string }
+> {
   const { cvMonthlyLimit, cvIpMonthlyLimit, cvGlobalMonthlyLimit } = getBudgetConfig()
   const [ipKey, devKey] = cvQuotaKeys(identity, now)
   const globalKey = cvGlobalQuotaKey(now)
   const bonusKey = cvBonusQuotaKey(identity.deviceHash, now)
   const promoBonusKey = cvPromoBonusQuotaKey(identity.deviceHash, now)
-  const keys = [ipKey, devKey, globalKey, bonusKey, promoBonusKey]
+  const keys = [ipKey, devKey, globalKey, bonusKey, promoBonusKey, ...extraKeys]
   const resetAt = nextUtcMonthResetIso(now)
 
+  const buildStatusFromValues = (vals: Array<string | number | null | undefined>) => {
+    const ipUsed = Math.max(0, Number(vals[0] ?? 0) || 0)
+    const devUsed = Math.max(0, Number(vals[1] ?? 0) || 0)
+    const globalUsed = Math.max(0, Number(vals[2] ?? 0) || 0)
+    const permBonus = Math.max(0, Number(vals[3] ?? 0) || 0)
+    const promoBonus = Math.max(0, Number(vals[4] ?? 0) || 0)
+    const bonusCredits = permBonus + promoBonus
+    const effectiveDevLimit = cvMonthlyLimit + bonusCredits
+    const effectiveIpLimit = Math.max(cvIpMonthlyLimit, effectiveDevLimit)
+    const extraValues = extraKeys.map((_, idx) => {
+      const raw = vals[5 + idx]
+      return typeof raw === 'string' ? raw : raw !== null && raw !== undefined ? String(raw) : null
+    })
+    return {
+      status: computeEffectiveCvStatus(
+        ipUsed,
+        devUsed,
+        globalUsed,
+        effectiveDevLimit,
+        effectiveIpLimit,
+        cvGlobalMonthlyLimit,
+        resetAt
+      ),
+      extraValues,
+    }
+  }
+
   if (isRedisConfigured()) {
-    const res = await redisPipeline(keys.map((k) => ['get', k]))
-    if (res.length === keys.length && res.every((r) => !r.error)) {
-      const ipUsed = Math.max(0, Number(res[0]?.result ?? 0) || 0)
-      const devUsed = Math.max(0, Number(res[1]?.result ?? 0) || 0)
-      const globalUsed = Math.max(0, Number(res[2]?.result ?? 0) || 0)
-      const permBonus = Math.max(0, Number(res[3]?.result ?? 0) || 0)
-      const promoBonus = Math.max(0, Number(res[4]?.result ?? 0) || 0)
-      const bonusCredits = permBonus + promoBonus
-      const effectiveDevLimit = cvMonthlyLimit + bonusCredits
-      const effectiveIpLimit = Math.max(cvIpMonthlyLimit, effectiveDevLimit)
-      return {
-        ok: true,
-        status: computeEffectiveCvStatus(
-          ipUsed,
-          devUsed,
-          globalUsed,
-          effectiveDevLimit,
-          effectiveIpLimit,
-          cvGlobalMonthlyLimit,
-          resetAt
-        ),
+    // 1 single MGET + ZCARD pending (2 billable commands in 1 HTTP round-trip).
+    // Only invoke LUA_CV_RECOVER_EXPIRED when pending reservations actually exist.
+    const pipe = await redisPipeline([
+      ['MGET', ...keys],
+      ['ZCARD', CV_PENDING_ZSET],
+    ])
+    const mgetEntry = pipe[0]
+    const zcardEntry = pipe[1]
+    if (
+      pipe.length === 2 &&
+      !mgetEntry?.error &&
+      !zcardEntry?.error &&
+      Array.isArray(mgetEntry?.result)
+    ) {
+      let vals = mgetEntry.result as Array<string | number | null | undefined>
+      const pendingCount = Math.max(0, Number(zcardEntry?.result ?? 0) || 0)
+      if (pendingCount > 0) {
+        const rec = await recoverExpiredCvReservations(now.getTime(), 10)
+        if (!rec.ok) return rec
+        if (rec.recovered > 0) {
+          const refreshed = await redisCommand<Array<string | number | null>>(['MGET', ...keys])
+          if (Array.isArray(refreshed)) {
+            vals = refreshed
+          } else if (isFailClosedMode()) {
+            return { ok: false, error: 'CV quota service is temporarily unavailable.' }
+          }
+        }
       }
+      const built = buildStatusFromValues(vals)
+      return { ok: true, status: built.status, extraValues: built.extraValues }
     }
     if (isFailClosedMode()) {
       return { ok: false, error: 'CV quota service is temporarily unavailable.' }
@@ -1055,25 +1119,16 @@ export async function getCvMonthlyQuotaStatus(
     return { ok: false, error: 'CV quota service is not configured.' }
   }
 
+  memRecoverExpiredCvReservations(now.getTime(), 10)
   const nowMs = now.getTime()
-  const ipUsed = memGet(ipKey, nowMs)
-  const devUsed = memGet(devKey, nowMs)
-  const globalUsed = memGet(globalKey, nowMs)
-  const bonusCredits = memGet(bonusKey, nowMs) + memGet(promoBonusKey, nowMs)
-  const effectiveDevLimit = cvMonthlyLimit + bonusCredits
-  const effectiveIpLimit = Math.max(cvIpMonthlyLimit, effectiveDevLimit)
-  return {
-    ok: true,
-    status: computeEffectiveCvStatus(
-      ipUsed,
-      devUsed,
-      globalUsed,
-      effectiveDevLimit,
-      effectiveIpLimit,
-      cvGlobalMonthlyLimit,
-      resetAt
-    ),
-  }
+  const built = buildStatusFromValues([
+    memGet(ipKey, nowMs),
+    memGet(devKey, nowMs),
+    memGet(globalKey, nowMs),
+    memGet(bonusKey, nowMs),
+    memGet(promoBonusKey, nowMs),
+  ])
+  return { ok: true, status: built.status, extraValues: extraKeys.map(() => null) }
 }
 
 export async function reserveCvMonthlyQuota(

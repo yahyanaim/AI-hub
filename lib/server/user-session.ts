@@ -39,16 +39,19 @@ function signPayload(payloadB64: string): string {
     .slice(0, 32)
 }
 
-export function signUserSessionToken(username: string): string {
+export function signUserSessionToken(username: string, displayName?: string): string {
   const exp = Math.floor(Date.now() / 1000) + USER_SESSION_MAX_AGE
-  const payloadB64 = Buffer.from(JSON.stringify({ u: username, exp }), 'utf8').toString('base64url')
+  const cleanDisplay =
+    typeof displayName === 'string' && displayName.trim() ? displayName.trim().slice(0, 60) : undefined
+  const payload = cleanDisplay ? { u: username, d: cleanDisplay, exp } : { u: username, exp }
+  const payloadB64 = Buffer.from(JSON.stringify(payload), 'utf8').toString('base64url')
   const sig = signPayload(payloadB64)
   return `${payloadB64}.${sig}`
 }
 
 export function verifyUserSessionToken(
   token: string
-): { username: string; exp: number } | null {
+): { username: string; displayName?: string; exp: number } | null {
   const dot = token.indexOf('.')
   if (dot <= 0) return null
   const payloadB64 = token.slice(0, dot)
@@ -64,6 +67,7 @@ export function verifyUserSessionToken(
   try {
     const parsed = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8')) as {
       u?: unknown
+      d?: unknown
       exp?: unknown
     }
     if (
@@ -74,7 +78,9 @@ export function verifyUserSessionToken(
     ) {
       return null
     }
-    return { username: parsed.u, exp: parsed.exp }
+    const displayName =
+      typeof parsed.d === 'string' && parsed.d.trim() ? parsed.d.trim().slice(0, 60) : undefined
+    return { username: parsed.u, ...(displayName ? { displayName } : {}), exp: parsed.exp }
   } catch {
     return null
   }
@@ -93,15 +99,23 @@ function parseCookieHeader(cookieHeader: string | null, name: string): string | 
   return null
 }
 
-export function getUserSessionFromRequest(request: Request): { username: string } | null {
+export function getUserSessionFromRequest(
+  request: Request
+): { username: string; displayName?: string } | null {
   const raw = parseCookieHeader(request.headers.get('cookie'), USER_COOKIE)
   if (!raw) return null
   const verified = verifyUserSessionToken(raw)
-  return verified ? { username: verified.username } : null
+  return verified
+    ? { username: verified.username, ...(verified.displayName ? { displayName: verified.displayName } : {}) }
+    : null
 }
 
-export function attachUserCookie(res: NextResponse | Response, username: string): void {
-  const token = signUserSessionToken(username)
+export function attachUserCookie(
+  res: NextResponse | Response,
+  username: string,
+  displayName?: string
+): void {
+  const token = signUserSessionToken(username, displayName)
   const secure = process.env.NODE_ENV === 'production' || process.env.VERCEL_ENV === 'production'
   const parts = [
     `${USER_COOKIE}=${encodeURIComponent(token)}`,

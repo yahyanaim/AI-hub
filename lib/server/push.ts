@@ -125,22 +125,36 @@ export async function broadcastPush(
   const keys = (await redisCommand<string[]>(['smembers', SUBS_SET])) ?? []
   if (keys.length === 0) return { sent: 0, pruned: 0, total: 0 }
 
-  const raw = await redisPipeline(keys.map((k) => ['get', k]))
+  // Chunked MGET replaces N individual GET commands (1 billable cmd per 200 subs).
+  const mgetCmds: string[][] = []
+  const CHUNK = 200
+  for (let i = 0; i < keys.length; i += CHUNK) {
+    mgetCmds.push(['mget', ...keys.slice(i, i + CHUNK)])
+  }
+  const mgetRes = await redisPipeline(mgetCmds)
+  const rawValues: Array<string | null> = []
+  for (const chunk of mgetRes) {
+    if (Array.isArray(chunk?.result)) {
+      for (const v of chunk.result) {
+        rawValues.push(typeof v === 'string' ? v : null)
+      }
+    }
+  }
   const payload = JSON.stringify({ items })
   const dead: string[] = []
 
   const results = await Promise.all(
     keys.map((key, i) => {
-      const entry = raw[i]
+      const entry = rawValues[i]
       return (async () => {
-        if (!entry || typeof entry.result !== 'string') {
+        if (typeof entry !== 'string') {
           // Missing JSON sub — clean the dangling reference.
           dead.push(key)
           return false
         }
         let stored: StoredPushSub
         try {
-          stored = JSON.parse(entry.result) as StoredPushSub
+          stored = JSON.parse(entry) as StoredPushSub
         } catch {
           dead.push(key)
           return false

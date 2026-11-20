@@ -221,7 +221,7 @@ function mergeDocs(
     .slice(0, MAX_DOCS)
 }
 
-export async function getUserChatHistory(username: string): Promise<SyncedChatHistory | null> {
+async function readRawStoredHistory(username: string): Promise<{ key: string; stored: StoredChatHistory | null }> {
   const key = chatSyncKey(username)
   let stored: StoredChatHistory | null = null
   if (isRedisConfigured()) {
@@ -230,13 +230,15 @@ export async function getUserChatHistory(username: string): Promise<SyncedChatHi
       stored = decodeStoredHistory(raw)
     }
   } else if (isFailClosedMode()) {
-    return null
+    return { key, stored: null }
   } else {
     const memRaw = memChatSync.get(key)
     stored = memRaw ? decodeStoredHistory(memRaw) : null
   }
-  if (!stored) return null
+  return { key, stored }
+}
 
+async function hydrateDocsFromStored(stored: StoredChatHistory): Promise<SyncedChatDoc[]> {
   let docs = stored.docs
   if (stored.docsUrl && docs.length === 0) {
     const cloudBuf = await cloudinaryDownloadUrl(stored.docsUrl)
@@ -251,21 +253,49 @@ export async function getUserChatHistory(username: string): Promise<SyncedChatHi
       }
     }
   }
+  return docs
+}
 
-  return {
-    rev: stored.rev,
-    // Defense in depth: every write is sanitized already, but re-check what
-    // comes back from Redis so a bad or legacy record can't reach the client.
-    sessions: sanitizeSessions(stored.sessions),
-    docs,
-    activeId: stored.activeId,
-    updatedAt: stored.updatedAt,
+export async function getUserChatHistoryIfModified(
+  username: string,
+  ifNoneMatchRev?: number
+): Promise<
+  | { notModified: true; rev: number }
+  | { notModified: false; history: SyncedChatHistory | null }
+> {
+  const { stored } = await readRawStoredHistory(username)
+  const rev = stored?.rev ?? 0
+  // Check ETag revision BEFORE downloading Cloudinary docs archive
+  if (typeof ifNoneMatchRev === 'number' && Number.isFinite(ifNoneMatchRev) && ifNoneMatchRev === rev) {
+    return { notModified: true, rev }
   }
+  if (!stored) {
+    return { notModified: false, history: null }
+  }
+  const docs = await hydrateDocsFromStored(stored)
+  return {
+    notModified: false,
+    history: {
+      rev: stored.rev,
+      // Defense in depth: every write is sanitized already, but re-check what
+      // comes back from Redis so a bad or legacy record can't reach the client.
+      sessions: sanitizeSessions(stored.sessions),
+      docs,
+      activeId: stored.activeId,
+      updatedAt: stored.updatedAt,
+    },
+  }
+}
+
+export async function getUserChatHistory(username: string): Promise<SyncedChatHistory | null> {
+  const res = await getUserChatHistoryIfModified(username)
+  return res.notModified ? null : res.history
 }
 
 async function persistEncodedHistory(
   key: string,
-  history: SyncedChatHistory
+  history: SyncedChatHistory,
+  opts: { preserveDocsUrl?: string } = {}
 ): Promise<
   | { ok: true; rev: number; updatedAt: number; rawBytes: number; storedBytes: number }
   | { ok: false; error: string; status: number }
@@ -276,7 +306,11 @@ async function persistEncodedHistory(
   }
 
   let historyForRedis: StoredChatHistory = history
-  if (isRedisConfigured() && isCloudinaryConfigured()) {
+  if (opts.preserveDocsUrl) {
+    // Docs were untouched by this PATCH — keep the existing Cloudinary archive pointer
+    // without downloading or re-uploading unchanged docs.
+    historyForRedis = { ...history, docs: [], docsUrl: opts.preserveDocsUrl }
+  } else if (isRedisConfigured() && isCloudinaryConfigured()) {
     const publicId = chatDocsPublicId(key)
     if (history.docs.length > 0) {
       const gzDocs = gzipSync(Buffer.from(JSON.stringify(history.docs), 'utf8'))
@@ -314,6 +348,14 @@ async function persistEncodedHistory(
   return { ok: true, rev: history.rev, updatedAt: history.updatedAt, rawBytes, storedBytes }
 }
 
+function isSameHistoryContent(a: SyncedChatHistory, b: SyncedChatHistory): boolean {
+  return (
+    a.activeId === b.activeId &&
+    JSON.stringify(a.sessions) === JSON.stringify(b.sessions) &&
+    JSON.stringify(a.docs) === JSON.stringify(b.docs)
+  )
+}
+
 export async function saveUserChatHistory(
   username: string,
   history: SyncedChatHistory,
@@ -324,6 +366,7 @@ export async function saveUserChatHistory(
       rev: number
       updatedAt: number
       merged: boolean
+      unchanged?: boolean
       history: SyncedChatHistory
       rawBytes: number
       storedBytes: number
@@ -354,6 +397,19 @@ export async function saveUserChatHistory(
     }
   }
 
+  if (existing && !merged && isSameHistoryContent(existing, nextHistory)) {
+    return {
+      ok: true,
+      rev: existing.rev,
+      updatedAt: existing.updatedAt,
+      merged: false,
+      unchanged: true,
+      history: existing,
+      rawBytes: 0,
+      storedBytes: 0,
+    }
+  }
+
   const saved = await persistEncodedHistory(key, nextHistory)
   if (!saved.ok) return saved
   return {
@@ -376,18 +432,18 @@ export async function applyChatHistoryPatch(
       rev: number
       updatedAt: number
       merged: boolean
+      unchanged?: boolean
       history: SyncedChatHistory
       rawBytes: number
       storedBytes: number
     }
   | { ok: false; error: string; status: number }
 > {
-  const key = chatSyncKey(username)
-  const existing = await getUserChatHistory(username)
-  const currentRev = existing?.rev ?? 0
+  const { key, stored } = await readRawStoredHistory(username)
+  const currentRev = stored?.rev ?? 0
   const baseRev =
     typeof patch.baseRev === 'number' && Number.isFinite(patch.baseRev) ? patch.baseRev : currentRev
-  const merged = Boolean(existing && baseRev !== currentRev)
+  const merged = Boolean(stored && baseRev !== currentRev)
 
   const upsertSessions = sanitizeSessions(
     Array.isArray(patch.upsertSessions) ? patch.upsertSessions : []
@@ -404,18 +460,61 @@ export async function applyChatHistoryPatch(
       .map((x) => x.slice(0, 80))
   )
 
+  const docsTouched = upsertDocs.length > 0 || deleteDocIds.size > 0
+  const canPreserveCloudinaryDocs = Boolean(!docsTouched && !merged && stored?.docsUrl && stored.docs.length === 0)
+  const existingSessions = stored ? sanitizeSessions(stored.sessions) : []
+  const existingDocs = canPreserveCloudinaryDocs
+    ? []
+    : stored
+      ? await hydrateDocsFromStored(stored)
+      : []
+
+  const nextSessions = mergeSessions(existingSessions, upsertSessions, deleteSessionIds)
+  const nextDocs = canPreserveCloudinaryDocs
+    ? []
+    : mergeDocs(existingDocs, upsertDocs, deleteDocIds)
+  const nextActiveId =
+    typeof patch.activeId === 'string' && patch.activeId.trim()
+      ? patch.activeId.slice(0, 80)
+      : stored?.activeId ?? 'greet'
+
+  // Skip redundant Redis SET + rev bump when the patch causes zero state changes
+  if (
+    stored &&
+    !merged &&
+    nextActiveId === stored.activeId &&
+    JSON.stringify(existingSessions) === JSON.stringify(nextSessions) &&
+    (canPreserveCloudinaryDocs || JSON.stringify(existingDocs) === JSON.stringify(nextDocs))
+  ) {
+    return {
+      ok: true,
+      rev: stored.rev,
+      updatedAt: stored.updatedAt,
+      merged: false,
+      unchanged: true,
+      history: {
+        rev: stored.rev,
+        sessions: existingSessions,
+        docs: existingDocs,
+        activeId: stored.activeId,
+        updatedAt: stored.updatedAt,
+      },
+      rawBytes: 0,
+      storedBytes: 0,
+    }
+  }
+
   const nextHistory: SyncedChatHistory = {
     rev: currentRev + 1,
-    sessions: mergeSessions(existing?.sessions ?? [], upsertSessions, deleteSessionIds),
-    docs: mergeDocs(existing?.docs ?? [], upsertDocs, deleteDocIds),
-    activeId:
-      typeof patch.activeId === 'string' && patch.activeId.trim()
-        ? patch.activeId.slice(0, 80)
-        : existing?.activeId ?? 'greet',
+    sessions: nextSessions,
+    docs: nextDocs,
+    activeId: nextActiveId,
     updatedAt: Date.now(),
   }
 
-  const saved = await persistEncodedHistory(key, nextHistory)
+  const saved = await persistEncodedHistory(key, nextHistory, {
+    preserveDocsUrl: canPreserveCloudinaryDocs ? stored?.docsUrl : undefined,
+  })
   if (!saved.ok) return saved
   return {
     ok: true,
