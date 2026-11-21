@@ -5,7 +5,14 @@ import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 
 type Status = 'idle' | 'loading' | 'done' | 'error'
 
-export function NewsletterForm({ dark = false }: { dark?: boolean }) {
+export function NewsletterForm({
+  dark = false,
+  variant,
+}: {
+  dark?: boolean
+  variant?: 'default' | 'dark' | 'sunset'
+}) {
+  const mode = variant ?? (dark ? 'dark' : 'default')
   const [email, setEmail] = useState('')
   const [status, setStatus] = useState<Status>('idle')
   const [message, setMessage] = useState('')
@@ -48,15 +55,21 @@ export function NewsletterForm({ dark = false }: { dark?: boolean }) {
           disabled={status === 'loading' || status === 'done'}
           aria-label="Email address"
           className={
-            dark
-              ? 'h-10 w-full rounded-xl border border-white/15 bg-white/10 px-4 text-sm text-white placeholder:text-white/40 focus:border-brand-orange/70 focus:outline-none focus:ring-2 focus:ring-brand-orange/30 disabled:opacity-60'
-              : 'h-10 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-brand-orange/60 focus:outline-none focus:ring-2 focus:ring-brand-orange/20 disabled:opacity-60'
+            mode === 'sunset'
+              ? 'h-10 w-full rounded-xl border border-white/40 bg-black/25 px-3.5 text-sm text-white backdrop-blur-sm placeholder:text-white/70 focus:border-white focus:outline-none focus:ring-2 focus:ring-white/40 disabled:opacity-60 forced-colors:border-[ButtonText] forced-colors:bg-[Field] forced-colors:text-[FieldText]'
+              : mode === 'dark'
+                ? 'h-10 w-full rounded-xl border border-white/15 bg-white/10 px-4 text-sm text-white placeholder:text-white/40 focus:border-brand-orange/70 focus:outline-none focus:ring-2 focus:ring-brand-orange/30 disabled:opacity-60'
+                : 'h-10 w-full rounded-xl border border-border bg-background px-4 text-sm text-foreground placeholder:text-muted-foreground/60 focus:border-brand-orange/60 focus:outline-none focus:ring-2 focus:ring-brand-orange/20 disabled:opacity-60'
           }
         />
         <button
           type="submit"
           disabled={status === 'loading' || status === 'done'}
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-orange px-5 text-sm font-semibold text-white transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
+          className={
+            mode === 'sunset'
+              ? 'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl border border-white/20 bg-[#0F172A] px-4 text-sm font-semibold text-white shadow-sm transition-all hover:bg-[#1E293B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98] disabled:opacity-60'
+              : 'inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-orange px-5 text-sm font-semibold text-white transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-60'
+          }
         >
           {status === 'loading' ? (
             <FacetedGlyph onAccent kind="spinner" className="h-4 w-4 animate-spin" />
@@ -71,9 +84,16 @@ export function NewsletterForm({ dark = false }: { dark?: boolean }) {
       {message && (
         <p
           role={status === 'error' ? 'alert' : 'status'}
-          className={`mt-2 flex items-center gap-1.5 text-xs ${status === 'error' ? 'text-red-500' : 'text-emerald-600 dark:text-emerald-400'}`}
+          className={`mt-2 flex items-center gap-1.5 text-xs ${
+            mode === 'sunset'
+              ? 'w-fit rounded-md bg-black/35 px-2.5 py-1 font-medium text-white backdrop-blur-sm'
+              : status === 'error'
+                ? 'text-red-500'
+                : 'text-emerald-600 dark:text-emerald-400'
+          }`}
         >
-          {status === 'error' && <FacetedGlyph kind="alert" className="h-3.5 w-3.5" />}
+          {status === 'error' && <FacetedGlyph kind="alert" onAccent={mode === 'sunset'} className="h-3.5 w-3.5 shrink-0" />}
+          {status === 'done' && mode === 'sunset' && <FacetedGlyph kind="check" onAccent className="h-3.5 w-3.5 shrink-0" />}
           {message}
         </p>
       )}

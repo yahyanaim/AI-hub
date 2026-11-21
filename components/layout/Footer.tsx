@@ -14,20 +14,20 @@ function XLogo({ className }: { className?: string }) {
 
 function FooterHeading({ children }: { children: React.ReactNode }) {
   return (
-    <div className="mb-4 text-sm font-bold text-white">
+    <h2 className="mb-4 text-sm font-semibold tracking-wide text-white">
       {children}
-    </div>
+    </h2>
   )
 }
 
-function SocialLink({ href, label, chipClass, children }: { href: string; label: string; chipClass: string; children: React.ReactNode }) {
+function SocialLink({ href, label, children }: { href: string; label: string; children: React.ReactNode }) {
   return (
     <a
       href={href}
       target="_blank"
       rel="noopener noreferrer"
       aria-label={label}
-      className={`flex h-9 w-9 items-center justify-center rounded-full text-white transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md hover:brightness-110 ${chipClass}`}
+      className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-white/90 transition-all duration-200 hover:-translate-y-0.5 hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
     >
       {children}
     </a>
@@ -36,73 +36,159 @@ function SocialLink({ href, label, chipClass, children }: { href: string; label:
 
 export function Footer() {
   return (
-    <footer className="relative z-10 mt-12 bg-brand-navy text-slate-300">
-      <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-brand-orange/70 to-transparent" />
-      <div className="container-page py-12">
-        <div className="grid grid-cols-2 gap-8 lg:grid-cols-12">
-          <div className="col-span-2 lg:col-span-4">
-            <div className="flex items-center gap-2">
-              <span className="flex h-16 w-16 items-center justify-center overflow-hidden bg-transparent">
-                <Image src="/logo.png" alt="AI Hunt" width={60} height={60} className="h-full w-full object-contain" />
-              </span>
+    <footer className="relative z-10 mt-16 overflow-hidden bg-[#9A2D00] text-white forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]">
+      {/* Bespoke AIHubTools burnt-orange horizon & obsidian AI citadel background artwork */}
+      <Image
+        src="/footer-horizon.jpg"
+        alt=""
+        aria-hidden="true"
+        fill
+        sizes="100vw"
+        quality={85}
+        className="pointer-events-none select-none object-cover object-[85%_bottom] lg:object-right-bottom"
+      />
+
+      {/* Contrast scrim on the left/text area so white typography exceeds WCAG AA 4.5:1
+          while keeping the right-edge citadel silhouette, moon, and shimmering horizon vivid */}
+      <div
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#7D2200]/85 via-[#8F2800]/65 to-[#8F2800]/30 lg:from-[#7D2200]/60 lg:via-[#8F2800]/30 lg:to-transparent"
+        aria-hidden="true"
+      />
+      <div
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/25"
+        aria-hidden="true"
+      />
+
+      {/* Content occupies the clean left sky zone (~72% on desktop), leaving the
+          right monumental cliff + silhouette and bottom shimmering water completely unobstructed */}
+      <div className="container-page relative z-10 pb-28 pt-14 sm:pb-36 md:pt-16 lg:pb-44 lg:pt-20">
+        <div className="lg:max-w-[70%]">
+          <div className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-12">
+            {/* Brand + description + clean white social row */}
+            <div className="col-span-2 sm:col-span-5">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg"
+              >
+                <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-white/95 p-1.5 shadow-sm">
+                  <Image
+                    src="/logo.png"
+                    alt="AIHubTools"
+                    width={40}
+                    height={40}
+                    className="h-full w-full object-contain"
+                  />
+                </span>
+                <span className="font-heading text-xl font-bold tracking-tight text-white">
+                  AIHubTools
+                </span>
+              </Link>
+              <p className="mt-4 max-w-xs text-left text-sm leading-relaxed text-white/90">
+                Discover AI tools, dev tools, courses and many resources for developers to level up your skills.
+              </p>
+              <div className="mt-5 flex items-center gap-1.5">
+                <SocialLink href="https://github.com/yahyanaim" label="GitHub - yahyanaim">
+                  <Github className="h-[18px] w-[18px]" />
+                </SocialLink>
+                <SocialLink href="https://x.com/yahianaim" label="X - yahianaim">
+                  <XLogo className="h-[17px] w-[17px]" />
+                </SocialLink>
+                <SocialLink href="https://www.instagram.com/yahia_naiiiim/" label="Instagram - yahia_naiiiim">
+                  <Instagram className="h-[18px] w-[18px]" />
+                </SocialLink>
+                <SocialLink href="https://www.facebook.com/yaaahya.naim/" label="Facebook - yaaahya.naim">
+                  <Facebook className="h-[18px] w-[18px]" />
+                </SocialLink>
+              </div>
             </div>
-            <p className="mt-3 max-w-xs text-sm leading-relaxed text-slate-400">
-              Discover AI tools, dev tools, courses and many resources for developers to level up your skills.
-            </p>
-            <div className="mt-5 flex items-center gap-2.5">
-              <SocialLink href="https://github.com/yahyanaim" label="GitHub - yahyanaim" chipClass="bg-[#24292f]">
-                <Github className="h-4 w-4" />
-              </SocialLink>
-              <SocialLink href="https://x.com/yahianaim" label="X - yahianaim" chipClass="bg-black dark:bg-white dark:text-black">
-                <XLogo className="h-4 w-4" />
-              </SocialLink>
-              <SocialLink href="https://www.instagram.com/yahia_naiiiim/" label="Instagram - yahia_naiiiim" chipClass="bg-gradient-to-tr from-[#FEDA75] via-[#D62976] to-[#962FBF]">
-                <Instagram className="h-4 w-4" />
-              </SocialLink>
-              <SocialLink href="https://www.facebook.com/yaaahya.naim/" label="Facebook - yaaahya.naim" chipClass="bg-[#1877F2]">
-                <Facebook className="h-4 w-4" />
-              </SocialLink>
+
+            {/* Discover column */}
+            <div className="col-span-1 sm:col-span-3">
+              <FooterHeading>Discover</FooterHeading>
+              <ul className="space-y-2.5 text-sm">
+                <li>
+                  <Link href="/tools" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                    Tools
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/dev-tools" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                    Dev Tools
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/edittools" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                    Editing Tools
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/courses" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                    Courses
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/offers" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                    Offers
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Community column */}
+            <div className="col-span-1 sm:col-span-4">
+              <FooterHeading>Community</FooterHeading>
+              <ul className="space-y-2.5 text-sm">
+                <li>
+                  <Link href="/submit" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                    Submit
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/find-by-goal" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                    Find by Goal
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/about" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                    About
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/support" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                    Support
+                  </Link>
+                </li>
+              </ul>
+            </div>
+
+            {/* Stay in the loop newsletter row */}
+            <div className="col-span-2 sm:col-span-12">
+              <div className="flex flex-col gap-3 rounded-2xl border border-white/20 bg-black/15 p-4 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
+                <div className="max-w-xs">
+                  <div className="text-sm font-semibold text-white">Stay in the loop</div>
+                  <p className="mt-0.5 text-left text-xs leading-relaxed text-white/85">
+                    Get the best new tools first. One short email, no spam.
+                  </p>
+                </div>
+                <div className="w-full sm:max-w-sm">
+                  <NewsletterForm variant="sunset" />
+                  <p className="mt-1.5 text-left text-[11px] text-white/75">
+                    By subscribing, you agree to receive our newsletter.
+                  </p>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="lg:col-span-2">
-            <FooterHeading>Discover</FooterHeading>
-            <ul className="space-y-2.5 text-sm">
-              <li><Link href="/tools" className="text-slate-400 transition-all hover:pl-1 hover:text-brand-orange">Tools</Link></li>
-              <li><Link href="/dev-tools" className="text-slate-400 transition-all hover:pl-1 hover:text-brand-orange">Dev Tools</Link></li>
-              <li><Link href="/edittools" className="text-slate-400 transition-all hover:pl-1 hover:text-brand-orange">Editing Tools</Link></li>
-              <li><Link href="/courses" className="text-slate-400 transition-all hover:pl-1 hover:text-brand-orange">Courses</Link></li>
-              <li><Link href="/offers" className="text-slate-400 transition-all hover:pl-1 hover:text-brand-orange">Offers</Link></li>
-            </ul>
-          </div>
-
-          <div className="lg:col-span-2">
-            <FooterHeading>Community</FooterHeading>
-            <ul className="space-y-2.5 text-sm">
-              <li><Link href="/submit" className="text-slate-400 transition-all hover:pl-1 hover:text-brand-orange">Submit</Link></li>
-              <li><Link href="/find-by-goal" className="text-slate-400 transition-all hover:pl-1 hover:text-brand-orange">Find by Goal</Link></li>
-              <li><Link href="/about" className="text-slate-400 transition-all hover:pl-1 hover:text-brand-orange">About</Link></li>
-              <li><Link href="/support" className="text-slate-400 transition-all hover:pl-1 hover:text-brand-orange">Support</Link></li>
-            </ul>
-          </div>
-
-          <div className="col-span-2 lg:col-span-4">
-            <FooterHeading>Stay in the loop</FooterHeading>
-            <p className="mb-4 text-sm text-slate-400">Get the best new tools first. One short email, no spam.</p>
-            <NewsletterForm dark />
-            <p className="mt-3 text-xs text-slate-500">
-              By subscribing, you agree to receive our newsletter.
+          {/* Signature thin horizontal hairline + bottom credits bar (stops gracefully before the cliff silhouette) */}
+          <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-white/30 pt-6 text-xs text-white/90 sm:flex-row sm:items-center">
+            <span className="flex items-center gap-1.5">
+              Made with <FacetedGlyph kind="heart" onAccent className="h-3.5 w-3.5" /> by Yahia Naim
+            </span>
+            <p className="text-left text-white/90">
+              &copy; {new Date().getFullYear()} AI Hunt. Built for the AI community.
             </p>
           </div>
-        </div>
-
-        <div className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-white/10 pt-6 sm:flex-row">
-          <p className="text-xs text-slate-500">
-            &copy; {new Date().getFullYear()} AI Hunt. Built for the AI community.
-          </p>
-          <span className="flex items-center gap-1.5 text-xs text-slate-500">
-            Made with <FacetedGlyph kind="heart" className="h-3 w-3" /> by Yahia Naim
-          </span>
         </div>
       </div>
     </footer>
