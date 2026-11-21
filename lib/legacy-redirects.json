@@ -2316,7 +2316,8 @@
   "modern-web-guidance": "developer-tools",
   "anthropic-code-review": "code-quality",
   "mattpocock-skills-code-review": "code-quality",
-  "trailofbits-differential-review": "security"
+  "trailofbits-differential-review": "security",
+  "cloudflare-security-audit-skill": "security"
  },
  "courses": {
   "cs50x-intro-cs": "computer-science",

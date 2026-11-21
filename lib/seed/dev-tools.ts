@@ -17065,4 +17065,24 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     createdAt: '2026-11-21T15:00:00.000Z',
     updatedAt: '2026-11-21T15:00:00.000Z',
   },
+
+  {
+    id: 'd1155',
+    slug: 'cloudflare-security-audit-skill',
+    name: 'Cloudflare: security-audit-skill',
+    tagline: '6-phase multi-agent security auditing skill for production codebases',
+    description:
+      'Open-source coding-agent skill by Cloudflare (cloudflare/security-audit-skill) that turns AI agents into structured vulnerability auditors across 6 phases: architecture reconnaissance, coverage-led hunting, independent verifier disproof, schema-validated findings, claim verification, and final reporting. Note: because it runs multiple deep agent passes, it consumes significant time and tokens—best reserved for critical, production-stage projects. Install via npx skills add https://github.com/cloudflare/security-audit-skill --skill security-audit.',
+    url: 'https://github.com/cloudflare/security-audit-skill',
+    logoUrl: 'https://icons.duckduckgo.com/ip3/cloudflare.com.ico',
+    category: 'security',
+    tags: ['security-audit', 'cloudflare', 'ai-agents', 'vulnerability-hunting', 'code-review', 'open-source'],
+    pricing: 'open-source',
+    upvotes: 0,
+    bookmarks: 0,
+    submittedBy: 'u1',
+    featured: false,
+    createdAt: '2026-11-21T15:05:00.000Z',
+    updatedAt: '2026-11-21T15:05:00.000Z',
+  },
 ]
