@@ -14,7 +14,7 @@ function XLogo({ className }: { className?: string }) {
 
 function FooterHeading({ children }: { children: React.ReactNode }) {
   return (
-    <h2 className="mb-4 text-sm font-semibold tracking-wide text-white">
+    <h2 className="mb-3 text-sm font-semibold tracking-wide text-white">
       {children}
     </h2>
   )
@@ -43,7 +43,7 @@ const FOOTER_HORIZON_GRADIENT =
 export function Footer() {
   return (
     <footer
-      className="relative z-10 mt-16 overflow-hidden bg-[#d35400] text-white md:min-h-[540px] lg:min-h-[600px] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]"
+      className="relative z-10 mt-12 overflow-hidden bg-[#d35400] text-white md:min-h-[370px] lg:min-h-[400px] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]"
       style={{ backgroundImage: FOOTER_HORIZON_GRADIENT }}
     >
       {/* Desktop/tablet backdrop: renders the full uncropped 1376x768 LEGO horizon
@@ -78,52 +78,52 @@ export function Footer() {
       />
 
       {/* Editorial 3-column layout in the uncluttered left sky zone */}
-      <div className="container-page relative z-10 pb-8 pt-12 md:pb-40 md:pt-16 lg:pb-48 lg:pt-20">
-        <div className="lg:max-w-[56%]">
-          <div className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-12">
+      <div className="container-page relative z-10 pb-6 pt-9 md:pb-14 md:pt-10 lg:pb-16 lg:pt-11">
+        <div className="lg:max-w-[58%]">
+          <div className="grid grid-cols-2 gap-x-8 gap-y-7 sm:grid-cols-12">
             {/* Brand + tagline + spacious Subscribe input + minimalist white socials */}
             <div className="col-span-2 sm:col-span-6 lg:col-span-6">
               <Link
                 href="/"
                 className="inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
-                <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-white/95 p-1.5 shadow-sm">
+                <span className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-white/95 p-1 shadow-sm">
                   <Image
                     src="/logo.png"
                     alt="AIHubTools"
-                    width={36}
-                    height={36}
+                    width={32}
+                    height={32}
                     className="h-full w-full object-contain"
                   />
                 </span>
-                <span className="font-heading text-xl font-bold tracking-tight text-white">
+                <span className="font-heading text-lg font-bold tracking-tight text-white">
                   AIHubTools
                 </span>
               </Link>
 
-              <p className="mt-3.5 max-w-sm text-left text-sm leading-relaxed text-white/95">
+              <p className="mt-2.5 max-w-sm text-left text-xs leading-relaxed text-white/95 sm:text-sm">
                 Discover AI tools, dev tools, courses and many resources for developers to level up your skills.
               </p>
 
-              <div className="mt-5 max-w-sm">
-                <p className="mb-2 text-left text-xs font-semibold uppercase tracking-wider text-white/90">
+              <div className="mt-3.5 max-w-sm">
+                <p className="mb-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-white/90">
                   Stay in the loop — one short email, no spam
                 </p>
                 <NewsletterForm variant="sunset" />
               </div>
 
-              <div className="mt-5 flex items-center gap-1.5">
+              <div className="mt-3.5 flex items-center gap-1">
                 <SocialLink href="https://github.com/yahyanaim" label="GitHub - yahyanaim">
-                  <Github className="h-[18px] w-[18px]" />
+                  <Github className="h-[17px] w-[17px]" />
                 </SocialLink>
                 <SocialLink href="https://x.com/yahianaim" label="X - yahianaim">
-                  <XLogo className="h-[17px] w-[17px]" />
+                  <XLogo className="h-4 w-4" />
                 </SocialLink>
                 <SocialLink href="https://www.instagram.com/yahia_naiiiim/" label="Instagram - yahia_naiiiim">
-                  <Instagram className="h-[18px] w-[18px]" />
+                  <Instagram className="h-[17px] w-[17px]" />
                 </SocialLink>
                 <SocialLink href="https://www.facebook.com/yaaahya.naim/" label="Facebook - yaaahya.naim">
-                  <Facebook className="h-[18px] w-[18px]" />
+                  <Facebook className="h-[17px] w-[17px]" />
                 </SocialLink>
               </div>
             </div>
@@ -131,7 +131,7 @@ export function Footer() {
             {/* Discover column */}
             <div className="col-span-1 sm:col-span-3 lg:col-span-3">
               <FooterHeading>Discover</FooterHeading>
-              <ul className="space-y-3 text-sm">
+              <ul className="space-y-2 text-sm">
                 <li>
                   <Link href="/tools" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     Tools
@@ -163,7 +163,7 @@ export function Footer() {
             {/* Community column */}
             <div className="col-span-1 sm:col-span-3 lg:col-span-3">
               <FooterHeading>Community</FooterHeading>
-              <ul className="space-y-3 text-sm">
+              <ul className="space-y-2 text-sm">
                 <li>
                   <Link href="/submit" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     Submit
@@ -189,7 +189,7 @@ export function Footer() {
           </div>
 
           {/* Signature thin horizontal hairline + credits row */}
-          <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-white/35 pt-6 text-xs text-white/95 sm:flex-row sm:items-center">
+          <div className="mt-6 flex flex-col items-start justify-between gap-2 border-t border-white/35 pt-4 text-xs text-white/95 sm:flex-row sm:items-center">
             <span className="flex items-center gap-1.5">
               Made with <FacetedGlyph kind="heart" onAccent className="h-3.5 w-3.5" /> by Yahia Naim
             </span>
