@@ -37,7 +37,7 @@ function SocialLink({ href, label, children }: { href: string; label: string; ch
 export function Footer() {
   return (
     <footer className="relative z-10 mt-16 overflow-hidden bg-[#9A2D00] text-white forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]">
-      {/* Bespoke AIHubTools burnt-orange horizon & obsidian AI citadel background artwork */}
+      {/* Bespoke AIHubTools burnt-orange horizon & modern obsidian AI tower artwork */}
       <Image
         src="/footer-horizon.jpg"
         alt=""
@@ -45,13 +45,13 @@ export function Footer() {
         fill
         sizes="100vw"
         quality={85}
-        className="pointer-events-none select-none object-cover object-[85%_bottom] lg:object-right-bottom"
+        className="pointer-events-none select-none object-cover object-[86%_bottom] lg:object-right-bottom"
       />
 
-      {/* Contrast scrim on the left/text area so white typography exceeds WCAG AA 4.5:1
-          while keeping the right-edge citadel silhouette, moon, and shimmering horizon vivid */}
+      {/* Subtle left-side darkening scrim so white typography exceeds WCAG AA 4.5:1
+          while keeping the right-edge modern AI tower, developer silhouette, moon, and horizon water crisp */}
       <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#7D2200]/85 via-[#8F2800]/65 to-[#8F2800]/30 lg:from-[#7D2200]/60 lg:via-[#8F2800]/30 lg:to-transparent"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#7D2200]/80 via-[#8F2800]/55 to-[#8F2800]/20 lg:from-[#7D2200]/50 lg:via-[#8F2800]/22 lg:to-transparent"
         aria-hidden="true"
       />
       <div
@@ -59,34 +59,34 @@ export function Footer() {
         aria-hidden="true"
       />
 
-      {/* Content occupies the clean left sky zone (~72% on desktop), leaving the
-          right monumental cliff + silhouette and bottom shimmering water completely unobstructed */}
+      {/* Clean airy 4-column editorial layout inside the uncluttered left ~66% sky zone,
+          ending cleanly before the cantilevered AI tower silhouette on the right */}
       <div className="container-page relative z-10 pb-28 pt-14 sm:pb-36 md:pt-16 lg:pb-44 lg:pt-20">
-        <div className="lg:max-w-[70%]">
-          <div className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-12">
-            {/* Brand + description + clean white social row */}
-            <div className="col-span-2 sm:col-span-5">
+        <div className="lg:max-w-[66%]">
+          <div className="grid grid-cols-2 gap-x-7 gap-y-10 sm:grid-cols-12">
+            {/* Brand + description + minimalist white socials */}
+            <div className="col-span-2 sm:col-span-6 lg:col-span-4">
               <Link
                 href="/"
-                className="inline-flex items-center gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white rounded-lg"
+                className="inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
               >
-                <span className="flex h-11 w-11 items-center justify-center overflow-hidden rounded-xl bg-white/95 p-1.5 shadow-sm">
+                <span className="flex h-10 w-10 items-center justify-center overflow-hidden rounded-xl bg-white/95 p-1.5 shadow-sm">
                   <Image
                     src="/logo.png"
                     alt="AIHubTools"
-                    width={40}
-                    height={40}
+                    width={36}
+                    height={36}
                     className="h-full w-full object-contain"
                   />
                 </span>
-                <span className="font-heading text-xl font-bold tracking-tight text-white">
+                <span className="font-heading text-lg font-bold tracking-tight text-white">
                   AIHubTools
                 </span>
               </Link>
-              <p className="mt-4 max-w-xs text-left text-sm leading-relaxed text-white/90">
+              <p className="mt-3.5 max-w-[240px] text-left text-sm leading-relaxed text-white/90">
                 Discover AI tools, dev tools, courses and many resources for developers to level up your skills.
               </p>
-              <div className="mt-5 flex items-center gap-1.5">
+              <div className="mt-4 flex items-center gap-1">
                 <SocialLink href="https://github.com/yahyanaim" label="GitHub - yahyanaim">
                   <Github className="h-[18px] w-[18px]" />
                 </SocialLink>
@@ -103,7 +103,7 @@ export function Footer() {
             </div>
 
             {/* Discover column */}
-            <div className="col-span-1 sm:col-span-3">
+            <div className="col-span-1 sm:col-span-3 lg:col-span-2">
               <FooterHeading>Discover</FooterHeading>
               <ul className="space-y-2.5 text-sm">
                 <li>
@@ -135,7 +135,7 @@ export function Footer() {
             </div>
 
             {/* Community column */}
-            <div className="col-span-1 sm:col-span-4">
+            <div className="col-span-1 sm:col-span-3 lg:col-span-2">
               <FooterHeading>Community</FooterHeading>
               <ul className="space-y-2.5 text-sm">
                 <li>
@@ -161,27 +161,21 @@ export function Footer() {
               </ul>
             </div>
 
-            {/* Stay in the loop newsletter row */}
-            <div className="col-span-2 sm:col-span-12">
-              <div className="flex flex-col gap-3 rounded-2xl border border-white/20 bg-black/15 p-4 backdrop-blur-sm sm:flex-row sm:items-center sm:justify-between sm:p-5">
-                <div className="max-w-xs">
-                  <div className="text-sm font-semibold text-white">Stay in the loop</div>
-                  <p className="mt-0.5 text-left text-xs leading-relaxed text-white/85">
-                    Get the best new tools first. One short email, no spam.
-                  </p>
-                </div>
-                <div className="w-full sm:max-w-sm">
-                  <NewsletterForm variant="sunset" />
-                  <p className="mt-1.5 text-left text-[11px] text-white/75">
-                    By subscribing, you agree to receive our newsletter.
-                  </p>
-                </div>
-              </div>
+            {/* Stay in the loop — sits cleanly in column 4 directly on the sky (no clunky box) */}
+            <div className="col-span-2 sm:col-span-12 lg:col-span-4">
+              <FooterHeading>Stay in the loop</FooterHeading>
+              <p className="mb-3.5 text-left text-sm leading-relaxed text-white/85">
+                Get the best new tools first. One short email, no spam.
+              </p>
+              <NewsletterForm variant="sunset" />
+              <p className="mt-2.5 text-left text-[11px] text-white/75">
+                By subscribing, you agree to receive our newsletter.
+              </p>
             </div>
           </div>
 
-          {/* Signature thin horizontal hairline + bottom credits bar (stops gracefully before the cliff silhouette) */}
-          <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-white/30 pt-6 text-xs text-white/90 sm:flex-row sm:items-center">
+          {/* Signature thin horizontal hairline + bottom credits bar (aligns right before the developer silhouette) */}
+          <div className="mt-11 flex flex-col items-start justify-between gap-3 border-t border-white/30 pt-6 text-xs text-white/90 sm:flex-row sm:items-center">
             <span className="flex items-center gap-1.5">
               Made with <FacetedGlyph kind="heart" onAccent className="h-3.5 w-3.5" /> by Yahia Naim
             </span>
