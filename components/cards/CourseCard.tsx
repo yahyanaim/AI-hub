@@ -11,13 +11,17 @@ import { cn, downloadRoadmapPlan } from '@/lib/utils'
 import type { Course } from '@/types'
 
 export function CourseCard({ course, className }: { course: Course; className?: string }) {
-  const { getUser, openDetailModalForCourse } = useApp()
+  const { getUser, openDetailModalForCourse, detailModalCourseId } = useApp()
   const submitter = getUser(course.submittedBy)
+  const isSelected = detailModalCourseId === course.id
 
   return (
     <article
       className={cn(
-        'group relative flex flex-col rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40',
+        'group relative flex flex-col rounded-2xl border bg-card p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40',
+        isSelected
+          ? 'border-brand-orange/60 ring-2 ring-brand-orange/25'
+          : 'border-border',
         className
       )}
     >
