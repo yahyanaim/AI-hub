@@ -262,7 +262,7 @@ export function buildNewsletterHtml(opts: NewsletterTemplateOptions): string {
     }
 
     @media (prefers-color-scheme: dark) {
-      .dm-bg { background-color: #0B0B0D !important; }
+      .dm-bg { background-color: #141417 !important; }
       .dm-card { background-color: #141417 !important; border-color: #27272A !important; }
       .dm-title { color: #F4F4F5 !important; }
       .dm-body { color: #A1A1AA !important; }
@@ -274,16 +274,15 @@ export function buildNewsletterHtml(opts: NewsletterTemplateOptions): string {
     }
   </style>
 </head>
-<body class="dm-bg" style="margin:0;padding:0;background-color:#F4F4F5;font-family:${FONT_STACK};-webkit-font-smoothing:antialiased;">
+<body class="dm-bg" style="margin:0;padding:0;background-color:#FFFFFF;font-family:${FONT_STACK};-webkit-font-smoothing:antialiased;">
   <!-- Preheader -->
   <div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all;">${preheader}&nbsp;&zwnj;&nbsp;&zwnj;&nbsp;&zwnj;</div>
 
-  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="dm-bg" style="width:100%;max-width:100%;background-color:#F4F4F5;border-collapse:collapse;table-layout:fixed;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="dm-bg" style="width:100%;max-width:100%;background-color:#FFFFFF;border-collapse:collapse;table-layout:fixed;">
     <tr>
-      <td align="center" class="outer-wrap" style="padding:24px 12px 40px 12px;">
-        <!--[if mso]><table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" align="center"><tr><td><![endif]-->
-        <!-- Single-Column Minimalist 600px Container -->
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-shell dm-card" style="width:100%;max-width:600px;margin:0 auto;background-color:#FFFFFF;border:1px solid #E5E7EB;border-radius:16px;overflow:hidden;border-collapse:separate;table-layout:fixed;">
+      <td align="center" class="outer-wrap" style="padding:0;">
+        <!-- Full-Width Minimalist Container (fills Gmail web reading pane & mobile edge-to-edge) -->
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="email-shell dm-card" style="width:100%;max-width:100%;margin:0;background-color:#FFFFFF;border:0;border-radius:0;border-collapse:collapse;table-layout:fixed;">
 
           <!-- Minimalist Masthead -->
           <tr>
@@ -370,7 +369,6 @@ export function buildNewsletterHtml(opts: NewsletterTemplateOptions): string {
             </td>
           </tr>
         </table>
-        <!--[if mso]></td></tr></table><![endif]-->
       </td>
     </tr>
   </table>
