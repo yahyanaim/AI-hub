@@ -2313,7 +2313,10 @@
   "github-desktop": "source-control",
   "github-pages-minimal-theme": "templates",
   "github-stats-extended": "analytics",
-  "modern-web-guidance": "developer-tools"
+  "modern-web-guidance": "developer-tools",
+  "anthropic-code-review": "code-quality",
+  "mattpocock-skills-code-review": "code-quality",
+  "trailofbits-differential-review": "security"
  },
  "courses": {
   "cs50x-intro-cs": "computer-science",
