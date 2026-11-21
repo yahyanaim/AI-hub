@@ -2317,7 +2317,8 @@
   "anthropic-code-review": "code-quality",
   "mattpocock-skills-code-review": "code-quality",
   "trailofbits-differential-review": "security",
-  "cloudflare-security-audit-skill": "security"
+  "cloudflare-security-audit-skill": "security",
+  "keyline-icons": "library"
  },
  "courses": {
   "cs50x-intro-cs": "computer-science",
@@ -3529,7 +3530,8 @@
   "discord": "other",
   "telegram-desktop": "other",
   "whatsapp-desktop": "other",
-  "spotify": "audio"
+  "spotify": "audio",
+  "overflow-design": "design"
  },
  "extensionTools": [
   "aiprm",
