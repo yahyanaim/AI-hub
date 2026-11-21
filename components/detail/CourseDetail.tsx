@@ -40,10 +40,26 @@ function supportsTopLayerExit(): boolean {
   return typeof window !== 'undefined' && Boolean(window.CSS?.supports?.('overlay', 'auto')) && canTransitionDisplay()
 }
 
+function supportsPopoverApi(): boolean {
+  return typeof HTMLElement !== 'undefined' && Object.hasOwn(HTMLElement.prototype, 'popover')
+}
+
+function isPanelOpen(dialog: HTMLDialogElement): boolean {
+  if (supportsPopoverApi()) {
+    try {
+      return dialog.matches(':popover-open')
+    } catch {
+      return dialog.open
+    }
+  }
+  return dialog.open
+}
+
 export function CourseDetailModal() {
   const { detailModalCourseId, closeDetailModalForCourse, courses, getUser } = useApp()
   const course = courses.find((c) => c.id === detailModalCourseId) ?? null
   const dialogRef = useRef<HTMLDialogElement>(null)
+  const bodyScrollRef = useRef<HTMLDivElement>(null)
   const lastCourseRef = useRef<Course | null>(null)
   const titleId = useId()
 
@@ -52,8 +68,15 @@ export function CourseDetailModal() {
   }
   const renderedCourse = course ?? lastCourseRef.current
 
+  // Scroll drawer content back to top when switching between courses while panel stays open
+  useEffect(() => {
+    if (detailModalCourseId && bodyScrollRef.current) {
+      bodyScrollRef.current.scrollTop = 0
+    }
+  }, [detailModalCourseId])
+
   const requestAnimatedClose = useCallback(async (dialog: HTMLDialogElement) => {
-    if (!dialog.open) return
+    if (!isPanelOpen(dialog)) return
     if (!supportsTopLayerExit()) {
       dialog.setAttribute('data-closing', '')
       const animations = dialog.getAnimations({ subtree: true })
@@ -66,27 +89,45 @@ export function CourseDetailModal() {
       if (!dialog.hasAttribute('data-closing')) return
       dialog.removeAttribute('data-closing')
     }
-    if (dialog.open) dialog.close()
+    if (!isPanelOpen(dialog)) return
+    if (supportsPopoverApi()) {
+      dialog.hidePopover()
+    } else {
+      dialog.close()
+    }
   }, [])
 
-  // Sync native <dialog> top-layer modal open/close state with app state
+  // Sync non-modal <dialog popover="manual"> open/close state with app state
+  // (page stays 100% interactive with no blocking backdrop)
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
     if (detailModalCourseId && course) {
       dialog.removeAttribute('data-closing')
-      if (!dialog.open) {
-        dialog.showModal()
+      if (!isPanelOpen(dialog)) {
+        if (supportsPopoverApi()) {
+          dialog.showPopover()
+        } else {
+          dialog.show()
+        }
       }
-    } else if (dialog.open) {
+    } else if (isPanelOpen(dialog)) {
       void requestAnimatedClose(dialog)
     }
   }, [detailModalCourseId, course, requestAnimatedClose])
 
-  // Native close/cancel wiring + Safari light-dismiss fallback when closedby="any" is unsupported
+  // Sync close events & Esc shortcut for non-modal popover="manual" panel
   useEffect(() => {
     const dialog = dialogRef.current
     if (!dialog) return
+
+    const onToggle = (e: Event) => {
+      const te = e as ToggleEvent
+      if (te.newState === 'closed') {
+        dialog.removeAttribute('data-closing')
+        closeDetailModalForCourse()
+      }
+    }
 
     const onClose = () => {
       dialog.returnValue = ''
@@ -94,50 +135,26 @@ export function CourseDetailModal() {
       closeDetailModalForCourse()
     }
 
-    const onCancel = (e: Event) => {
-      if (!supportsTopLayerExit()) {
-        e.preventDefault()
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isPanelOpen(dialog)) {
         void requestAnimatedClose(dialog)
       }
     }
 
+    dialog.addEventListener('toggle', onToggle)
     dialog.addEventListener('close', onClose)
-    dialog.addEventListener('cancel', onCancel)
-
-    let cleanupOutside: (() => void) | undefined
-    if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
-      const isOutside = (e: PointerEvent) => {
-        const r = dialog.getBoundingClientRect()
-        return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom
-      }
-      let pressedOutside = false
-      const onPointerDown = (e: PointerEvent) => {
-        pressedOutside = isOutside(e)
-      }
-      const onPointerUp = (e: PointerEvent) => {
-        if (pressedOutside && isOutside(e)) {
-          void requestAnimatedClose(dialog)
-        }
-        pressedOutside = false
-      }
-      dialog.addEventListener('pointerdown', onPointerDown)
-      dialog.addEventListener('pointerup', onPointerUp)
-      cleanupOutside = () => {
-        dialog.removeEventListener('pointerdown', onPointerDown)
-        dialog.removeEventListener('pointerup', onPointerUp)
-      }
-    }
+    window.addEventListener('keydown', onKeyDown)
 
     return () => {
+      dialog.removeEventListener('toggle', onToggle)
       dialog.removeEventListener('close', onClose)
-      dialog.removeEventListener('cancel', onCancel)
-      cleanupOutside?.()
+      window.removeEventListener('keydown', onKeyDown)
     }
   }, [closeDetailModalForCourse, requestAnimatedClose])
 
   const handleCloseClick = () => {
     const dialog = dialogRef.current
-    if (dialog?.open) {
+    if (dialog && isPanelOpen(dialog)) {
       void requestAnimatedClose(dialog)
     } else {
       closeDetailModalForCourse()
@@ -148,7 +165,7 @@ export function CourseDetailModal() {
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      {...({ closedby: 'any' } as Record<string, string>)}
+      {...({ popover: 'manual' } as Record<string, string>)}
       className="course-side-drawer overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-foreground shadow-2xl dark:border-white/10 dark:bg-[#13161E]"
     >
       {renderedCourse && (
@@ -201,7 +218,7 @@ export function CourseDetailModal() {
           </div>
 
           {/* Scrollable Body */}
-          <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
+          <div ref={bodyScrollRef} className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
             {/* Metadata summary card (Admin Drawer card surface language) */}
             <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-white/[0.02]">
               <div className="flex flex-wrap items-center gap-1.5">
