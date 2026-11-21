@@ -57,7 +57,7 @@ export function Footer() {
       {/* Spacious 3-column editorial layout in the uncluttered left ~66% sky zone,
           leaving the right-side AI tower + silhouette and bottom shimmering orange sea wide open */}
       <div className="container-page relative z-10 pb-36 pt-14 sm:pb-44 md:pt-16 lg:pb-52 lg:pt-20">
-        <div className="lg:max-w-[65%]">
+        <div className="lg:max-w-[58%]">
           <div className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-12">
             {/* Brand + tagline + spacious Subscribe input + minimalist white socials */}
             <div className="col-span-2 sm:col-span-6 lg:col-span-6">
