@@ -18803,4 +18803,64 @@ export const SEED_OFFERS: Offer[] = [
     createdAt: '2026-11-19T09:00:00.000Z',
     updatedAt: '2026-11-19T09:00:00.000Z',
   },
+
+  {
+    id: 'o348',
+    slug: 'vercel-x-startup-perks',
+    nameAr: 'برنامج Vercel X لمؤسسي شركات الذكاء الاصطناعي — رصيد شركاء يتجاوز 9 ملايين دولار دون أسهم',
+    taglineAr: 'برنامج تسريع لمدة 6 أسابيع من Vercel دون أخذ أي حصة، مع رصيد سحابي ونماذج ذكاء اصطناعي',
+    descriptionAr:
+      'Vercel X هو برنامج تسريع مجاني بالكامل ودون أخذ أي حصة (Equity-Free) لمدة 6 أسابيع مخصص لمؤسسي شركات الذكاء الاصطناعي في مرحلة الفكرة ومرحلة ما قبل التمويل الأولي (Pre-Seed). يتيح للمشاركين البناء بجانب فرق الهندسة والمنتج في Vercel، والوصول إلى حزمة أرصدة شركاء تتجاوز 9 ملايين دولار للاستضافة والحوسبة وواجهات نماذج الذكاء الاصطناعي من Vercel وAWS وAnthropic وOpenAI وغيرها، مع جلسات إرشاد تقنية ويوم عرض أمام المستثمرين.',
+    name: 'Vercel X — Equity-Free AI Founder Accelerator & $9M+ Partner Perks',
+    tagline: '6-week equity-free accelerator by Vercel with cloud, compute, and AI API credits',
+    description:
+      'Vercel X is an equity-free, 6-week cohort program for idea-stage and pre-seed AI founders to build alongside Vercel engineering, product, and design leaders. Accepted startups unlock access to a $9M+ partner credits pool across hosting, compute, and frontier model APIs from Vercel, AWS, Anthropic, OpenAI, and more, plus hands-on technical mentorship and investor Demo Day access.',
+    url: 'https://vercel.com/x/apply',
+    logoUrl: 'https://icons.duckduckgo.com/ip3/vercel.com.ico',
+    category: 'startup-discounts',
+    tags: ['vercel', 'startup-perks', 'ai-credits', 'equity-free', 'accelerator', 'openai', 'anthropic', 'aws'],
+    pricing: 'free',
+    steps: [
+      {
+        title: 'Prepare your AI product pitch & demo',
+        description:
+          'Summarize the AI product you are building, your technical background, current prototype or traction, and why your team fits an idea or pre-seed cohort.',
+      },
+      {
+        title: 'Submit the Vercel X application',
+        description:
+          'Apply directly on vercel.com/x/apply with your founder profile, project URL/repo, and product vision.',
+        url: 'https://vercel.com/x/apply',
+      },
+      {
+        title: 'Unlock partner credits & cohort mentorship',
+        description:
+          'If accepted, join the 6-week equity-free cohort and redeem Vercel, AWS, OpenAI, Anthropic, and partner startup perks.',
+      },
+    ],
+    stepsAr: [
+      {
+        title: 'جهّز عرض مشروعك والنسخة الأولية',
+        description:
+          'لخّص فكرة منتج الذكاء الاصطناعي الذي تبنيه، وخلفيتك التقنية، والنسخة الأولية أو النتائج الحالية لمشروعك.',
+      },
+      {
+        title: 'قدّم طلبك عبر صفحة Vercel X',
+        description:
+          'املأ استمارة التقديم مباشرة على vercel.com/x/apply مع بيانات المؤسسين ورابط المشروع أو المستودع البرمجي.',
+        url: 'https://vercel.com/x/apply',
+      },
+      {
+        title: 'فعّل أرصدة الشركاء والانضمام للدفعة',
+        description:
+          'عند القبول، انضم إلى البرنامج المجاني دون أخذ حصة واستفد من أرصدة Vercel وAWS وOpenAI وAnthropic وإرشاد الخبراء.',
+      },
+    ],
+    upvotes: 0,
+    bookmarks: 0,
+    submittedBy: 'u1',
+    featured: false,
+    createdAt: '2026-11-21T16:50:00.000Z',
+    updatedAt: '2026-11-21T16:50:00.000Z',
+  },
 ]

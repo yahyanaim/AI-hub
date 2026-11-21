@@ -1392,7 +1392,8 @@
   "hypotenuse-ai": "writing",
   "storychief": "marketing",
   "socialbu": "social-community",
-  "tutorai": "education"
+  "tutorai": "education",
+  "call-md": "productivity"
  },
  "devtools": {
   "vs-code": "ide",
@@ -2529,7 +2530,32 @@
   "introduction-to-github": "computer-science",
   "associate-data-analyst-in-sql-datacamp": "datacamp",
   "microsoft-sql-server-professional-certificate": "data-science",
-  "ibm-data-analyst-professional-certificate": "data-science"
+  "ibm-data-analyst-professional-certificate": "data-science",
+  "elements-of-ai-basics": "ai-engineering",
+  "kaggle-learn-python": "python",
+  "kaggle-learn-data-science-hub": "data-science",
+  "kaggle-intro-to-machine-learning": "ai-engineering",
+  "kaggle-intro-to-deep-learning": "ai-engineering",
+  "kaggle-generative-ai-guide": "ai-engineering",
+  "huggingface-llm-course": "ai-engineering",
+  "huggingface-ai-agents-course": "ai-engineering",
+  "huggingface-learn-nlp-hub": "ai-engineering",
+  "learn-prompting-guide": "prompt-engineering",
+  "openai-api-developer-docs": "ai-engineering",
+  "huggingface-transformers-finetuning-docs": "ai-engineering",
+  "langchain-official-docs-tutorials": "ai-engineering",
+  "zilliz-learn-vector-databases": "ai-engineering",
+  "microsoft-learn-rag-ai": "ai-engineering",
+  "3blue1brown-neural-networks": "math",
+  "huggingface-deep-rl-course": "ai-engineering",
+  "alignment-forum-ai-safety": "ai-engineering",
+  "freecodecamp-machine-learning-projects": "ai-engineering",
+  "stanford-cs229-machine-learning": "ai-engineering",
+  "google-machine-learning-crash-course": "ai-engineering",
+  "aws-machine-learning-training": "cloud",
+  "google-cloud-ai-ml-training": "cloud",
+  "roadmap-sh-cyber-security": "cybersecurity",
+  "portswigger-web-security-academy": "cybersecurity"
  },
  "offers": {
   "future-skills-academy": "learning",
@@ -2873,7 +2899,8 @@
   "lattice-opencode-free-ai-latex-editor": "api-access",
   "simular-box-free-cloud-computer": "api-access",
   "skilling-africa-with-google": "learning",
-  "google-ai-pro-recoded-coursera": "ai-perks"
+  "google-ai-pro-recoded-coursera": "ai-perks",
+  "vercel-x-startup-perks": "startup-discounts"
  },
  "categories": {
   "coding": "/tools",
