@@ -34,30 +34,52 @@ function SocialLink({ href, label, children }: { href: string; label: string; ch
   )
 }
 
+// Pixel-exact vertical sky & horizon gradient sampled from the left edge of
+// /footer-horizon.jpg (1376x768, horizon at 68%) so the artwork melts seamlessly
+// across any viewport width without ever stretching or cropping vertically.
+const FOOTER_HORIZON_GRADIENT =
+  'linear-gradient(180deg, #bb4200 0%, #d35400 15%, #e76700 30%, #fc7e00 45%, #ff9300 55%, #ffaf38 66%, #f99524 68%, #f37d0e 80%, #e56d08 90%, #dd6409 100%)'
+
 export function Footer() {
   return (
-    <footer className="relative z-10 mt-16 min-h-[540px] overflow-hidden bg-[#DC4300] text-white lg:min-h-[600px] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]">
-      {/* Panoramic vibrant AIHubTools orange horizon & modern obsidian-navy AI monolith */}
-      <Image
-        src="/footer-horizon.jpg"
-        alt=""
-        aria-hidden="true"
-        fill
-        sizes="100vw"
-        quality={85}
-        className="pointer-events-none select-none object-cover object-[86%_bottom] lg:object-right-bottom"
-      />
-
-      {/* Light contrast wash at the upper text region (keeps the orange vibrant, never muddy) */}
+    <footer
+      className="relative z-10 mt-16 overflow-hidden bg-[#d35400] text-white md:min-h-[540px] lg:min-h-[600px] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]"
+      style={{ backgroundImage: FOOTER_HORIZON_GRADIENT }}
+    >
+      {/* Desktop/tablet backdrop: renders the full uncropped 1376x768 LEGO horizon
+          at natural aspect ratio (h-full w-auto) anchored flush right, with a
+          soft left-edge mask into the pixel-matched orange sky & water gradient. */}
       <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#A82C00]/35 via-transparent to-transparent lg:from-[#A82C00]/25"
+        className="pointer-events-none absolute inset-0 hidden select-none md:block"
+        aria-hidden="true"
+      >
+        <div
+          className="absolute inset-y-0 right-0 flex h-full justify-end"
+          style={{
+            WebkitMaskImage: 'linear-gradient(to right, transparent 0%, black 14%, black 100%)',
+            maskImage: 'linear-gradient(to right, transparent 0%, black 14%, black 100%)',
+          }}
+        >
+          <Image
+            src="/footer-horizon.jpg"
+            alt=""
+            width={1376}
+            height={768}
+            quality={85}
+            className="h-full w-auto max-w-none object-contain"
+          />
+        </div>
+      </div>
+
+      {/* Subtle upper-left readability wash so white text stays crisp without muddying the orange */}
+      <div
+        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#8f2900]/35 via-[#a63400]/15 to-transparent"
         aria-hidden="true"
       />
 
-      {/* Spacious 3-column editorial layout in the uncluttered left ~66% sky zone,
-          leaving the right-side AI tower + silhouette and bottom shimmering orange sea wide open */}
-      <div className="container-page relative z-10 pb-36 pt-14 sm:pb-44 md:pt-16 lg:pb-52 lg:pt-20">
-        <div className="lg:max-w-[58%]">
+      {/* Editorial 3-column layout in the uncluttered left sky zone */}
+      <div className="container-page relative z-10 pb-8 pt-12 md:pb-40 md:pt-16 lg:pb-48 lg:pt-20">
+        <div className="lg:max-w-[56%]">
           <div className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-12">
             {/* Brand + tagline + spacious Subscribe input + minimalist white socials */}
             <div className="col-span-2 sm:col-span-6 lg:col-span-6">
@@ -83,7 +105,6 @@ export function Footer() {
                 Discover AI tools, dev tools, courses and many resources for developers to level up your skills.
               </p>
 
-              {/* Spacious Subscribe field naturally integrated under the brand block */}
               <div className="mt-5 max-w-sm">
                 <p className="mb-2 text-left text-xs font-semibold uppercase tracking-wider text-white/90">
                   Stay in the loop — one short email, no spam
@@ -107,7 +128,7 @@ export function Footer() {
               </div>
             </div>
 
-            {/* Discover column — generous width so every link stays on a single clean line */}
+            {/* Discover column */}
             <div className="col-span-1 sm:col-span-3 lg:col-span-3">
               <FooterHeading>Discover</FooterHeading>
               <ul className="space-y-3 text-sm">
@@ -167,7 +188,7 @@ export function Footer() {
             </div>
           </div>
 
-          {/* Signature thin horizontal white hairline + credits row, stopping cleanly before the silhouette */}
+          {/* Signature thin horizontal hairline + credits row */}
           <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-white/35 pt-6 text-xs text-white/95 sm:flex-row sm:items-center">
             <span className="flex items-center gap-1.5">
               Made with <FacetedGlyph kind="heart" onAccent className="h-3.5 w-3.5" /> by Yahia Naim
@@ -176,6 +197,28 @@ export function Footer() {
               &copy; {new Date().getFullYear()} AI Hunt. Built for the AI community.
             </p>
           </div>
+        </div>
+      </div>
+
+      {/* Mobile full-width panoramic footer illustration: displays the entire
+          uncropped LEGO scene cleanly at the bottom without awkward zooming */}
+      <div className="relative z-10 w-full md:hidden" aria-hidden="true">
+        <div
+          className="w-full"
+          style={{
+            WebkitMaskImage: 'linear-gradient(to bottom, transparent 0%, black 18%, black 100%)',
+            maskImage: 'linear-gradient(to bottom, transparent 0%, black 18%, black 100%)',
+          }}
+        >
+          <Image
+            src="/footer-horizon.jpg"
+            alt=""
+            width={1376}
+            height={768}
+            sizes="100vw"
+            quality={85}
+            className="h-auto w-full block"
+          />
         </div>
       </div>
     </footer>
