@@ -17086,4 +17086,24 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     createdAt: '2026-11-21T15:05:00.000Z',
     updatedAt: '2026-11-21T15:05:00.000Z',
   },
+
+  {
+    id: 'd1156',
+    slug: 'keyline-icons',
+    name: 'Keyline Icons',
+    tagline: 'Free MIT-licensed SVG icons crafted for modern web and product UIs',
+    description:
+      'Free, open-source MIT-licensed icon library by Zafar Ismatullaev (@zafarlab, creator of Overflow Design and Preline UI). Clean, consistent keyline-grid SVG icons ready to drop into web apps, dashboards, and design systems with zero licensing friction.',
+    url: 'https://keylineicons.com',
+    logoUrl: 'https://icons.duckduckgo.com/ip3/keylineicons.com.ico',
+    category: 'library',
+    tags: ['icons', 'svg', 'mit', 'ui', 'design-system', 'open-source'],
+    pricing: 'open-source',
+    upvotes: 0,
+    bookmarks: 0,
+    submittedBy: 'u1',
+    featured: false,
+    createdAt: '2026-11-21T16:15:00.000Z',
+    updatedAt: '2026-11-21T16:15:00.000Z',
+  },
 ]

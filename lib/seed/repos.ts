@@ -8715,4 +8715,24 @@ export const SEED_REPOS: Repo[] = [
     createdAt: daysAgo(0),
     updatedAt: daysAgo(0),
   },
+
+  {
+    id: 'r566',
+    slug: 'overflow-design',
+    name: 'Overflow Design',
+    tagline: 'Isometric & product-card SVG/PNG illustrations with scene builder, Figma plugin & MCP',
+    description:
+      'Curated commercial illustration library by Zafar Ismatullaev (@zafarlab) featuring an isometric set with 71 free illustrations plus expanded Pro packs. Includes SVG and PNG exports, an interactive scene builder for product-card visuals, a Figma plugin, and an MCP server for AI agents (main site: overflow.design, isometric pack: overflow.design/isometric).',
+    url: 'https://www.overflow.design/isometric/',
+    logoUrl: 'https://icons.duckduckgo.com/ip3/overflow.design.ico',
+    category: 'design',
+    tags: ['isometric', 'illustrations', 'svg', 'png', 'figma', 'mcp', 'design'],
+    pricing: 'freemium',
+    upvotes: 0,
+    bookmarks: 0,
+    submittedBy: 'u1',
+    featured: false,
+    createdAt: '2026-11-21T16:15:00.000Z',
+    updatedAt: '2026-11-21T16:15:00.000Z',
+  },
 ];
