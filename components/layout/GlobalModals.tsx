@@ -46,6 +46,11 @@ export function GlobalModals() {
   } = useApp()
   const pathname = usePathname()
   const [mountReferral, setMountReferral] = useState(false)
+  const [mountCourseModal, setMountCourseModal] = useState(false)
+
+  useEffect(() => {
+    if (detailModalCourseId) setMountCourseModal(true)
+  }, [detailModalCourseId])
 
   // Lightweight global Cmd/Ctrl+K shortcut so CommandPalette chunk only
   // downloads when the user actually triggers search.
@@ -73,7 +78,7 @@ export function GlobalModals() {
       {mountReferral && <ReferralDonateModal />}
       {detailModalToolId && <ToolDetailModal />}
       {detailModalRepoId && <RepoDetailModal />}
-      {detailModalCourseId && <CourseDetailModal />}
+      {mountCourseModal && <CourseDetailModal />}
     </>
   )
 }
