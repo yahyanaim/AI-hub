@@ -36,8 +36,8 @@ function SocialLink({ href, label, children }: { href: string; label: string; ch
 
 export function Footer() {
   return (
-    <footer className="relative z-10 mt-16 overflow-hidden bg-[#9A2D00] text-white forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]">
-      {/* Bespoke AIHubTools burnt-orange horizon & modern obsidian AI tower artwork */}
+    <footer className="relative z-10 mt-16 min-h-[540px] overflow-hidden bg-[#DC4300] text-white lg:min-h-[600px] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]">
+      {/* Panoramic vibrant AIHubTools orange horizon & modern obsidian-navy AI monolith */}
       <Image
         src="/footer-horizon.jpg"
         alt=""
@@ -48,24 +48,19 @@ export function Footer() {
         className="pointer-events-none select-none object-cover object-[86%_bottom] lg:object-right-bottom"
       />
 
-      {/* Subtle left-side darkening scrim so white typography exceeds WCAG AA 4.5:1
-          while keeping the right-edge modern AI tower, developer silhouette, moon, and horizon water crisp */}
+      {/* Light contrast wash at the upper text region (keeps the orange vibrant, never muddy) */}
       <div
-        className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#7D2200]/80 via-[#8F2800]/55 to-[#8F2800]/20 lg:from-[#7D2200]/50 lg:via-[#8F2800]/22 lg:to-transparent"
-        aria-hidden="true"
-      />
-      <div
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-white/25"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-[#A82C00]/35 via-transparent to-transparent lg:from-[#A82C00]/25"
         aria-hidden="true"
       />
 
-      {/* Clean airy 4-column editorial layout inside the uncluttered left ~66% sky zone,
-          ending cleanly before the cantilevered AI tower silhouette on the right */}
-      <div className="container-page relative z-10 pb-28 pt-14 sm:pb-36 md:pt-16 lg:pb-44 lg:pt-20">
-        <div className="lg:max-w-[66%]">
-          <div className="grid grid-cols-2 gap-x-7 gap-y-10 sm:grid-cols-12">
-            {/* Brand + description + minimalist white socials */}
-            <div className="col-span-2 sm:col-span-6 lg:col-span-4">
+      {/* Spacious 3-column editorial layout in the uncluttered left ~66% sky zone,
+          leaving the right-side AI tower + silhouette and bottom shimmering orange sea wide open */}
+      <div className="container-page relative z-10 pb-36 pt-14 sm:pb-44 md:pt-16 lg:pb-52 lg:pt-20">
+        <div className="lg:max-w-[65%]">
+          <div className="grid grid-cols-2 gap-x-8 gap-y-10 sm:grid-cols-12">
+            {/* Brand + tagline + spacious Subscribe input + minimalist white socials */}
+            <div className="col-span-2 sm:col-span-6 lg:col-span-6">
               <Link
                 href="/"
                 className="inline-flex items-center gap-2.5 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
@@ -79,14 +74,24 @@ export function Footer() {
                     className="h-full w-full object-contain"
                   />
                 </span>
-                <span className="font-heading text-lg font-bold tracking-tight text-white">
+                <span className="font-heading text-xl font-bold tracking-tight text-white">
                   AIHubTools
                 </span>
               </Link>
-              <p className="mt-3.5 max-w-[240px] text-left text-sm leading-relaxed text-white/90">
+
+              <p className="mt-3.5 max-w-sm text-left text-sm leading-relaxed text-white/95">
                 Discover AI tools, dev tools, courses and many resources for developers to level up your skills.
               </p>
-              <div className="mt-4 flex items-center gap-1">
+
+              {/* Spacious Subscribe field naturally integrated under the brand block */}
+              <div className="mt-5 max-w-sm">
+                <p className="mb-2 text-left text-xs font-semibold uppercase tracking-wider text-white/90">
+                  Stay in the loop — one short email, no spam
+                </p>
+                <NewsletterForm variant="sunset" />
+              </div>
+
+              <div className="mt-5 flex items-center gap-1.5">
                 <SocialLink href="https://github.com/yahyanaim" label="GitHub - yahyanaim">
                   <Github className="h-[18px] w-[18px]" />
                 </SocialLink>
@@ -102,32 +107,32 @@ export function Footer() {
               </div>
             </div>
 
-            {/* Discover column */}
-            <div className="col-span-1 sm:col-span-3 lg:col-span-2">
+            {/* Discover column — generous width so every link stays on a single clean line */}
+            <div className="col-span-1 sm:col-span-3 lg:col-span-3">
               <FooterHeading>Discover</FooterHeading>
-              <ul className="space-y-2.5 text-sm">
+              <ul className="space-y-3 text-sm">
                 <li>
-                  <Link href="/tools" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                  <Link href="/tools" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     Tools
                   </Link>
                 </li>
                 <li>
-                  <Link href="/dev-tools" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                  <Link href="/dev-tools" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     Dev Tools
                   </Link>
                 </li>
                 <li>
-                  <Link href="/edittools" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                  <Link href="/edittools" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     Editing Tools
                   </Link>
                 </li>
                 <li>
-                  <Link href="/courses" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                  <Link href="/courses" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     Courses
                   </Link>
                 </li>
                 <li>
-                  <Link href="/offers" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                  <Link href="/offers" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     Offers
                   </Link>
                 </li>
@@ -135,51 +140,39 @@ export function Footer() {
             </div>
 
             {/* Community column */}
-            <div className="col-span-1 sm:col-span-3 lg:col-span-2">
+            <div className="col-span-1 sm:col-span-3 lg:col-span-3">
               <FooterHeading>Community</FooterHeading>
-              <ul className="space-y-2.5 text-sm">
+              <ul className="space-y-3 text-sm">
                 <li>
-                  <Link href="/submit" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                  <Link href="/submit" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     Submit
                   </Link>
                 </li>
                 <li>
-                  <Link href="/find-by-goal" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                  <Link href="/find-by-goal" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     Find by Goal
                   </Link>
                 </li>
                 <li>
-                  <Link href="/about" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                  <Link href="/about" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     About
                   </Link>
                 </li>
                 <li>
-                  <Link href="/support" className="text-white/85 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                  <Link href="/support" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     Support
                   </Link>
                 </li>
               </ul>
             </div>
-
-            {/* Stay in the loop — sits cleanly in column 4 directly on the sky (no clunky box) */}
-            <div className="col-span-2 sm:col-span-12 lg:col-span-4">
-              <FooterHeading>Stay in the loop</FooterHeading>
-              <p className="mb-3.5 text-left text-sm leading-relaxed text-white/85">
-                Get the best new tools first. One short email, no spam.
-              </p>
-              <NewsletterForm variant="sunset" />
-              <p className="mt-2.5 text-left text-[11px] text-white/75">
-                By subscribing, you agree to receive our newsletter.
-              </p>
-            </div>
           </div>
 
-          {/* Signature thin horizontal hairline + bottom credits bar (aligns right before the developer silhouette) */}
-          <div className="mt-11 flex flex-col items-start justify-between gap-3 border-t border-white/30 pt-6 text-xs text-white/90 sm:flex-row sm:items-center">
+          {/* Signature thin horizontal white hairline + credits row, stopping cleanly before the silhouette */}
+          <div className="mt-10 flex flex-col items-start justify-between gap-3 border-t border-white/35 pt-6 text-xs text-white/95 sm:flex-row sm:items-center">
             <span className="flex items-center gap-1.5">
               Made with <FacetedGlyph kind="heart" onAccent className="h-3.5 w-3.5" /> by Yahia Naim
             </span>
-            <p className="text-left text-white/90">
+            <p className="text-left text-white/95">
               &copy; {new Date().getFullYear()} AI Hunt. Built for the AI community.
             </p>
           </div>
