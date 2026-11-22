@@ -113,7 +113,7 @@ export function AdminBadge({
       setRecoverPassword('')
       setRecoverOpen(false)
       setRecoveryUsed(true)
-      setRecoverMsg({ text: 'Password set for yahianaim. You are signed in.', ok: true })
+      setRecoverMsg({ text: 'Owner account password set. You are signed in.', ok: true })
       window.dispatchEvent(new Event('aihunt-auth-changed'))
     } catch {
       setRecoverMsg({ text: 'Network error, try again.', ok: false })
@@ -280,10 +280,10 @@ export function AdminBadge({
             setRecoverMsg(null)
           }}
           className="inline-flex items-center gap-1 rounded-full border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-0.5 text-xs font-medium text-emerald-600 transition-colors hover:bg-emerald-500/20 dark:text-emerald-400"
-          title="One-time password setup for your yahianaim user account"
+          title="One-time password setup for your owner user account"
         >
           <FacetedGlyph kind="key" className="h-3.5 w-3.5" />
-          Set yahianaim password
+          Set owner password
         </button>
       )}
       {chatLockMsg && (
@@ -319,7 +319,7 @@ export function AdminBadge({
             minLength={6}
             maxLength={128}
             autoComplete="new-password"
-            placeholder="New yahianaim password (min 6)"
+            placeholder="New owner password (min 6)"
             value={recoverPassword}
             onChange={(e) => setRecoverPassword(e.target.value)}
             className="min-w-0 flex-1 rounded-md border border-border bg-background px-2.5 py-1.5 text-xs outline-none focus:border-accent"

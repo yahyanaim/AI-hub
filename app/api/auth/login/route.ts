@@ -63,7 +63,8 @@ export async function POST(req: NextRequest) {
   const physicalDeviceHash = hmacIdentifier('dev', identity.rawDeviceId)
   const admin =
     mode === 'signup' && req.cookies ? await getAdminFromRequest(req) : null
-  const bypassDeviceLimit = Boolean(admin && normalizeUsername(username) === 'yahianaim')
+  const adminUsername = (process.env.ADMIN_USERNAME?.trim().toLowerCase() || 'yahianaim')
+  const bypassDeviceLimit = Boolean(admin && normalizeUsername(username) === adminUsername)
 
   const result =
     mode === 'signup'

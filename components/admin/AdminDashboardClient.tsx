@@ -836,7 +836,7 @@ export function AdminDashboardClient({
         setActionFeedback({ text: json.error || 'Could not set password.', ok: false })
       } else {
         setRecoverPassword('')
-        setActionFeedback({ text: 'One-time password set for yahianaim.', ok: true })
+        setActionFeedback({ text: 'One-time password set for the owner account.', ok: true })
       }
       await fetchDashboard({ silent: true })
     } finally {
@@ -3994,10 +3994,10 @@ export function AdminDashboardClient({
                       <form onSubmit={handleRecovery} className="rounded-xl border border-border bg-card p-5 space-y-3">
                         <div className="flex items-center gap-2">
                           <FacetedGlyph kind="key" className="h-4 w-4 text-brand-orange" />
-                          <h3 className="font-heading text-sm font-semibold">One-Time `yahianaim` Account Recovery</h3>
+                          <h3 className="font-heading text-sm font-semibold">One-Time Owner Account Recovery</h3>
                         </div>
                         <p className="text-xs text-muted-foreground">
-                          Sets a password for the existing `yahianaim` Redis account once while preserving display name and CV quotas.
+                          Sets a password for the existing owner Redis account once while preserving display name and CV quotas.
                         </p>
                         <div className="flex gap-2">
                           <input

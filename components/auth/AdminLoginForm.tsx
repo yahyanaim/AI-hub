@@ -11,6 +11,7 @@ export function AdminLoginForm() {
   const [checking, setChecking] = useState(true)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [company, setCompany] = useState('') // Honeypot field for bot defense
   const [showPassword, setShowPassword] = useState(false)
   const [isDark, setIsDark] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -54,14 +55,26 @@ export function AdminLoginForm() {
       const res = await fetch('/api/auth/admin-login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email, password }),
+        body: JSON.stringify({ email, password, company }),
       })
       if (res.status === 401) {
         setError('Wrong email or password.')
         return
       }
       if (res.status === 429) {
-        setError('Too many attempts. Try again in an hour.')
+        const data = (await res.json().catch(() => ({}))) as {
+          retryAfterSeconds?: number
+        }
+        const mins = data.retryAfterSeconds
+          ? Math.max(1, Math.ceil(data.retryAfterSeconds / 60))
+          : 15
+        setError(
+          `Too many failed attempts. Login temporarily locked for ${mins} minute${mins === 1 ? '' : 's'}.`
+        )
+        return
+      }
+      if (res.status === 403) {
+        setError('Request blocked by security firewall.')
         return
       }
       if (!res.ok) {
@@ -164,6 +177,20 @@ export function AdminLoginForm() {
           </div>
 
           <form onSubmit={onSubmit} className="space-y-4">
+            {/* Hidden bot honeypot — legitimate users never see or fill this */}
+            <div className="sr-only" aria-hidden="true">
+              <label htmlFor="admin-company-field">Company</label>
+              <input
+                id="admin-company-field"
+                name="company"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={company}
+                onChange={(e) => setCompany(e.target.value)}
+              />
+            </div>
+
             <div>
               <label className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">
                 Administrator Email
@@ -224,8 +251,8 @@ export function AdminLoginForm() {
           </form>
 
           <div className="mt-6 flex items-center justify-between border-t border-slate-100 pt-4 text-[11px] text-slate-400 dark:border-white/10">
-            <span>Rate-limited endpoint</span>
-            <span>Session: aihunt_admin</span>
+            <span>Firewall &amp; Brute-Force Protected</span>
+            <span>HttpOnly JWT</span>
           </div>
         </div>
       </div>

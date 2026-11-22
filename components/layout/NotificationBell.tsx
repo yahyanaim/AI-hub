@@ -228,12 +228,7 @@ export function NotificationBell() {
             </div>
           </div>
 
-          {isAdmin || currentUser.username.toLowerCase() === 'yahianaim' ? (
-            // The row appears for the owner as soon as the site account is
-            // signed in — the JWT ping is a bonus, not a hard gate: after a
-            // reinstall only the site login exists, and gatekeeping the row
-            // on the admin JWT made push setup impossible until a separate
-            // email/password login was done again.
+          {isAdmin ? (
             <div className="flex items-center justify-between border-b border-border px-3.5 py-2">
               <span className="text-xs text-muted-foreground">Push for new tools</span>
               <PushSubscribeButton />

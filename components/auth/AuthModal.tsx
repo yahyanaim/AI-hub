@@ -72,15 +72,7 @@ export function AuthModal() {
         if (data.code === 'account-not-migrated') {
           setMode('signup')
         }
-        const normalizedAttempt = name.trim().toLowerCase().replace(/[^a-z0-9_]/g, '')
-        const baseError = data.error || 'Authentication failed.'
-        if (res.status === 409 && normalizedAttempt === 'yahianaim') {
-          setNameError(
-            `${baseError} If you are the admin without a password, sign in via /admin/login to use one-time recovery.`
-          )
-        } else {
-          setNameError(baseError)
-        }
+        setNameError(data.error || 'Authentication failed.')
         return
       }
       invalidateAuthMeCache()
