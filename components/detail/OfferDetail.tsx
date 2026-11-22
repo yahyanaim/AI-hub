@@ -559,7 +559,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
                   <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
                 </a>
 
-                <div className="flex items-center justify-between gap-2 pt-1">
+                <div className="flex items-center gap-2 pt-1">
                   <UpvoteButton
                     itemType="offer"
                     itemId={offer.id}
@@ -577,7 +577,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
               <div className="mt-5 border-t border-border pt-4">
                 <Link
                   href={`/offers/${offer.category}`}
-                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-brand-orange"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-3 py-1.5 text-xs font-semibold text-foreground/80 transition-colors hover:border-brand-orange/40 hover:bg-muted hover:text-brand-orange"
                 >
                   ← Browse more {categoryLabel} offers
                 </Link>
