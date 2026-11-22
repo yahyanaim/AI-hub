@@ -18,8 +18,9 @@ interface SatelliteNode {
   meta: string
   href: string
   icon: string
-  /** Position in the 620x420 isometric coordinate space (percentage for responsive overlay) */
-  xPct: number
+  /** Edge-anchored horizontal side + inset so cards never clip at any viewport width */
+  side: 'left' | 'right'
+  insetXPct: number
   yPct: number
   /** Exact SVG isometric circuit path connecting this node to the center hub (310, 210) */
   trace: string
@@ -82,9 +83,10 @@ export function HeroIsometricHub({
       meta: `${toolCount}+ ranked`,
       href: '/tools',
       icon: 'iso-48-bolt',
-      xPct: 20,
-      yPct: 16,
-      trace: 'M 124 72 L 204 128 L 260 168',
+      side: 'left',
+      insetXPct: 5,
+      yPct: 14,
+      trace: 'M 124 68 L 204 126 L 260 168',
       floatDelay: '0s',
       pulseDelay: '0s',
     },
@@ -94,9 +96,10 @@ export function HeroIsometricHub({
       meta: `${devCount}+ tools`,
       href: '/dev-tools',
       icon: 'iso-48-code',
-      xPct: 80,
-      yPct: 16,
-      trace: 'M 496 72 L 416 128 L 360 168',
+      side: 'right',
+      insetXPct: 5,
+      yPct: 14,
+      trace: 'M 496 68 L 416 126 L 360 168',
       floatDelay: '-1.1s',
       pulseDelay: '-0.8s',
     },
@@ -106,9 +109,10 @@ export function HeroIsometricHub({
       meta: 'AI & n8n',
       href: '/find-by-goal',
       icon: 'iso-48-network',
-      xPct: 17,
-      yPct: 51,
-      trace: 'M 110 214 L 184 214 L 244 210',
+      side: 'left',
+      insetXPct: 2,
+      yPct: 50,
+      trace: 'M 110 210 L 184 210 L 244 210',
       floatDelay: '-2.2s',
       pulseDelay: '-1.6s',
     },
@@ -118,9 +122,10 @@ export function HeroIsometricHub({
       meta: `${editCount}+ apps`,
       href: '/edittools',
       icon: 'iso-48-image',
-      xPct: 83,
-      yPct: 51,
-      trace: 'M 510 214 L 436 214 L 376 210',
+      side: 'right',
+      insetXPct: 2,
+      yPct: 50,
+      trace: 'M 510 210 L 436 210 L 376 210',
       floatDelay: '-3.3s',
       pulseDelay: '-2.4s',
     },
@@ -130,9 +135,10 @@ export function HeroIsometricHub({
       meta: `${courseCount + offerCount}+ free`,
       href: '/courses',
       icon: 'iso-48-star',
-      xPct: 22,
-      yPct: 84,
-      trace: 'M 140 348 L 222 302 L 270 256',
+      side: 'left',
+      insetXPct: 6,
+      yPct: 86,
+      trace: 'M 140 352 L 222 304 L 270 256',
       floatDelay: '-4.4s',
       pulseDelay: '-3.1s',
     },
@@ -142,9 +148,10 @@ export function HeroIsometricHub({
       meta: 'Chat & CV',
       href: '/chat',
       icon: 'iso-48-chat',
-      xPct: 78,
-      yPct: 84,
-      trace: 'M 480 348 L 398 302 L 350 256',
+      side: 'right',
+      insetXPct: 6,
+      yPct: 86,
+      trace: 'M 480 352 L 398 304 L 350 256',
       floatDelay: '-5.5s',
       pulseDelay: '-3.9s',
     },
@@ -307,10 +314,12 @@ export function HeroIsometricHub({
           return (
             <div
               key={node.id}
-              className="hero-iso-node-float absolute z-20 -translate-x-1/2 -translate-y-1/2"
+              className="hero-iso-node-float absolute z-20 -translate-y-1/2"
               style={
                 {
-                  left: `${node.xPct}%`,
+                  ...(node.side === 'left'
+                    ? { left: `${node.insetXPct}%` }
+                    : { right: `${node.insetXPct}%` }),
                   top: `${node.yPct}%`,
                   '--node-delay': node.floatDelay,
                 } as React.CSSProperties
