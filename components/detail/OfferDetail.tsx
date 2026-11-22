@@ -34,10 +34,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
   const { offers, getUser } = useApp()
   const offer = offers.find((o) => o.slug === slug) ?? initial
 
-  const totalSteps = offer?.steps.length ?? 0
-  const [openSteps, setOpenSteps] = useState<Set<number>>(
-    () => new Set(Array.from({ length: totalSteps }, (_, i) => i))
-  )
+  const [openSteps, setOpenSteps] = useState<Set<number>>(() => new Set([0]))
   const [activeTab, setActiveTab] = useState<'about' | 'steps' | 'details'>('about')
 
   if (!offer) return null
@@ -115,12 +112,12 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
               </div>
             </div>
 
-            {/* Title & Tagline */}
+            {/* Title & Tagline (English only; hover-translate kept on long description & steps) */}
             <h1 className="font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-              <HoverTranslate en={offer.name} ar={offer.nameAr} as="span" />
+              {offer.name}
             </h1>
             <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">
-              <HoverTranslate en={offer.tagline} ar={offer.taglineAr} />
+              {offer.tagline}
             </p>
 
             {/* Primary CTA row */}
@@ -284,17 +281,17 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
               </div>
             </section>
 
-            {/* Coursera-style Expandable Steps / Modules Accordion */}
+            {/* Coursera-style Expandable Modules / Steps Syllabus */}
             <section id="offer-steps" className="scroll-mt-32">
-              <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
+                  <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground">
                     There {offer.steps.length === 1 ? 'is' : 'are'} {offer.steps.length}{' '}
                     {offer.steps.length === 1 ? 'step' : 'steps'} in this offer
                   </h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Follow each step in order to claim this offer
-                    {hasAr ? ' · مرّر للترجمة' : ''}.
+                  <p className="mt-1.5 text-sm text-muted-foreground">
+                    Expand each step below to see what you need to do to claim this offer
+                    {hasAr ? ' · مرّر فوق النص للترجمة' : ''}.
                   </p>
                 </div>
 
@@ -302,7 +299,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
                   <button
                     type="button"
                     onClick={toggleAllSteps}
-                    className="text-xs font-semibold text-brand-orange transition-colors hover:text-orange-600"
+                    className="text-sm font-semibold text-brand-orange transition-colors hover:underline"
                   >
                     {allExpanded ? 'Collapse all' : 'Expand all'}
                   </button>
@@ -314,34 +311,26 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
                   const ar = offer.stepsAr?.[i]
                   const isOpen = openSteps.has(i)
                   return (
-                    <div key={i} className="transition-colors">
+                    <div key={i}>
                       <button
                         type="button"
                         aria-expanded={isOpen}
                         onClick={() => toggleStep(i)}
-                        className="flex w-full items-start justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/40 md:px-6 md:py-5"
+                        className="group flex w-full items-center justify-between gap-4 px-6 py-5 text-left transition-colors hover:bg-muted/30"
                       >
                         <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                            <span className="text-brand-orange">Step {i + 1}</span>
-                            {en.duration && (
-                              <>
-                                <span aria-hidden="true">·</span>
-                                <span className="font-medium normal-case tracking-normal">
-                                  {en.duration}
-                                </span>
-                              </>
-                            )}
-                          </div>
-                          <h3 className="mt-1 font-heading text-base font-bold text-foreground">
+                          <h3 className="font-heading text-base font-bold leading-snug text-foreground transition-colors group-hover:text-brand-orange sm:text-[17px]">
                             <HoverTranslate en={en.title} ar={ar?.title} />
                           </h3>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
+                            <span className="font-medium">Step {i + 1}</span>
+                            <span aria-hidden="true">·</span>
+                            <span>{en.duration ? en.duration : 'Guided step'}</span>
+                          </div>
                         </div>
 
-                        <span
-                          aria-hidden="true"
-                          className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors"
-                        >
+                        <div className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-brand-orange">
+                          <span className="hidden sm:inline">Step details</span>
                           <FacetedGlyph
                             kind="chevron-down"
                             className={cn(
@@ -349,29 +338,45 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
                               isOpen && 'rotate-180'
                             )}
                           />
-                        </span>
+                        </div>
                       </button>
 
                       {isOpen && (
-                        <div className="border-t border-border/60 bg-muted/20 px-5 py-4 md:px-6 md:py-5">
-                          <p className="text-sm leading-relaxed text-muted-foreground">
+                        <div className="px-6 pb-6 pt-1">
+                          <p className="text-sm leading-7 text-foreground/85">
                             <HoverTranslate
                               en={en.description}
                               ar={ar?.description}
                               as="span"
                             />
                           </p>
-                          {en.url && (
-                            <a
-                              href={en.url}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-orange hover:underline"
-                            >
-                              Open step resource
-                              <FacetedGlyph kind="external" className="h-3.5 w-3.5" />
-                            </a>
-                          )}
+
+                          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border/60 pt-3.5 text-xs text-muted-foreground">
+                            <span className="inline-flex items-center gap-1.5">
+                              <FacetedGlyph
+                                kind="check"
+                                className="h-3.5 w-3.5 text-brand-orange"
+                              />
+                              What&apos;s included: Step {i + 1} walkthrough
+                            </span>
+                            {en.duration && (
+                              <span className="inline-flex items-center gap-1.5">
+                                <span aria-hidden="true">·</span>
+                                {en.duration}
+                              </span>
+                            )}
+                            {en.url && (
+                              <a
+                                href={en.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="ml-auto inline-flex items-center gap-1 font-semibold text-brand-orange hover:underline"
+                              >
+                                Open step link
+                                <FacetedGlyph kind="external" className="h-3.5 w-3.5" />
+                              </a>
+                            )}
+                          </div>
                         </div>
                       )}
                     </div>
