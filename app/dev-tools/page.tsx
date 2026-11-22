@@ -15,7 +15,7 @@ const firstPage = devToolsFirstPage()
 
 export const metadata: Metadata = {
   title: 'Developer Tools Directory - Best Dev Tools for Engineers',
-  description: 'IDEs, CI/CD, testing, monitoring, databases and API tools — community-ranked developer tools for engineers, including AI coding assistants. Popular with developers in Morocco and worldwide.',
+  description: 'IDEs, CI/CD, testing, monitoring, databases and API tools, community-ranked developer tools for engineers, including AI coding assistants. Popular with developers in Morocco and worldwide.',
   openGraph: {
     title: 'Developer Tools Directory - AI Hunt',
     description: 'Discover essential developer tools: IDEs, CI/CD, testing, monitoring, databases, APIs and AI coding assistants. Curated for engineers.',

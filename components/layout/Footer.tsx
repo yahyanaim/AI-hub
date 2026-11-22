@@ -107,7 +107,7 @@ export function Footer() {
 
               <div className="mt-3.5 max-w-sm">
                 <p className="mb-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-white/90">
-                  Stay in the loop — one short email, no spam
+                  Stay in the loop, one short email, no spam
                 </p>
                 <NewsletterForm variant="sunset" />
               </div>

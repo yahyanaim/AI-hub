@@ -12,12 +12,12 @@ import { safeJsonLd } from '@/lib/json-ld'
 
 export const metadata: Metadata = {
   title: {
-    absolute: 'AIHubTools — AI Tools, Dev Tools, Editing Tools & Courses',
+    absolute: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
   },
   description:
     'AIHubTools (AI Hunt) is a Morocco-first directory to discover 2,700+ AI tools, developer tools, editing tools, coding courses, and developer offers. Free and community-ranked.',
   openGraph: {
-    title: 'AIHubTools — AI Tools, Dev Tools, Editing Tools & Courses',
+    title: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
     description:
       'Morocco-first directory of 2,700+ AI tools, dev tools, editing tools, coding courses, and developer offers. Free, ranked by the community.',
     url: SITE_URL,
@@ -29,13 +29,13 @@ export const metadata: Metadata = {
         url: `${SITE_URL}/og-hero.png`,
         width: 1200,
         height: 630,
-        alt: 'AIHubTools homepage — discover AI tools, dev tools, courses and developer resources',
+        alt: 'AIHubTools homepage, discover AI tools, dev tools, courses and developer resources',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AIHubTools — AI Tools, Dev Tools, Editing Tools & Courses',
+    title: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
     description:
       'Morocco-first directory of AI tools, dev tools, editing tools, coding courses and developer offers. Free, ranked by the community.',
     images: [`${SITE_URL}/og-hero.png`],

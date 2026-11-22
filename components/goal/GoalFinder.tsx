@@ -336,21 +336,21 @@ export function GoalFinder() {
                   <span className="inline-flex items-center gap-1 font-semibold text-brand-orange">
                     <FacetedGlyph kind="sparkles" className="h-3 w-3" /> AI-ranked
                   </span>{' '}
-                  from real catalogue entries — every pick links to a published
+                  from real catalogue entries, every pick links to a published
                   detail page. No generated claims.
                 </>
               ) : (
                 <>
                   The AI checked the catalogue and found no sufficiently
                   supported match for this goal. This is not a
-                  &ldquo;no product exists anywhere&rdquo; answer — please retry.
+                  &ldquo;no product exists anywhere&rdquo; answer, please retry.
                 </>
               )
             ) : aiFailed ? (
               <>
                 AI matching is temporarily unavailable, so nothing could be
                 evaluated or presented for this goal. This is not a
-                &ldquo;no matches anywhere&rdquo; answer — please retry in a
+                &ldquo;no matches anywhere&rdquo; answer, please retry in a
                 moment.
               </>
             ) : retrievalEmpty ? (
@@ -374,7 +374,7 @@ export function GoalFinder() {
                   : retrievalEmpty
                     ? 'Nothing in the catalogue is close to those words yet. Try broader terms or one of the suggestions above.'
                     : abstained
-                      ? 'No listing in the evaluated candidates is sufficiently supported for this goal yet. This does not prove that no suitable product exists elsewhere — please retry.'
+                      ? 'No listing in the evaluated candidates is sufficiently supported for this goal yet. This does not prove that no suitable product exists elsewhere, please retry.'
                       : 'Nothing in the catalogue matches those words yet. Try broader terms or one of the suggestions above.'}
               </p>
               {(aiFailed || abstained) && (
@@ -409,7 +409,7 @@ export function GoalFinder() {
                             ? 'bg-green-500/10 text-green-600 dark:text-green-400'
                             : 'bg-red-500/10 text-red-500 dark:text-red-400'
                         }`}
-                        title="Keyword overlap with your goal — a rough relevance signal, not a quality score or guarantee"
+                        title="Keyword overlap with your goal, a rough relevance signal, not a quality score or guarantee"
                         aria-label={`Keyword overlap ${pct} percent`}
                       >
                         {pct}%

@@ -16331,7 +16331,7 @@ export const SEED_OFFERS: Offer[] = [
           'We send you the full 42-page PDF directly on WhatsApp + free updates for 30 days.',
       },
       {
-        title: 'FREE glimpse — what is an .EDU proof?',
+        title: 'FREE glimpse, what is an .EDU proof?',
         description:
           'Student offers verify you 3 ways: school email (.EDU), student ID, enrollment letter. This free chapter explains which proof each platform (GitHub, Azure, AWS, SheerID) accepts. The full college list + click-paths are in the paid PDF.',
       },
@@ -16353,7 +16353,7 @@ export const SEED_OFFERS: Offer[] = [
         description: 'نرسل لك PDF الكامل (42 صفحة) على واتساب + تحديثات مجانية 30 يوماً.',
       },
       {
-        title: 'نظرة مجانية — ما هو إثبات الطالب؟',
+        title: 'نظرة مجانية, ما هو إثبات الطالب؟',
         description: 'المنصات تتحقق بثلاث طرق: بريد .EDU، بطاقة الطالب، خطاب التسجيل. هذا الفصل المجاني يشرح ماذا يقبل كل موقع. لائحة الكليات الكاملة في PDF المدفوع.',
       },
     ],
@@ -17534,7 +17534,7 @@ export const SEED_OFFERS: Offer[] = [
         url: 'https://opencode.ai/',
       },
       {
-        title: 'Get a Zen API key — no credit card needed',
+        title: 'Get a Zen API key, no credit card needed',
         description: 'Sign in at opencode.ai/auth and copy your API key. No credit card required: Union Alpha is 100% free during the 7-day window.',
         url: 'https://opencode.ai/auth',
       },
@@ -17561,7 +17561,7 @@ export const SEED_OFFERS: Offer[] = [
         url: 'https://opencode.ai/',
       },
       {
-        title: 'احصل على مفتاح Zen — بدون بطاقة بنكية',
+        title: 'احصل على مفتاح Zen, بدون بطاقة بنكية',
         description: 'سجّل في opencode.ai/auth وانسخ المفتاح. لا حاجة لبطاقة بنكية: Union Alpha مجاني 100% خلال الأيام السبعة.',
         url: 'https://opencode.ai/auth',
       },
@@ -18807,11 +18807,11 @@ export const SEED_OFFERS: Offer[] = [
   {
     id: 'o348',
     slug: 'vercel-x-startup-perks',
-    nameAr: 'برنامج Vercel X لمؤسسي شركات الذكاء الاصطناعي — رصيد شركاء يتجاوز 9 ملايين دولار دون أسهم',
+    nameAr: 'برنامج Vercel X لمؤسسي شركات الذكاء الاصطناعي, رصيد شركاء يتجاوز 9 ملايين دولار دون أسهم',
     taglineAr: 'برنامج تسريع لمدة 6 أسابيع من Vercel دون أخذ أي حصة، مع رصيد سحابي ونماذج ذكاء اصطناعي',
     descriptionAr:
       'Vercel X هو برنامج تسريع مجاني بالكامل ودون أخذ أي حصة (Equity-Free) لمدة 6 أسابيع مخصص لمؤسسي شركات الذكاء الاصطناعي في مرحلة الفكرة ومرحلة ما قبل التمويل الأولي (Pre-Seed). يتيح للمشاركين البناء بجانب فرق الهندسة والمنتج في Vercel، والوصول إلى حزمة أرصدة شركاء تتجاوز 9 ملايين دولار للاستضافة والحوسبة وواجهات نماذج الذكاء الاصطناعي من Vercel وAWS وAnthropic وOpenAI وغيرها، مع جلسات إرشاد تقنية ويوم عرض أمام المستثمرين.',
-    name: 'Vercel X — Equity-Free AI Founder Accelerator & $9M+ Partner Perks',
+    name: 'Vercel X, Equity-Free AI Founder Accelerator & $9M+ Partner Perks',
     tagline: '6-week equity-free accelerator by Vercel with cloud, compute, and AI API credits',
     description:
       'Vercel X is an equity-free, 6-week cohort program for idea-stage and pre-seed AI founders to build alongside Vercel engineering, product, and design leaders. Accepted startups unlock access to a $9M+ partner credits pool across hosting, compute, and frontier model APIs from Vercel, AWS, Anthropic, OpenAI, and more, plus hands-on technical mentorship and investor Demo Day access.',

@@ -16634,7 +16634,7 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     name: 'Modulify Templates',
     tagline: '100+ free production-ready website templates to clone',
     description:
-      'Modulify offers 100+ free, production-ready website templates across SaaS, portfolio, travel, marketing, e-commerce, agency and more. Preview any design, clone it into your Modulify dashboard, and customize it into your own site in minutes — no need to start design from scratch.',
+      'Modulify offers 100+ free, production-ready website templates across SaaS, portfolio, travel, marketing, e-commerce, agency and more. Preview any design, clone it into your Modulify dashboard, and customize it into your own site in minutes, no need to start design from scratch.',
     url: 'https://modulify.ai/templates',
     logoUrl: 'https://www.google.com/s2/favicons?domain=modulify.ai&sz=64',
     category: 'templates',
@@ -16674,7 +16674,7 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     name: 'Landdding',
     tagline: 'Inspirational website designs from the best designers, daily',
     description:
-      'Landdding is a curated gallery of landing pages and website templates from the best designers — 2.7k designs across 40 categories, with fresh picks every day spanning Webflow, Framer, WordPress, Wix and Squarespace. Filter by platform, category and color to find inspiration.',
+      'Landdding is a curated gallery of landing pages and website templates from the best designers, 2.7k designs across 40 categories, with fresh picks every day spanning Webflow, Framer, WordPress, Wix and Squarespace. Filter by platform, category and color to find inspiration.',
     url: 'https://landdding.com',
     logoUrl: 'https://www.google.com/s2/favicons?domain=landdding.com&sz=64',
     category: 'websites',
@@ -16694,7 +16694,7 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     name: 'The Internet Designs',
     tagline: 'UI inspiration from X and Pinterest, curated daily',
     description:
-      'The Internet Designs collects the best UI design found on X and Pinterest. Browse interfaces, landing pages, mobile apps, dashboards, interactions, typography, 3D, brand and logo design — a steady stream of creative work for designers.',
+      'The Internet Designs collects the best UI design found on X and Pinterest. Browse interfaces, landing pages, mobile apps, dashboards, interactions, typography, 3D, brand and logo design, a steady stream of creative work for designers.',
     url: 'https://theinternetdesigns.com',
     logoUrl: 'https://www.google.com/s2/favicons?domain=theinternetdesigns.com&sz=64',
     category: 'websites',
@@ -16714,7 +16714,7 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     name: 'Godly',
     tagline: 'The best design inspiration, from websites to app icons',
     description:
-      'Godly is a curated design-inspiration hub with award-winning websites, launch videos, OG images, app screenshots and app icons — plus resources, tools, skills and a design jobs board. One of the web\'s go-to galleries when you need a fresh visual direction.',
+      'Godly is a curated design-inspiration hub with award-winning websites, launch videos, OG images, app screenshots and app icons, plus resources, tools, skills and a design jobs board. One of the web\'s go-to galleries when you need a fresh visual direction.',
     url: 'https://godly.website',
     logoUrl: 'https://www.google.com/s2/favicons?domain=godly.website&sz=64',
     category: 'websites',
@@ -16754,7 +16754,7 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     name: 'Inspora',
     tagline: 'Curated archive of recent visual design and creative work',
     description:
-      'Inspora is a curated archive of recent visual design and creative work. Browse fresh, hand-picked visual design shots across branding, digital and editorial styles — a quiet place to study what designers are actually shipping right now.',
+      'Inspora is a curated archive of recent visual design and creative work. Browse fresh, hand-picked visual design shots across branding, digital and editorial styles, a quiet place to study what designers are actually shipping right now.',
     url: 'https://www.inspora.design/',
     logoUrl: 'https://www.google.com/s2/favicons?domain=inspora.design&sz=64',
     category: 'websites',
@@ -16794,7 +16794,7 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     name: 'V0 Templates',
     tagline: 'Ready-made UI templates, generated and shipped with V0',
     description:
-      'V0 Templates is Vercel V0\u2019s gallery of ready-made UI templates. Pick a production-quality React + Tailwind + shadcn template, preview it live, remix it in chat and deploy in one click — from landing pages to full dashboards.',
+      'V0 Templates is Vercel V0\u2019s gallery of ready-made UI templates. Pick a production-quality React + Tailwind + shadcn template, preview it live, remix it in chat and deploy in one click, from landing pages to full dashboards.',
     url: 'https://v0.app/templates',
     logoUrl: 'https://www.google.com/s2/favicons?domain=v0.app&sz=64',
     category: 'templates',
@@ -16814,7 +16814,7 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     name: 'Mobbin',
     tagline: '300K+ real app screens and user flows on hand',
     description:
-      'Mobbin is the world\u2019s largest library of real mobile and web app screens. Browse 300K+ screenshots of onboarding, signup, checkout, settings and paywall flows from top products — filter by flow, component, style or platform and reference what actually works.',
+      'Mobbin is the world\u2019s largest library of real mobile and web app screens. Browse 300K+ screenshots of onboarding, signup, checkout, settings and paywall flows from top products, filter by flow, component, style or platform and reference what actually works.',
     url: 'https://mobbin.com/',
     logoUrl: 'https://www.google.com/s2/favicons?domain=mobbin.com&sz=64',
     category: 'library',
@@ -16834,7 +16834,7 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     name: 'Navbar Gallery',
     tagline: 'Navigation design inspiration for modern websites',
     description:
-      'Navbar Gallery is a curated gallery of navigation design inspiration. Study hundreds of real navbars, mega menus and mobile navs from polished sites — pick a pattern your site needs and steal it with confidence.',
+      'Navbar Gallery is a curated gallery of navigation design inspiration. Study hundreds of real navbars, mega menus and mobile navs from polished sites, pick a pattern your site needs and steal it with confidence.',
     url: 'https://www.navbar.gallery/',
     logoUrl: 'https://www.google.com/s2/favicons?domain=navbar.gallery&sz=64',
     category: 'websites',
@@ -16894,7 +16894,7 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     name: 'WeDoFlow',
     tagline: '210+ premium Webflow templates and resources',
     description:
-      'WeDoFlow offers 210+ premium and unique Webflow templates across portfolio, agency, SaaS and business categories. High-performing, easy to customize, with init setup friendly — plus Webflow resources to speed up your no-code builds.',
+      'WeDoFlow offers 210+ premium and unique Webflow templates across portfolio, agency, SaaS and business categories. High-performing, easy to customize, with init setup friendly, plus Webflow resources to speed up your no-code builds.',
     url: 'https://www.wedoflow.com/',
     logoUrl: 'https://www.google.com/s2/favicons?domain=wedoflow.com&sz=64',
     category: 'templates',
@@ -17053,7 +17053,7 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     name: 'Trail of Bits: differential-review',
     tagline: 'Security-focused differential code review skill for PRs and commits',
     description:
-      'Security engineering skill from Trail of Bits (trailofbits/skills) for Claude Code, Codex, and Cursor. Uses git blame history, blast-radius caller analysis, and test coverage checks to catch security regressions, auth bypasses, and logic flaws in code diffs—installable via npx skills add trailofbits/skills --skill differential-review.',
+      'Security engineering skill from Trail of Bits (trailofbits/skills) for Claude Code, Codex, and Cursor. Uses git blame history, blast-radius caller analysis, and test coverage checks to catch security regressions, auth bypasses, and logic flaws in code diffs, installable via npx skills add trailofbits/skills --skill differential-review.',
     url: 'https://github.com/trailofbits/skills',
     logoUrl: 'https://icons.duckduckgo.com/ip3/trailofbits.com.ico',
     category: 'security',
@@ -17073,7 +17073,7 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     name: 'Cloudflare: security-audit-skill',
     tagline: '6-phase multi-agent security auditing skill for production codebases',
     description:
-      'Open-source coding-agent skill by Cloudflare (cloudflare/security-audit-skill) that turns AI agents into structured vulnerability auditors across 6 phases: architecture reconnaissance, coverage-led hunting, independent verifier disproof, schema-validated findings, claim verification, and final reporting. Note: because it runs multiple deep agent passes, it consumes significant time and tokens—best reserved for critical, production-stage projects. Install via npx skills add https://github.com/cloudflare/security-audit-skill --skill security-audit.',
+      'Open-source coding-agent skill by Cloudflare (cloudflare/security-audit-skill) that turns AI agents into structured vulnerability auditors across 6 phases: architecture reconnaissance, coverage-led hunting, independent verifier disproof, schema-validated findings, claim verification, and final reporting. Note: because it runs multiple deep agent passes, it consumes significant time and tokens, best reserved for critical, production-stage projects. Install via npx skills add https://github.com/cloudflare/security-audit-skill --skill security-audit.',
     url: 'https://github.com/cloudflare/security-audit-skill',
     logoUrl: 'https://icons.duckduckgo.com/ip3/cloudflare.com.ico',
     category: 'security',

@@ -199,10 +199,10 @@ export function ProfileView({ username }: { username: string }) {
           <div className="flex flex-wrap items-center gap-1.5">
             <h1 className="font-heading text-2xl font-bold leading-tight">{user.displayName}</h1>
             {/* Legacy members signed up before the counter existed have no
-                signupNumber — they are early members by definition. */}
+                signupNumber, they are early members by definition. */}
             {(user.signupNumber == null || user.signupNumber <= 1000) && (
               <span
-                title={user.signupNumber ? `Verified — member #${user.signupNumber}` : 'Verified — early member'}
+                title={user.signupNumber ? `Verified, member #${user.signupNumber}` : 'Verified, early member'}
                 className="inline-flex"
               >
                 <FacetedGlyph kind="check-circle" className="h-5 w-5" />

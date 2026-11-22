@@ -64,7 +64,7 @@ export function AdminBadge({
       )
     } catch {
       setPushState('error')
-      setPushMsg('Broadcast failed — network error.')
+      setPushMsg('Broadcast failed, network error.')
     }
   }
 
@@ -87,7 +87,7 @@ export function AdminBadge({
       setChatLocked(Boolean(data.locked))
       setChatLockMsg(data.locked ? 'Chat locked.' : 'Chat unlocked.')
     } catch {
-      setChatLockMsg('Failed to update chat lock — network error.')
+      setChatLockMsg('Failed to update chat lock, network error.')
     } finally {
       setChatLockPending(false)
     }
@@ -224,7 +224,7 @@ export function AdminBadge({
           exit={{ scale: 0.8, opacity: 0 }}
           transition={{ type: 'spring', stiffness: 400, damping: 22 }}
           className="inline-flex items-center gap-1.5 rounded-full bg-brand-orange px-3 py-1 text-xs font-semibold text-white shadow-sm"
-          title="Total signups — only visible to the admin"
+          title="Total signups, only visible to the admin"
         >
           <FacetedGlyph kind="shield-check" className="h-3.5 w-3.5" />
           {count === null ? '…' : formatNumber(count)}{' '}

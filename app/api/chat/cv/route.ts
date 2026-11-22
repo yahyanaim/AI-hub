@@ -251,7 +251,7 @@ export async function POST(request: Request) {
       await refundCvMonthlyQuota(identity, reservationId, now)
       reservationId = null
       return respond(
-        { error: "Couldn't read any text from this file — if it's a scan, please paste the text instead." },
+        { error: "Couldn't read any text from this file, if it's a scan, please paste the text instead." },
         422
       )
     }

@@ -154,7 +154,7 @@ export function PushSubscribeButton() {
       )}
       {state === 'unpermitted' && (
         <span className="text-[10px] text-muted-foreground">
-          Blocked in browser settings — enable there, then reopen.
+          Blocked in browser settings, enable there, then reopen.
         </span>
       )}
       {state === 'error' && hint && (

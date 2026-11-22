@@ -49,7 +49,7 @@ const RATE_LIMIT_WINDOW_MS = 60_000 // ...per this window, per IP
 const MAX_MESSAGES_COUNT = 60 // reject payloads with more messages than this
 const MAX_MESSAGE_CHARS = 20_000 // reject any single message longer than this
 const MAX_CONTEXT_MESSAGES = 20 // only send the last N messages to the model
-const MAX_CV_CHARS = 12_000 // attached CV is context-only — parsed text, never stored
+const MAX_CV_CHARS = 12_000 // attached CV is context-only, parsed text, never stored
 
 // ---- GitHub snapshot (live, read-only, in-memory cache) --------------------
 // When the user pastes a github.com/<user> link, fetch public profile + repo
@@ -108,7 +108,7 @@ async function githubSnapshotFromText(text: string): Promise<string | null> {
   for (const r of repos.slice(0, 12)) {
     if (!r || r.fork) continue
     lines.push(
-      `- ${r.name} (${r.language || 'unknown'}) ★${r.stargazers_count} · updated ${(r.updated_at || '').slice(0, 10)}${r.description ? ' — ' + stripLinks(String(r.description)) : ''}`
+      `- ${r.name} (${r.language || 'unknown'}) ★${r.stargazers_count} · updated ${(r.updated_at || '').slice(0, 10)}${r.description ? ', ' + stripLinks(String(r.description)) : ''}`
     )
     if (r.language) langAgg[r.language] = (langAgg[r.language] || 0) + 1
   }
@@ -274,7 +274,7 @@ export async function POST(request: Request) {
     if (!API_KEY) {
       await releaseBudget()
       releaseBudget = null
-      console.error('[chat] missing API key — set NVIDIA_API_KEY in Vercel env and redeploy')
+      console.error('[chat] missing API key, set NVIDIA_API_KEY in Vercel env and redeploy')
       return jsonErr({ error: 'API key not configured' }, 500)
     }
 

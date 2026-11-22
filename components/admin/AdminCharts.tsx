@@ -530,8 +530,8 @@ export function LineTrendChart({
 
           <p className="mt-3 text-[11px] text-slate-500 dark:text-slate-400">
             <span className="font-semibold text-slate-700 dark:text-slate-200">Reading:</span>{' '}
-            Peak day {formatShortDate(String(visibleData[peakIdx]?.date ?? '—'))} ({formatNumber(values[peakIdx] ?? 0)}); lowest day{' '}
-            {formatShortDate(String(visibleData[lowIdx]?.date ?? '—'))} ({formatNumber(values[lowIdx] ?? 0)}).
+            Peak day {formatShortDate(String(visibleData[peakIdx]?.date ?? '-'))} ({formatNumber(values[peakIdx] ?? 0)}); lowest day{' '}
+            {formatShortDate(String(visibleData[lowIdx]?.date ?? '-'))} ({formatNumber(values[lowIdx] ?? 0)}).
           </p>
         </div>
       )}

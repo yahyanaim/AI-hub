@@ -40,8 +40,8 @@ export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
   applicationName: 'AIHubTools',
   title: {
-    default: 'AIHubTools — AI Tools, Dev Tools, Editing Tools & Courses',
-    template: '%s — AIHubTools',
+    default: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
+    template: '%s, AIHubTools',
   },
   description:
     'AIHubTools (AI Hunt) is a community-driven platform to discover the best AI tools, developer tools, editing tools, coding courses, and free AI career advisor resources in Morocco and worldwide.',
@@ -68,9 +68,9 @@ export const metadata: Metadata = {
     apple: [{ url: '/icons/icon-180.png?v=5', sizes: '180x180', type: 'image/png' }],
   },
   openGraph: {
-    title: 'AIHubTools — AI Tools, Dev Tools, Editing Tools & Courses',
+    title: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
     description:
-      'Discover the best AI tools, developer tools, editing tools, coding courses, and free AI career advisor on AIHubTools — built in Morocco for developers and students worldwide.',
+      'Discover the best AI tools, developer tools, editing tools, coding courses, and free AI career advisor on AIHubTools, built in Morocco for developers and students worldwide.',
     url: baseUrl,
     siteName: 'AIHubTools',
     type: 'website',
@@ -80,13 +80,13 @@ export const metadata: Metadata = {
         url: `${baseUrl}/og.png`,
         width: 1200,
         height: 630,
-        alt: 'AIHubTools — Discover AI Tools, Dev Tools & Courses',
+        alt: 'AIHubTools, Discover AI Tools, Dev Tools & Courses',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AIHubTools — AI Tools, Dev Tools & Courses',
+    title: 'AIHubTools, AI Tools, Dev Tools & Courses',
     description:
       'Community-driven directory of AI tools, dev tools, editing tools, courses, and free AI career advisor.',
     images: [`${baseUrl}/og.png`],
@@ -132,7 +132,7 @@ export default function RootLayout({
               name: 'AIHubTools',
               alternateName: ['AI Hub Tools', 'AI Hunt', 'aihubtools.ma'],
               url: baseUrl,
-              description: 'AIHubTools is a community-driven directory of AI tools, developer tools, editing tools, coding courses, developer offers, and a free AI Career Advisor — built in Morocco for builders worldwide.',
+              description: 'AIHubTools is a community-driven directory of AI tools, developer tools, editing tools, coding courses, developer offers, and a free AI Career Advisor, built in Morocco for builders worldwide.',
               inLanguage: 'en',
               publisher: { '@id': `${baseUrl}/#organization` },
               potentialAction: {

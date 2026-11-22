@@ -84,7 +84,7 @@ export function AuthModal() {
       setAuthModalOpen(false)
       setTimeout(() => resolvePendingAction(), 0)
     } catch {
-      setNameError('Network error — please try again.')
+      setNameError('Network error, please try again.')
     } finally {
       setSubmitting(false)
     }

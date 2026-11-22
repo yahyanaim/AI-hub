@@ -35,8 +35,8 @@ export function DevToolsView({
   const title = catLabel ? `${catLabel} Developer Tools` : 'Dev Tools'
   const eyebrow = catLabel ?? 'For developers'
   const description = catLabel
-    ? `Community-ranked ${catLabel.toLowerCase()} tools for developers — compare options and discover what engineers actually use.`
-    : 'Essential tools for modern development workflows — from IDEs and debugging to CI/CD and monitoring.'
+    ? `Community-ranked ${catLabel.toLowerCase()} tools for developers, compare options and discover what engineers actually use.`
+    : 'Essential tools for modern development workflows, from IDEs and debugging to CI/CD and monitoring.'
 
   return (
     <>

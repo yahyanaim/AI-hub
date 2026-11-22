@@ -1,6 +1,7 @@
 'use client'
 
 import { useState } from 'react'
+import Image from 'next/image'
 import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp } from '@/lib/store'
@@ -18,6 +19,70 @@ import { HoverTranslate } from '@/components/ui/HoverTranslate'
 import { OFFER_CATEGORY_LABELS, PRICING_LABELS, type Offer } from '@/types'
 import { isPaidGuide, GUIDES_ENABLED } from '@/lib/guides'
 import { cn } from '@/lib/utils'
+
+const OFFER_OVERFLOW_ART: Record<string, { light: string; dark: string; alt: string }> = {
+  learning: {
+    light: '/illustrations/overflow/iso-48-chat-light.svg',
+    dark: '/illustrations/overflow/iso-48-chat-dark.svg',
+    alt: 'Learning offer isometric illustration',
+  },
+  fellowship: {
+    light: '/illustrations/overflow/iso-48-star-light.svg',
+    dark: '/illustrations/overflow/iso-48-star-dark.svg',
+    alt: 'Fellowship isometric illustration',
+  },
+  scholarship: {
+    light: '/illustrations/overflow/iso-48-star-light.svg',
+    dark: '/illustrations/overflow/iso-48-star-dark.svg',
+    alt: 'Scholarship isometric illustration',
+  },
+  'free-certs': {
+    light: '/illustrations/overflow/iso-240-cards-light.svg',
+    dark: '/illustrations/overflow/iso-240-cards-dark.svg',
+    alt: 'Free certification isometric illustration',
+  },
+  bootcamp: {
+    light: '/illustrations/overflow/iso-48-code-light.svg',
+    dark: '/illustrations/overflow/iso-48-code-dark.svg',
+    alt: 'Bootcamp isometric illustration',
+  },
+  forstartups: {
+    light: '/illustrations/overflow/iso-48-bolt-light.svg',
+    dark: '/illustrations/overflow/iso-48-bolt-dark.svg',
+    alt: 'Startup offer isometric illustration',
+  },
+  'startup-discounts': {
+    light: '/illustrations/overflow/iso-48-bolt-light.svg',
+    dark: '/illustrations/overflow/iso-48-bolt-dark.svg',
+    alt: 'Startup discount isometric illustration',
+  },
+  'student-packs': {
+    light: '/illustrations/overflow/iso-48-code-light.svg',
+    dark: '/illustrations/overflow/iso-48-code-dark.svg',
+    alt: 'Student pack isometric illustration',
+  },
+  hackathons: {
+    light: '/illustrations/overflow/iso-48-network-light.svg',
+    dark: '/illustrations/overflow/iso-48-network-dark.svg',
+    alt: 'Hackathon isometric illustration',
+  },
+  edu: {
+    light: '/illustrations/overflow/iso-240-cards-light.svg',
+    dark: '/illustrations/overflow/iso-240-cards-dark.svg',
+    alt: 'Education perk isometric illustration',
+  },
+  jobs: {
+    light: '/illustrations/overflow/iso-48-network-light.svg',
+    dark: '/illustrations/overflow/iso-48-network-dark.svg',
+    alt: 'Career opportunity isometric illustration',
+  },
+}
+
+const DEFAULT_OVERFLOW_ART = {
+  light: '/illustrations/overflow/iso-240-cards-light.svg',
+  dark: '/illustrations/overflow/iso-240-cards-dark.svg',
+  alt: 'Offer isometric illustration',
+}
 
 function formatShortDate(iso?: string): string | null {
   if (!iso) return null
@@ -100,73 +165,104 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
             <span className="truncate font-medium text-foreground">{offer.name}</span>
           </nav>
 
-          <div className="max-w-3xl">
-            {/* Provider logo + badges row */}
-            <div className="mb-4 flex flex-wrap items-center gap-3">
-              <OfferLogo offer={offer} size={56} />
-              <div className="flex flex-wrap items-center gap-2">
-                <CategoryBadge kind="offer" category={offer.category} />
-                {offer.pricing && <PricingBadge pricing={offer.pricing} />}
-                <OfferUrgencyBadge endsAt={offer.endsAt} />
-                <OfferDateBadge endsAt={offer.endsAt} />
+          <div className="flex items-center justify-between gap-8">
+            <div className="min-w-0 max-w-3xl flex-1">
+              {/* Provider logo + badges row */}
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <OfferLogo offer={offer} size={56} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <CategoryBadge kind="offer" category={offer.category} />
+                  {offer.pricing && <PricingBadge pricing={offer.pricing} />}
+                  <OfferUrgencyBadge endsAt={offer.endsAt} />
+                  <OfferDateBadge endsAt={offer.endsAt} />
+                </div>
+              </div>
+
+              {/* Title & Tagline (English only; hover-translate kept on long description & steps) */}
+              <h1 className="font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
+                {offer.name}
+              </h1>
+              <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">
+                {offer.tagline}
+              </p>
+
+              {/* Primary CTA row */}
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <a
+                  href={offer.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-orange px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2"
+                >
+                  Visit offer
+                  <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
+                </a>
+                <UpvoteButton
+                  itemType="offer"
+                  itemId={offer.id}
+                  count={offer.upvotes}
+                  variant="detail"
+                />
+                <BookmarkButton
+                  itemType="offer"
+                  itemId={offer.id}
+                  variant="detail"
+                />
+              </div>
+
+              {/* Submitter & bilingual helper */}
+              <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+                {submitter && (
+                  <Link
+                    href={`/profile/${submitter.username}`}
+                    className="inline-flex items-center gap-2 transition-colors hover:text-foreground"
+                  >
+                    <Avatar
+                      name={submitter.displayName}
+                      src={submitter.avatarUrl}
+                      size={22}
+                    />
+                    <span>
+                      Curated by <strong className="font-medium text-foreground">@{submitter.username}</strong>
+                    </span>
+                  </Link>
+                )}
+                {hasAr && (
+                  <span>
+                    مرّر فوق النص للترجمة · Hover text to translate
+                  </span>
+                )}
               </div>
             </div>
 
-            {/* Title & Tagline (English only; hover-translate kept on long description & steps) */}
-            <h1 className="font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-              {offer.name}
-            </h1>
-            <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">
-              {offer.tagline}
-            </p>
-
-            {/* Primary CTA row */}
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <a
-                href={offer.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-orange px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2"
-              >
-                Visit offer
-                <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
-              </a>
-              <UpvoteButton
-                itemType="offer"
-                itemId={offer.id}
-                count={offer.upvotes}
-                variant="detail"
-              />
-              <BookmarkButton
-                itemType="offer"
-                itemId={offer.id}
-                variant="detail"
-              />
-            </div>
-
-            {/* Submitter & bilingual helper */}
-            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
-              {submitter && (
-                <Link
-                  href={`/profile/${submitter.username}`}
-                  className="inline-flex items-center gap-2 transition-colors hover:text-foreground"
+            {/* Coursera-style hero right isometric visual (Overflow Design) */}
+            {(() => {
+              const art = OFFER_OVERFLOW_ART[offer.category] ?? DEFAULT_OVERFLOW_ART
+              return (
+                <div
+                  aria-hidden="true"
+                  className="relative hidden shrink-0 items-center justify-center md:flex"
                 >
-                  <Avatar
-                    name={submitter.displayName}
-                    src={submitter.avatarUrl}
-                    size={22}
+                  <div className="pointer-events-none absolute inset-0 rounded-full bg-brand-orange/15 blur-3xl dark:bg-brand-orange/20" />
+                  <Image
+                    src={art.light}
+                    alt=""
+                    width={196}
+                    height={196}
+                    priority
+                    className="relative h-40 w-40 select-none object-contain drop-shadow-[0_14px_28px_rgba(15,23,42,0.12)] dark:hidden lg:h-48 lg:w-48"
                   />
-                  <span>
-                    Curated by <strong className="font-medium text-foreground">@{submitter.username}</strong>
-                  </span>
-                </Link>
-              )}
-              {hasAr && (
-                <span>
-                  مرّر فوق النص للترجمة · Hover text to translate
-                </span>
-              )}
-            </div>
+                  <Image
+                    src={art.dark}
+                    alt=""
+                    width={196}
+                    height={196}
+                    priority
+                    className="relative hidden h-40 w-40 select-none object-contain drop-shadow-[0_14px_28px_rgba(255,107,0,0.18)] dark:block lg:h-48 lg:w-48"
+                  />
+                </div>
+              )
+            })()}
           </div>
         </div>
       </section>

@@ -133,7 +133,7 @@ async function fetchGithubSnapshot(cvText: string): Promise<{ text: string; repo
         .slice(0, 6)
         .map(
           (r) =>
-            `- ${r.name} (${r.language || 'Code'}) ${r.html_url || ''}${r.homepage ? ` | live: ${r.homepage}` : ''}${r.description ? ` — ${r.description}` : ''}`
+            `- ${r.name} (${r.language || 'Code'}) ${r.html_url || ''}${r.homepage ? ` | live: ${r.homepage}` : ''}${r.description ? `, ${r.description}` : ''}`
         ),
     ]
     return { text: lines.join('\n').slice(0, 2500), repoCount: Number(user.public_repos ?? repos.length) || 0 }
@@ -525,7 +525,7 @@ export async function POST(req: NextRequest) {
       void recordAdminMetric('chat_err')
       void recordAdminMetric('portfolio_err')
       return respond(
-        { error: 'Could not generate portfolio right now (AI timeout). Your credit was refunded — please try again.' },
+        { error: 'Could not generate portfolio right now (AI timeout). Your credit was refunded, please try again.' },
         503
       )
     }

@@ -65,7 +65,7 @@ export default function AboutPage() {
           <p className="mt-4 leading-relaxed text-muted-foreground">
             AI Hunt is a free, community-driven directory to discover AI tools, developer
             tools, open-source repos, coding courses, and offers. It is built
-            Morocco-first, for developers and students in Morocco and worldwide —
+            Morocco-first, for developers and students in Morocco and worldwide -
             currently listing {totalEntries.toLocaleString()} curated resources.
           </p>
 
@@ -93,20 +93,20 @@ export default function AboutPage() {
           <ul className="mt-3 list-disc space-y-2 pl-6 leading-relaxed text-muted-foreground">
             <li>
               <strong className="text-foreground">Community upvotes and bookmarks</strong>{' '}
-              — the most useful resources rise to the top of each section.
+, the most useful resources rise to the top of each section.
             </li>
             <li>
-              <strong className="text-foreground">Curation review</strong> — every
+              <strong className="text-foreground">Curation review</strong>, every
               submission is checked for quality, correct categorization, and working
               links before it appears.
             </li>
             <li>
-              <strong className="text-foreground">Freshness</strong> — listings carry
+              <strong className="text-foreground">Freshness</strong>, listings carry
               published and updated dates, and stale entries are pruned.
             </li>
           </ul>
           <p className="mt-3 leading-relaxed text-muted-foreground">
-            Your votes are stored only in your own browser — no account, no tracking,
+            Your votes are stored only in your own browser, no account, no tracking,
             no data collection.
           </p>
 
@@ -118,7 +118,7 @@ export default function AboutPage() {
             </li>
             <li>
               <Link href="/dev-tools" className="font-medium text-brand-orange hover:underline">Developer tools</Link>{' '}
-              — IDEs, CI/CD, testing, databases, and APIs.
+, IDEs, CI/CD, testing, databases, and APIs.
             </li>
             <li>
               <Link href="/courses" className="font-medium text-brand-orange hover:underline">Coding courses</Link>{' '}
@@ -126,7 +126,7 @@ export default function AboutPage() {
             </li>
             <li>
               <Link href="/offers" className="font-medium text-brand-orange hover:underline">Offers</Link>{' '}
-              — fellowships, programs, and deals with step-by-step claim guides.
+, fellowships, programs, and deals with step-by-step claim guides.
             </li>
           </ul>
 

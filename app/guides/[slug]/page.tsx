@@ -30,7 +30,7 @@ export async function generateMetadata({
   // the index until it ships.
   if (!GUIDES_ENABLED) return { title: 'Guide Not Found', robots: { index: false, follow: false } }
   const price = GUIDE_PRICE_LABEL(guide)
-  const title = `${guide.name} — ${price} | AI Hunt Guide`
+  const title = `${guide.name}, ${price} | AI Hunt Guide`
   const description = `${guide.tagline} Pay by virement, send receipt on WhatsApp, get the ${guide.pages ?? ''} PDF.`.slice(0, 155)
   const ogImage = resolveOgImage(guide.logoUrl)
   return {

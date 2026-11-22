@@ -41,14 +41,14 @@ export function AdminNewsletterSection() {
   const [previewMode, setPreviewMode] = useState<PreviewMode>('desktop')
 
   // Editable campaign copy
-  const [subject, setSubject] = useState('New AI Tools, Dev Tools & Editing Tools — AIHubTools Drop')
+  const [subject, setSubject] = useState('New AI Tools, Dev Tools & Editing Tools, AIHubTools Drop')
   const [preheader, setPreheader] = useState(
     'Hand-picked AI tools, developer utilities, and editing tools freshly added to AIHubTools.'
   )
   const [issueLabel, setIssueLabel] = useState(`NEW TOOLS DROP · ${DEFAULT_MONTH}`)
   const [headline, setHeadline] = useState('Fresh AI, Dev & Editing Tools Worth Trying')
   const [intro, setIntro] = useState(
-    'We hand-picked and verified the most useful new tools added to AIHubTools—no hype, no dead links, just practical tools you can use today.'
+    'We hand-picked and verified the most useful new tools added to AIHubTools, no hype, no dead links, just practical tools you can use today.'
   )
   const [ctaLabel, setCtaLabel] = useState('Explore Full Directory on AIHubTools')
   const [ctaUrl, setCtaUrl] = useState(`${SITE_URL}/tools`)
@@ -187,7 +187,7 @@ export function AdminNewsletterSection() {
       setCopiedState(kind)
       setTimeout(() => setCopiedState((prev) => (prev === kind ? null : prev)), 2200)
     } catch {
-      setSendNotice({ ok: false, text: 'Clipboard blocked — use Download .html instead.' })
+      setSendNotice({ ok: false, text: 'Clipboard blocked, use Download .html instead.' })
     }
   }
 
@@ -228,7 +228,7 @@ export function AdminNewsletterSection() {
         text:
           mode === 'send'
             ? 'Newsletter queued for broadcast to all Buttondown subscribers!'
-            : 'Draft saved in Buttondown — open your Buttondown dashboard to review & send.',
+            : 'Draft saved in Buttondown, open your Buttondown dashboard to review & send.',
       })
     } catch {
       setSendNotice({ ok: false, text: 'Network error contacting Buttondown.' })

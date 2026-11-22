@@ -79,7 +79,7 @@ export function HomeView({
               href="/tools"
             />
             {/* CSS entrance (not framer-motion): identical fade-up look with
-                per-card stagger, but zero JS — runs from first paint and
+                per-card stagger, but zero JS, runs from first paint and
                 never blocks hydration. */}
             <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
               {todaysTools.map((tool, i) => (

@@ -1169,7 +1169,7 @@ export default function ChatPage() {
     '',
     '1. Contact Information: Role, Location, Phone, Email (and LinkedIn / GitHub if present)',
     '2. Profil professionnel / Professional Summary: One cohesive paragraph',
-    '3. Expériences professionnelles / Work Experience: Reverse-chronological (Job Title, Company — City, Country | Dates + 2-3 concise action bullets)',
+    '3. Expériences professionnelles / Work Experience: Reverse-chronological (Job Title, Company, City, Country | Dates + 2-3 concise action bullets)',
     '4. Formation / Education: Complete education parcours (Degree | Dates on line 1, School, City, Country on line 2, Projet réalisé : ... on line 3)',
     '5. Compétences / Skills: 8-12 concise standalone skills',
     '6. Langues / Languages: Language : Level',
@@ -1266,7 +1266,7 @@ export default function ChatPage() {
             rows={3}
             value={jobOfferText}
             onChange={(e) => setJobOfferText(e.target.value)}
-            placeholder="Paste the job description or target role requirements here — the AI will align your Summary, Role title, and Skills to match its exact ATS keywords while staying 100% truthful to your CV..."
+            placeholder="Paste the job description or target role requirements here, the AI will align your Summary, Role title, and Skills to match its exact ATS keywords while staying 100% truthful to your CV..."
             className="w-full resize-y rounded-lg border border-border bg-background px-3 py-2 text-xs text-foreground outline-none focus:border-brand-orange/50"
           />
           <div className="mt-2 flex justify-end gap-2">
@@ -1770,7 +1770,7 @@ export default function ChatPage() {
           `Account: @${username}`,
           receiptNote.trim() ? `Name/Ref: ${receiptNote.trim()}` : null,
           data.id ? `Request ID: ${data.id}` : null,
-          '(Receipt uploaded on the website — pending Admin payment verification.)',
+          '(Receipt uploaded on the website, pending Admin payment verification.)',
         ]
           .filter(Boolean)
           .join('\n')
@@ -1895,7 +1895,7 @@ export default function ChatPage() {
         disabled={cvBusy || loading || chatLocked}
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted disabled:opacity-60"
         aria-label="Attach CV"
-        title="Attach CV (PDF or TXT) — parsed in memory, never stored"
+        title="Attach CV (PDF or TXT), parsed in memory, never stored"
       >
         {cvBusy ? <FacetedGlyph kind="spinner" className="h-4 w-4 animate-spin" /> : <FacetedGlyph kind="attachment" className="h-4 w-4" />}
       </button>
@@ -2171,7 +2171,7 @@ export default function ChatPage() {
         signIn(data.user.username)
         window.dispatchEvent(new Event('aihunt-auth-changed'))
       } catch {
-        setSignupError('Network error — please try again.')
+        setSignupError('Network error, please try again.')
       } finally {
         setSignupBusy(false)
       }
@@ -2406,7 +2406,7 @@ export default function ChatPage() {
                                   </span>
                                   <span className="min-w-0 flex-1">
                                     <span className="block truncate font-medium text-foreground">{docTitleFrom(docBody)}</span>
-                                    <span className="block text-xs text-muted-foreground">Document — view in panel · download as PDF</span>
+                                    <span className="block text-xs text-muted-foreground">Document, view in panel · download as PDF</span>
                                   </span>
                                 </button>
                               )}
@@ -2422,7 +2422,7 @@ export default function ChatPage() {
                                   <span className="min-w-0 flex-1">
                                     <span className="block truncate font-medium text-foreground">{portfolioCard.title}</span>
                                     <span className="block text-xs text-muted-foreground">
-                                      Portfolio (Cloudinary) — view preview · edit HTML · publish on .is-a.dev
+                                      Portfolio (Cloudinary), view preview · edit HTML · publish on .is-a.dev
                                     </span>
                                   </span>
                                   {portfolioCard.slug && (
@@ -2532,7 +2532,7 @@ export default function ChatPage() {
                 <div className="mx-auto flex min-h-[calc(100%-4rem)] w-full max-w-[680px] flex-col px-5 py-6 sm:px-8">
                   <div className="mb-3 flex items-center justify-between rounded-lg border border-neutral-200 bg-neutral-50 px-3 py-2 text-xs text-neutral-600">
                     <span>
-                      Direct Edit Mode — modify any section, role, date, or skill below. Changes update your CV preview &amp; PDF immediately.
+                      Direct Edit Mode, modify any section, role, date, or skill below. Changes update your CV preview &amp; PDF immediately.
                     </span>
                     <button
                       type="button"
@@ -2735,7 +2735,7 @@ export default function ChatPage() {
                 <div className="flex h-full flex-col bg-neutral-950 p-4 text-neutral-100">
                   <div className="mb-2 flex items-center justify-between gap-2 text-xs text-neutral-400">
                     <span>
-                      HTML Code (stored in Cloudinary) — edit below or copy into <code className="text-neutral-200">index.html</code>
+                      HTML Code (stored in Cloudinary), edit below or copy into <code className="text-neutral-200">index.html</code>
                     </span>
                     <button
                       type="button"

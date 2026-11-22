@@ -8,7 +8,7 @@ const PORTFOLIO_SANDBOX_CSP =
 export async function GET(req: NextRequest) {
   const user = await getActiveUserSessionFromRequest(req)
   if (!user) {
-    return new NextResponse('Unauthorized — please sign in to view your portfolio.', {
+    return new NextResponse('Unauthorized, please sign in to view your portfolio.', {
       status: 401,
       headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
     })

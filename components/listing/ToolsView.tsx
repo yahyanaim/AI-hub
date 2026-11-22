@@ -44,7 +44,7 @@ export function ToolsView({
       eyebrow: heading?.eyebrow ?? 'Discover',
       description:
         heading?.description ??
-        'Discover the best AI tools by category — from coding assistants to image generators. Free and community-ranked.',
+        'Discover the best AI tools by category, from coding assistants to image generators. Free and community-ranked.',
       categoryLabel: 'Category',
       categoryOptions,
       syncCategoryToUrl: !initialCategory,

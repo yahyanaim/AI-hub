@@ -2,7 +2,7 @@ import type { MetadataRoute } from 'next'
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: 'AIHubTools — AI Tools, Dev Tools & Courses',
+    name: 'AIHubTools, AI Tools, Dev Tools & Courses',
     short_name: 'AIHubTools',
     description: 'Community-driven directory of AI tools, dev tools, editing tools, courses, and developer offers.',
     start_url: '/',

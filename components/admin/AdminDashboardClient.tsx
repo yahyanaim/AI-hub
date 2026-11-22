@@ -1470,13 +1470,13 @@ export function AdminDashboardClient({
                       disabled
                       className="flex w-full cursor-not-allowed items-center justify-center rounded-xl bg-slate-200 px-4 py-2.5 text-xs font-semibold text-slate-500 dark:bg-white/10 dark:text-slate-400"
                     >
-                      No email on file — add one above to send email
+                      No email on file, add one above to send email
                     </button>
                   )
                 }
                 return (
                   <a
-                    href={`mailto:${targetEmail}?subject=${encodeURIComponent(`AIhubtools — Hello ${renderedUser.displayName || renderedUser.username}`)}&body=${encodeURIComponent(`Hi ${renderedUser.displayName || renderedUser.username},\n\n`)}`}
+                    href={`mailto:${targetEmail}?subject=${encodeURIComponent(`AIhubtools, Hello ${renderedUser.displayName || renderedUser.username}`)}&body=${encodeURIComponent(`Hi ${renderedUser.displayName || renderedUser.username},\n\n`)}`}
                     className="flex w-full items-center justify-center rounded-xl bg-brand-orange px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-brand-orange/90"
                   >
                     Send Email to {targetEmail}
@@ -2154,7 +2154,7 @@ export function AdminDashboardClient({
                         value={
                           data.overview.totals.aiSuccessRate !== null
                             ? `${data.overview.totals.aiSuccessRate}%`
-                            : '—'
+                            : '-'
                         }
                         sub={`${formatNumber(data.overview.totals.aiTotal)} total evaluated`}
                         icon="check-circle"
@@ -2165,7 +2165,7 @@ export function AdminDashboardClient({
                         value={
                           data.overview.totals.apiErrorRate !== null
                             ? `${data.overview.totals.apiErrorRate}%`
-                            : '—'
+                            : '-'
                         }
                         sub={`${formatNumber(data.overview.totals.err503)} 503 · ${formatNumber(data.overview.totals.chatErr + data.overview.totals.goalErr)} 5xx`}
                         icon="alert"
@@ -2396,9 +2396,9 @@ export function AdminDashboardClient({
                                       <span className="font-normal text-slate-400">/ {formatNumber(Math.round(totals.signups / dayCount))}</span>
                                     </td>
                                     <td className="px-4 py-3 tabular-nums text-slate-500 dark:text-slate-400">
-                                      {totals.dau > 0 ? `${((totals.signups / totals.dau) * 100).toFixed(1)}%` : '—'}
+                                      {totals.dau > 0 ? `${((totals.signups / totals.dau) * 100).toFixed(1)}%` : '-'}
                                       {' · '}
-                                      {totals.dau > 0 ? `${((totals.aiChat + totals.goalMatch) / totals.dau).toFixed(1)}x` : '—'}
+                                      {totals.dau > 0 ? `${((totals.aiChat + totals.goalMatch) / totals.dau).toFixed(1)}x` : '-'}
                                     </td>
                                     <td className="px-4 py-3 tabular-nums">{formatNumber(totals.aiChat)}</td>
                                     <td className="px-4 py-3 tabular-nums">{formatNumber(totals.goalMatch)}</td>
@@ -2441,7 +2441,7 @@ export function AdminDashboardClient({
                                           {renderDelta(row.signups, prev?.signups)}
                                         </td>
                                         <td className="px-4 py-3.5 tabular-nums text-slate-500 dark:text-slate-400">
-                                          {convPct !== null ? `${convPct}%` : '—'} · {aiPerActor !== null ? `${aiPerActor}x` : '—'}
+                                          {convPct !== null ? `${convPct}%` : '-'} · {aiPerActor !== null ? `${aiPerActor}x` : '-'}
                                         </td>
                                         <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">{formatNumber(row.aiChatTotal)}</td>
                                         <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">{formatNumber(row.goalMatchTotal)}</td>
@@ -2617,7 +2617,7 @@ export function AdminDashboardClient({
                             />
                             <KpiCard
                               label="Average Position"
-                              value={gscData.summary.position > 0 ? `#${gscData.summary.position.toFixed(1)}` : '—'}
+                              value={gscData.summary.position > 0 ? `#${gscData.summary.position.toFixed(1)}` : '-'}
                               sub="Weighted search rank"
                               icon="bar-chart"
                             />
@@ -3023,7 +3023,7 @@ export function AdminDashboardClient({
                                             </div>
                                           </td>
                                           <td className="px-4 py-3.5 text-slate-600 tabular-nums dark:text-slate-300">
-                                            <p className="font-medium">{u.createdAt ? u.createdAt.slice(0, 10) : '—'}</p>
+                                            <p className="font-medium">{u.createdAt ? u.createdAt.slice(0, 10) : '-'}</p>
                                             <p className="text-[11px] text-slate-400">
                                               {u.createdAt && !Number.isNaN(Date.parse(u.createdAt))
                                                 ? `${new Date(u.createdAt).toISOString().slice(11, 19)} UTC`
@@ -3565,7 +3565,7 @@ export function AdminDashboardClient({
                         <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/5">
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">Plan &amp; Cloud</p>
                           <p className="mt-1 font-heading text-sm font-bold text-slate-900 dark:text-white">
-                            {data.infrastructure.cloudinary.plan || (data.infrastructure.cloudinary.configured ? 'Active' : '—')}
+                            {data.infrastructure.cloudinary.plan || (data.infrastructure.cloudinary.configured ? 'Active' : '-')}
                           </p>
                           <p className="mt-0.5 text-[11px] text-slate-400">
                             {data.infrastructure.cloudinary.cloudName || 'No cloud name'}
@@ -3741,10 +3741,10 @@ export function AdminDashboardClient({
                                     {d.target || 'preview'}
                                   </td>
                                   <td className="px-4 py-3.5 tabular-nums text-slate-700 dark:text-slate-300">
-                                    {d.buildDurationSec !== null ? `${d.buildDurationSec}s` : '—'}
+                                    {d.buildDurationSec !== null ? `${d.buildDurationSec}s` : '-'}
                                   </td>
                                   <td className="px-4 py-3.5 tabular-nums text-slate-500">
-                                    {d.createdAt ? new Date(d.createdAt).toISOString().slice(0, 16).replace('T', ' ') : '—'}
+                                    {d.createdAt ? new Date(d.createdAt).toISOString().slice(0, 16).replace('T', ' ') : '-'}
                                   </td>
                                   <td className="px-6 py-3.5 text-right">
                                     <span

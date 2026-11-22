@@ -15,7 +15,7 @@ const guides = SEED_OFFERS.filter(isPaidGuide)
 export const dynamic = GUIDES_ENABLED ? 'auto' : 'force-dynamic'
 
 export const metadata: Metadata = {
-  title: 'Paid Guides — Premium PDF Playbooks',
+  title: 'Paid Guides, Premium PDF Playbooks',
   description:
     'Premium PDF guides. Pay by virement, send “Hi, I paid” + receipt on WhatsApp, receive the PDF on WhatsApp.',
   // Guides are not launched yet (GUIDES_ENABLED = false): keep the route out of

@@ -515,7 +515,7 @@ function ListingHeader({
     return (
       <section aria-label="DataCamp Official Partner" className="mb-6 w-full">
         <div className="sr-only">
-          <span>{config.eyebrow} — Official Partner of AIHubTools</span>
+          <span>{config.eyebrow}, Official Partner of AIHubTools</span>
           <h1>{config.title}</h1>
           <p>
             DataCamp is an official partner of AIHubTools. {config.description}

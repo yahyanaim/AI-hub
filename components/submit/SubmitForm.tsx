@@ -110,7 +110,7 @@ export function SubmitForm() {
       const runId = ++fetchRunRef.current
       // Simulate OG fetch with derived values
       await new Promise((r) => setTimeout(r, 900))
-      if (runId !== fetchRunRef.current) return // stale run — another fetch started
+      if (runId !== fetchRunRef.current) return // stale run, another fetch started
       const pretty = domain.split('.')[0] ?? domain
       setForm((f) => ({
         ...f,

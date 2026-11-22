@@ -242,7 +242,7 @@ export async function POST(req: Request) {
     ? `\nMandatory constraints (do NOT relax them): ${constraintParts.join('; ')}\n`
     : '\n'
   const freeNote = freeOnly
-    ? ' (the user filters to free-plan candidates. Structured pricing already excludes paid listings; a freemium candidate qualifies ONLY if its listing documents the requested feature on the free tier — a free trial never counts)'
+    ? ' (the user filters to free-plan candidates. Structured pricing already excludes paid listings; a freemium candidate qualifies ONLY if its listing documents the requested feature on the free tier, a free trial never counts)'
     : ''
   const user = `Goal: "${goal}"${freeNote}${constraintLines}\n\nCatalogue:\n${catalog}`
 
