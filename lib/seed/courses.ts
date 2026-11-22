@@ -6972,7 +6972,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'MIT Scratch lets young learners snap colorful code blocks together to build interactive stories, games, and animations while learning loops, events, and logic.',
     url: 'https://scratch.mit.edu',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=scratch.mit.edu&sz=128',
+    logoUrl: '/logos/kids-scratch.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7022,7 +7022,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'Google Blockly Games teaches core programming logic through progressive puzzle, maze, bird, turtle, and pond games that gradually reveal real JavaScript code.',
     url: 'https://blockly.games',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=blockly.games&sz=128',
+    logoUrl: '/logos/kids-blockly.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: '4 hours',
@@ -7072,7 +7072,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'Microsoft MakeCode lets students build retro pixel games, program BBC micro:bit hardware, and automate Minecraft worlds using visual blocks, JavaScript, or Python.',
     url: 'https://makecode.microsoft.com',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=makecode.microsoft.com&sz=128',
+    logoUrl: '/logos/microsoft.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: '12 hours',
@@ -7147,7 +7147,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'Starfall helps Pre-K to Grade 3 learners master letter sounds, phonics blending, read-along stories, and foundational math through cheerful interactive activities.',
     url: 'https://www.starfall.com',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=starfall.com&sz=128',
+    logoUrl: '/logos/kids-starfall.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7222,7 +7222,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'TRT Cocuk provides a curated archive of Turkish-language educational games, science clips, puzzles, and safe family cartoons for young learners.',
     url: 'https://www.trtcocuk.net.tr',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=trtcocuk.net.tr&sz=128',
+    logoUrl: '/logos/kids-trtcocuk.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7247,7 +7247,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'TUBITAK Bilim Genc publishes free youth-friendly science articles, home experiments, astronomy guides, and STEM quizzes in Turkish.',
     url: 'https://bilimgenc.tubitak.gov.tr',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=bilimgenc.tubitak.gov.tr&sz=128',
+    logoUrl: '/logos/kids-tubitak.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7347,7 +7347,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'DK findout! uses rich illustrated diagrams, interactive labels, and quick quizzes so kids can visually explore science, dinosaurs, coding, space, and history.',
     url: 'https://www.dkfindout.com',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=dkfindout.com&sz=128',
+    logoUrl: '/logos/kids-dkfindout.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7372,7 +7372,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'Ducksters breaks down world history, biology, physics, geography, and biographies into easy-to-read summaries paired with quick 10-question review quizzes.',
     url: 'https://www.ducksters.com',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=ducksters.com&sz=128',
+    logoUrl: '/logos/kids-ducksters.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7422,7 +7422,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'Science Buddies guides K-12 students through tested science fair projects, robotics builds, and home STEM experiments with materials lists and scientific method steps.',
     url: 'https://www.sciencebuddies.org',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=sciencebuddies.org&sz=128',
+    logoUrl: '/logos/kids-sciencebuddies.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7447,7 +7447,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'PhET provides over 100 interactive browser simulations for physics, chemistry, biology, earth science, and math so learners can experiment with real scientific models.',
     url: 'https://phet.colorado.edu',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=phet.colorado.edu&sz=128',
+    logoUrl: '/logos/kids-phet.svg',
     category: 'math',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7472,7 +7472,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'NASA Space Place turns real space science into kid-friendly articles, interactive games, craft guides, and short videos about planets, stars, and NASA missions.',
     url: 'https://spaceplace.nasa.gov',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=spaceplace.nasa.gov&sz=128',
+    logoUrl: '/logos/kids-nasa.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7522,7 +7522,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'ESA Kids introduces children to European Space Agency rockets, astronauts, Earth observation satellites, and interactive space puzzles in multiple European languages.',
     url: 'https://www.esa.int/kids',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=esa.int&sz=128',
+    logoUrl: '/logos/kids-esa.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7547,7 +7547,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'The Exploratorium shares teacher-tested Science Snacks and interactive exhibits that demonstrate optics, sound, physics, and perception using inexpensive materials.',
     url: 'https://www.exploratorium.edu',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=exploratorium.edu&sz=128',
+    logoUrl: '/logos/kids-exploratorium.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7572,7 +7572,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'Mystery Science engages K-5 learners with short mystery-driven science lessons and simple hands-on classroom or home activities aligned with NGSS standards.',
     url: 'https://mysteryscience.com',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=mysteryscience.com&sz=128',
+    logoUrl: '/logos/kids-mysteryscience.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7597,7 +7597,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'Generation Genius combines entertaining K-8 science and math videos with reading material, vocabulary lists, quizzes, and hands-on DIY experiments.',
     url: 'https://www.generationgenius.com',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=generationgenius.com&sz=128',
+    logoUrl: '/logos/kids-generationgenius.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7722,7 +7722,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'Storyline Online streams free animated storybooks read expressively by actors, paired with activity guides to strengthen listening and English reading fluency.',
     url: 'https://storylineonline.net',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=storylineonline.net&sz=128',
+    logoUrl: '/logos/kids-storyline.svg',
     category: 'english',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7747,7 +7747,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'StoryWeaver by Pratham Books offers a massive open-source library of leveled illustrated storybooks in hundreds of languages, including Arabic, French, and English.',
     url: 'https://storyweaver.org.in',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=storyweaver.org.in&sz=128',
+    logoUrl: '/logos/kids-storyweaver.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7772,7 +7772,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'The International Childrens Digital Library preserves thousands of free digitized childrens books from dozens of countries and languages for young readers.',
     url: 'https://www.childrenslibrary.org',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=childrenslibrary.org&sz=128',
+    logoUrl: '/logos/kids-icdl.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7797,7 +7797,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'Free Kids Books hosts hundreds of free illustrated storybooks, early readers, and textbooks for toddlers, kids, and young adults in browser and PDF formats.',
     url: 'https://freekidsbooks.org',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=freekidsbooks.org&sz=128',
+    logoUrl: '/logos/kids-freekidsbooks.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7847,7 +7847,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'Unite for Literacy offers hundreds of original photo-illustrated early-reader books with built-in audio narration in English, Arabic, French, Spanish, and more.',
     url: 'https://www.unite4literacy.com',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=unite4literacy.com&sz=128',
+    logoUrl: '/logos/kids-unite4literacy.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7872,7 +7872,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'Reading Bear teaches beginning readers how to sound out words systematically through 50 phonics presentations, audio blending, videos, and review quizzes.',
     url: 'https://www.readingbear.org',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=readingbear.org&sz=128',
+    logoUrl: '/logos/kids-readingbear.svg',
     category: 'english',
     difficulty: 'beginner',
     duration: '10 hours',
@@ -7922,7 +7922,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'Gus on the Go introduces young children to foundational vocabulary (numbers, animals, food, colors) in over 30 languages through interactive lessons and games.',
     url: 'https://www.gus-on-the-go.com',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=gus-on-the-go.com&sz=128',
+    logoUrl: '/logos/kids-gus.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
@@ -7972,7 +7972,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     description:
       'Chrome Music Lab lets anyone explore rhythm, melody, chords, spectrograms, and acoustics directly in the browser through playful visual instruments like Song Maker.',
     url: 'https://musiclab.chromeexperiments.com',
-    logoUrl: 'https://www.google.com/s2/favicons?domain=musiclab.chromeexperiments.com&sz=128',
+    logoUrl: '/logos/kids-chromemusic.svg',
     category: 'kids',
     difficulty: 'beginner',
     duration: 'Self-paced',
