@@ -402,10 +402,18 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
             <section id="offer-steps" className="scroll-mt-32">
               <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
                 <div>
-                  <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground">
-                    There {offer.steps.length === 1 ? 'is' : 'are'} {offer.steps.length}{' '}
-                    {offer.steps.length === 1 ? 'step' : 'steps'} in this offer
-                  </h2>
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-orange/10 text-brand-orange"
+                    >
+                      <FacetedGlyph kind="checklist" className="h-4 w-4" />
+                    </span>
+                    <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+                      There {offer.steps.length === 1 ? 'is' : 'are'} {offer.steps.length}{' '}
+                      {offer.steps.length === 1 ? 'step' : 'steps'} in this offer
+                    </h2>
+                  </div>
                   <p className="mt-1.5 text-sm text-muted-foreground">
                     Expand each step below to see what you need to do to claim this offer
                     {hasAr ? ' · مرّر فوق النص للترجمة' : ''}.
@@ -442,10 +450,16 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
                           <h3 className="font-heading text-base font-bold leading-snug text-foreground transition-colors group-hover:text-brand-orange sm:text-[17px]">
                             <HoverTranslate en={en.title} ar={ar?.title} />
                           </h3>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
-                            <span className="font-medium">Step {i + 1}</span>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            <span className="inline-flex items-center gap-1 font-medium">
+                              <FacetedGlyph kind="book" className="h-3.5 w-3.5 text-muted-foreground/80" />
+                              Step {i + 1}
+                            </span>
                             <span aria-hidden="true">·</span>
-                            <span>{en.duration ? en.duration : 'Guided step'}</span>
+                            <span className="inline-flex items-center gap-1">
+                              <FacetedGlyph kind="clock" className="h-3.5 w-3.5 text-muted-foreground/80" />
+                              {en.duration ? en.duration : 'Guided step'}
+                            </span>
                           </div>
                         </div>
 
@@ -472,10 +486,17 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
                           </p>
 
                           <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border/60 pt-3.5 text-xs text-muted-foreground">
-                            <span>What&apos;s included: Step {i + 1} walkthrough</span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <FacetedGlyph
+                                kind="check"
+                                className="h-3.5 w-3.5 text-brand-orange"
+                              />
+                              What&apos;s included: Step {i + 1} walkthrough
+                            </span>
                             {en.duration && (
                               <span className="inline-flex items-center gap-1.5">
                                 <span aria-hidden="true">·</span>
+                                <FacetedGlyph kind="clock" className="h-3 w-3" />
                                 {en.duration}
                               </span>
                             )}
