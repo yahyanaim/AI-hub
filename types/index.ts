@@ -207,6 +207,7 @@ export type CourseCategory =
   | 'automation'
   | 'learn-from-repos'
   | 'english'
+  | 'kids'
 
 export interface RoadmapStep {
   title: string
@@ -492,6 +493,7 @@ export const COURSE_CATEGORY_LABELS: Record<CourseCategory, string> = {
   automation: 'Automation & No-Code',
   'learn-from-repos': 'Learn from Repos',
   english: 'English',
+  kids: 'Kids & Teens',
 }
 
 export const PRICING_LABELS: Record<Pricing, string> = {
