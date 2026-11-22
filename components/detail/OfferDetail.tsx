@@ -1,20 +1,44 @@
 'use client'
 
+import { useState } from 'react'
 import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp } from '@/lib/store'
 import { OfferLogo } from '@/components/ui/OfferLogo'
 import { Avatar } from '@/components/ui/Avatar'
-import { CategoryBadge, PricingBadge, OfferUrgencyBadge, OfferDateBadge } from '@/components/ui/Badges'
+import {
+  CategoryBadge,
+  PricingBadge,
+  OfferUrgencyBadge,
+  OfferDateBadge,
+} from '@/components/ui/Badges'
 import { UpvoteButton } from '@/components/interactive/UpvoteButton'
 import { BookmarkButton } from '@/components/interactive/BookmarkButton'
 import { HoverTranslate } from '@/components/ui/HoverTranslate'
-import type { Offer } from '@/types'
+import { OFFER_CATEGORY_LABELS, PRICING_LABELS, type Offer } from '@/types'
 import { isPaidGuide, GUIDES_ENABLED } from '@/lib/guides'
+import { cn } from '@/lib/utils'
+
+function formatShortDate(iso?: string): string | null {
+  if (!iso) return null
+  const d = new Date(iso)
+  if (Number.isNaN(d.getTime())) return null
+  return d.toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
+}
 
 export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }) {
   const { offers, getUser } = useApp()
   const offer = offers.find((o) => o.slug === slug) ?? initial
+
+  const totalSteps = offer?.steps.length ?? 0
+  const [openSteps, setOpenSteps] = useState<Set<number>>(
+    () => new Set(Array.from({ length: totalSteps }, (_, i) => i))
+  )
+  const [activeTab, setActiveTab] = useState<'about' | 'steps' | 'details'>('about')
 
   if (!offer) return null
   // Guides disabled: hide paid guides even on their legacy /offers URL.
@@ -22,99 +46,425 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
 
   const submitter = getUser(offer.submittedBy)
   const hasAr = !!(offer.nameAr && offer.descriptionAr)
+  const categoryLabel = OFFER_CATEGORY_LABELS[offer.category] ?? offer.category
+  const pricingLabel = offer.pricing ? PRICING_LABELS[offer.pricing] : 'Curated Perk'
+  const deadlineLabel = formatShortDate(offer.endsAt)
+  const allExpanded = offer.steps.length > 0 && openSteps.size >= offer.steps.length
+
+  const toggleStep = (index: number) => {
+    setOpenSteps((prev) => {
+      const next = new Set(prev)
+      if (next.has(index)) {
+        next.delete(index)
+      } else {
+        next.add(index)
+      }
+      return next
+    })
+  }
+
+  const toggleAllSteps = () => {
+    if (allExpanded) {
+      setOpenSteps(new Set())
+    } else {
+      setOpenSteps(new Set(offer.steps.map((_, i) => i)))
+    }
+  }
+
+  const scrollToSection = (id: 'about' | 'steps' | 'details') => {
+    setActiveTab(id)
+    const el = document.getElementById(`offer-${id}`)
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
 
   return (
-    <div className="container-page py-8">
-      {hasAr && <p className="mb-2 text-center text-xs text-muted-foreground">مرّر فوق النص للترجمة · Hover text to translate · Tap on mobile</p>}
-      {/* Header */}
-      <div className="rounded-xl border border-border bg-muted p-6 md:p-8">
-        <div className="flex flex-col gap-6 md:flex-row md:items-start">
-          <OfferLogo offer={offer} size={80} />
-          <div className="min-w-0 flex-1">
-            <h1 className="font-heading text-3xl font-bold tracking-tight">
+    <div className="pb-16">
+      {/* Coursera-style full-width tinted Hero Band */}
+      <section className="border-b border-border bg-gradient-to-br from-slate-50 via-orange-50/35 to-slate-100/70 dark:from-[#0C1220] dark:via-[#111827] dark:to-[#0F172A]">
+        <div className="container-page pb-16 pt-6 md:pb-20 md:pt-8">
+          {/* Breadcrumb */}
+          <nav
+            aria-label="Breadcrumb"
+            className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+          >
+            <Link href="/offers" className="transition-colors hover:text-foreground">
+              Offers
+            </Link>
+            <span aria-hidden="true">/</span>
+            <Link
+              href={`/offers/${offer.category}`}
+              className="transition-colors hover:text-foreground"
+            >
+              {categoryLabel}
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="truncate font-medium text-foreground">{offer.name}</span>
+          </nav>
+
+          <div className="max-w-3xl">
+            {/* Provider logo + badges row */}
+            <div className="mb-4 flex flex-wrap items-center gap-3">
+              <OfferLogo offer={offer} size={56} />
+              <div className="flex flex-wrap items-center gap-2">
+                <CategoryBadge kind="offer" category={offer.category} />
+                {offer.pricing && <PricingBadge pricing={offer.pricing} />}
+                <OfferUrgencyBadge endsAt={offer.endsAt} />
+                <OfferDateBadge endsAt={offer.endsAt} />
+              </div>
+            </div>
+
+            {/* Title & Tagline */}
+            <h1 className="font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
               <HoverTranslate en={offer.name} ar={offer.nameAr} as="span" />
             </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
+            <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">
               <HoverTranslate en={offer.tagline} ar={offer.taglineAr} />
             </p>
-            <p className="mt-2 w-full text-base text-muted-foreground">
-              <HoverTranslate en={offer.description} ar={offer.descriptionAr} as="div" />
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <CategoryBadge kind="offer" category={offer.category} />
-              {offer.pricing && <PricingBadge pricing={offer.pricing} />}
-              <OfferUrgencyBadge endsAt={offer.endsAt} />
-              <OfferDateBadge endsAt={offer.endsAt} />
+
+            {/* Primary CTA row */}
+            <div className="mt-6 flex flex-wrap items-center gap-3">
               <a
                 href={offer.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-md bg-brand-orange px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-600"
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-orange px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2"
               >
                 Visit offer
-                <FacetedGlyph onAccent kind="external" className="h-3 w-3" />
+                <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
               </a>
+              <UpvoteButton
+                itemType="offer"
+                itemId={offer.id}
+                count={offer.upvotes}
+                variant="detail"
+              />
+              <BookmarkButton
+                itemType="offer"
+                itemId={offer.id}
+                variant="detail"
+              />
             </div>
-            {submitter && (
-              <Link
-                href={`/profile/${submitter.username}`}
-                className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-muted-foreground"
-              >
-                <Avatar name={submitter.displayName} src={submitter.avatarUrl} size={24} />
-                Submitted by @{submitter.username}
-              </Link>
-            )}
+
+            {/* Submitter & bilingual helper */}
+            <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+              {submitter && (
+                <Link
+                  href={`/profile/${submitter.username}`}
+                  className="inline-flex items-center gap-2 transition-colors hover:text-foreground"
+                >
+                  <Avatar
+                    name={submitter.displayName}
+                    src={submitter.avatarUrl}
+                    size={22}
+                  />
+                  <span>
+                    Curated by <strong className="font-medium text-foreground">@{submitter.username}</strong>
+                  </span>
+                </Link>
+              )}
+              {hasAr && (
+                <span>
+                  مرّر فوق النص للترجمة · Hover text to translate
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Coursera-style Floating Key-Facts Strip */}
+      <div className="container-page relative z-10 -mt-9">
+        <div className="grid grid-cols-2 divide-y divide-border rounded-xl border border-border bg-card shadow-md sm:grid-cols-4 sm:divide-x sm:divide-y-0">
+          <div className="px-5 py-4">
+            <div className="font-heading text-base font-bold text-foreground">
+              {offer.steps.length} {offer.steps.length === 1 ? 'step' : 'steps'}
+            </div>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              Step-by-step walkthrough
+            </div>
+          </div>
+
+          <div className="px-5 py-4">
+            <div className="font-heading text-base font-bold text-foreground">
+              {categoryLabel}
+            </div>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              Offer category
+            </div>
+          </div>
+
+          <div className="px-5 py-4">
+            <div className="font-heading text-base font-bold text-foreground">
+              {pricingLabel}
+            </div>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              Access &amp; pricing
+            </div>
+          </div>
+
+          <div className="px-5 py-4">
+            <div className="font-heading text-base font-bold text-foreground">
+              {deadlineLabel ?? 'Self-paced'}
+            </div>
+            <div className="mt-0.5 text-xs text-muted-foreground">
+              {deadlineLabel ? 'Application deadline' : 'Claim anytime'}
+            </div>
           </div>
         </div>
       </div>
 
-      {/* How to get it */}
-      <div className="mt-6 rounded-xl border border-border bg-card p-5 md:p-6">
-        <div className="mb-4 flex items-center gap-2">
-          <FacetedGlyph kind="shield-check" className="h-5 w-5 text-brand-orange" />
-          <h2 className="font-heading text-xl font-bold">
-            How to get it <span className="text-xs font-normal text-muted-foreground">· مرّر للترجمة</span>
-          </h2>
-        </div>
-
-        <ol className="space-y-3">
-          {(offer.steps.map((en, i) => ({ en, ar: offer.stepsAr?.[i] }))).map(({ en, ar }, i) => (
-            <li
-              key={i}
-              className="flex gap-3 rounded-lg border border-border bg-muted/50 p-3"
+      {/* Coursera-style Sticky Section Tabs */}
+      <div className="sticky top-16 z-20 mt-6 border-b border-border bg-background/95 backdrop-blur">
+        <div className="container-page flex items-center gap-6 overflow-x-auto">
+          {(
+            [
+              { id: 'about', label: 'About' },
+              { id: 'steps', label: `How to get it (${offer.steps.length})` },
+              { id: 'details', label: 'Quick summary' },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => scrollToSection(tab.id)}
+              className={cn(
+                'relative shrink-0 py-3.5 text-sm font-semibold transition-colors',
+                activeTab === tab.id
+                  ? 'text-brand-orange'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
             >
-              <span className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-brand-orange/10 text-xs font-bold text-brand-orange">
-                {i + 1}
-              </span>
-              <div className="min-w-0">
-                <h3 className="font-medium text-foreground">
-                  <HoverTranslate en={en.title} ar={ar?.title} />
-                  {en.duration && (
-                    <span className="ml-2 text-xs font-normal text-muted-foreground">
-                      {en.duration}
-                    </span>
-                  )}
-                </h3>
-                <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-                  <HoverTranslate en={en.description} ar={ar?.description} as="span" />
-                </p>
-              </div>
-            </li>
+              {tab.label}
+              {activeTab === tab.id && (
+                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-brand-orange" />
+              )}
+            </button>
           ))}
-        </ol>
+        </div>
+      </div>
 
-        <div className="mt-6 flex flex-wrap items-center gap-4 border-t border-border pt-6">
-          <UpvoteButton itemType="offer" itemId={offer.id} count={offer.upvotes} variant="detail" />
-          <BookmarkButton itemType="offer" itemId={offer.id} variant="detail" />
-          <a
-            href={offer.url}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-orange px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
-          >
-            Get this offer
-            <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
-          </a>
+      {/* Main Two-Column Coursera Body */}
+      <div className="container-page mt-8">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+          {/* Left Main Column: About + Expandable Steps Syllabus */}
+          <div className="space-y-10 lg:col-span-8">
+            {/* About this offer */}
+            <section id="offer-about" className="scroll-mt-32">
+              <div className="rounded-xl border border-border bg-card p-6 md:p-7">
+                <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
+                  About this offer
+                </h2>
+                <div className="mt-4 text-[15px] leading-7 text-foreground/90">
+                  <HoverTranslate
+                    en={offer.description}
+                    ar={offer.descriptionAr}
+                    as="div"
+                  />
+                </div>
+
+                {offer.tags.length > 0 && (
+                  <div className="mt-6 border-t border-border pt-5">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Topics &amp; perks included
+                    </h3>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {offer.tags.map((tag) => (
+                        <span
+                          key={tag}
+                          className="rounded-lg bg-muted/85 px-3 py-1.5 text-xs font-medium text-foreground/85 dark:bg-white/[0.07]"
+                        >
+                          {tag}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* Coursera-style Expandable Steps / Modules Accordion */}
+            <section id="offer-steps" className="scroll-mt-32">
+              <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
+                    There {offer.steps.length === 1 ? 'is' : 'are'} {offer.steps.length}{' '}
+                    {offer.steps.length === 1 ? 'step' : 'steps'} in this offer
+                  </h2>
+                  <p className="mt-1 text-sm text-muted-foreground">
+                    Follow each step in order to claim this offer
+                    {hasAr ? ' · مرّر للترجمة' : ''}.
+                  </p>
+                </div>
+
+                {offer.steps.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={toggleAllSteps}
+                    className="text-xs font-semibold text-brand-orange transition-colors hover:text-orange-600"
+                  >
+                    {allExpanded ? 'Collapse all' : 'Expand all'}
+                  </button>
+                )}
+              </div>
+
+              <div className="overflow-hidden rounded-xl border border-border bg-card divide-y divide-border">
+                {offer.steps.map((en, i) => {
+                  const ar = offer.stepsAr?.[i]
+                  const isOpen = openSteps.has(i)
+                  return (
+                    <div key={i} className="transition-colors">
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => toggleStep(i)}
+                        className="flex w-full items-start justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-muted/40 md:px-6 md:py-5"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                            <span className="text-brand-orange">Step {i + 1}</span>
+                            {en.duration && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="font-medium normal-case tracking-normal">
+                                  {en.duration}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                          <h3 className="mt-1 font-heading text-base font-bold text-foreground">
+                            <HoverTranslate en={en.title} ar={ar?.title} />
+                          </h3>
+                        </div>
+
+                        <span
+                          aria-hidden="true"
+                          className="mt-1 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors"
+                        >
+                          <FacetedGlyph
+                            kind="chevron-down"
+                            className={cn(
+                              'h-4 w-4 transition-transform duration-200',
+                              isOpen && 'rotate-180'
+                            )}
+                          />
+                        </span>
+                      </button>
+
+                      {isOpen && (
+                        <div className="border-t border-border/60 bg-muted/20 px-5 py-4 md:px-6 md:py-5">
+                          <p className="text-sm leading-relaxed text-muted-foreground">
+                            <HoverTranslate
+                              en={en.description}
+                              ar={ar?.description}
+                              as="span"
+                            />
+                          </p>
+                          {en.url && (
+                            <a
+                              href={en.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="mt-3 inline-flex items-center gap-1.5 text-xs font-semibold text-brand-orange hover:underline"
+                            >
+                              Open step resource
+                              <FacetedGlyph kind="external" className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          </div>
+
+          {/* Right Sticky Sidebar (Coursera-style Action & Quick Summary Card) */}
+          <aside id="offer-details" className="scroll-mt-32 lg:col-span-4">
+            <div className="rounded-xl border border-border bg-card p-6 shadow-sm lg:sticky lg:top-32">
+              <div className="flex items-center gap-3 pb-5 border-b border-border">
+                <OfferLogo offer={offer} size={44} />
+                <div className="min-w-0">
+                  <div className="truncate font-heading text-sm font-bold text-foreground">
+                    {offer.name}
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">
+                    {categoryLabel} · {pricingLabel}
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-5 space-y-3.5 text-sm">
+                <div className="flex items-start gap-3">
+                  <FacetedGlyph
+                    kind="shield-check"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange"
+                  />
+                  <div>
+                    <div className="font-medium text-foreground">
+                      Verified step-by-step guide
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {offer.steps.length} clear{' '}
+                      {offer.steps.length === 1 ? 'step' : 'steps'} to claim
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <FacetedGlyph
+                    kind="checklist"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange"
+                  />
+                  <div>
+                    <div className="font-medium text-foreground">{pricingLabel}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {deadlineLabel
+                        ? `Deadline: ${deadlineLabel}`
+                        : 'Open & self-paced'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 space-y-3">
+                <a
+                  href={offer.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-orange px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2"
+                >
+                  Get this offer
+                  <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
+                </a>
+
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <UpvoteButton
+                    itemType="offer"
+                    itemId={offer.id}
+                    count={offer.upvotes}
+                    variant="detail"
+                  />
+                  <BookmarkButton
+                    itemType="offer"
+                    itemId={offer.id}
+                    variant="detail"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-5 border-t border-border pt-4">
+                <Link
+                  href={`/offers/${offer.category}`}
+                  className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:text-brand-orange"
+                >
+                  ← Browse more {categoryLabel} offers
+                </Link>
+              </div>
+            </div>
+          </aside>
         </div>
       </div>
     </div>
