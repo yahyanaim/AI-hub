@@ -5545,7 +5545,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Elements of AI (AI Basics)',
     tagline: 'Free university-backed introduction to artificial intelligence for everyone',
     description:
-      'Created by the University of Helsinki and MinnaLearn and completed by over 1 million learners worldwide, Elements of AI breaks down artificial intelligence from first principles without requiring programming or advanced math. You learn how search algorithms solve problems, how Bayes rule models real-world uncertainty, how supervised and unsupervised machine learning work, and how neural networks learn representations—paired with interactive quizzes, peer-reviewed exercises, and a free university certificate upon completion.',
+      'A free University of Helsinki and MinnaLearn course introducing AI search, Bayes probability, machine learning, and neural networks with interactive exercises and a certificate.',
     url: 'https://course.elementsofai.com',
     logoUrl: 'https://www.google.com/s2/favicons?domain=elementsofai.com&sz=128',
     category: 'ai-engineering',
@@ -5602,7 +5602,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Kaggle Learn: Python',
     tagline: 'Fast, hands-on Python fundamentals tailored for data science and AI',
     description:
-      'A focused, no-fluff interactive Python course designed by Kaggle specifically as the on-ramp to data science and machine learning. Every short lesson runs directly inside free cloud Jupyter notebooks with auto-graded coding exercises covering variables, functions, booleans, conditionals, lists, loops, list comprehensions, strings, dictionaries, and importing external scientific libraries like NumPy—earning you a free shareable Kaggle certificate in around 5 hours.',
+      'A free interactive Kaggle Python course in cloud Jupyter notebooks covering variables, functions, conditionals, lists, loops, dictionaries, and scientific library imports.',
     url: 'https://www.kaggle.com/learn/python',
     logoUrl: 'https://www.google.com/s2/favicons?domain=kaggle.com&sz=128',
     category: 'python',
@@ -5659,7 +5659,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Kaggle Learn: Data Science & AI Micro-Courses',
     tagline: 'Free interactive coding tutorials covering Python, SQL, ML, and Data Science',
     description:
-      'Kaggle’s flagship free micro-course catalog built for learners who want practical, code-first skills without sitting through hours of passive video lectures. Includes complete browser-based tracks on Pandas, Data Cleaning, Data Visualization (Seaborn/Matplotlib), Feature Engineering, Intro & Advanced SQL on BigQuery, Time Series forecasting, Geospatial Analysis, ML Explainability, and Game AI—each with free GPU/CPU cloud notebooks and certificates.',
+      'Kaggle’s free browser-based micro-course catalog covering Pandas, data cleaning, visualization, SQL on BigQuery, feature engineering, time series, and ML explainability.',
     url: 'https://www.kaggle.com/learn',
     logoUrl: 'https://www.google.com/s2/favicons?domain=kaggle.com&sz=128',
     category: 'data-science',
@@ -5716,7 +5716,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Kaggle Learn: Intro to Machine Learning',
     tagline: 'Build and validate your first machine learning models in Python',
     description:
-      'The fastest practical introduction to supervised machine learning in Python using pandas and scikit-learn. Working on real housing datasets inside cloud notebooks, you inspect data distributions, train Decision Tree regressors, measure Mean Absolute Error (MAE) on validation splits, diagnose underfitting vs. overfitting, upgrade to Random Forests, and generate your first official Kaggle Machine Learning competition submission.',
+      'A fast, notebook-driven introduction to supervised ML in Python using Pandas and scikit-learn—covering Decision Trees, validation splits, Random Forests, and your first Kaggle submission.',
     url: 'https://www.kaggle.com/learn/intro-to-machine-learning',
     logoUrl: 'https://www.google.com/s2/favicons?domain=kaggle.com&sz=128',
     category: 'ai-engineering',
@@ -5773,7 +5773,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Kaggle Learn: Intro to Deep Learning',
     tagline: 'Use TensorFlow and Keras to build and train deep neural networks',
     description:
-      'A practical, notebook-driven introduction to deep learning with TensorFlow and Keras. You construct neural networks from a single linear unit up to multi-layer dense architectures with ReLU activations, optimize weights using Stochastic Gradient Descent and Adam, interpret learning curves, apply early stopping, dropout, and batch normalization to prevent overfitting, and train real tabular regression and binary classification models.',
+      'A hands-on TensorFlow and Keras course teaching dense neural networks, ReLU, SGD/Adam, learning curves, early stopping, dropout, and batch normalization on tabular data.',
     url: 'https://www.kaggle.com/learn/intro-to-deep-learning',
     logoUrl: 'https://www.google.com/s2/favicons?domain=kaggle.com&sz=128',
     category: 'ai-engineering',
@@ -5830,7 +5830,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Kaggle Learn: Generative AI Course',
     tagline: 'Free practical Kaggle track on LLMs, embeddings, RAG, and generative AI apps',
     description:
-      'Co-authored by Google AI researchers and engineers on Kaggle, this intensive 5-day Generative AI curriculum pairs whitepapers, podcasts, and runnable Python notebooks. You master foundational LLM architecture, structured JSON prompting, text embeddings, ChromaDB vector retrieval & RAG, function-calling AI agents with LangGraph, model fine-tuning, and production GenAI evaluation and MLOps workflows.',
+      'Google and Kaggle’s free 5-day Generative AI track combining whitepapers and notebooks on LLMs, structured prompting, embeddings, RAG, LangGraph agents, fine-tuning, and GenAI MLOps.',
     url: 'https://www.kaggle.com/learn-guide/5-day-genai',
     logoUrl: 'https://www.google.com/s2/favicons?domain=kaggle.com&sz=128',
     category: 'ai-engineering',
@@ -5887,7 +5887,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Hugging Face LLM Course',
     tagline: 'Master Transformers, fine-tuning, tokenizers, and open-source LLMs for free',
     description:
-      'Hugging Face’s comprehensive open-source course on Large Language Models and the modern Transformers stack (Transformers, Datasets, Tokenizers, Accelerate, and PEFT). You go from zero-shot pipelines to understanding encoder/decoder architectures, building custom BPE tokenizers, fine-tuning open-weight models on your own datasets, semantic search with FAISS, and deploying interactive AI web apps on Hugging Face Spaces with Gradio—complete with free certificates.',
+      'Hugging Face’s open-source course on Transformers, Datasets, Tokenizers, Accelerate, and PEFT—from zero-shot pipelines and FAISS search to fine-tuning LLMs and Gradio deployment.',
     url: 'https://huggingface.co/learn/llm-course',
     logoUrl: 'https://www.google.com/s2/favicons?domain=huggingface.co&sz=128',
     category: 'ai-engineering',
@@ -5944,7 +5944,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Hugging Face AI Agents Course',
     tagline: 'Free certified course on building tool-using and multi-agent AI systems',
     description:
-      'A hands-on engineering course from Hugging Face taking you from LLM fundamentals to deploying autonomous, tool-calling AI agents. Covers the Thought-Action-Observation (ReAct) loop, structured tool definitions, code-executing agents with smolagents, stateful graphs in LangGraph, LlamaIndex workflows, agentic RAG, tracing/observability, and a final hands-on agent evaluation on the GAIA benchmark to earn a free verified certificate.',
+      'A free certified Hugging Face course on building tool-calling and multi-agent AI systems with ReAct, smolagents, LangGraph, LlamaIndex, agentic RAG, and GAIA evaluation.',
     url: 'https://huggingface.co/learn/agents-course',
     logoUrl: 'https://www.google.com/s2/favicons?domain=huggingface.co&sz=128',
     category: 'ai-engineering',
@@ -6001,7 +6001,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Hugging Face Learn (NLP, Audio, Diffusion & ML Hub)',
     tagline: 'Free open-source curriculum hub for NLP, audio, computer vision, and diffusion models',
     description:
-      'Hugging Face’s central open-source academy bringing together all its free, code-driven ML courses in one place. Explore specialized tracks in Natural Language Processing, Audio & Speech Recognition (Whisper/Transformers), Image Generation with Diffusers, Computer Vision, Model Context Protocol (MCP), 3D ML, and Reinforcement Learning—all with runnable Colab/Spaces notebooks and free completion certificates.',
+      'Hugging Face’s central open-source academy covering NLP, Whisper audio, Diffusers image generation, computer vision, MCP, and reinforcement learning with free certificates.',
     url: 'https://huggingface.co/learn',
     logoUrl: 'https://www.google.com/s2/favicons?domain=huggingface.co&sz=128',
     category: 'ai-engineering',
@@ -6058,7 +6058,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Learn Prompting (Prompt Engineering)',
     tagline: 'Open-source, research-backed curriculum for mastering prompt engineering',
     description:
-      'One of the earliest and most thorough open-source prompt engineering curricula, backed by peer-reviewed LLM research and used by millions of practitioners. Moves systematically from basic instruction design and few-shot prompting to Chain-of-Thought, Self-Consistency, decomposition, hallucination mitigation, prompt injection attacks & defenses, and building reliable structured prompts for production AI products.',
+      'An open-source, research-backed prompt engineering curriculum covering few-shot prompting, Chain-of-Thought, hallucination mitigation, prompt injection defenses, and prompt evaluation.',
     url: 'https://learnprompting.org',
     logoUrl: 'https://www.google.com/s2/favicons?domain=learnprompting.org&sz=128',
     category: 'prompt-engineering',
@@ -6115,7 +6115,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'OpenAI API Developer Guide',
     tagline: 'Official interactive guides for Responses API, tool calling, vision, audio, and evals',
     description:
-      'OpenAI’s authoritative developer handbook for building production AI applications in Python, TypeScript, and REST. Walks through the Responses API, streaming, strict JSON Schema structured outputs, function & built-in tool calling (web search, file search, code interpreter), multimodal vision and Realtime voice APIs, embeddings, model distillation, fine-tuning, and systematic prompt evaluations (Evals).',
+      'OpenAI’s official developer guide covering the Responses API, streaming, strict JSON structured outputs, tool calling, vision, Realtime voice, embeddings, fine-tuning, and Evals.',
     url: 'https://developers.openai.com/api/docs',
     logoUrl: 'https://www.google.com/s2/favicons?domain=openai.com&sz=128',
     category: 'ai-engineering',
@@ -6172,7 +6172,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Hugging Face Docs & Fine-Tuning (Transformers)',
     tagline: 'Official guides for loading, quantizing, and fine-tuning open-weight models',
     description:
-      'Essential engineering reference and hands-on task guides for working directly with open-weight models in PyTorch using Hugging Face Transformers. Learn AutoModel/AutoTokenizer internals, 4-bit/8-bit quantization with bitsandbytes and AWQ, memory-efficient LoRA/QLoRA fine-tuning via PEFT and TRL, Flash Attention 2, distributed multi-GPU training with Accelerate/DeepSpeed, and production inference optimization.',
+      'Official engineering guides for Hugging Face Transformers covering AutoModel internals, 4-bit/8-bit quantization, LoRA/QLoRA with PEFT and TRL, Flash Attention 2, and distributed serving.',
     url: 'https://huggingface.co/docs/transformers',
     logoUrl: 'https://www.google.com/s2/favicons?domain=huggingface.co&sz=128',
     category: 'ai-engineering',
@@ -6229,7 +6229,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'LangChain & LangGraph Documentation',
     tagline: 'Official tutorials for building RAG apps, tool-calling chains, and stateful AI agents',
     description:
-      'Complete developer documentation and end-to-end tutorials for building LLM-powered software with LangChain and LangGraph in Python and JavaScript/TypeScript. Covers model-agnostic chat interfaces, structured extraction, document loaders and vector-store RAG pipelines, conversational memory, cyclic stateful multi-agent graphs with human-in-the-loop checkpoints, and production tracing/testing with LangSmith.',
+      'Official LangChain and LangGraph tutorials in Python and TypeScript covering chat models, structured output, vector-store RAG pipelines, stateful multi-agent graphs, and LangSmith evals.',
     url: 'https://docs.langchain.com',
     logoUrl: 'https://www.google.com/s2/favicons?domain=langchain.com&sz=128',
     category: 'ai-engineering',
@@ -6286,7 +6286,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Zilliz Learn: Vector Databases & Semantic Search',
     tagline: 'Free deep-dive guides into embeddings, ANN indexing, Milvus, and RAG retrieval',
     description:
-      'A practical engineering learning hub from the creators of Milvus focused on how vector databases power real-world AI search, recommender engines, and RAG pipelines. Explains dense vs. sparse embeddings, cosine/inner-product similarity metrics, Approximate Nearest Neighbor (ANN) index algorithms (HNSW, IVF, DiskANN), metadata filtering, hybrid BM25+vector search, reranking, and scaling to billions of vectors.',
+      'A free engineering hub from the creators of Milvus explaining embeddings, similarity metrics, HNSW/IVF/DiskANN indexing, metadata filtering, hybrid BM25+vector search, and reranking.',
     url: 'https://zilliz.com/learn',
     logoUrl: 'https://www.google.com/s2/favicons?domain=zilliz.com&sz=128',
     category: 'ai-engineering',
@@ -6343,7 +6343,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Microsoft Learn: Retrieval-Augmented Generation (RAG)',
     tagline: 'Free Microsoft architecture and hands-on training for grounded RAG applications',
     description:
-      'Official Microsoft Learn architecture blueprints and technical guides for building enterprise-grade Retrieval-Augmented Generation (RAG) apps that stay grounded in private data. Covers document ingestion and intelligent chunking, vector + keyword hybrid indexing, semantic L2 reranking, citation grounding, document-level security trimming, and systematic hallucination & relevance evaluation.',
+      'Official Microsoft Learn architecture guides for enterprise RAG covering document chunking, hybrid vector-keyword search, semantic L2 reranking, security trimming, and evaluation.',
     url: 'https://learn.microsoft.com/en-us/azure/search/retrieval-augmented-generation-overview',
     logoUrl: '/logos/microsoft.svg',
     category: 'ai-engineering',
@@ -6400,7 +6400,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: '3Blue1Brown: Neural Networks & Transformers Visually Explained',
     tagline: 'World-famous visual series building deep intuition for neural nets and LLMs',
     description:
-      'Grant Sanderson’s widely acclaimed visual mathematics series that gives you crystal-clear geometric intuition for deep learning and modern LLMs. Through bespoke animated explanations and written companion lessons, you see exactly how multilayer perceptrons recognize digits, how gradient descent and backpropagation compute partial derivatives, and how word embeddings, multi-head self-attention, and MLP layers power GPT-style Transformers.',
+      'Grant Sanderson’s visual mathematics series explaining multilayer perceptrons, gradient descent, backpropagation calculus, word embeddings, and Transformer multi-head attention.',
     url: 'https://www.3blue1brown.com/topics/neural-networks',
     logoUrl: 'https://www.google.com/s2/favicons?domain=3blue1brown.com&sz=128',
     category: 'math',
@@ -6457,7 +6457,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Hugging Face Deep Reinforcement Learning Course',
     tagline: 'Free certified course in Q-Learning, DQN, PPO, and training RL agents in games',
     description:
-      'A free, interactive course from Hugging Face teaching Deep Reinforcement Learning from mathematical foundations to training agents that play Atari, Lunar Lander, and 3D Unity games. Covers Markov Decision Processes, Q-Learning, Deep Q-Networks (DQN), Policy Gradients (REINFORCE), Advantage Actor-Critic (A2C), Proximal Policy Optimization (PPO), and Multi-Agent RL using PyTorch and Stable-Baselines3, with community leaderboards and certificates.',
+      'Hugging Face’s free certified Deep RL course covering MDPs, Q-Learning, DQN, Policy Gradients, A2C, PPO, and multi-agent RL in PyTorch and Stable-Baselines3.',
     url: 'https://huggingface.co/learn/deep-rl-course',
     logoUrl: 'https://www.google.com/s2/favicons?domain=huggingface.co&sz=128',
     category: 'ai-engineering',
@@ -6514,7 +6514,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Alignment Forum: AI Safety & Alignment Research',
     tagline: 'Open research hub and reading sequences on AI alignment, interpretability, and safety',
     description:
-      'The central open technical forum where researchers from leading AI labs and independent groups publish and debate AI safety and alignment research. Features curated reading sequences and deep technical posts on mechanistic interpretability (circuits, sparse autoencoders), RLHF & reward hacking, outer vs. inner alignment, scalable oversight, deceptive alignment, red-teaming, and frontier capability evaluations.',
+      'An open technical research forum and reading hub covering mechanistic interpretability, RLHF, reward hacking, scalable oversight, adversarial robustness, and AI safety evaluations.',
     url: 'https://www.alignmentforum.org',
     logoUrl: '/logos/alignment-forum.svg',
     category: 'ai-engineering',
@@ -6571,7 +6571,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'freeCodeCamp: Machine Learning with Python & AI Projects',
     tagline: 'Free certified project-based curriculum using TensorFlow and neural networks',
     description:
-      'A free 300-hour project-driven TensorFlow & Python certification from freeCodeCamp that focuses on building real ML systems from scratch. After structured lessons on core algorithms, convolutional neural networks (CNNs), recurrent networks (RNNs), NLP, and reinforcement learning, you build and pass automated test suites on 5 portfolio projects: a Rock-Paper-Scissors AI, Cat & Dog image classifier, KNN Book Recommender, Linear Regression Health Cost predictor, and Neural SMS Spam Classifier.',
+      'A free 300-hour TensorFlow and Python certification from freeCodeCamp featuring core ML lessons and 5 graded projects spanning CNNs, RNNs, KNN recommendations, and regression.',
     url: 'https://www.freecodecamp.org/learn/machine-learning-with-python/',
     logoUrl: 'https://www.google.com/s2/favicons?domain=freecodecamp.org&sz=128',
     category: 'ai-engineering',
@@ -6628,7 +6628,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Stanford CS229: Machine Learning',
     tagline: 'Stanford University’s legendary graduate course notes, lectures, and problem sets',
     description:
-      'The complete open-access graduate syllabus, rigorous mathematical lecture notes, and problem sets from Stanford University’s iconic CS229 course (originated by Andrew Ng). Dives deeply into the linear algebra, probability, and optimization behind supervised learning, Generalized Linear Models, Support Vector Machines and kernel methods, bias-variance and VC learning theory, K-Means, EM, PCA, deep neural networks, and reinforcement learning.',
+      'Stanford University’s graduate CS229 lecture notes and problem sets covering supervised learning, GLMs, SVMs and kernels, learning theory, EM, PCA, deep learning, and RL.',
     url: 'https://cs229.stanford.edu',
     logoUrl: 'https://www.google.com/s2/favicons?domain=stanford.edu&sz=128',
     category: 'ai-engineering',
@@ -6685,7 +6685,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Google Machine Learning Crash Course',
     tagline: 'Google’s fast-paced practical introduction to ML with interactive visualizations',
     description:
-      'Updated by Google ML engineers with interactive browser visualizations, animated loss curves, and Colab coding labs. Teaches core practical machine learning—linear and logistic regression, precision/recall/ROC-AUC classification evaluation, handling numerical and categorical features, neural networks, embeddings, and modern Large Language Models—plus real-world production ML engineering, fairness, and AutoML best practices.',
+      'Google’s practical ML course with interactive visualizations and Colab labs covering regression, classification metrics, feature engineering, neural networks, LLMs, and production ML.',
     url: 'https://developers.google.com/machine-learning/crash-course',
     logoUrl: 'https://www.google.com/s2/favicons?domain=google.com&sz=128',
     category: 'ai-engineering',
@@ -6742,7 +6742,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'AWS Machine Learning & Generative AI Training',
     tagline: 'Free digital training from AWS Skill Builder on cloud ML, Bedrock, and SageMaker',
     description:
-      'Official free digital learning plans from Amazon Web Services (AWS Skill Builder) tailored to developers, data scientists, and solutions architects. Covers Generative AI foundations, prompt engineering and RAG with Amazon Bedrock, end-to-end training and deployment pipelines on Amazon SageMaker, responsible AI governance, and structured exam preparation for the AWS Certified AI Practitioner and Machine Learning Engineer credentials.',
+      'Official free AWS Skill Builder training covering Generative AI foundations, Amazon Bedrock RAG and agents, SageMaker pipelines, responsible AI governance, and AI Practitioner exam prep.',
     url: 'https://aws.amazon.com/training/learn-about/machine-learning/',
     logoUrl: 'https://www.google.com/s2/favicons?domain=aws.amazon.com&sz=128',
     category: 'cloud',
@@ -6799,7 +6799,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Google Cloud AI & Machine Learning Training',
     tagline: 'Free Google Cloud learning paths for Vertex AI, Gemini, MLOps, and ML Engineering',
     description:
-      'Official Google Cloud training paths, labs, and digital skill badges built for cloud developers and aspiring ML engineers. Progress from Generative AI and LLM fundamentals through multimodal prompt design in Vertex AI Studio, SQL-based machine learning in BigQuery ML, custom model training and feature stores, and automated production MLOps pipelines—aligned with the Google Cloud Professional Machine Learning Engineer certification.',
+      'Official Google Cloud training paths and skill badges covering Generative AI, Vertex AI Studio and Gemini prompting, BigQuery ML, Vertex Pipelines, and production MLOps.',
     url: 'https://cloud.google.com/learn/training/machinelearning-ai',
     logoUrl: 'https://www.google.com/s2/favicons?domain=cloud.google.com&sz=128',
     category: 'cloud',
@@ -6856,7 +6856,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'Cyber Security Roadmap (roadmap.sh)',
     tagline: 'Step-by-step interactive roadmap to becoming a cybersecurity specialist',
     description:
-      'The community-maintained interactive visual roadmap on roadmap.sh mapping every skill required to break into cybersecurity. Click any node to access curated free study guides spanning IT & operating system internals (Linux/Windows), networking (TCP/IP, DNS, HTTP/TLS, firewalls), security principles & cryptography, OWASP Top 10, SIEM & incident response, cloud security, ethical hacking, and certification paths (Security+, eJPT, OSCP).',
+      'An interactive roadmap.sh study guide mapping every cybersecurity skill—OS internals, networking, cryptography, OWASP Top 10, SIEM, incident response, cloud security, and certifications.',
     url: 'https://roadmap.sh/cyber-security',
     logoUrl: 'https://www.google.com/s2/favicons?domain=roadmap.sh&sz=128',
     category: 'cybersecurity',
@@ -6913,7 +6913,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     name: 'PortSwigger Web Security Academy',
     tagline: 'Free interactive hands-on labs from the creators of Burp Suite for web hacking & AppSec',
     description:
-      'Widely regarded as the gold-standard free web application security and ethical hacking academy, created by the makers of Burp Suite. Combines clear technical write-ups with 250+ live, spin-up-in-seconds vulnerable web labs covering SQL injection, authentication and access-control bypasses, SSRF, XSS, CSRF, CORS, JWT/OAuth flaws, GraphQL & API security, race conditions, and Web LLM attacks—preparing you directly for AppSec interviews, bug bounties, and the BSCP exam.',
+      'Free interactive AppSec training from the makers of Burp Suite featuring 250+ live vulnerable web labs on SQLi, XSS, SSRF, auth bypasses, OAuth/JWT, GraphQL, and Web LLM attacks.',
     url: 'https://portswigger.net/web-security',
     logoUrl: 'https://www.google.com/s2/favicons?domain=portswigger.net&sz=128',
     category: 'cybersecurity',
