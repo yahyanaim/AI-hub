@@ -435,6 +435,9 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
                 {offer.steps.map((en, i) => {
                   const ar = offer.stepsAr?.[i]
                   const isOpen = openSteps.has(i)
+                  const stepGlyph = (['book', 'checklist', 'shield-check', 'check'] as const)[
+                    i % 4
+                  ]!
                   return (
                     <div key={i}>
                       {i > 0 && (
@@ -449,9 +452,9 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
                         <div className="flex min-w-0 flex-1 items-start gap-3.5">
                           <span
                             aria-hidden="true"
-                            className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-orange/10 font-heading text-xs font-bold text-brand-orange"
+                            className="mt-0.5 inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-brand-orange/10 text-brand-orange"
                           >
-                            {i + 1}
+                            <FacetedGlyph kind={stepGlyph} className="h-3.5 w-3.5" />
                           </span>
                           <div className="min-w-0 flex-1">
                             <h3 className="font-heading text-base font-bold leading-snug text-foreground transition-colors group-hover:text-brand-orange sm:text-[17px]">
