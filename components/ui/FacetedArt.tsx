@@ -19,6 +19,7 @@ const SOURCES = {
   gift: '/illustrations/submit-gift.svg',
   document: '/illustrations/submit-document.svg',
   search: '/illustrations/search-empty.svg',
+  'banner-layers': '/illustrations/banner-layers.svg',
 } as const
 
 export type FacetedArtKind = keyof typeof SOURCES

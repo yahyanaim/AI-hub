@@ -99,29 +99,78 @@ interface ChipFilterProps {
   options: FilterOption[]
   value: string
   onChange: (value: string) => void
+  /** Max chips shown before collapsing the rest behind a "+N" chip (DataCamp style). */
+  maxVisible?: number
 }
 
-// Category filter chips
-export function ChipFilter({ label, options, value, onChange }: ChipFilterProps) {
+// DataCamp-style soft rounded-square category filter chips in AIHubTools brand palette
+export function ChipFilter({
+  label,
+  options,
+  value,
+  onChange,
+  maxVisible = 16,
+}: ChipFilterProps) {
+  const [expanded, setExpanded] = useState(false)
+
+  const selectedIndex = options.findIndex((o) => o.value === value)
+  const shouldCollapse = !expanded && options.length > maxVisible
+  const selectedHiddenOption =
+    selectedIndex >= maxVisible ? options[selectedIndex] : undefined
+
+  const visibleOptions: FilterOption[] = shouldCollapse
+    ? selectedHiddenOption
+      ? [...options.slice(0, maxVisible - 1), selectedHiddenOption]
+      : options.slice(0, maxVisible)
+    : options
+
+  const hiddenCount = options.length - visibleOptions.length
+
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <span className="shrink-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-        {label}
-      </span>
-      {options.map((opt) => (
+    <div
+      role="group"
+      aria-label={label}
+      className="flex flex-wrap items-center gap-2"
+    >
+      {visibleOptions.map((opt) => {
+        const isActive = value === opt.value
+        return (
+          <button
+            key={opt.value}
+            type="button"
+            aria-pressed={isActive}
+            onClick={() => onChange(opt.value)}
+            className={cn(
+              'shrink-0 rounded-lg px-3.5 py-2 text-[13px] font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+              isActive
+                ? 'bg-brand-navy text-white shadow-sm dark:bg-brand-orange dark:text-brand-navy dark:font-semibold'
+                : 'bg-muted/85 text-foreground/85 hover:bg-muted hover:text-foreground dark:bg-white/[0.07] dark:text-slate-200 dark:hover:bg-white/[0.13]'
+            )}
+          >
+            {opt.label}
+          </button>
+        )
+      })}
+      {hiddenCount > 0 && (
         <button
-          key={opt.value}
-          onClick={() => onChange(opt.value)}
-          className={cn(
-            'shrink-0 rounded-full border px-3 py-1 text-xs font-medium transition-colors',
-            value === opt.value
-              ? 'border-accent bg-accent/10 text-accent'
-              : 'border-border bg-card text-muted-foreground hover:border-ring hover:text-foreground'
-          )}
+          type="button"
+          onClick={() => setExpanded(true)}
+          aria-expanded={false}
+          className="shrink-0 rounded-lg bg-muted/85 px-3 py-2 text-[13px] font-semibold leading-none text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:bg-white/[0.07] dark:text-slate-100 dark:hover:bg-white/[0.13]"
         >
-          {opt.label}
+          +{hiddenCount}
         </button>
-      ))}
+      )}
+      {expanded && options.length > maxVisible && (
+        <button
+          type="button"
+          onClick={() => setExpanded(false)}
+          aria-expanded={true}
+          className="shrink-0 rounded-lg bg-muted/60 px-3 py-2 text-[13px] font-medium leading-none text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:bg-white/[0.05] dark:hover:bg-white/[0.11]"
+        >
+          Show less
+        </button>
+      )}
     </div>
   )
 }

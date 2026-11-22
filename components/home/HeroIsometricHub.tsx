@@ -317,9 +317,8 @@ export function HeroIsometricHub({
               className="hero-iso-node-float absolute z-20 -translate-y-1/2"
               style={
                 {
-                  ...(node.side === 'left'
-                    ? { left: `${node.insetXPct}%` }
-                    : { right: `${node.insetXPct}%` }),
+                  left: node.side === 'left' ? `${node.insetXPct}%` : undefined,
+                  right: node.side === 'right' ? `${node.insetXPct}%` : undefined,
                   top: `${node.yPct}%`,
                   '--node-delay': node.floatDelay,
                 } as React.CSSProperties

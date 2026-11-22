@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 148" fill="none">
+  <defs>
+    <radialGradient id="banner-layers-glow" cx="50%" cy="48%" r="48%">
+      <stop offset="0%" stop-color="#FF6B00" stop-opacity="0.32" />
+      <stop offset="100%" stop-color="#FF6B00" stop-opacity="0" />
+    </radialGradient>
+  </defs>
+
+  <!-- Subtle warm ambient glow behind the highlighted orange layer -->
+  <ellipse cx="90" cy="74" rx="74" ry="44" fill="url(#banner-layers-glow)" />
+
+  <!-- Layer 4 (Bottom): dark navy isometric grid diamond -->
+  <g opacity="0.65">
+    <path d="M90 76 156 109 90 142 24 109Z" fill="#0B1324" stroke="#334155" stroke-width="1.25" stroke-linejoin="round" />
+    <path d="M68 87 134 120M46 98 112 131M112 87 46 120M134 98 68 131" stroke="#1E293B" stroke-width="1" />
+  </g>
+
+  <!-- Layer 3 (Lower-mid): dark navy isometric grid diamond -->
+  <g opacity="0.85">
+    <path d="M90 54 156 87 90 120 24 87Z" fill="#0F172A" stroke="#3B4D63" stroke-width="1.25" stroke-linejoin="round" />
+    <path d="M68 65 134 98M46 76 112 109M112 65 46 98M134 76 68 109" stroke="#243447" stroke-width="1" />
+  </g>
+
+  <!-- Layer 2 (Highlighted centerpiece): AIHubTools folded-paper faceted orange slab -->
+  <g>
+    <!-- 3D extruded thickness -->
+    <path d="M24 65 90 98V107L24 74Z" fill="#FF7E00" />
+    <path d="M90 98 156 65V74L90 107Z" fill="#C93F00" />
+    <!-- Top folded-paper faceted diamond -->
+    <path d="M90 32 156 65 90 98 24 65Z" fill="#FF6B00" />
+    <path d="M90 32 156 65 90 98Z" fill="#F26300" />
+    <path d="M24 65 90 32 68 65Z" fill="#FFD07A" />
+    <path d="M68 65 90 32V98Z" fill="#FFA932" />
+    <path d="M90 32 114 65 90 98Z" fill="#FF851B" />
+    <!-- Crisp cream-white paper crease highlight -->
+    <path d="M24 65 90 32 156 65" stroke="#FFF5E4" stroke-opacity="0.7" stroke-width="1.1" stroke-linejoin="round" />
+  </g>
+
+  <!-- Layer 1 (Top): translucent slate wireframe grid diamond -->
+  <g>
+    <path d="M90 8 156 41 90 74 24 41Z" fill="#0F172A" fill-opacity="0.72" stroke="#475569" stroke-width="1.35" stroke-linejoin="round" />
+    <path d="M68 19 134 52M46 30 112 63M112 19 46 52M134 30 68 63" stroke="#334155" stroke-width="1" />
+    <!-- Subtle brand-orange apex facet dot -->
+    <path d="M90 4 95 8 90 12 85 8Z" fill="#FF6B00" />
+  </g>
+</svg>
