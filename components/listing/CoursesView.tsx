@@ -108,13 +108,15 @@ export function CoursesView({
       <div
         className={cn(
           'hidden shrink-0 transition-[width,opacity] duration-300 ease-out lg:block',
-          selectedCourse ? 'w-[456px] opacity-100' : 'pointer-events-none w-0 overflow-hidden opacity-0'
+          selectedCourse
+            ? 'w-[416px] opacity-100 xl:w-[456px]'
+            : 'pointer-events-none w-0 overflow-hidden opacity-0'
         )}
       >
         {selectedCourse && (
           <aside
             aria-label={`${selectedCourse.name} details`}
-            className="sticky top-20 h-[calc(100dvh-6rem)] w-[440px] py-2 pr-4"
+            className="sticky top-20 h-[calc(100dvh-6rem)] w-[400px] py-2 pr-4 xl:w-[440px]"
           >
             <CourseDetailPanel course={selectedCourse} onClose={closeDetailModalForCourse} />
           </aside>

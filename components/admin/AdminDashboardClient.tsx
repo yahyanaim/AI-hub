@@ -886,12 +886,12 @@ export function AdminDashboardClient({
   )
 
   return (
-    <div className="min-h-screen bg-[#F5F6FA] text-slate-900 dark:bg-[#0B0D12] dark:text-slate-100">
+    <div className="min-h-screen overflow-x-clip bg-[#F5F6FA] text-slate-900 dark:bg-[#0B0D12] dark:text-slate-100">
       {/* Live Floating Toast when a new payment receipt arrives */}
       {toastCreditReq && (
         <div
           role="status"
-          className="fixed bottom-5 right-5 z-50 w-80 rounded-2xl border border-brand-orange/40 bg-white p-4 shadow-2xl dark:bg-[#13161E]"
+          className="fixed bottom-4 left-4 right-4 z-50 rounded-2xl border border-brand-orange/40 bg-white p-4 shadow-2xl sm:bottom-5 sm:left-auto sm:right-5 sm:w-80 dark:bg-[#13161E]"
         >
           <div className="flex items-start justify-between gap-2">
             <div>
@@ -1500,7 +1500,7 @@ export function AdminDashboardClient({
             <FacetedGlyph kind="menu" className="h-4 w-4" />
           </button>
           <div className="flex items-center gap-2.5">
-            <span className="inline-flex h-14 w-14 items-center justify-center overflow-hidden">
+            <span className="inline-flex h-10 w-10 items-center justify-center overflow-hidden sm:h-14 sm:w-14">
               <Image
                 src="/logo.png"
                 alt="AIhubtools"
@@ -1513,10 +1513,10 @@ export function AdminDashboardClient({
           </div>
         </div>
 
-        {/* Center Top-Level Pill Navigation */}
+        {/* Center Top-Level Pill Navigation (lg+ to avoid crowding with lg:hidden hamburger on md tablets) */}
         <nav
           aria-label="Admin workspace sections"
-          className="hidden items-center gap-1 rounded-full border border-slate-200/80 bg-white p-1 shadow-[0_1px_2px_rgba(16,24,40,0.04)] md:inline-flex dark:border-white/10 dark:bg-[#13161E]"
+          className="hidden items-center gap-1 rounded-full border border-slate-200/80 bg-white p-1 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:inline-flex dark:border-white/10 dark:bg-[#13161E]"
         >
           {TOP_GROUPS.map((g) => {
             const isActiveGroup = activeNav.group === g.label
@@ -1577,7 +1577,7 @@ export function AdminDashboardClient({
                 )}
               </button>
               {notificationsOpen && (
-                <div className="absolute right-0 top-11 z-50 w-80 sm:w-96 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xl dark:border-white/10 dark:bg-[#13161E]">
+                <div className="fixed inset-x-3 top-[4.5rem] z-50 rounded-2xl border border-slate-200 bg-white p-3.5 shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-96 dark:border-white/10 dark:bg-[#13161E]">
                   <div className="mb-2.5 flex items-center justify-between">
                     <span className="font-heading text-xs font-semibold text-slate-900 dark:text-white">
                       Notifications
@@ -1694,8 +1694,8 @@ export function AdminDashboardClient({
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="fixed inset-0 bg-black/50 backdrop-blur-xs" onClick={() => setMobileOpen(false)} />
-          <aside className="relative z-10 flex w-72 flex-col border-r border-slate-200 bg-white dark:border-white/10 dark:bg-[#13161E]">
+          <div className="fixed inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setMobileOpen(false)} />
+          <aside className="relative z-10 flex h-dvh w-72 max-w-[85vw] flex-col overflow-y-auto border-r border-slate-200 bg-white dark:border-white/10 dark:bg-[#13161E]">
             <div className="flex h-14 items-center justify-between border-b border-slate-200 px-4 dark:border-white/10">
               <Image src="/logo.png" alt="AIhubtools admin" width={40} height={40} className="h-10 w-10 object-contain" />
               <button

@@ -82,9 +82,9 @@ export function HeroIsometricHub({
       meta: `${toolCount}+ ranked`,
       href: '/tools',
       icon: 'iso-48-bolt',
-      xPct: 16,
-      yPct: 18,
-      trace: 'M 108 82 L 196 133 L 260 170',
+      xPct: 20,
+      yPct: 16,
+      trace: 'M 124 72 L 204 128 L 260 168',
       floatDelay: '0s',
       pulseDelay: '0s',
     },
@@ -94,9 +94,9 @@ export function HeroIsometricHub({
       meta: `${devCount}+ tools`,
       href: '/dev-tools',
       icon: 'iso-48-code',
-      xPct: 84,
-      yPct: 18,
-      trace: 'M 512 82 L 424 133 L 360 170',
+      xPct: 80,
+      yPct: 16,
+      trace: 'M 496 72 L 416 128 L 360 168',
       floatDelay: '-1.1s',
       pulseDelay: '-0.8s',
     },
@@ -106,9 +106,9 @@ export function HeroIsometricHub({
       meta: 'AI & n8n',
       href: '/find-by-goal',
       icon: 'iso-48-network',
-      xPct: 10,
-      yPct: 54,
-      trace: 'M 72 224 L 166 224 L 242 212',
+      xPct: 17,
+      yPct: 51,
+      trace: 'M 110 214 L 184 214 L 244 210',
       floatDelay: '-2.2s',
       pulseDelay: '-1.6s',
     },
@@ -118,9 +118,9 @@ export function HeroIsometricHub({
       meta: `${editCount}+ apps`,
       href: '/edittools',
       icon: 'iso-48-image',
-      xPct: 90,
-      yPct: 54,
-      trace: 'M 548 224 L 454 224 L 378 212',
+      xPct: 83,
+      yPct: 51,
+      trace: 'M 510 214 L 436 214 L 376 210',
       floatDelay: '-3.3s',
       pulseDelay: '-2.4s',
     },
@@ -130,9 +130,9 @@ export function HeroIsometricHub({
       meta: `${courseCount + offerCount}+ free`,
       href: '/courses',
       icon: 'iso-48-star',
-      xPct: 20,
-      yPct: 86,
-      trace: 'M 134 352 L 218 304 L 270 256',
+      xPct: 22,
+      yPct: 84,
+      trace: 'M 140 348 L 222 302 L 270 256',
       floatDelay: '-4.4s',
       pulseDelay: '-3.1s',
     },
@@ -142,9 +142,9 @@ export function HeroIsometricHub({
       meta: 'Chat & CV',
       href: '/chat',
       icon: 'iso-48-chat',
-      xPct: 80,
-      yPct: 86,
-      trace: 'M 486 352 L 402 304 L 350 256',
+      xPct: 78,
+      yPct: 84,
+      trace: 'M 480 348 L 398 302 L 350 256',
       floatDelay: '-5.5s',
       pulseDelay: '-3.9s',
     },
@@ -322,18 +322,18 @@ export function HeroIsometricHub({
                 onMouseLeave={() => setActiveId(null)}
                 onFocus={() => setActiveId(node.id)}
                 onBlur={() => setActiveId(null)}
-                className={`group flex items-center gap-2 rounded-2xl border px-2.5 py-1.5 backdrop-blur-md transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange sm:px-3 sm:py-2 ${
+                className={`group flex items-center gap-1.5 whitespace-nowrap rounded-xl border px-2 py-1.5 backdrop-blur-md transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange sm:gap-2 sm:rounded-2xl sm:px-3 sm:py-2 ${
                   isActive
                     ? '-translate-y-1 border-brand-orange/60 bg-background/95 shadow-lg shadow-brand-orange/15'
-                    : 'border-border/75 bg-background/85 shadow-sm hover:-translate-y-1 hover:border-brand-orange/50 hover:bg-background/95 hover:shadow-md'
+                    : 'border-border/60 bg-background/90 shadow-sm hover:-translate-y-1 hover:border-brand-orange/50 hover:bg-background/95 hover:shadow-md'
                 }`}
               >
-                <div className="shrink-0 transition-transform duration-200 group-hover:scale-110">
-                  <OverflowIso name={node.icon} size={36} className="h-7 w-7 sm:h-9 sm:w-9" />
+                <div className="shrink-0 overflow-hidden transition-transform duration-200 group-hover:scale-105">
+                  <OverflowIso name={node.icon} size={32} className="h-6 w-6 sm:h-8 sm:w-8" />
                 </div>
                 <div className="min-w-0 text-left leading-tight">
-                  <div className="text-[11px] font-bold text-foreground sm:text-xs">{node.label}</div>
-                  <div className="text-[10px] font-medium text-muted-foreground">{node.meta}</div>
+                  <div className="text-[10px] font-bold text-foreground sm:text-xs">{node.label}</div>
+                  <div className="text-[9px] font-medium text-muted-foreground sm:text-[10px]">{node.meta}</div>
                 </div>
               </Link>
             </div>

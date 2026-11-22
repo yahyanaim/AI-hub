@@ -50,7 +50,7 @@ export function CourseCard({ course, className }: { course: Course; className?: 
           <p className="mt-0.5 text-xs text-muted-foreground line-clamp-1">
             {course.tagline}
           </p>
-          <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <FacetedGlyph kind="clock" className="h-3.5 w-3.5" />
               {course.duration}
@@ -88,14 +88,14 @@ export function CourseCard({ course, className }: { course: Course; className?: 
         )}
       </div>
 
-      <div className="relative z-20 mt-auto flex items-center justify-between border-t border-border/50 pt-3">
-        <div className="flex items-center gap-2">
+      <div className="relative z-20 mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
+        <div className="flex min-w-0 items-center gap-2">
           {submitter && (
             <>
               <Avatar name={submitter.displayName} src={submitter.avatarUrl} size={22} />
               <Link
                 href={`/profile/${submitter.username}`}
-                className="inline-flex min-h-[24px] items-center text-xs text-muted-foreground transition-colors hover:text-foreground"
+                className="inline-flex min-h-[24px] items-center truncate text-xs text-muted-foreground transition-colors hover:text-foreground"
                 onClick={(e) => e.stopPropagation()}
               >
                 @{submitter.username}
@@ -103,11 +103,11 @@ export function CourseCard({ course, className }: { course: Course; className?: 
             </>
           )}
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); downloadRoadmapPlan(course) }}
-            className="inline-flex cursor-pointer items-center gap-1 rounded-lg bg-brand-orange/10 px-2.5 py-1.5 text-xs font-semibold text-brand-orange transition-colors hover:bg-brand-orange/20"
+            className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-brand-orange/10 px-2.5 py-1.5 text-xs font-semibold text-brand-orange transition-colors hover:bg-brand-orange/20"
           >
             Download Plan
             <FacetedGlyph kind="download" className="h-3 w-3" />

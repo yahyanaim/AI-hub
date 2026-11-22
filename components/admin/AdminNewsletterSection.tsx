@@ -402,7 +402,7 @@ export function AdminNewsletterSection() {
             </div>
 
             {/* Category Tabs */}
-            <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-slate-100 p-1 dark:bg-white/5">
+            <div className="grid grid-cols-1 gap-1.5 rounded-xl bg-slate-100 p-1 sm:grid-cols-3 dark:bg-white/5">
               {(
                 [
                   { id: 'aiTools', label: 'AI Tools', sel: selectedLists.aiTools.length, total: counts.aiTools },

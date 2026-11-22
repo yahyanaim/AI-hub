@@ -561,19 +561,20 @@ dialog.course-side-drawer:is(:popover-open, [open]):where(:not([data-closing])) 
 }
 
 /* Split-view courses container: responds to its own width (not viewport) so
-   opening the right push panel smoothly reflows the card grid 3 -> 2 -> 1 cols. */
+   opening the right push panel smoothly reflows the card grid 3 -> 2 -> 1 cols
+   while keeping every CourseCard >= 330px wide so badges & buttons never crowd. */
 .courses-split-main {
   container-type: inline-size;
   container-name: courses-pane;
 }
 
-@container courses-pane (max-width: 900px) {
+@container courses-pane (max-width: 1060px) {
   .courses-split-main [role='list'] {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
-@container courses-pane (max-width: 560px) {
+@container courses-pane (max-width: 720px) {
   .courses-split-main [role='list'] {
     grid-template-columns: repeat(1, minmax(0, 1fr));
   }

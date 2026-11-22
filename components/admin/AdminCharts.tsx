@@ -167,7 +167,7 @@ export function BarTrendChart({
         <div className="relative">
           {/* Floating Tooltip Card (Nexora style) */}
           {hovered && (
-            <div className="pointer-events-none absolute right-2 top-0 z-20 min-w-[210px] rounded-xl border border-slate-200/90 bg-white/95 p-3 text-xs shadow-xl backdrop-blur-sm dark:border-white/15 dark:bg-[#181C26]/95">
+            <div className="pointer-events-none absolute right-2 top-0 z-20 max-w-[calc(100%-1rem)] min-w-[170px] sm:min-w-[210px] rounded-xl border border-slate-200/90 bg-white/95 p-3 text-xs shadow-xl backdrop-blur-sm dark:border-white/15 dark:bg-[#181C26]/95">
               <p className="mb-2 font-semibold text-slate-900 dark:text-white">{String(hovered.date)}</p>
               <div className="space-y-1">
                 {series.map((s) => (
@@ -388,7 +388,7 @@ export function LineTrendChart({
       ) : (
         <div className="relative">
           {hovered && (
-            <div className="pointer-events-none absolute right-2 top-0 z-20 min-w-[175px] rounded-xl border border-slate-200/90 bg-white/95 p-3 text-xs shadow-xl backdrop-blur-sm dark:border-white/15 dark:bg-[#181C26]/95">
+            <div className="pointer-events-none absolute right-2 top-0 z-20 max-w-[calc(100%-1rem)] min-w-[150px] sm:min-w-[175px] rounded-xl border border-slate-200/90 bg-white/95 p-3 text-xs shadow-xl backdrop-blur-sm dark:border-white/15 dark:bg-[#181C26]/95">
               <p className="font-semibold text-slate-900 dark:text-white">{hovered.date}</p>
               <p className="mt-1 text-slate-500 dark:text-slate-400">
                 {valueLabel}:{' '}
