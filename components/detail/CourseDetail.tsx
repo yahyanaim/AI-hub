@@ -1,6 +1,7 @@
 'use client'
 
-import { useEffect, useId, useRef, useCallback } from 'react'
+import { useEffect, useId, useRef, useCallback, useState } from 'react'
+import Image from 'next/image'
 import { usePathname } from 'next/navigation'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import Link from 'next/link'
@@ -11,7 +12,7 @@ import { CategoryBadge, PricingBadge, Tag, RecodedBadge, DatacampBadge, isCourse
 import { UpvoteButton } from '@/components/interactive/UpvoteButton'
 import { BookmarkButton } from '@/components/interactive/BookmarkButton'
 import { cn, formatNumber, downloadRoadmapPlan } from '@/lib/utils'
-import type { Course } from '@/types'
+import { COURSE_CATEGORY_LABELS, PRICING_LABELS, type Course } from '@/types'
 
 const TOPIC_COLORS = ['orange', 'blue', 'purple', 'green', 'amber', 'cyan', 'pink', 'violet'] as const
 
@@ -417,111 +418,593 @@ export function CourseDetailModal() {
   )
 }
 
+const COURSE_OVERFLOW_ART: Record<string, { light: string; dark: string; alt: string }> = {
+  datacamp: {
+    light: '/illustrations/overflow/iso-48-network-light.svg',
+    dark: '/illustrations/overflow/iso-48-network-dark.svg',
+    alt: 'Data & SQL course isometric illustration',
+  },
+  'ai-engineering': {
+    light: '/illustrations/overflow/iso-48-bolt-light.svg',
+    dark: '/illustrations/overflow/iso-48-bolt-dark.svg',
+    alt: 'AI engineering course isometric illustration',
+  },
+  'prompt-engineering': {
+    light: '/illustrations/overflow/iso-48-chat-light.svg',
+    dark: '/illustrations/overflow/iso-48-chat-dark.svg',
+    alt: 'Prompt engineering course isometric illustration',
+  },
+  'high-recommended': {
+    light: '/illustrations/overflow/iso-48-star-light.svg',
+    dark: '/illustrations/overflow/iso-48-star-dark.svg',
+    alt: 'Recommended course isometric illustration',
+  },
+  kids: {
+    light: '/illustrations/overflow/iso-48-star-light.svg',
+    dark: '/illustrations/overflow/iso-48-star-dark.svg',
+    alt: 'Kids learning course isometric illustration',
+  },
+  fullstack: {
+    light: '/illustrations/overflow/iso-48-code-light.svg',
+    dark: '/illustrations/overflow/iso-48-code-dark.svg',
+    alt: 'Full-stack course isometric illustration',
+  },
+  backend: {
+    light: '/illustrations/overflow/iso-48-code-light.svg',
+    dark: '/illustrations/overflow/iso-48-code-dark.svg',
+    alt: 'Backend course isometric illustration',
+  },
+  frontend: {
+    light: '/illustrations/overflow/iso-48-code-light.svg',
+    dark: '/illustrations/overflow/iso-48-code-dark.svg',
+    alt: 'Frontend course isometric illustration',
+  },
+}
+
+const DEFAULT_COURSE_ART = {
+  light: '/illustrations/overflow/iso-240-cards-light.svg',
+  dark: '/illustrations/overflow/iso-240-cards-dark.svg',
+  alt: 'Course roadmap isometric illustration',
+}
+
 export function CourseDetail({ slug, initial }: { slug: string; initial?: Course }) {
   const { courses, getUser } = useApp()
   const course = courses.find((c) => c.slug === slug) ?? initial
 
+  const [openSteps, setOpenSteps] = useState<Set<number>>(() => new Set([0]))
+  const [activeTab, setActiveTab] = useState<'about' | 'roadmap' | 'details'>('about')
+
   if (!course) return null
 
   const submitter = getUser(course.submittedBy)
+  const categoryLabel = COURSE_CATEGORY_LABELS[course.category] ?? course.category
+  const pricingLabel = PRICING_LABELS[course.pricing] ?? course.pricing
+  const allExpanded = course.roadmap.length > 0 && openSteps.size === course.roadmap.length
+  const art = COURSE_OVERFLOW_ART[course.category] ?? DEFAULT_COURSE_ART
+  const isRecoded = isCourseraFreeWithRecoded(course.url)
+  const isDatacamp = isDatacampFreeWithPlan(course.url)
+
+  // Collect unique topic pills for the "Skills & topics" block
+  const allTopics = Array.from(
+    new Set([
+      ...(course.tags ?? []),
+      ...course.roadmap.flatMap((s) => (s.title === 'Capstone Project' ? [] : s.topics ?? [])),
+    ])
+  ).slice(0, 16)
+
+  const toggleStep = (idx: number) => {
+    setOpenSteps((prev) => {
+      const next = new Set(prev)
+      if (next.has(idx)) next.delete(idx)
+      else next.add(idx)
+      return next
+    })
+  }
+
+  const toggleAllSteps = () => {
+    if (allExpanded) {
+      setOpenSteps(new Set())
+    } else {
+      setOpenSteps(new Set(course.roadmap.map((_, i) => i)))
+    }
+  }
+
+  const scrollToSection = (id: 'about' | 'roadmap' | 'details') => {
+    setActiveTab(id)
+    const el = document.getElementById(`course-${id}`)
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    }
+  }
 
   return (
-    <div className="container-page py-8">
-      <div className="rounded-xl border border-border bg-muted p-6 md:p-8">
-        <div className="flex flex-col gap-6 md:flex-row md:items-start">
-          <Logo src={course.logoUrl} name={course.name} size={80} />
-          <div className="min-w-0 flex-1">
-            <h1 className="font-heading text-3xl font-bold tracking-tight">
-              {course.name}
-            </h1>
-            <p className="mt-1 text-sm text-muted-foreground">
-              {course.tagline}
-            </p>
-            <p className="mt-2 w-full text-base leading-relaxed text-muted-foreground">
-              {course.description}
-            </p>
-            <div className="mt-4 flex flex-wrap items-center gap-2">
-              <CategoryBadge kind="course" category={course.category} />
-              <PricingBadge pricing={course.pricing} />
-              {isCourseraFreeWithRecoded(course.url) && <RecodedBadge />}
-              {isDatacampFreeWithPlan(course.url) && <DatacampBadge />}
-              <span className={cn(
-                'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium',
-                course.difficulty === 'beginner' && 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-                course.difficulty === 'intermediate' && 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-                course.difficulty === 'advanced' && 'bg-red-500/10 text-red-600 dark:text-red-400',
-              )}>
-                {course.difficulty}
-              </span>
-              <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-                <FacetedGlyph kind="clock" className="h-3 w-3" />
-                {course.duration}
-              </span>
+    <div className="pb-16">
+      {/* Coursera-style full-width translucent Hero Band (seamless under Liquid Glass navbar) */}
+      <section className="border-b border-border/60 bg-gradient-to-b from-transparent via-white/25 to-white/45 dark:from-transparent dark:via-slate-900/20 dark:to-slate-900/40">
+        <div className="container-page pb-16 pt-6 md:pb-20 md:pt-8">
+          {/* Breadcrumb */}
+          <nav
+            aria-label="Breadcrumb"
+            className="mb-5 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground"
+          >
+            <Link href="/courses" className="transition-colors hover:text-foreground">
+              Courses
+            </Link>
+            <span aria-hidden="true">/</span>
+            <Link
+              href={`/courses/${course.category}`}
+              className="transition-colors hover:text-foreground"
+            >
+              {categoryLabel}
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="truncate font-medium text-foreground">{course.name}</span>
+          </nav>
+
+          <div className="flex items-center justify-between gap-8">
+            <div className="min-w-0 max-w-3xl flex-1">
+              {/* Provider logo + Liquid Glass badges row */}
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                <div className="liquid-glass-chip shrink-0 rounded-2xl p-2">
+                  <Logo src={course.logoUrl} name={course.name} size={48} />
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <CategoryBadge kind="course" category={course.category} />
+                  <PricingBadge pricing={course.pricing} />
+                  {isRecoded && <RecodedBadge />}
+                  {isDatacamp && <DatacampBadge />}
+                  <span
+                    className={cn(
+                      'liquid-glass-badge inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium capitalize',
+                      course.difficulty === 'beginner' &&
+                        'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-300',
+                      course.difficulty === 'intermediate' &&
+                        'border-amber-500/35 bg-amber-500/15 text-amber-700 dark:border-amber-400/35 dark:bg-amber-500/20 dark:text-amber-300',
+                      course.difficulty === 'advanced' &&
+                        'border-red-500/35 bg-red-500/15 text-red-700 dark:border-red-400/35 dark:bg-red-500/20 dark:text-red-300'
+                    )}
+                  >
+                    {course.difficulty}
+                  </span>
+                </div>
+              </div>
+
+              {/* Title & Tagline */}
+              <h1 className="font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
+                {course.name}
+              </h1>
+              <p className="mt-3 text-base leading-relaxed text-muted-foreground sm:text-lg">
+                {course.tagline}
+              </p>
+
+              {/* Primary CTA row */}
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                {course.url && (
+                  <a
+                    href={course.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary rounded-full px-6 py-3"
+                  >
+                    Start course
+                    <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
+                  </a>
+                )}
+                <button
+                  type="button"
+                  onClick={() => downloadRoadmapPlan(course)}
+                  className="btn-secondary rounded-full px-5 py-3"
+                >
+                  <FacetedGlyph kind="download" className="h-4 w-4 text-brand-orange" />
+                  PDF Plan
+                </button>
+                <UpvoteButton
+                  itemType="course"
+                  itemId={course.id}
+                  count={course.upvotes}
+                  variant="detail"
+                />
+                <BookmarkButton
+                  itemType="course"
+                  itemId={course.id}
+                  variant="detail"
+                />
+              </div>
+
+              {/* Submitter */}
+              {submitter && (
+                <div className="mt-5 flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-muted-foreground">
+                  <Link
+                    href={`/profile/${submitter.username}`}
+                    className="inline-flex items-center gap-2 transition-colors hover:text-foreground"
+                  >
+                    <Avatar
+                      name={submitter.displayName}
+                      src={submitter.avatarUrl}
+                      size={22}
+                    />
+                    <span>
+                      Curated by <strong className="font-medium text-foreground">@{submitter.username}</strong>
+                    </span>
+                  </Link>
+                </div>
+              )}
             </div>
-            {submitter && (
-              <Link
-                href={`/profile/${submitter.username}`}
-                className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-muted-foreground"
-              >
-                <Avatar name={submitter.displayName} src={submitter.avatarUrl} size={24} />
-                Submitted by @{submitter.username}
-              </Link>
-            )}
+
+            {/* Coursera-style hero right isometric visual (Overflow Design) */}
+            <div
+              aria-hidden="true"
+              className="relative hidden shrink-0 items-center justify-center md:flex"
+            >
+              <div className="pointer-events-none absolute inset-0 rounded-full bg-brand-orange/15 blur-3xl dark:bg-brand-orange/20" />
+              <Image
+                src={art.light}
+                alt=""
+                width={196}
+                height={196}
+                priority
+                className="relative h-40 w-40 select-none object-contain drop-shadow-[0_14px_28px_rgba(15,23,42,0.12)] dark:hidden lg:h-48 lg:w-48"
+              />
+              <Image
+                src={art.dark}
+                alt=""
+                width={196}
+                height={196}
+                priority
+                className="relative hidden h-40 w-40 select-none object-contain drop-shadow-[0_14px_28px_rgba(0,0,0,0.45)] dark:block lg:h-48 lg:w-48"
+              />
+            </div>
           </div>
         </div>
+      </section>
 
-        <div className="mt-8">
-          <h2 className="mb-4 flex items-center gap-2 font-heading text-xl font-bold">
-            <FacetedGlyph kind="book" className="h-5 w-5 text-brand-orange" />
-            Roadmap ({course.roadmap.length} steps)
-          </h2>
-          <div className="relative">
-            <div className="absolute left-[11px] top-2 h-[calc(100%-1.5rem)] w-0.5 bg-border" />
-            {course.roadmap.map((step, i) => {
-              const isLast = i === course.roadmap.length - 1
-              const isCapstone = step.title === 'Capstone Project'
-              return (
-                <div key={i} className="relative flex gap-4 pb-6 last:pb-0">
-                  <div className="relative z-10 flex shrink-0 flex-col items-center">
-                    <span className="flex h-6 w-6 items-center justify-center rounded-full border-2 border-brand-orange bg-card text-xs font-bold text-brand-orange">
-                      {i + 1}
-                    </span>
-                    {!isLast && <div className="mt-1 h-full w-0.5 bg-border" />}
-                  </div>
-                  <div className="min-w-0 flex-1 rounded-lg border border-border bg-card p-4">
-                    <div className="flex items-center gap-2">
-                      <h3 className="font-medium text-foreground">{step.title}</h3>
-                      <span className="text-xs text-muted-foreground">{step.duration}</span>
+      {/* Coursera-style Floating Liquid Glass Key-Facts Card overlapping hero bottom */}
+      <div className="container-page relative z-10 -mt-10">
+        <div className="liquid-glass-sidebar rounded-2xl px-2 py-5">
+          <div className="grid grid-cols-2 gap-y-5 sm:flex sm:items-center sm:gap-y-0">
+            <div className="px-4 py-1 sm:flex-1 sm:px-6">
+              <div className="font-heading text-base font-bold text-foreground">
+                {course.roadmap.length} {course.roadmap.length === 1 ? 'module' : 'modules'}
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                Structured study roadmap
+              </div>
+            </div>
+
+            <span
+              aria-hidden="true"
+              className="hidden h-10 w-px shrink-0 bg-border/90 sm:block"
+            />
+
+            <div className="px-4 py-1 sm:flex-1 sm:px-6">
+              <div className="font-heading text-base font-bold capitalize text-foreground">
+                {course.difficulty}
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                Difficulty level
+              </div>
+            </div>
+
+            <span
+              aria-hidden="true"
+              className="hidden h-10 w-px shrink-0 bg-border/90 sm:block"
+            />
+
+            <div className="px-4 py-1 sm:flex-1 sm:px-6">
+              <div className="font-heading text-base font-bold text-foreground">
+                {course.duration}
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                Estimated duration
+              </div>
+            </div>
+
+            <span
+              aria-hidden="true"
+              className="hidden h-10 w-px shrink-0 bg-border/90 sm:block"
+            />
+
+            <div className="px-4 py-1 sm:flex-1 sm:px-6">
+              <div className="font-heading text-base font-bold text-foreground">
+                {pricingLabel}
+              </div>
+              <div className="mt-1 text-xs text-muted-foreground">
+                {isRecoded
+                  ? 'Free via ReCoded'
+                  : isDatacamp
+                    ? 'Free tier on DataCamp'
+                    : 'Access & pricing'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Floating Liquid Glass Section Tabs */}
+      <div className="sticky top-[4.75rem] z-20 mt-6">
+        <div className="container-page">
+          <div className="liquid-glass-nav inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1.5">
+            {(
+              [
+                { id: 'about', label: 'About' },
+                { id: 'roadmap', label: `Study roadmap (${course.roadmap.length})` },
+                { id: 'details', label: 'Quick summary' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => scrollToSection(tab.id)}
+                className={cn(
+                  'relative shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition-all',
+                  activeTab === tab.id
+                    ? 'liquid-glass-pill-active text-brand-orange'
+                    : 'text-muted-foreground hover:bg-white/40 hover:text-foreground dark:hover:bg-white/10'
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Main Two-Column Coursera Body */}
+      <div className="container-page mt-8">
+        <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+          {/* Left Main Column: About + Expandable Study Roadmap Syllabus */}
+          <div className="space-y-10 lg:col-span-8">
+            {/* About this course */}
+            <section id="course-about" className="scroll-mt-32">
+              <div className="liquid-glass-sidebar rounded-2xl p-6 md:p-7">
+                <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
+                  About this course
+                </h2>
+                <p className="mt-4 text-[15px] leading-7 text-foreground/90">
+                  {course.description}
+                </p>
+
+                {allTopics.length > 0 && (
+                  <div className="mt-6 border-t border-white/55 pt-5 dark:border-white/10">
+                    <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                      Skills &amp; topics you&apos;ll learn
+                    </h3>
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {allTopics.map((topic) => (
+                        <Tag key={topic} color={topicColor(topic)}>
+                          {topic}
+                        </Tag>
+                      ))}
                     </div>
-                    {!isCapstone && (
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {step.topics.map((topic) => (
-                          <Tag key={topic} color={topicColor(topic)}>{topic}</Tag>
-                        ))}
-                      </div>
-                    )}
-                    {step.description && (
-                      <p className={cn("leading-relaxed", isCapstone ? "mt-3 text-sm text-foreground/90" : "mt-2 text-xs text-muted-foreground/80")}>
-                        {step.description}
-                      </p>
-                    )}
+                  </div>
+                )}
+              </div>
+            </section>
+
+            {/* Coursera-style Expandable Study Roadmap Modules */}
+            <section id="course-roadmap" className="scroll-mt-32">
+              <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2.5">
+                    <span
+                      aria-hidden="true"
+                      className="liquid-glass-badge inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-brand-orange/35 bg-brand-orange/15 text-brand-orange"
+                    >
+                      <FacetedGlyph kind="book" className="h-4 w-4" />
+                    </span>
+                    <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+                      There {course.roadmap.length === 1 ? 'is' : 'are'} {course.roadmap.length}{' '}
+                      {course.roadmap.length === 1 ? 'module' : 'modules'} in this course
+                    </h2>
+                  </div>
+                  <p className="mt-1.5 text-sm text-muted-foreground">
+                    Expand each module below to explore topics, lessons, and estimated pace.
+                  </p>
+                </div>
+
+                {course.roadmap.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={toggleAllSteps}
+                    className="text-sm font-semibold text-brand-orange transition-colors hover:underline"
+                  >
+                    {allExpanded ? 'Collapse all' : 'Expand all'}
+                  </button>
+                )}
+              </div>
+
+              <div className="liquid-glass-sidebar overflow-hidden rounded-2xl">
+                {course.roadmap.map((step, i) => {
+                  const isOpen = openSteps.has(i)
+                  const isCapstone = step.title === 'Capstone Project'
+                  return (
+                    <div key={i}>
+                      {i > 0 && (
+                        <div className="mx-6 border-t border-border/80" aria-hidden="true" />
+                      )}
+                      <button
+                        type="button"
+                        aria-expanded={isOpen}
+                        onClick={() => toggleStep(i)}
+                        className="group flex w-full items-center justify-between gap-4 px-6 py-5 text-left transition-colors hover:bg-white/35 dark:hover:bg-white/[0.04]"
+                      >
+                        <div className="min-w-0 flex-1">
+                          <h3 className="font-heading text-base font-bold leading-snug text-foreground transition-colors group-hover:text-brand-orange sm:text-[17px]">
+                            {step.title}
+                          </h3>
+                          <div className="mt-1.5 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                            <span className="inline-flex items-center gap-1 font-medium">
+                              <FacetedGlyph kind="book" className="h-3.5 w-3.5 text-muted-foreground/80" />
+                              Module {i + 1}
+                            </span>
+                            {step.duration && (
+                              <>
+                                <span aria-hidden="true">·</span>
+                                <span className="inline-flex items-center gap-1">
+                                  <FacetedGlyph kind="clock" className="h-3.5 w-3.5 text-muted-foreground/80" />
+                                  {step.duration}
+                                </span>
+                              </>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-brand-orange">
+                          <span className="hidden sm:inline">Module details</span>
+                          <FacetedGlyph
+                            kind="chevron-down"
+                            className={cn(
+                              'h-4 w-4 transition-transform duration-200',
+                              isOpen && 'rotate-180'
+                            )}
+                          />
+                        </div>
+                      </button>
+
+                      {isOpen && (
+                        <div className="px-6 pb-6 pt-1">
+                          {step.description && (
+                            <p className="text-sm leading-7 text-foreground/85">
+                              {step.description}
+                            </p>
+                          )}
+
+                          {!isCapstone && step.topics.length > 0 && (
+                            <div className="mt-3.5 flex flex-wrap gap-1.5">
+                              {step.topics.map((topic) => (
+                                <Tag key={topic} color={topicColor(topic)}>
+                                  {topic}
+                                </Tag>
+                              ))}
+                            </div>
+                          )}
+
+                          <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-white/55 pt-3.5 text-xs text-muted-foreground dark:border-white/10">
+                            <span className="inline-flex items-center gap-1.5">
+                              <FacetedGlyph
+                                kind="check"
+                                className="h-3.5 w-3.5 text-brand-orange"
+                              />
+                              What&apos;s included: {isCapstone ? 'Hands-on capstone project' : `${step.topics.length} core ${step.topics.length === 1 ? 'topic' : 'topics'}`}
+                            </span>
+                            {step.duration && (
+                              <span className="inline-flex items-center gap-1.5">
+                                <span aria-hidden="true">·</span>
+                                <FacetedGlyph kind="clock" className="h-3 w-3" />
+                                {step.duration}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            </section>
+          </div>
+
+          {/* Right Sticky Liquid Glass Sidebar (Coursera-style Action & Quick Summary Card) */}
+          <aside id="course-details" className="scroll-mt-32 lg:col-span-4">
+            <div className="liquid-glass-sidebar rounded-2xl p-6 lg:sticky lg:top-32">
+              <div className="flex items-center gap-3 border-b border-white/55 pb-5 dark:border-white/10">
+                <div className="liquid-glass-chip shrink-0 rounded-xl p-1">
+                  <Logo src={course.logoUrl} name={course.name} size={40} />
+                </div>
+                <div className="min-w-0">
+                  <div className="truncate font-heading text-sm font-bold text-foreground">
+                    {course.name}
+                  </div>
+                  <div className="mt-0.5 text-xs text-muted-foreground">
+                    {categoryLabel} · {pricingLabel}
                   </div>
                 </div>
-              )
-            })}
-          </div>
-        </div>
+              </div>
 
-        <div className="mt-6 flex items-center gap-4">
-          <UpvoteButton itemType="course" itemId={course.id} count={course.upvotes} variant="detail" />
-          <BookmarkButton itemType="course" itemId={course.id} variant="detail" />
-          <button
-            onClick={() => downloadRoadmapPlan(course)}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-brand-orange px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-orange-600 md:px-4 md:py-2 md:text-sm"
-          >
-            Download Plan
-            <FacetedGlyph onAccent kind="download" className="h-3.5 w-3.5 md:h-4 md:w-4" />
-          </button>
+              <div className="mt-5 space-y-3.5 text-sm">
+                <div className="flex items-start gap-3">
+                  <FacetedGlyph
+                    kind="book"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange"
+                  />
+                  <div>
+                    <div className="font-medium text-foreground">
+                      Structured study roadmap
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {course.roadmap.length}{' '}
+                      {course.roadmap.length === 1 ? 'module' : 'modules'} · {course.duration}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-start gap-3">
+                  <FacetedGlyph
+                    kind="shield-check"
+                    className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange"
+                  />
+                  <div>
+                    <div className="font-medium capitalize text-foreground">
+                      {course.difficulty} level
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      {isRecoded
+                        ? 'Free certification path via ReCoded'
+                        : isDatacamp
+                          ? 'Interactive tracks on DataCamp'
+                          : 'Self-paced online learning'}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="mt-6 space-y-2.5">
+                {course.url && (
+                  <a
+                    href={course.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="btn-primary flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-semibold"
+                  >
+                    Start course
+                    <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
+                  </a>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => downloadRoadmapPlan(course)}
+                  className="btn-secondary flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"
+                >
+                  <FacetedGlyph kind="download" className="h-4 w-4 text-brand-orange" />
+                  Download PDF Plan
+                </button>
+
+                <div className="flex items-center gap-2 pt-1">
+                  <UpvoteButton
+                    itemType="course"
+                    itemId={course.id}
+                    count={course.upvotes}
+                    variant="detail"
+                  />
+                  <BookmarkButton
+                    itemType="course"
+                    itemId={course.id}
+                    variant="detail"
+                  />
+                </div>
+              </div>
+
+              <div className="mt-5 border-t border-white/55 pt-4 dark:border-white/10">
+                <Link
+                  href={`/courses/${course.category}`}
+                  className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground/85 transition-colors hover:border-brand-orange/45 hover:text-brand-orange"
+                >
+                  ← Browse more {categoryLabel} courses
+                </Link>
+              </div>
+            </div>
+          </aside>
         </div>
       </div>
     </div>
