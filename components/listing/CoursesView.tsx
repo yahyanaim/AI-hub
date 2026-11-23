@@ -53,15 +53,15 @@ export function CoursesView({
           <div className="container-page pt-6 md:pt-8">
             <section
               aria-label="Re:Coded Free Access and Coursera Certification"
-              className="liquid-glass-card mb-6 flex flex-col items-start justify-between gap-3 rounded-2xl px-5 py-3.5 sm:flex-row sm:items-center sm:px-6"
+              className="liquid-glass-badge mb-6 flex flex-col items-start justify-between gap-3 rounded-2xl border-blue-400/35 bg-blue-500/10 px-5 py-3.5 text-blue-950 sm:flex-row sm:items-center sm:px-6 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-100"
             >
               <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="inline-flex shrink-0 items-center font-heading text-sm font-extrabold tracking-tight text-foreground">
-                  Re<span className="text-brand-orange">:</span>Coded
+                <span className="inline-flex shrink-0 items-center font-heading text-sm font-extrabold tracking-tight text-blue-950 dark:text-white">
+                  Re<span className="text-blue-600 dark:text-blue-400">:</span>Coded
                 </span>
-                <span className="hidden h-4 w-px bg-border/80 sm:inline-block" aria-hidden="true" />
-                <p className="text-xs text-muted-foreground sm:text-sm">
-                  <strong className="font-semibold text-foreground">Free access &amp; certification:</strong>{' '}
+                <span className="hidden h-4 w-px bg-blue-400/35 sm:inline-block" aria-hidden="true" />
+                <p className="text-xs text-blue-900/80 sm:text-sm dark:text-blue-100/85">
+                  <strong className="font-semibold text-blue-950 dark:text-white">Free access &amp; certification:</strong>{' '}
                   Get free Coursera courses and a verified certificate.
                 </p>
               </div>
@@ -70,11 +70,10 @@ export function CoursesView({
                 href="https://recoded.typeform.com/apricot?typeform-source=l.facebook.com"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="liquid-glass-btn-accent group/recoded inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold active:scale-[0.98]"
+                className="liquid-glass-badge inline-flex shrink-0 items-center gap-1.5 rounded-full border-blue-500/40 bg-blue-600/85 px-4 py-1.5 text-xs font-semibold text-white transition-all hover:-translate-y-px hover:bg-blue-600 active:scale-[0.98]"
               >
                 Apply Free
-                <FacetedGlyph kind="arrow" className="h-3.5 w-3.5 group-hover/recoded:hidden" />
-                <FacetedGlyph kind="arrow" onAccent className="hidden h-3.5 w-3.5 group-hover/recoded:block" />
+                <FacetedGlyph kind="arrow" onAccent className="h-3.5 w-3.5" />
               </a>
             </section>
           </div>
