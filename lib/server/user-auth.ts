@@ -413,7 +413,7 @@ export async function listSafeUsersPage(opts?: {
   const page = Math.max(1, Math.min(100, opts?.page ?? 1))
   const limit = Math.max(1, Math.min(50, opts?.limit ?? 20))
   const q = (opts?.query ?? '').trim().toLowerCase()
-  const cvLimit = opts?.cvMonthlyLimit ?? 3
+  const cvLimit = opts?.cvMonthlyLimit ?? 1
   const statusFilter = opts?.status ?? 'all'
   const sortField = opts?.sort ?? 'createdAt'
   const sortDir = opts?.dir === 'asc' ? 1 : -1

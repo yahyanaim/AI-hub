@@ -18,7 +18,7 @@ export function getBudgetConfig() {
     globalMonthlyLimit: envInt('AI_GLOBAL_MONTHLY_REQUEST_LIMIT', 10_000),
     globalMaxConcurrent: envInt('AI_GLOBAL_MAX_CONCURRENT', 10),
 
-    cvMonthlyLimit: envInt('CV_MONTHLY_LIMIT', 3),
+    cvMonthlyLimit: envInt('CV_MONTHLY_LIMIT', 1),
     cvIpMonthlyLimit: envInt('CV_IP_MONTHLY_LIMIT', 12),
     cvGlobalMonthlyLimit: envInt('CV_GLOBAL_MONTHLY_LIMIT', 500),
     cvAbusePerMinuteLimit: envInt('CV_ABUSE_PER_MINUTE_LIMIT', 10),

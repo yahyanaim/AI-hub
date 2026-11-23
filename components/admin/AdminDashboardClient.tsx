@@ -2781,7 +2781,7 @@ export function AdminDashboardClient({
                     <div className="grid gap-4 sm:grid-cols-3">
                       <KpiCard label="Total Signups Counter" value={formatNumber(data.overview.totalRegisteredUsers)} sub="Redis signup counter" icon="users" tone="orange" />
                       <KpiCard label="Indexed Accounts" value={formatNumber(data.usersPreview.total)} sub="Accounts in Redis index" icon="database" />
-                      <KpiCard label="Accounts at 3/3 CV Limit" value={formatNumber(data.cvQuotas.accountsAtLimit)} sub="Current UTC month" icon="file" tone="rose" />
+                      <KpiCard label={`Accounts at ${data.cvQuotas.monthlyLimitPerUser}/${data.cvQuotas.monthlyLimitPerUser} CV Limit`} value={formatNumber(data.cvQuotas.accountsAtLimit)} sub="Current UTC month" icon="file" tone="rose" />
                     </div>
 
                     <HorizontalBreakdown
@@ -2972,7 +2972,7 @@ export function AdminDashboardClient({
                                           (r.kind === 'portfolio' || r.kind === 'bundle') &&
                                           r.username?.toLowerCase() === u.username.toLowerCase()
                                       )
-                                      const bonusCredits = Math.max(0, u.cvMonthlyLimit - 3)
+                                      const bonusCredits = Math.max(0, u.cvMonthlyLimit - data.cvQuotas.monthlyLimitPerUser)
                                       const portfolioCredits = u.portfolioCredits ?? 0
                                       const portfoliosCount = u.portfoliosCount ?? 0
                                       return (
