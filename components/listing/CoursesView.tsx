@@ -49,35 +49,6 @@ export function CoursesView({
       {/* Left main pane: shrinks smoothly when the right Course Detail Panel opens,
           using CSS container queries (.courses-split-main) to reflow 3 -> 2 -> 1 cols. */}
       <div className="courses-split-main min-w-0 flex-1">
-        {initialCategory !== 'datacamp' && (
-          <div className="container-page pt-6 md:pt-8">
-            <section
-              aria-label="Re:Coded Free Access and Coursera Certification"
-              className="liquid-glass-badge mb-6 flex flex-col items-start justify-between gap-3 rounded-2xl border-blue-400/35 bg-blue-500/10 px-5 py-3.5 text-blue-950 sm:flex-row sm:items-center sm:px-6 dark:border-blue-400/25 dark:bg-blue-500/15 dark:text-blue-100"
-            >
-              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-                <span className="inline-flex shrink-0 items-center font-heading text-sm font-extrabold tracking-tight text-blue-950 dark:text-white">
-                  Re<span className="text-blue-600 dark:text-blue-400">:</span>Coded
-                </span>
-                <span className="hidden h-4 w-px bg-blue-400/35 sm:inline-block" aria-hidden="true" />
-                <p className="text-xs text-blue-900/80 sm:text-sm dark:text-blue-100/85">
-                  <strong className="font-semibold text-blue-950 dark:text-white">Free access &amp; certification:</strong>{' '}
-                  Get free Coursera courses and a verified certificate.
-                </p>
-              </div>
-
-              <a
-                href="https://recoded.typeform.com/apricot?typeform-source=l.facebook.com"
-                target="_blank"
-                rel="noopener noreferrer"
-                className="liquid-glass-badge inline-flex shrink-0 items-center gap-1.5 rounded-full border-blue-500/40 bg-blue-600/85 px-4 py-1.5 text-xs font-semibold text-white transition-all hover:-translate-y-px hover:bg-blue-600 active:scale-[0.98]"
-              >
-                Apply Free
-                <FacetedGlyph kind="arrow" onAccent className="h-3.5 w-3.5" />
-              </a>
-            </section>
-          </div>
-        )}
         {/* Server-rendered crawl links: cards open the detail pane on plain click, so
             this invisible nav is what ships real item URLs to non-JS crawlers. */}
         <ListingCrawlLinks
@@ -93,6 +64,24 @@ export function CoursesView({
             description:
               heading?.description ??
               'Structured roadmaps and learning paths for software developers. From full-stack to AI engineering.',
+            descriptionExtra:
+              initialCategory !== 'datacamp' ? (
+                <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-300 sm:text-sm">
+                  <span>
+                    <strong className="font-semibold text-white">Free Coursera access &amp; certification:</strong>{' '}
+                    Apply via Re:Coded to unlock free courses and a verified certificate.
+                  </span>
+                  <a
+                    href="https://recoded.typeform.com/apricot?typeform-source=l.facebook.com"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-400/15 px-3 py-0.5 text-xs font-semibold text-sky-200 backdrop-blur-md transition-all hover:border-sky-300/60 hover:bg-sky-400/25 hover:text-white"
+                  >
+                    Apply Free
+                    <FacetedGlyph kind="arrow" onAccent className="h-3 w-3" />
+                  </a>
+                </p>
+              ) : undefined,
             categoryLabel: 'Category',
             categoryOptions,
             itemLabel: 'courses',

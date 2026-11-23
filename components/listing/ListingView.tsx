@@ -66,6 +66,7 @@ export interface ListingConfig<T = unknown> {
   title: string
   eyebrow: string
   description: string
+  descriptionExtra?: React.ReactNode
   categoryLabel: string
   categoryOptions: FilterOption[]
   itemLabel?: string
@@ -629,6 +630,7 @@ function ListingHeader({
           <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-[15px]">
             {config.description}
           </p>
+          {config.descriptionExtra}
         </div>
 
         <div
