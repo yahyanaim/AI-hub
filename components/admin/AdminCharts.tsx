@@ -120,14 +120,14 @@ export function BarTrendChart({
   const activeDays = totals.filter((v) => v > 0).length
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+    <div className="liquid-glass-card rounded-2xl p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">{title}</h3>
           {subtitle && <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <div className="inline-flex items-center rounded-full border border-slate-200/80 bg-slate-50 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+          <div className="liquid-glass-control inline-flex items-center rounded-full p-0.5">
             {([7, 14, 30] as const).map((days) => (
               <button
                 key={days}
@@ -137,9 +137,9 @@ export function BarTrendChart({
                   setHoveredIdx(null)
                 }}
                 className={cn(
-                  'rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors',
+                  'rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-all',
                   windowDays === days
-                    ? 'bg-brand-orange text-white shadow-sm'
+                    ? 'liquid-glass-bar bg-brand-orange text-white shadow-sm'
                     : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
                 )}
               >
@@ -153,27 +153,27 @@ export function BarTrendChart({
       <div className="mb-4 flex flex-wrap items-center gap-4">
         {series.map((s) => (
           <span key={s.key} className="inline-flex items-center gap-1.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-            <span className={cn('h-2.5 w-2.5 rounded-full', s.dotClass)} />
+            <span className={cn('liquid-glass-bar h-2.5 w-2.5 rounded-full', s.dotClass)} />
             {s.label}
           </span>
         ))}
       </div>
 
       {!hasAny ? (
-        <div className="flex h-48 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 text-center text-xs text-slate-400 dark:border-white/10 dark:bg-white/[0.02]">
+        <div className="liquid-glass-control flex h-48 items-center justify-center rounded-xl border-dashed px-4 text-center text-xs text-slate-400">
           {emptyLabel}
         </div>
       ) : (
         <div className="relative">
-          {/* Floating Tooltip Card (Nexora style) */}
+          {/* Floating Liquid Glass Tooltip Card */}
           {hovered && (
-            <div className="pointer-events-none absolute right-2 top-0 z-20 max-w-[calc(100%-1rem)] min-w-[170px] sm:min-w-[210px] rounded-xl border border-slate-200/90 bg-white/95 p-3 text-xs shadow-xl backdrop-blur-sm dark:border-white/15 dark:bg-[#181C26]/95">
+            <div className="liquid-glass-popover pointer-events-none absolute right-2 top-0 z-20 max-w-[calc(100%-1rem)] min-w-[170px] rounded-xl p-3 text-xs sm:min-w-[210px]">
               <p className="mb-2 font-semibold text-slate-900 dark:text-white">{String(hovered.date)}</p>
               <div className="space-y-1">
                 {series.map((s) => (
                   <div key={s.key} className="flex items-center justify-between gap-4">
                     <span className="inline-flex items-center gap-1.5 text-slate-500 dark:text-slate-400">
-                      <span className={cn('h-2 w-2 rounded-full', s.dotClass)} />
+                      <span className={cn('liquid-glass-bar h-2 w-2 rounded-full', s.dotClass)} />
                       {s.label}
                     </span>
                     <span className="font-semibold tabular-nums text-slate-900 dark:text-white">
@@ -182,7 +182,7 @@ export function BarTrendChart({
                   </div>
                 ))}
               </div>
-              <div className="mt-2 flex items-center justify-between border-t border-slate-100 pt-1.5 font-semibold text-slate-900 dark:border-white/10 dark:text-white">
+              <div className="mt-2 flex items-center justify-between border-t border-slate-200/60 pt-1.5 font-semibold text-slate-900 dark:border-white/10 dark:text-white">
                 <span>Total</span>
                 <span className="tabular-nums">{formatNumber(hoveredTotal)}</span>
               </div>
@@ -197,7 +197,7 @@ export function BarTrendChart({
               ))}
             </div>
 
-            {/* Gridlines + Bars */}
+            {/* Gridlines + Liquid Glass Bars */}
             <div className="relative flex flex-1 items-end gap-2">
               <div className="pointer-events-none absolute inset-x-0 bottom-6 top-0 flex flex-col justify-between">
                 {[0, 1, 2, 3].map((line) => (
@@ -234,8 +234,12 @@ export function BarTrendChart({
                         <div
                           style={{ height: `${pct}%` }}
                           className={cn(
-                            'flex w-full max-w-[44px] flex-col-reverse overflow-hidden rounded-t-lg transition-opacity',
-                            hoveredIdx !== null && hoveredIdx !== idx ? 'opacity-40' : 'opacity-100'
+                            'flex w-full max-w-[44px] flex-col-reverse overflow-hidden rounded-t-xl border border-b-0 border-white/50 shadow-[0_6px_16px_-6px_rgba(15,23,42,0.22)] backdrop-blur-md transition-all duration-200 dark:border-white/20',
+                            hoveredIdx === idx
+                              ? 'scale-[1.03] opacity-100 shadow-[0_10px_22px_-6px_rgba(255,107,0,0.38)]'
+                              : hoveredIdx !== null
+                                ? 'opacity-40'
+                                : 'opacity-95'
                           )}
                         >
                           {series.map((s) => {
@@ -246,13 +250,16 @@ export function BarTrendChart({
                               <div
                                 key={s.key}
                                 style={{ height: `${segPct}%` }}
-                                className={cn('w-full border-t border-white/30 first:border-t-0 dark:border-black/20', s.colorClass)}
+                                className={cn(
+                                  'liquid-glass-bar-v w-full border-t border-white/40 first:border-t-0 dark:border-white/15',
+                                  s.colorClass
+                                )}
                               />
                             )
                           })}
                         </div>
                       ) : (
-                        <div className="h-[2px] w-full max-w-[32px] rounded-full bg-slate-200/80 dark:bg-white/10" />
+                        <div className="liquid-glass-track h-[3px] w-full max-w-[32px] rounded-full" />
                       )}
                     </div>
                     <span className="mt-2 h-4 truncate text-[10px] tabular-nums text-slate-400">
@@ -264,7 +271,7 @@ export function BarTrendChart({
             </div>
           </div>
 
-          <div className="mt-3 rounded-xl border border-slate-200/70 bg-slate-50/70 px-3.5 py-2 text-[11px] text-slate-600 dark:border-white/10 dark:bg-white/[0.03] dark:text-slate-300">
+          <div className="liquid-glass-control mt-3 rounded-xl px-3.5 py-2 text-[11px] text-slate-600 dark:text-slate-300">
             <strong className="text-slate-900 dark:text-white">Reading:</strong>{' '}
             {formatNumber(sumAll)} total across {activeDays} active {activeDays === 1 ? 'day' : 'days'}; peak{' '}
             {formatShortDate(String(visibleData[peakIdx]?.date ?? ''))} ({formatNumber(maxVal)}).
@@ -343,7 +350,7 @@ export function LineTrendChart({
   const hovered = hoveredIdx !== null ? coords[hoveredIdx] : null
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+    <div className="liquid-glass-card rounded-2xl p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{title}</p>
@@ -352,14 +359,14 @@ export function LineTrendChart({
               {formatNumber(sumVal)}
             </span>
             {sumVal > 0 && (
-              <span className="rounded-full bg-emerald-500/12 px-2 py-0.5 text-[11px] font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">
+              <span className="liquid-glass-badge rounded-full border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 tabular-nums dark:text-emerald-400">
                 +{formatNumber(sumVal)} in {effectiveDays}d
               </span>
             )}
             {subtitle && <span className="text-xs text-slate-500 dark:text-slate-400">{subtitle}</span>}
           </div>
         </div>
-        <div className="inline-flex items-center rounded-full border border-slate-200/80 bg-slate-50 p-0.5 dark:border-white/10 dark:bg-white/[0.04]">
+        <div className="liquid-glass-control inline-flex items-center rounded-full p-0.5">
           {([7, 14, 30] as const).map((days) => (
             <button
               key={days}
@@ -369,9 +376,9 @@ export function LineTrendChart({
                 setHoveredIdx(null)
               }}
               className={cn(
-                'rounded-full px-2.5 py-0.5 text-[11px] font-medium transition-colors',
+                'rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-all',
                 windowDays === days
-                  ? 'bg-brand-orange text-white shadow-sm'
+                  ? 'liquid-glass-bar bg-brand-orange text-white shadow-sm'
                   : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
               )}
             >
@@ -382,13 +389,13 @@ export function LineTrendChart({
       </div>
 
       {!hasAny ? (
-        <div className="flex h-44 items-center justify-center rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 text-center text-xs text-slate-400 dark:border-white/10 dark:bg-white/[0.02]">
+        <div className="liquid-glass-control flex h-44 items-center justify-center rounded-xl border-dashed px-4 text-center text-xs text-slate-400">
           {emptyLabel}
         </div>
       ) : (
         <div className="relative">
           {hovered && (
-            <div className="pointer-events-none absolute right-2 top-0 z-20 max-w-[calc(100%-1rem)] min-w-[150px] sm:min-w-[175px] rounded-xl border border-slate-200/90 bg-white/95 p-3 text-xs shadow-xl backdrop-blur-sm dark:border-white/15 dark:bg-[#181C26]/95">
+            <div className="liquid-glass-popover pointer-events-none absolute right-2 top-0 z-20 max-w-[calc(100%-1rem)] min-w-[150px] rounded-xl p-3 text-xs sm:min-w-[175px]">
               <p className="font-semibold text-slate-900 dark:text-white">{hovered.date}</p>
               <p className="mt-1 text-slate-500 dark:text-slate-400">
                 {valueLabel}:{' '}
@@ -408,13 +415,22 @@ export function LineTrendChart({
             <svg viewBox={`0 0 ${w} ${h}`} className="h-44 w-full overflow-visible">
               <defs>
                 <linearGradient id="lineGradOrange" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#FF6B00" stopOpacity="0.22" />
+                  <stop offset="0%" stopColor="#FF8A2B" stopOpacity="0.34" />
+                  <stop offset="50%" stopColor="#FF6B00" stopOpacity="0.12" />
                   <stop offset="100%" stopColor="#FF6B00" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id="peakBandOrange" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="#FF6B00" stopOpacity="0.34" />
-                  <stop offset="100%" stopColor="#FF6B00" stopOpacity="0.03" />
+                  <stop offset="0%" stopColor="#FF943D" stopOpacity="0.4" />
+                  <stop offset="100%" stopColor="#FF6B00" stopOpacity="0.04" />
                 </linearGradient>
+                <linearGradient id="lineStrokeGlass" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stopColor="#FF8A2B" />
+                  <stop offset="50%" stopColor="#FF6B00" />
+                  <stop offset="100%" stopColor="#F97316" />
+                </linearGradient>
+                <filter id="lineGlowGlass" x="-10%" y="-20%" width="120%" height="140%">
+                  <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#FF6B00" floodOpacity="0.32" />
+                </filter>
               </defs>
               {[0, 0.5, 1].map((ratio, i) => {
                 const gy = padY + innerH * ratio
@@ -437,8 +453,10 @@ export function LineTrendChart({
                   y={peakCoord.y}
                   width={peakBandW}
                   height={Math.max(h - padY - peakCoord.y, 0)}
-                  rx={8}
+                  rx={10}
                   fill="url(#peakBandOrange)"
+                  stroke="rgba(255,255,255,0.45)"
+                  strokeWidth="0.8"
                 />
               )}
               {hovered && (
@@ -457,25 +475,28 @@ export function LineTrendChart({
                 <path
                   d={smoothLinePath}
                   fill="none"
-                  stroke="#FF6B00"
-                  strokeWidth="2.5"
+                  stroke="url(#lineStrokeGlass)"
+                  strokeWidth="2.8"
                   strokeLinecap="round"
                   strokeLinejoin="round"
+                  filter="url(#lineGlowGlass)"
                 />
               )}
               {peakCoord && (
                 <g className="pointer-events-none">
                   <rect
-                    x={Math.min(Math.max(peakCoord.x - 26, 2), w - 54)}
-                    y={Math.max(peakCoord.y - 26, -12)}
-                    width={52}
-                    height={20}
-                    rx={10}
-                    fill="#FF6B00"
+                    x={Math.min(Math.max(peakCoord.x - 27, 2), w - 56)}
+                    y={Math.max(peakCoord.y - 27, -12)}
+                    width={54}
+                    height={21}
+                    rx={10.5}
+                    fill="rgba(255, 107, 0, 0.9)"
+                    stroke="rgba(255, 255, 255, 0.55)"
+                    strokeWidth="1"
                   />
                   <text
-                    x={Math.min(Math.max(peakCoord.x, 28), w - 28)}
-                    y={Math.max(peakCoord.y - 12.5, 1.5)}
+                    x={Math.min(Math.max(peakCoord.x, 29), w - 29)}
+                    y={Math.max(peakCoord.y - 13, 2)}
                     textAnchor="middle"
                     className="fill-white text-[10px] font-semibold tabular-nums"
                   >
@@ -598,23 +619,23 @@ export function HorizontalBreakdown({
     const hoveredSeg = hoveredSegIdx !== null ? segments[hoveredSegIdx] ?? null : null
 
     return (
-      <div className="relative rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+      <div className="liquid-glass-card relative rounded-2xl p-6">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div>
             <h3 className="font-heading text-base font-semibold text-foreground">{title}</h3>
             {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
           </div>
-          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
+          <span className="liquid-glass-badge rounded-full border-slate-200/80 bg-white/55 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600 dark:border-white/15 dark:bg-white/10 dark:text-slate-300">
             {formatNumber(totalSum)} total
           </span>
         </div>
 
         <div className="relative flex flex-col items-center justify-center py-2">
           {hoveredSeg && (
-            <div className="pointer-events-none absolute top-0 z-20 flex items-center gap-2.5 rounded-xl border border-slate-200/90 bg-white/95 px-3.5 py-2 text-xs shadow-lg backdrop-blur-sm dark:border-white/15 dark:bg-[#181C26]/95">
+            <div className="liquid-glass-popover pointer-events-none absolute top-0 z-20 flex items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs">
               <span
                 style={{ backgroundColor: hoveredSeg.color }}
-                className="h-2.5 w-2.5 shrink-0 rounded-full"
+                className="liquid-glass-bar h-2.5 w-2.5 shrink-0 rounded-full"
               />
               <span className="max-w-[180px] truncate font-medium text-slate-700 dark:text-slate-200">
                 {hoveredSeg.label}
@@ -630,6 +651,17 @@ export function HorizontalBreakdown({
 
           <div className="relative flex h-64 w-64 shrink-0 items-center justify-center">
             <svg viewBox="0 0 200 200" className="h-full w-full -rotate-90 overflow-visible">
+              <defs>
+                <linearGradient id="donutGlassSheen" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stopColor="#ffffff" stopOpacity="0.52" />
+                  <stop offset="45%" stopColor="#ffffff" stopOpacity="0.08" />
+                  <stop offset="100%" stopColor="#0f172a" stopOpacity="0.16" />
+                </linearGradient>
+                <filter id="donutGlassShadow" x="-15%" y="-15%" width="130%" height="130%">
+                  <feDropShadow dx="0" dy="3" stdDeviation="3.5" floodColor="#0f172a" floodOpacity="0.18" />
+                </filter>
+              </defs>
+              {/* Frosted glass base ring */}
               <circle
                 cx="100"
                 cy="100"
@@ -637,38 +669,75 @@ export function HorizontalBreakdown({
                 fill="none"
                 stroke="currentColor"
                 strokeWidth={strokeWidth}
-                className="text-slate-100 dark:text-white/10"
+                className="text-slate-200/70 dark:text-white/10"
+              />
+              {/* Outer & inner specular glass rim hairlines */}
+              <circle
+                cx="100"
+                cy="100"
+                r={radius + strokeWidth / 2}
+                fill="none"
+                stroke="rgba(255,255,255,0.65)"
+                strokeWidth="1"
+              />
+              <circle
+                cx="100"
+                cy="100"
+                r={radius - strokeWidth / 2}
+                fill="none"
+                stroke="rgba(255,255,255,0.45)"
+                strokeWidth="1"
               />
               {segments.map((seg, idx) => {
                 const isHovered = hoveredSegIdx === idx
                 const isDimmed = hoveredSegIdx !== null && !isHovered
+                const wSeg = isHovered ? strokeWidth + 4 : strokeWidth
                 return (
-                  <circle
+                  <g
                     key={seg.label}
-                    cx="100"
-                    cy="100"
-                    r={radius}
-                    fill="none"
-                    stroke={seg.color}
-                    strokeWidth={isHovered ? strokeWidth + 4 : strokeWidth}
-                    strokeLinecap="round"
-                    strokeDasharray={`${seg.dashLen} ${circumference}`}
-                    strokeDashoffset={seg.dashOffset}
-                    style={{ opacity: isDimmed ? 0.35 : 1 }}
+                    style={{ opacity: isDimmed ? 0.35 : 0.94 }}
                     className="cursor-pointer transition-all duration-200"
                     onMouseEnter={() => setHoveredSegIdx(idx)}
                     onMouseLeave={() => setHoveredSegIdx(null)}
-                  />
+                    filter={isHovered ? 'url(#donutGlassShadow)' : undefined}
+                  >
+                    <circle
+                      cx="100"
+                      cy="100"
+                      r={radius}
+                      fill="none"
+                      stroke={seg.color}
+                      strokeWidth={wSeg}
+                      strokeLinecap="round"
+                      strokeDasharray={`${seg.dashLen} ${circumference}`}
+                      strokeDashoffset={seg.dashOffset}
+                      className="transition-all duration-200"
+                    />
+                    {/* Liquid Glass specular highlight overlay on each pie arc */}
+                    <circle
+                      cx="100"
+                      cy="100"
+                      r={radius}
+                      fill="none"
+                      stroke="url(#donutGlassSheen)"
+                      strokeWidth={Math.max(wSeg - 3, 1)}
+                      strokeLinecap="round"
+                      strokeDasharray={`${seg.dashLen} ${circumference}`}
+                      strokeDashoffset={seg.dashOffset}
+                      className="pointer-events-none transition-all duration-200"
+                    />
+                  </g>
                 )
               })}
             </svg>
-            <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center px-6 text-center">
+            {/* Frosted Liquid Glass center dial */}
+            <div className="liquid-glass-control pointer-events-none absolute flex h-32 w-32 flex-col items-center justify-center rounded-full px-3 text-center">
               {hoveredSeg ? (
                 <>
                   <span className="font-heading text-3xl font-bold tracking-tight tabular-nums text-slate-900 dark:text-white">
                     {hoveredSeg.sharePct}%
                   </span>
-                  <span className="mt-0.5 max-w-[110px] truncate text-xs font-medium text-slate-500 dark:text-slate-300">
+                  <span className="mt-0.5 max-w-[100px] truncate text-xs font-medium text-slate-500 dark:text-slate-300">
                     {hoveredSeg.label}
                   </span>
                 </>
@@ -692,7 +761,7 @@ export function HorizontalBreakdown({
                     <div className="flex min-w-0 items-center gap-2 text-xs font-medium text-slate-600 dark:text-slate-300">
                       <span
                         style={{ backgroundColor: resolveColorHex(item.colorClass) }}
-                        className="h-2.5 w-2.5 shrink-0 rounded-full"
+                        className="liquid-glass-bar h-2.5 w-2.5 shrink-0 rounded-full"
                       />
                       <span className="truncate">{item.label}</span>
                     </div>
@@ -717,18 +786,18 @@ export function HorizontalBreakdown({
   if (variant === 'segmented') {
     const safeSum = Math.max(totalSum, 1)
     return (
-      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+      <div className="liquid-glass-card rounded-2xl p-6">
         <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
           <div>
             <h3 className="font-heading text-base font-semibold text-foreground">{title}</h3>
             {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
           </div>
-          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600 dark:bg-white/10 dark:text-slate-300">
+          <span className="liquid-glass-badge rounded-full border-slate-200/80 bg-white/55 px-2.5 py-0.5 text-[11px] font-semibold tabular-nums text-slate-600 dark:border-white/15 dark:bg-white/10 dark:text-slate-300">
             {formatNumber(totalSum)} total
           </span>
         </div>
 
-        <div className="flex h-3 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+        <div className="liquid-glass-track flex h-3.5 w-full overflow-hidden rounded-full p-[1px]">
           {items.map((item) => {
             const share = totalSum > 0 ? (item.value / safeSum) * 100 : 0
             if (share <= 0) return null
@@ -736,7 +805,10 @@ export function HorizontalBreakdown({
               <div
                 key={item.label}
                 style={{ width: `${share}%` }}
-                className={cn('h-full border-r border-white/40 last:border-r-0 dark:border-black/20', item.colorClass ?? 'bg-brand-orange')}
+                className={cn(
+                  'liquid-glass-bar h-full border-r border-white/45 first:rounded-l-full last:rounded-r-full last:border-r-0 dark:border-white/15',
+                  item.colorClass ?? 'bg-brand-orange'
+                )}
               />
             )
           })}
@@ -748,10 +820,10 @@ export function HorizontalBreakdown({
             return (
               <div
                 key={item.label}
-                className="rounded-xl border border-slate-200/70 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02]"
+                className="liquid-glass-control rounded-xl px-4 py-3"
               >
                 <div className="flex items-center gap-2 text-xs font-medium text-slate-500 dark:text-slate-400">
-                  <span className={cn('h-2.5 w-2.5 rounded-full', item.colorClass ?? 'bg-brand-orange')} />
+                  <span className={cn('liquid-glass-bar h-2.5 w-2.5 rounded-full', item.colorClass ?? 'bg-brand-orange')} />
                   <span className="truncate">{item.label}</span>
                 </div>
                 <div className="mt-1.5 flex items-baseline justify-between gap-2">
@@ -771,14 +843,14 @@ export function HorizontalBreakdown({
   }
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+    <div className="liquid-glass-card rounded-2xl p-6">
       <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
         <div>
           <h3 className="font-heading text-base font-semibold text-foreground">{title}</h3>
           {subtitle && <p className="mt-0.5 text-xs text-muted-foreground">{subtitle}</p>}
         </div>
         {totalSum > 0 && (
-          <span className="rounded-full bg-slate-100 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-slate-500 dark:bg-white/10 dark:text-slate-300">
+          <span className="liquid-glass-badge rounded-full border-slate-200/80 bg-white/55 px-2.5 py-0.5 text-[11px] font-medium tabular-nums text-slate-600 dark:border-white/15 dark:bg-white/10 dark:text-slate-300">
             {formatNumber(totalSum)} total
           </span>
         )}
@@ -798,10 +870,13 @@ export function HorizontalBreakdown({
                   {share !== null && item.value > 0 ? ` (${share}%)` : ''}
                 </span>
               </div>
-              <div className="h-2 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-white/10">
+              <div className="liquid-glass-track h-2.5 w-full overflow-hidden rounded-full p-[1px]">
                 <div
                   style={{ width: `${pct}%` }}
-                  className={cn('h-full rounded-full transition-all', item.colorClass ?? 'bg-brand-orange')}
+                  className={cn(
+                    'liquid-glass-bar h-full rounded-full transition-all duration-300',
+                    item.colorClass ?? 'bg-brand-orange'
+                  )}
                 />
               </div>
             </div>

@@ -1147,10 +1147,10 @@ export function AdminDashboardClient({
                       {formatNumber(renderedUser.cvMonthlyLimit)}
                     </span>
                   </div>
-                  <div className="mt-2.5 h-2 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                  <div className="liquid-glass-track mt-2.5 h-2.5 w-full overflow-hidden rounded-full p-[1px]">
                     <div
                       className={cn(
-                        'h-full rounded-full transition-all',
+                        'liquid-glass-bar h-full rounded-full transition-all duration-300',
                         renderedUser.cvUsedThisMonth >= renderedUser.cvMonthlyLimit
                           ? 'bg-amber-500'
                           : 'bg-brand-orange'
