@@ -329,33 +329,32 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
         </div>
       </div>
 
-      {/* Coursera-style Sticky Section Tabs */}
-      <div className="sticky top-16 z-20 mt-6 border-b border-white/60 bg-white/55 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/55">
-        <div className="container-page flex items-center gap-6 overflow-x-auto">
-          {(
-            [
-              { id: 'about', label: 'About' },
-              { id: 'steps', label: `How to get it (${offer.steps.length})` },
-              { id: 'details', label: 'Quick summary' },
-            ] as const
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => scrollToSection(tab.id)}
-              className={cn(
-                'relative shrink-0 py-3.5 text-sm font-semibold transition-colors',
-                activeTab === tab.id
-                  ? 'text-brand-orange'
-                  : 'text-muted-foreground hover:text-foreground'
-              )}
-            >
-              {tab.label}
-              {activeTab === tab.id && (
-                <span className="absolute inset-x-0 bottom-0 h-0.5 rounded-full bg-brand-orange" />
-              )}
-            </button>
-          ))}
+      {/* Floating Liquid Glass Section Tabs */}
+      <div className="sticky top-[4.75rem] z-20 mt-6">
+        <div className="container-page">
+          <div className="liquid-glass-nav inline-flex max-w-full items-center gap-1 overflow-x-auto rounded-full p-1.5">
+            {(
+              [
+                { id: 'about', label: 'About' },
+                { id: 'steps', label: `How to get it (${offer.steps.length})` },
+                { id: 'details', label: 'Quick summary' },
+              ] as const
+            ).map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => scrollToSection(tab.id)}
+                className={cn(
+                  'relative shrink-0 rounded-full px-4 py-1.5 text-sm font-semibold transition-all',
+                  activeTab === tab.id
+                    ? 'liquid-glass-pill-active text-brand-orange'
+                    : 'text-muted-foreground hover:bg-white/40 hover:text-foreground dark:hover:bg-white/10'
+                )}
+              >
+                {tab.label}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 

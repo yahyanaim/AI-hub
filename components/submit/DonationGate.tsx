@@ -55,7 +55,7 @@ export function DonationGate({ onDismiss }: { onDismiss: () => void }) {
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" />
 
           <motion.div
-            className="relative flex w-full max-w-sm flex-col overflow-hidden rounded-2xl bg-card shadow-xl"
+            className="liquid-glass-modal relative flex w-full max-w-sm flex-col overflow-hidden rounded-3xl"
             initial={{ opacity: 0, scale: 0.95, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 8 }}
@@ -76,7 +76,7 @@ export function DonationGate({ onDismiss }: { onDismiss: () => void }) {
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={handleSupport}
-                className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-brand-orange px-4 py-3 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
+                className="btn-primary mt-6 flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-semibold"
               >
                 <FacetedGlyph kind="mail" onAccent className="h-5 w-5" />
                 Donate via PayPal
@@ -85,7 +85,7 @@ export function DonationGate({ onDismiss }: { onDismiss: () => void }) {
 
               <button
                 onClick={handleCopy}
-                className="mt-3 flex w-full items-center justify-between gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-left transition-colors hover:bg-muted"
+                className="liquid-glass-chip mt-3 flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-all hover:border-brand-orange/45"
               >
                 <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
                   <FacetedGlyph kind="mail" className="h-3.5 w-3.5 shrink-0" />
@@ -101,7 +101,7 @@ export function DonationGate({ onDismiss }: { onDismiss: () => void }) {
               <button
                 onClick={handleDismiss}
                 disabled={!supported}
-                className="mt-3 w-full rounded-lg border border-border bg-card py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                className="btn-secondary mt-3 w-full justify-center rounded-full py-2.5 text-sm font-medium disabled:cursor-not-allowed disabled:opacity-50"
               >
                 {supported ? "I've supported - continue" : 'Donate via PayPal first'}
               </button>

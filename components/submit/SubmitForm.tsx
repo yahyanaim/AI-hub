@@ -289,12 +289,12 @@ export function SubmitForm() {
             <div className="flex flex-col items-center">
               <div
                 className={cn(
-                  'flex h-9 w-9 items-center justify-center rounded-full border text-sm font-semibold transition-colors',
+                  'flex h-9 w-9 items-center justify-center rounded-full border text-sm font-semibold transition-all',
                   i < step
-                    ? 'border-accent bg-accent text-white'
+                    ? 'border-accent bg-accent text-white shadow-[0_4px_14px_rgba(255,107,0,0.3)]'
                     : i === step
-                      ? 'border-accent text-orange-700 dark:text-accent shadow-[0_0_16px_var(--accent-glow)]'
-                      : 'border-border text-muted-foreground'
+                      ? 'liquid-glass-pill-active border-accent text-orange-700 dark:text-accent shadow-[0_0_16px_var(--accent-glow)]'
+                      : 'liquid-glass-control text-muted-foreground'
                 )}
               >
                 {i < step ? <FacetedGlyph kind="check" onAccent className="h-4 w-4" /> : i + 1}
@@ -312,7 +312,7 @@ export function SubmitForm() {
               <div
                 className={cn(
                   'mx-2 h-px flex-1 transition-colors',
-                  i < step ? 'bg-accent' : 'bg-border'
+                  i < step ? 'bg-accent' : 'bg-white/60 dark:bg-white/15'
                 )}
               />
             )}
@@ -320,7 +320,7 @@ export function SubmitForm() {
         ))}
       </div>
 
-      <div className="rounded-lg border border-border bg-muted p-6 md:p-8">
+      <div className="liquid-glass-sidebar rounded-3xl p-6 md:p-8">
         {/* STEP 0: type selector */}
         {step === 0 && (
           <div>
@@ -367,10 +367,10 @@ export function SubmitForm() {
                   onClick={() => setType(type)}
                   aria-pressed={form.type === type}
                   className={cn(
-                    'flex flex-col items-start rounded-md border p-4 text-left transition-all',
+                    'liquid-glass-card flex flex-col items-start rounded-2xl p-4 text-left transition-all',
                     form.type === type
-                      ? 'border-accent bg-accent/5 shadow-[0_0_20px_var(--accent-glow)]'
-                      : 'border-border bg-card hover:border-ring'
+                      ? '!border-brand-orange/70 ring-2 ring-brand-orange/25 shadow-[0_0_24px_var(--accent-glow)]'
+                      : 'hover:border-brand-orange/40'
                   )}
                 >
                   <FacetedArt kind={art} size={48} className="mb-3 h-12 w-12" />
@@ -832,7 +832,7 @@ export function SubmitForm() {
               )}
               <button
                 onClick={handleSubmit}
-                className="inline-flex items-center gap-2 rounded-lg bg-brand-orange px-6 py-2.5 text-sm font-semibold text-white shadow-lg shadow-brand-orange/25 transition-all hover:bg-orange-600 hover:shadow-xl hover:shadow-brand-orange/30 active:scale-[0.97]"
+                className="btn-primary rounded-full px-6 py-2.5"
               >
                 <FacetedGlyph kind="check" onAccent className="h-4 w-4" />
                 Submit
@@ -848,7 +848,7 @@ export function SubmitForm() {
 
 function ReviewRow({ label, value }: { label: string; value: string }) {
   return (
-    <div className="flex gap-4 border-b border-border pb-3">
+    <div className="flex gap-4 border-b border-white/50 pb-3 dark:border-white/10">
       <span className="w-28 shrink-0 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {label}
       </span>
@@ -901,7 +901,7 @@ function TagInput({
           {items.map((t) => (
             <span
               key={t}
-              className="inline-flex items-center gap-1 rounded-sm border border-border bg-card px-2 py-0.5 text-xs text-muted-foreground"
+              className="liquid-glass-chip inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs text-muted-foreground"
             >
               {t}
               <button
@@ -931,7 +931,7 @@ function SuccessState({
   onAnother: () => void
 }) {
   return (
-    <div className="mx-auto max-w-md text-center">
+    <div className="liquid-glass-sidebar mx-auto max-w-md rounded-3xl p-8 text-center">
       <FacetedArt kind="document" size={96} className="mx-auto mb-6 h-24 w-24" />
       <h2 className="font-heading text-2xl font-semibold">Submitted!</h2>
       <p className="mt-2 text-sm text-muted-foreground">

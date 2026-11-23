@@ -43,7 +43,7 @@ export const HOME_FAQS = [
 export function FaqSection() {
   return (
     <section aria-label="Frequently asked questions" className="mt-8 py-6">
-      <div className="rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-8 dark:bg-card">
+      <div className="liquid-glass-sidebar rounded-3xl p-6 sm:p-8">
       <div className="grid items-stretch gap-8 lg:grid-cols-5">
         {/* Left: heading + book-a-call card */}
         <div className="flex flex-col lg:col-span-2">
@@ -55,13 +55,13 @@ export function FaqSection() {
             Frequently Asked Questions
           </h2>
 
-          <div id="booking" className="mt-6 flex flex-col items-center rounded-2xl border border-brand-orange/20 bg-white p-6 text-center shadow-sm dark:border-border dark:bg-card">
+          <div id="booking" className="liquid-glass-card mt-6 flex flex-col items-center rounded-2xl p-6 text-center">
             {FOUNDER_PHOTO_URL ? (
               // eslint-disable-next-line @next/next/no-img-element
               <img
                 src={FOUNDER_PHOTO_URL}
                 alt="Founder"
-                className="size-28 rounded-full object-cover"
+                className="size-28 rounded-full object-cover ring-2 ring-white/70 shadow-md dark:ring-white/15"
               />
             ) : (
               <span className="flex size-28 items-center justify-center rounded-full bg-brand-orange/10 text-brand-orange">
@@ -79,7 +79,7 @@ export function FaqSection() {
               href={CALENDLY_URL}
               target="_blank"
               rel="noreferrer"
-              className="mt-5 flex w-full items-center justify-center gap-2 rounded-full bg-brand-orange px-5 py-2.5 text-sm font-semibold text-white shadow-md transition-all hover:bg-orange-600 hover:shadow-lg active:scale-[0.98]"
+              className="btn-primary mt-5 flex w-full items-center justify-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold active:scale-[0.98]"
             >
               <FacetedGlyph kind="calendar" onAccent className="size-4" />
               Book a Call
@@ -91,13 +91,13 @@ export function FaqSection() {
             </p>
           </div>
 
-          <div className="mt-6 flex flex-1 flex-col items-center justify-center rounded-2xl border border-border bg-card p-6 text-center shadow-sm dark:bg-card">
+          <div className="liquid-glass-card mt-6 flex flex-1 flex-col items-center justify-center rounded-2xl p-6 text-center">
             <h3 className="text-xl font-bold text-foreground">
               Need a consultation?
             </h3>
             <a
               href={CONSULT_MAILTO}
-              className="group/email mt-5 flex w-full items-center justify-center gap-2 rounded-full border border-brand-orange/40 bg-white px-5 py-2.5 text-sm font-semibold text-brand-orange shadow-sm transition-all hover:bg-brand-orange hover:text-white hover:shadow-md active:scale-[0.98] dark:bg-card"
+              className="btn-secondary group/email mt-5 flex w-full items-center justify-center gap-2 rounded-full border-brand-orange/35 px-5 py-2.5 text-sm font-semibold text-brand-orange hover:border-brand-orange hover:bg-brand-orange hover:text-white active:scale-[0.98]"
             >
               <FacetedGlyph kind="mail" className="size-4 group-hover/email:hidden" />
               <FacetedGlyph kind="mail" onAccent className="hidden size-4 group-hover/email:block" />
@@ -107,16 +107,16 @@ export function FaqSection() {
         </div>
 
         {/* Right: accordion */}
-        <div className="grid content-start gap-5 lg:col-span-3">
+        <div className="grid content-start gap-4 lg:col-span-3">
           {HOME_FAQS.map((faq) => (
             <details
               key={faq.q}
-              className="group rounded-2xl border border-brand-orange/20 bg-white px-7 py-6 shadow-[0_1px_6px_-1px_rgba(255,107,0,0.06)] transition-all hover:shadow-[0_4px_16px_-4px_rgba(255,107,0,0.12)] open:border-brand-orange/40 open:shadow-[0_6px_20px_-6px_rgba(255,107,0,0.16)] dark:border-border dark:bg-card dark:shadow-none"
+              className="liquid-glass-card group rounded-2xl px-6 py-5 transition-all open:border-brand-orange/45 sm:px-7 sm:py-6"
             >
               <summary className="cursor-pointer list-none text-[15px] font-semibold text-foreground marker:hidden [&::-webkit-details-marker]:hidden">
                 <span className="flex items-center justify-between gap-4">
                   {faq.q}
-                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full border border-brand-orange/30 bg-white text-base font-normal text-brand-orange shadow-sm transition-transform group-open:rotate-45 dark:border-border dark:bg-background dark:text-muted-foreground">
+                  <span className="liquid-glass-control flex size-7 shrink-0 items-center justify-center rounded-full border-brand-orange/30 text-base font-normal text-brand-orange transition-transform group-open:rotate-45">
                     <FacetedGlyph kind="plus" className="size-3" />
                   </span>
                 </span>

@@ -34,11 +34,11 @@ function CopyRow({
     <button
       type="button"
       onClick={handleCopy}
-      className="group flex w-full items-center justify-between gap-2 rounded-xl border border-border bg-background/60 px-3 py-2.5 text-left transition-all hover:border-brand-orange/40 hover:bg-muted/60"
+      className="liquid-glass-chip group flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left transition-all hover:border-brand-orange/45"
       title={`Copy ${label}`}
     >
       <span className="flex min-w-0 items-center gap-2.5">
-        <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground transition-colors group-hover:text-brand-orange">
+        <span className="liquid-glass-control flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors group-hover:text-brand-orange">
           {icon}
         </span>
         <span className="min-w-0">
@@ -66,13 +66,13 @@ function CopyRow({
 
 export function SupportPage() {
   return (
-    <div className="relative overflow-hidden bg-background py-10 sm:py-14">
+    <div className="relative overflow-hidden py-10 sm:py-14">
 
       <div className="container-page mx-auto max-w-4xl">
         {/* Hero */}
         <div className="mx-auto max-w-2xl text-center">
           <SupportArt kind="heart" size={96} className="mx-auto mb-4 h-24 w-24" />
-          <span className="inline-flex items-center gap-1.5 rounded-full border border-brand-orange/30 bg-brand-orange/10 px-3 py-1 text-xs font-semibold text-brand-orange">
+          <span className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full border-brand-orange/30 px-3.5 py-1 text-xs font-semibold text-brand-orange">
             <FacetedGlyph kind="heart" className="h-3.5 w-3.5" />
             Independent &amp; Ad-Free
           </span>
@@ -84,7 +84,7 @@ export function SupportPage() {
         {/* Payment Methods */}
         <div className="mt-8 grid gap-5 sm:grid-cols-2">
           {/* PayPal */}
-          <div className="flex flex-col items-center justify-between rounded-2xl border border-border bg-card p-6 text-center shadow-sm">
+          <div className="liquid-glass-sidebar flex flex-col items-center justify-between rounded-3xl p-6 text-center">
             <div className="flex flex-col items-center gap-1">
               <h2 className="font-heading text-base font-bold text-foreground">
                 PayPal
@@ -105,7 +105,7 @@ export function SupportPage() {
                 href={PAYPAL_LINK}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-orange px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-orange-600"
+                className="btn-primary flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-semibold"
               >
                 Donate via PayPal
                 <FacetedGlyph kind="external" onAccent className="h-4 w-4" />
@@ -119,7 +119,7 @@ export function SupportPage() {
           </div>
 
           {/* CIH Bank QR */}
-          <div className="flex flex-col items-center justify-between rounded-2xl border border-border bg-card p-6 text-center shadow-sm">
+          <div className="liquid-glass-sidebar flex flex-col items-center justify-between rounded-3xl p-6 text-center">
             <div className="flex flex-col items-center gap-2">
               <SupportArt kind="bank" size={40} className="h-10 w-10" />
               <div>
