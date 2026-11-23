@@ -18,7 +18,7 @@ export function CourseCard({ course, className }: { course: Course; className?: 
   return (
     <article
       className={cn(
-        'liquid-glass-card group relative flex h-full flex-col rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40',
+        'liquid-glass-card group relative flex flex-col rounded-2xl p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40',
         isSelected && '!border-brand-orange/60 ring-2 ring-brand-orange/25',
         className
       )}
@@ -37,28 +37,28 @@ export function CourseCard({ course, className }: { course: Course; className?: 
         className="absolute inset-0 z-10 rounded-2xl focus-visible:outline-none"
         aria-label={`${course.name} - open details`}
       />
-      <div className="relative mb-2.5 flex items-start gap-3">
-        <Logo src={course.logoUrl} name={course.name} size={48} />
+      <div className="relative mb-3 flex items-start gap-3.5">
+        <Logo src={course.logoUrl} name={course.name} size={56} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <h3 className="truncate font-heading text-base font-bold text-foreground transition-colors group-hover:text-brand-orange">
               {course.name}
             </h3>
           </div>
-          <p className="mt-0.5 line-clamp-1 text-xs text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground line-clamp-1">
             {course.tagline}
           </p>
-          <div className="mt-1 flex h-5 items-center gap-2.5 overflow-hidden whitespace-nowrap text-xs text-muted-foreground">
-            <span className="flex shrink-0 items-center gap-1">
+          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+            <span className="flex items-center gap-1">
               <FacetedGlyph kind="clock" className="h-3.5 w-3.5" />
               {course.duration}
             </span>
-            <span className="flex shrink-0 items-center gap-1">
+            <span className="flex items-center gap-1">
               <FacetedGlyph kind="book" className="h-3.5 w-3.5" />
               {course.roadmap.length} steps
             </span>
             <span className={cn(
-              'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider',
+              'rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider',
               course.difficulty === 'beginner' && 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
               course.difficulty === 'intermediate' && 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
               course.difficulty === 'advanced' && 'bg-red-500/10 text-red-600 dark:text-red-400',
@@ -69,24 +69,24 @@ export function CourseCard({ course, className }: { course: Course; className?: 
         </div>
       </div>
 
-      <div className="mb-2.5 flex h-6 flex-nowrap items-center gap-1.5 overflow-hidden">
+      <p className="mb-3 line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-muted-foreground">
+        {course.description}
+      </p>
+
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
         <CategoryBadge kind="course" category={course.category} />
         <PricingBadge pricing={course.pricing} />
         {isCourseraFreeWithRecoded(course.url) && <RecodedBadge />}
         {isDatacampFreeWithPlan(course.url) && <DatacampBadge />}
         {(course as unknown as { tags?: string[] }).tags?.includes('high-recommended') && (
-          <span className="liquid-glass-badge inline-flex shrink-0 items-center gap-1 rounded-full border-red-500/35 bg-red-500/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400">
+          <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-600 ring-1 ring-red-500/20 dark:text-red-400">
             <FacetedGlyph kind="award" className="h-3 w-3" />
             High Recommended
           </span>
         )}
       </div>
 
-      <p className="mb-3 line-clamp-2 h-[2.5rem] text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
-        {course.description}
-      </p>
-
-      <div className="relative z-20 mt-auto flex flex-nowrap items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+      <div className="relative z-20 mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
         <div className="flex min-w-0 items-center gap-2">
           {submitter && (
             <>
@@ -105,11 +105,10 @@ export function CourseCard({ course, className }: { course: Course; className?: 
           <button
             type="button"
             onClick={(e) => { e.stopPropagation(); downloadRoadmapPlan(course) }}
-            className="liquid-glass-btn-accent group/plan inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold"
+            className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg bg-brand-orange/10 px-2.5 py-1.5 text-xs font-semibold text-brand-orange transition-colors hover:bg-brand-orange/20"
           >
             Download Plan
-            <FacetedGlyph kind="download" className="h-3 w-3 group-hover/plan:hidden" />
-            <FacetedGlyph kind="download" onAccent className="hidden h-3 w-3 group-hover/plan:block" />
+            <FacetedGlyph kind="download" className="h-3 w-3" />
           </button>
           <div className="relative z-20">
             <BookmarkButton itemType="course" itemId={course.id} />
