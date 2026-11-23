@@ -26,11 +26,13 @@ export function Sidebar() {
   )
 
   return (
-    <aside className="space-y-8">
+    <aside className="space-y-6">
       {/* Categories */}
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+      <div className="liquid-glass-sidebar rounded-3xl p-5">
         <h3 className="mb-4 flex items-center gap-2 font-heading text-sm font-bold text-foreground">
-          <FacetedGlyph kind="wrench" className="h-4 w-4 text-brand-orange" />
+          <span className="liquid-glass-badge inline-flex h-6 w-6 items-center justify-center rounded-lg border-brand-orange/35 bg-brand-orange/15 text-brand-orange">
+            <FacetedGlyph kind="wrench" className="h-3.5 w-3.5" />
+          </span>
           Categories
         </h3>
         <div className="space-y-1">
@@ -38,12 +40,14 @@ export function Sidebar() {
             <Link
               key={cat.key}
               href={`/tools?category=${cat.key}`}
-              className="group flex items-center justify-between rounded-lg px-3 py-2 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              className="group flex items-center justify-between rounded-xl px-3 py-2 text-sm text-muted-foreground transition-all hover:bg-white/60 hover:text-foreground dark:hover:bg-white/10"
             >
-              <span>{cat.label}</span>
+              <span className="font-medium">{cat.label}</span>
               <div className="flex items-center gap-1.5">
-                <span className="text-xs text-muted-foreground/60">{cat.count}</span>
-                <FacetedGlyph kind="external" className="h-3 w-3 opacity-0 transition-opacity group-hover:opacity-100" />
+                <span className="liquid-glass-chip rounded-full px-2 py-0.5 text-[11px] font-semibold text-muted-foreground transition-colors group-hover:border-brand-orange/40 group-hover:text-brand-orange">
+                  {cat.count}
+                </span>
+                <FacetedGlyph kind="external" className="h-3 w-3 text-brand-orange opacity-0 transition-opacity group-hover:opacity-100" />
               </div>
             </Link>
           ))}
@@ -51,26 +55,28 @@ export function Sidebar() {
       </div>
 
       {/* Trending */}
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+      <div className="liquid-glass-sidebar rounded-3xl p-5">
         <h3 className="mb-4 flex items-center gap-2 font-heading text-sm font-bold text-foreground">
-          <FacetedGlyph kind="trending" className="h-4 w-4 text-brand-orange" />
+          <span className="liquid-glass-badge inline-flex h-6 w-6 items-center justify-center rounded-lg border-brand-orange/35 bg-brand-orange/15 text-brand-orange">
+            <FacetedGlyph kind="trending" className="h-3.5 w-3.5" />
+          </span>
           Trending Tools
         </h3>
-        <div className="space-y-3">
+        <div className="space-y-2">
           {topTools.map((tool, i) => (
             <Link
               key={tool.id}
               href={`/tools/${tool.category}/${tool.slug}`}
-              className="group flex items-center gap-3 rounded-lg p-2 transition-colors hover:bg-secondary"
+              className="group flex items-center gap-3 rounded-xl p-2 transition-all hover:bg-white/60 dark:hover:bg-white/10"
             >
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-muted text-xs font-bold text-muted-foreground">
+              <span className="liquid-glass-badge flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-brand-orange/35 bg-brand-orange/15 text-xs font-bold text-brand-orange">
                 {i + 1}
               </span>
               <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-medium text-foreground">{tool.name}</p>
+                <p className="truncate text-sm font-medium text-foreground transition-colors group-hover:text-brand-orange">{tool.name}</p>
                 <p className="truncate text-xs text-muted-foreground">{tool.tagline}</p>
               </div>
-              <div className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+              <div className="liquid-glass-chip flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">
                 <FacetedGlyph kind="flame" className="h-3 w-3 text-brand-orange" />
                 {tool.upvotes}
               </div>
@@ -80,22 +86,24 @@ export function Sidebar() {
       </div>
 
       {/* Quick Links */}
-      <div className="rounded-2xl border border-border bg-card p-5 shadow-sm">
+      <div className="liquid-glass-sidebar rounded-3xl p-5">
         <h3 className="mb-4 flex items-center gap-2 font-heading text-sm font-bold text-foreground">
-          <FacetedGlyph kind="sparkles" className="h-4 w-4 text-brand-orange" />
+          <span className="liquid-glass-badge inline-flex h-6 w-6 items-center justify-center rounded-lg border-brand-orange/35 bg-brand-orange/15 text-brand-orange">
+            <FacetedGlyph kind="sparkles" className="h-3.5 w-3.5" />
+          </span>
           Quick Links
         </h3>
         <div className="space-y-2">
           <Link
             href="/submit"
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            className="liquid-glass-chip flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-foreground/85 transition-all hover:border-brand-orange/45 hover:text-brand-orange"
           >
             <FacetedGlyph kind="star" className="h-4 w-4 text-brand-orange" />
             Submit a Tool
           </Link>
           <Link
             href="/search"
-            className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+            className="liquid-glass-chip flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-foreground/85 transition-all hover:border-brand-orange/45 hover:text-brand-orange"
           >
             <FacetedGlyph kind="repository" className="h-4 w-4 text-brand-orange" />
             Browse Repos
