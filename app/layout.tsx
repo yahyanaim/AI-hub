@@ -14,6 +14,9 @@ import { Analytics } from '@vercel/analytics/react'
 import { PageviewTracker } from '@/components/analytics/PageviewTracker'
 import dynamic from 'next/dynamic'
 import { safeJsonLd } from '@/lib/json-ld'
+import { SEED_TOOLS, SEED_DEV_TOOLS, SEED_REPOS, SEED_COURSES } from '@/lib/seed'
+
+const roundDownTen = (n: number) => `${(Math.floor(n / 10) * 10).toLocaleString('en-US')}+`
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -44,7 +47,7 @@ export const metadata: Metadata = {
     template: '%s, AIHubTools',
   },
   description:
-    'AIHubTools (AI Hunt) is a community-driven platform to discover the best AI tools, developer tools, editing tools, coding courses, and free AI career advisor resources in Morocco and worldwide.',
+    'AIHubTools (AIHubTools) is a community-driven platform to discover the best AI tools, developer tools, editing tools, coding courses, and free AI career advisor resources in Morocco and worldwide.',
   authors: [{ name: 'Yahia Naim' }],
   creator: 'Yahia Naim',
   publisher: 'AIHubTools',
@@ -130,7 +133,7 @@ export default function RootLayout({
               '@type': 'WebSite',
               '@id': `${baseUrl}/#website`,
               name: 'AIHubTools',
-              alternateName: ['AI Hub Tools', 'AI Hunt', 'aihubtools.ma'],
+              alternateName: ['AI Hub Tools', 'AIHubTools', 'aihubtools.ma'],
               url: baseUrl,
               description: 'AIHubTools is a community-driven directory of AI tools, developer tools, editing tools, coding courses, developer offers, and a free AI Career Advisor, built in Morocco for builders worldwide.',
               inLanguage: 'en',
@@ -165,6 +168,9 @@ export default function RootLayout({
               name: 'AIHubTools',
               alternateName: ['AI Hub Tools', 'AI Hunt'],
               url: baseUrl,
+              description: 'Community-curated directory of AI tools, developer tools, free online editing tools, courses, student perks, and an AI Career Advisor. Built in Morocco for learners and builders worldwide.',
+              areaServed: ['Morocco', 'Worldwide'],
+              knowsAbout: ['Artificial Intelligence Tools', 'Developer Tools', 'Online Editing Tools', 'Coding Courses', 'Student Tech Perks', 'Career Roadmaps'],
               logo: {
                 '@type': 'ImageObject',
                 url: `${baseUrl}/icons/favicon-192.png`,
@@ -196,28 +202,28 @@ export default function RootLayout({
                   '@type': 'SiteNavigationElement',
                   position: 1,
                   name: 'AI Tools',
-                  description: 'Browse 1,390+ community-ranked AI tools by category and pricing.',
+                  description: `Browse ${roundDownTen(SEED_TOOLS.length)} community-ranked AI tools by category and pricing.`,
                   url: `${baseUrl}/tools`,
                 },
                 {
                   '@type': 'SiteNavigationElement',
                   position: 2,
                   name: 'Dev Tools',
-                  description: 'Discover 910+ developer tools, APIs, frameworks, and cloud utilities.',
+                  description: `Discover ${roundDownTen(SEED_DEV_TOOLS.length)} developer tools, APIs, frameworks, and cloud utilities.`,
                   url: `${baseUrl}/dev-tools`,
                 },
                 {
                   '@type': 'SiteNavigationElement',
                   position: 3,
                   name: 'Editing Tools',
-                  description: 'Explore 470+ free online photo, video, PDF, design, and audio editing tools.',
+                  description: `Explore ${roundDownTen(SEED_REPOS.length)} free online photo, video, PDF, design, and audio editing tools.`,
                   url: `${baseUrl}/edittools`,
                 },
                 {
                   '@type': 'SiteNavigationElement',
                   position: 4,
                   name: 'Courses',
-                  description: 'Learn AI, SQL, coding, and data skills with curated free and certificate courses.',
+                  description: `Learn AI, SQL, coding, and data skills with ${roundDownTen(SEED_COURSES.length)} curated free and certificate courses.`,
                   url: `${baseUrl}/courses`,
                 },
                 {

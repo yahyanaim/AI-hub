@@ -22,13 +22,13 @@ export const metadata: Metadata = {
   // the index until it ships. Flip back to index:true when guides go live.
   robots: GUIDES_ENABLED ? { index: true, follow: true } : { index: false, follow: false },
   openGraph: {
-    title: 'Paid Guides - AI Hunt',
+    title: 'Paid Guides - AIHubTools',
     description: 'Premium PDF playbooks with WhatsApp delivery.',
     url: `${baseUrl}/guides`,
-    siteName: 'AI Hunt',
+    siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'AI Hunt Guides' }],
+    images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'AIHubTools Guides' }],
   },
   alternates: { canonical: `${baseUrl}/guides` },
 }

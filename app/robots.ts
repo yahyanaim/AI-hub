@@ -21,7 +21,7 @@ export default function robots(): MetadataRoute.Robots {
         disallow: ['/api/', '/admin/', '/p/', ...(GUIDES_ENABLED ? [] : ['/guides']), '/skills/'],
       },
       // GEO: explicitly allow AI crawlers / assistants so ChatGPT,
-      // Claude, Perplexity and Gemini can cite AI Hunt.
+      // Claude, Perplexity and Gemini can cite AIHubTools.
       {
         userAgent: [
           // --- existing (kept) ---

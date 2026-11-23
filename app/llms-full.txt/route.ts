@@ -16,7 +16,7 @@ export async function GET() {
   const one = (name: string, url: string, tagline: string) =>
     `- [${sanitize(name)}](${url}): ${sanitize(tagline)}`
 
-  const lines: string[] = ['# AI Hunt, full catalogue', '']
+  const lines: string[] = ['# AIHubTools, full catalogue', '']
   lines.push('## AI tools', '')
   for (const t of [...SEED_TOOLS].sort((a, b) => b.upvotes - a.upvotes)) {
     lines.push(`${one(t.name, `${base}/tools/${t.category}/${t.slug}`, t.tagline)}, ${t.category} · ${t.pricing}`)
@@ -25,7 +25,7 @@ export async function GET() {
   for (const t of [...SEED_DEV_TOOLS].sort((a, b) => b.upvotes - a.upvotes)) {
     lines.push(`${one(t.name, `${base}/dev-tools/${t.category}/${t.slug}`, t.tagline)}, ${t.category} · ${t.pricing}`)
   }
-  lines.push('', '## Open-source repos & LLM tools', '')
+  lines.push('', '## Editing tools (PDF, photo, video, audio & design)', '')
   for (const r of [...SEED_REPOS].sort((a, b) => b.upvotes - a.upvotes)) {
     lines.push(`${one(r.name, `${base}/edittools/${r.slug}`, r.tagline)}, ${r.category} · ${r.pricing}`)
   }

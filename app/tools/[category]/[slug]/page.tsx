@@ -1,11 +1,10 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { findToolByCategorySlug, getRelatedTools } from '@/lib/server/index-tools'
-import { findSeedUserById } from '@/lib/server/index-users'
 import { TOOL_CATEGORY_LABELS } from '@/types'
 import { ToolDetail } from '@/components/detail/ToolDetail'
 import { safeJsonLd } from '@/lib/json-ld'
-import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd } from '@/lib/seo'
+import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd, jsonLdDescription, toolApplicationCategory } from '@/lib/seo'
 import { SITE_URL, resolveOgImage } from '@/lib/site'
 
 export const dynamicParams = true
@@ -36,9 +35,9 @@ export async function generateMetadata({
       title,
       description: seoDescriptionText,
       type: 'article',
-      siteName: 'AI Hunt',
+      siteName: 'AIHubTools',
       url: `${SITE_URL}/tools/${tool.category}/${tool.slug}`,
-      images: [{ url: ogImage.src, alt: `${tool.name} - AI Hunt` }],
+      images: [{ url: ogImage.src, alt: `${tool.name} - AIHubTools` }],
     },
     twitter: {
       card: ogImage.isLogo ? 'summary' : 'summary_large_image',
@@ -61,7 +60,6 @@ export default async function ToolDetailPage({
   const tool = await findTool(category, slug)
   // Unknown slugs 404 at the middleware layer; this is the fallback.
   if (!tool) notFound()
-  const user = tool ? findSeedUserById(tool.submittedBy) ?? null : null
   // Same-category neighbours for the Related tools block: real internal links
   // computed on the server via O(1) pre-sorted category index.
   const relatedTools = tool ? getRelatedTools(tool.category, tool.slug, 4) : []
@@ -71,10 +69,11 @@ export default async function ToolDetailPage({
         '@context': 'https://schema.org',
         '@type': 'SoftwareApplication',
         name: tool.name,
-        description: tool.tagline,
-        applicationCategory: 'DeveloperApplication',
+        description: jsonLdDescription(tool.description, tool.tagline),
+        applicationCategory: toolApplicationCategory(tool.category),
         applicationSubCategory: tool.category,
         operatingSystem: 'Web',
+        ...(tool.tags?.length ? { keywords: tool.tags.join(', ') } : {}),
         ...(tool.pricing === 'free' || tool.pricing === 'open-source'
           ? {
               offers: {
@@ -85,12 +84,7 @@ export default async function ToolDetailPage({
               },
             }
           : {}),
-        author: user
-          ? {
-              '@type': 'Person',
-              name: user.displayName,
-            }
-          : undefined,
+        publisher: { '@id': `${SITE_URL}/#organization` },
         url: `${SITE_URL}/tools/${tool.category}/${tool.slug}`,
         sameAs: tool.url,
         datePublished: tool.createdAt,

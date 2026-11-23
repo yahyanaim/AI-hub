@@ -31,7 +31,7 @@ type ChatSession = {
 }
 
 const GREETING =
-  "Hey! I'm your AI Career Advisor from AI Hunt. I'll help you build your skills, find the right tools and courses, and create a learning plan that actually works for you. What are you looking to achieve?"
+  "Hey! I'm your AI Career Advisor from AIHubTools. I'll help you build your skills, find the right tools and courses, and create a learning plan that actually works for you. What are you looking to achieve?"
 
 const STATE_KEY = 'ai-hunt-state-v4'
 const USERNAME_KEY = 'ai-hunt-username'
@@ -1936,7 +1936,7 @@ export default function ChatPage() {
       {/* Top: mascot + badge + collapse */}
       <div className="flex items-center justify-between gap-1 px-3 py-3">
         <span className="flex min-w-0 items-center gap-2 pl-0.5">
-          <NextImage src="/chatbot-mascot.svg" alt="AI Hunt" width={32} height={32} unoptimized className="h-8 w-8 shrink-0" />
+          <NextImage src="/chatbot-mascot.svg" alt="AIHubTools" width={32} height={32} unoptimized className="h-8 w-8 shrink-0" />
           <span className="inline-flex shrink-0 items-center rounded-full border border-brand-orange/30 bg-brand-orange/10 px-2.5 py-1 text-xs font-semibold text-brand-orange">
             AI Career Advisor
           </span>
@@ -2184,7 +2184,7 @@ export default function ChatPage() {
             <FacetedGlyph kind="message" className="h-6 w-6 text-brand-orange" />
           </div>
           <h1 className="text-center text-lg font-bold text-foreground">
-            {signupMode === 'signup' ? 'Create your account' : 'Sign in to AI Hunt'}
+            {signupMode === 'signup' ? 'Create your account' : 'Sign in to AIHubTools'}
           </h1>
           <p className="mt-2 text-center text-sm text-muted-foreground">
             Your account &amp; monthly quota stay synced across every browser.
@@ -2277,7 +2277,7 @@ export default function ChatPage() {
       {/* Minimized sidebar: ChatGPT-style icon rail */}
       {!isMobile && !sidebarOpen && (
         <aside className="flex w-[76px] shrink-0 flex-col items-center gap-1 py-4">
-          <NextImage src="/chatbot-mascot.svg" alt="AI Hunt" width={32} height={32} unoptimized className="mx-0 mb-2 h-8 w-8" />
+          <NextImage src="/chatbot-mascot.svg" alt="AIHubTools" width={32} height={32} unoptimized className="mx-0 mb-2 h-8 w-8" />
           <button
             onClick={sidebarToggle}
             className="flex h-10 w-10 items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -2566,7 +2566,7 @@ export default function ChatPage() {
                 >
                   <Markdown>{docBodyNoH1}</Markdown>
                   <div className="mt-16 border-t border-neutral-200 pt-5 text-[12.5px] leading-relaxed text-neutral-400">
-                    Generated for you by the AI Hunt Career Advisor ·{' '}
+                    Generated for you by the AIHubTools Career Advisor ·{' '}
                     {new Date(openDoc.createdAt).toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' })}
                     <br />
                     Verify courses and offers on their official pages before enrolling.

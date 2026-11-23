@@ -4,7 +4,7 @@ import { findOfferByCategorySlug, findOfferBySlug } from '@/lib/server/index-off
 import { OFFER_CATEGORY_LABELS } from '@/types'
 import { OfferDetail } from '@/components/detail/OfferDetail'
 import { safeJsonLd } from '@/lib/json-ld'
-import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd } from '@/lib/seo'
+import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd, jsonLdDescription } from '@/lib/seo'
 import { isPaidGuide, GUIDES_ENABLED } from '@/lib/guides'
 import { SITE_URL, resolveOgImage } from '@/lib/site'
 
@@ -42,9 +42,9 @@ export async function generateMetadata({
       title,
       description: seoDescriptionText,
       type: 'article',
-      siteName: 'AI Hunt',
+      siteName: 'AIHubTools',
       url: `${SITE_URL}/offers/${offer.category}/${offer.slug}`,
-      images: [{ url: ogImage.src, alt: `${offer.name} - AI Hunt` }],
+      images: [{ url: ogImage.src, alt: `${offer.name} - AIHubTools` }],
     },
     twitter: {
       card: ogImage.isLogo ? 'summary' : 'summary_large_image',
@@ -79,21 +79,42 @@ export default async function OfferDetailPage({
     if (canonical) redirect(`/offers/${canonical.category}/${canonical.slug}`)
     notFound()
   }
+  const offerDescription = jsonLdDescription(offer.description, offer.tagline)
+  const offerUrl = `${SITE_URL}/offers/${offer.category}/${offer.slug}`
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Article',
     headline: offer.name,
-    description: offer.tagline,
+    description: offerDescription,
     image: resolveOgImage(offer.logoUrl).src,
-    author: { '@type': 'Organization', name: 'AI Hunt' },
-    url: `${SITE_URL}/offers/${offer.category}/${offer.slug}`,
+    author: { '@id': `${SITE_URL}/#organization` },
+    publisher: { '@id': `${SITE_URL}/#organization` },
+    mainEntityOfPage: {
+      '@type': 'WebPage',
+      '@id': offerUrl,
+    },
+    ...(offer.tags?.length ? { keywords: offer.tags.join(', ') } : {}),
+    url: offerUrl,
     datePublished: offer.createdAt,
     dateModified: offer.updatedAt,
-    provider: {
-      '@type': 'Organization',
-      name: 'AI Hunt',
-    },
   }
+
+  const howToJsonLd =
+    offer.steps && offer.steps.length > 0
+      ? {
+          '@context': 'https://schema.org',
+          '@type': 'HowTo',
+          name: `How to claim ${offer.name}`,
+          description: offerDescription,
+          step: offer.steps.map((text, idx) => ({
+            '@type': 'HowToStep',
+            position: idx + 1,
+            name: `Step ${idx + 1}`,
+            text,
+          })),
+        }
+      : null
 
   return (
     <>
@@ -101,6 +122,12 @@ export default async function OfferDetailPage({
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
       />
+      {howToJsonLd && (
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: safeJsonLd(howToJsonLd) }}
+        />
+      )}
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{

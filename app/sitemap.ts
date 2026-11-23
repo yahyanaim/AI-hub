@@ -34,9 +34,16 @@ export default function sitemap(): MetadataRoute.Sitemap {
   const offersMod = newestUpdatedAt(
     SEED_OFFERS.filter((o) => GUIDES_ENABLED || !isPaidGuide(o)).map((o) => o.updatedAt)
   )
+  const homeMod = newestUpdatedAt([
+    toolsMod?.toISOString(),
+    devToolsMod?.toISOString(),
+    reposMod?.toISOString(),
+    coursesMod?.toISOString(),
+    offersMod?.toISOString(),
+  ])
 
   const staticPages = [
-    { url: baseUrl, changeFrequency: 'daily' as const, priority: 1 },
+    { url: baseUrl, lastModified: homeMod, changeFrequency: 'daily' as const, priority: 1 },
     { url: `${baseUrl}/tools`, lastModified: toolsMod, changeFrequency: 'daily' as const, priority: 0.9 },
     { url: `${baseUrl}/dev-tools`, lastModified: devToolsMod, changeFrequency: 'daily' as const, priority: 0.9 },
     { url: `${baseUrl}/edittools`, lastModified: reposMod, changeFrequency: 'daily' as const, priority: 0.9 },

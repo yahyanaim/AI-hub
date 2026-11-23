@@ -7,31 +7,31 @@ import { SITE_URL } from '@/lib/site'
 export const metadata: Metadata = {
   title: 'AI Career Advisor',
   description:
-    'Chat with the free AI Career Advisor on AI Hunt: build your career roadmap and discover the AI tools, dev tools and courses that fit your goals.',
+    'Chat with the free AI Career Advisor on AIHubTools: build your career roadmap and discover the AI tools, dev tools and courses that fit your goals.',
   alternates: {
     canonical: `${SITE_URL}/chat`,
   },
   openGraph: {
-    title: 'AI Career Advisor, AI Hunt',
+    title: 'AI Career Advisor, AIHubTools',
     description:
-      'Your free AI coach for skills, tools and courses, powered by the AI Hunt community.',
+      'Your free AI coach for skills, tools and courses, powered by the AIHubTools community.',
     url: `${SITE_URL}/chat`,
-    siteName: 'AI Hunt',
+    siteName: 'AIHubTools',
     type: 'website',
     images: [
       {
         url: '/og/chat-advisor.png',
         width: 1200,
         height: 630,
-        alt: 'AI Career Advisor, AI Hunt',
+        alt: 'AI Career Advisor, AIHubTools',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AI Career Advisor, AI Hunt',
+    title: 'AI Career Advisor, AIHubTools',
     description:
-      'Your free AI coach for skills, tools and courses, powered by the AI Hunt community.',
+      'Your free AI coach for skills, tools and courses, powered by the AIHubTools community.',
     images: ['/og/chat-advisor.png'],
   },
 }

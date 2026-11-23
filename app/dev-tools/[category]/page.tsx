@@ -23,14 +23,14 @@ export async function generateMetadata({ params }: { params: { category: string 
       title: `${label} Developer Tools`,
       description: `Compare ${SEED_DEV_TOOLS.filter((t) => t.category === category).length} curated ${label.toLowerCase()} developer tools for software engineers. Community-ranked with free and paid options.`,
       openGraph: {
-        title: `${label} Developer Tools - AI Hunt`,
+        title: `${label} Developer Tools - AIHubTools`,
         description: `Curated ${label.toLowerCase()} developer tools for engineers.`,
         url: `${baseUrl}/dev-tools/${category}`,
-        images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'AI Hunt Dev Tools' }],
+        images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'AIHubTools Dev Tools' }],
       },
       twitter: {
         card: 'summary_large_image',
-        title: `${label} Developer Tools - AI Hunt`,
+        title: `${label} Developer Tools - AIHubTools`,
         description: `Curated ${label.toLowerCase()} developer tools for engineers.`,
         images: [`${baseUrl}/og.png`],
       },

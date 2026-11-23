@@ -26,14 +26,14 @@ export async function generateMetadata({ params }: { params: { category: string 
       title: `${label} Courses - Learn ${label}`,
       description: `Follow ${count} curated ${label.toLowerCase()} courses and learning paths, from beginner fundamentals to advanced practice.`,
       openGraph: {
-        title: `${label} Courses - AI Hunt`,
+        title: `${label} Courses - AIHubTools`,
         description: `Curated ${label.toLowerCase()} courses and roadmaps for developers.`,
         url: `${baseUrl}/courses/${category}`,
-        images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'AI Hunt Courses' }],
+        images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'AIHubTools Courses' }],
       },
       twitter: {
         card: 'summary_large_image',
-        title: `${label} Courses - AI Hunt`,
+        title: `${label} Courses - AIHubTools`,
         description: `Curated ${label.toLowerCase()} courses and roadmaps for developers.`,
         images: [`${baseUrl}/og.png`],
       },

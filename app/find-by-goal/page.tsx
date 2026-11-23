@@ -11,18 +11,18 @@ export const metadata: Metadata = {
   description:
     'Start with your goal and get matched AI tools from our catalogue. See why each matched, compare pricing, or ask the AI for guidance. Free, no account needed.',
   openGraph: {
-    title: 'Find AI Tools by Goal - AI Hunt',
+    title: 'Find AI Tools by Goal - AIHubTools',
     description:
       'Describe what you want to accomplish and get matched tools with honest match reasons.',
     url: `${baseUrl}/find-by-goal`,
-    siteName: 'AI Hunt',
+    siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
     images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'Find AI tools by goal' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Find AI Tools by Goal - AI Hunt',
+    title: 'Find AI Tools by Goal - AIHubTools',
     description: 'Describe your goal, get matched AI tools with match reasons.',
     images: [`${baseUrl}/og.png`],
   },

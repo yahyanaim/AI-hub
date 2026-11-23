@@ -7,7 +7,7 @@ const baseUrl = SITE_URL
 
 export const metadata: Metadata = {
   title: 'Search AI Tools & Developer Resources',
-  description: 'Search across AI tools, developer tools, open-source GitHub repos, and coding courses. Find the best developer resources on AI Hunt.',
+  description: 'Search across AI tools, developer tools, open-source GitHub repos, and coding courses. Find the best developer resources on AIHubTools.',
   alternates: { canonical: `${baseUrl}/search` },
   robots: { index: false, follow: true },
 }

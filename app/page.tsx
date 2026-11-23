@@ -15,7 +15,7 @@ export const metadata: Metadata = {
     absolute: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
   },
   description:
-    'AIHubTools (AI Hunt) is a Morocco-first directory to discover 2,700+ AI tools, developer tools, editing tools, coding courses, and developer offers. Free and community-ranked.',
+    'AIHubTools (AIHubTools) is a Morocco-first directory to discover 2,700+ AI tools, developer tools, editing tools, coding courses, and developer offers. Free and community-ranked.',
   openGraph: {
     title: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
     description:

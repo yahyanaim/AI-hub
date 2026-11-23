@@ -1,11 +1,10 @@
 import type { Metadata } from 'next'
 import { redirect, notFound } from 'next/navigation'
 import { findDevToolBySlug } from '@/lib/server/index-dev-tools'
-import { findSeedUserById } from '@/lib/server/index-users'
 import { DEVTOOL_CATEGORY_LABELS } from '@/types'
 import { DevToolDetail } from '@/components/detail/DevToolDetail'
 import { safeJsonLd } from '@/lib/json-ld'
-import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd } from '@/lib/seo'
+import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd, jsonLdDescription } from '@/lib/seo'
 import { SITE_URL, resolveOgImage } from '@/lib/site'
 
 export const dynamicParams = true
@@ -47,9 +46,9 @@ export async function generateMetadata({
       title,
       description: seoDescriptionText,
       type: 'article',
-      siteName: 'AI Hunt',
+      siteName: 'AIHubTools',
       url: `${SITE_URL}/dev-tools/${tool.category}/${tool.slug}`,
-      images: [{ url: ogImage.src, alt: `${tool.name} - AI Hunt` }],
+      images: [{ url: ogImage.src, alt: `${tool.name} - AIHubTools` }],
     },
     twitter: {
       card: ogImage.isLogo ? 'summary' : 'summary_large_image',
@@ -77,16 +76,15 @@ export default async function DevToolDetailPage({
     redirect(`/dev-tools/${tool.category}/${tool.slug}`)
   }
 
-  const user = findSeedUserById(tool.submittedBy) ?? null
-
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: tool.name,
-    description: tool.tagline,
+    description: jsonLdDescription(tool.description, tool.tagline),
     applicationCategory: 'DeveloperApplication',
     applicationSubCategory: tool.category,
     operatingSystem: 'Cross-platform',
+    ...(tool.tags?.length ? { keywords: tool.tags.join(', ') } : {}),
     ...(tool.pricing === 'free' || tool.pricing === 'open-source'
       ? {
           offers: {
@@ -97,10 +95,7 @@ export default async function DevToolDetailPage({
           },
         }
       : {}),
-    author: user ? {
-      '@type': 'Person',
-      name: user.displayName,
-    } : undefined,
+    publisher: { '@id': `${SITE_URL}/#organization` },
     url: `${SITE_URL}/dev-tools/${tool.category}/${tool.slug}`,
     sameAs: tool.url,
     datePublished: tool.createdAt,

@@ -9,23 +9,23 @@ const totalEntries =
   SEED_TOOLS.length + SEED_DEV_TOOLS.length + SEED_REPOS.length + SEED_COURSES.length + SEED_OFFERS.length
 
 export const metadata: Metadata = {
-  title: { absolute: 'About AI Hunt - Who runs this directory and how ranking works' },
+  title: { absolute: 'About AIHubTools - Who runs this directory and how ranking works' },
   description:
-    'AI Hunt is a free, community-driven directory of AI tools, dev tools, courses and offers, built Morocco-first by Yahia Naim. Learn how tools are ranked and reviewed.',
+    'AIHubTools is a free, community-driven directory of AI tools, dev tools, courses and offers, built Morocco-first by Yahia Naim. Learn how tools are ranked and reviewed.',
   openGraph: {
-    title: 'About AI Hunt',
+    title: 'About AIHubTools',
     description:
       'Free community-driven directory of AI tools, dev tools, courses and offers. Morocco-first, curated by Yahia Naim.',
     url: `${baseUrl}/about`,
-    siteName: 'AI Hunt',
+    siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'About AI Hunt' }],
+    images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'About AIHubTools' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'About AI Hunt',
-    description: 'Who runs AI Hunt, how ranking works, and how to contact us.',
+    title: 'About AIHubTools',
+    description: 'Who runs AIHubTools, how ranking works, and how to contact us.',
     images: [`${baseUrl}/og.png`],
   },
   alternates: { canonical: `${baseUrl}/about` },
@@ -41,13 +41,13 @@ export default function AboutPage() {
           __html: safeJsonLd({
             '@context': 'https://schema.org',
             '@type': 'AboutPage',
-            name: 'About AI Hunt',
+            name: 'About AIHubTools',
             description:
-              'Who runs the AI Hunt directory, how tools are ranked, and how to contact the curator.',
+              'Who runs the AIHubTools directory, how tools are ranked, and how to contact the curator.',
             url: `${baseUrl}/about`,
             about: {
               '@type': 'Organization',
-              name: 'AI Hunt',
+              name: 'AIHubTools',
               url: baseUrl,
               founder: { '@type': 'Person', name: 'Yahia Naim' },
             },
@@ -60,10 +60,10 @@ export default function AboutPage() {
             About
           </p>
           <h1 className="mt-3 font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-            About AI Hunt
+            About AIHubTools
           </h1>
           <p className="mt-4 leading-relaxed text-muted-foreground">
-            AI Hunt is a free, community-driven directory to discover AI tools, developer
+            AIHubTools is a free, community-driven directory to discover AI tools, developer
             tools, open-source repos, coding courses, and offers. It is built
             Morocco-first, for developers and students in Morocco and worldwide -
             currently listing {totalEntries.toLocaleString()} curated resources.
@@ -71,7 +71,7 @@ export default function AboutPage() {
 
           <h2 className="mt-10 font-heading text-xl font-bold">Who runs it</h2>
           <p className="mt-3 leading-relaxed text-muted-foreground">
-            AI Hunt is curated by <strong className="text-foreground">Yahia Naim</strong>,
+            AIHubTools is curated by <strong className="text-foreground">Yahia Naim</strong>,
             a developer building open resources for the Moroccan tech community. New
             submissions are reviewed before going live, and the catalogue is updated
             in the open on{' '}
@@ -88,7 +88,7 @@ export default function AboutPage() {
 
           <h2 className="mt-10 font-heading text-xl font-bold">How ranking works</h2>
           <p className="mt-3 leading-relaxed text-muted-foreground">
-            There is no paid placement on AI Hunt. What you see ranked is decided by:
+            There is no paid placement on AIHubTools. What you see ranked is decided by:
           </p>
           <ul className="mt-3 list-disc space-y-2 pl-6 leading-relaxed text-muted-foreground">
             <li>

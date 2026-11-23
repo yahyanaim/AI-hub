@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { SEED_REPOS } from '@/lib/seed/repos'
 import { RepoDetail } from '@/components/detail/RepoDetail'
 import { safeJsonLd } from '@/lib/json-ld'
-import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd } from '@/lib/seo'
+import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd, jsonLdDescription, editToolApplicationCategory } from '@/lib/seo'
 import { SITE_URL, resolveOgImage } from '@/lib/site'
 
 export const dynamicParams = true
@@ -26,9 +26,9 @@ export async function generateMetadata({ params }: { params: { slug: string } })
       title,
       description: seoDescriptionText,
       type: 'article',
-      siteName: 'AI Hunt',
+      siteName: 'AIHubTools',
       url: `${SITE_URL}/edittools/${repo.slug}`,
-      images: [{ url: ogImage.src, alt: `${repo.name} - AI Hunt` }],
+      images: [{ url: ogImage.src, alt: `${repo.name} - AIHubTools` }],
     },
     twitter: {
       card: ogImage.isLogo ? 'summary' : 'summary_large_image',
@@ -56,10 +56,11 @@ export default async function EditToolDetailPage({
     '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
     name: repo.name,
-    description: repo.tagline,
-    applicationCategory: 'Multimedia',
+    description: jsonLdDescription(repo.description, repo.tagline),
+    applicationCategory: editToolApplicationCategory(repo.category),
     applicationSubCategory: repo.category,
     operatingSystem: 'Web',
+    ...(repo.tags?.length ? { keywords: repo.tags.join(', ') } : {}),
     ...(repo.pricing === 'free' || repo.pricing === 'open-source'
       ? {
           offers: {
@@ -70,6 +71,7 @@ export default async function EditToolDetailPage({
           },
         }
       : {}),
+    publisher: { '@id': `${SITE_URL}/#organization` },
     url: `${SITE_URL}/edittools/${repo.slug}`,
     sameAs: repo.url,
     datePublished: repo.createdAt,
@@ -91,7 +93,7 @@ export default async function EditToolDetailPage({
             __html: safeJsonLd(
               breadcrumbJsonLd(SITE_URL, [
                 { name: 'Home', path: '/' },
-                { name: 'Open Source Repos', path: '/edittools' },
+                { name: 'Editing Tools', path: '/edittools' },
                 { name: repo.name, path: `/edittools/${repo.slug}` },
               ])
             ),

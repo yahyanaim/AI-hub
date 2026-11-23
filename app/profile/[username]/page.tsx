@@ -16,17 +16,17 @@ export async function generateMetadata({ params }: { params: { username: string 
   if (!user) return { title: 'User Not Found', robots: { index: false, follow: false } }
   return {
     title: user.displayName,
-    description: user.bio ?? `Profile of ${user.displayName} on AI Hunt`,
+    description: user.bio ?? `Profile of ${user.displayName} on AIHubTools`,
     openGraph: {
       title: user.displayName,
-      description: user.bio ?? `Profile of ${user.displayName} on AI Hunt`,
+      description: user.bio ?? `Profile of ${user.displayName} on AIHubTools`,
       type: 'profile',
       url: `${baseUrl}/profile/${user.username}`,
     },
     twitter: {
       card: 'summary',
       title: user.displayName,
-      description: user.bio ?? `Profile of ${user.displayName} on AI Hunt`,
+      description: user.bio ?? `Profile of ${user.displayName} on AIHubTools`,
     },
     alternates: { canonical: `${baseUrl}/profile/${user.username}` },
     robots: { index: false, follow: true },

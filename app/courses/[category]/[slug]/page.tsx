@@ -2,11 +2,10 @@ import type { Metadata } from 'next'
 import { SITE_URL, resolveOgImage } from '@/lib/site'
 import { redirect, notFound } from 'next/navigation'
 import { findCourseByCategorySlug, findCourseBySlug } from '@/lib/server/index-courses'
-import { findSeedUserById } from '@/lib/server/index-users'
 import { COURSE_CATEGORY_LABELS } from '@/types'
 import { CourseDetail } from '@/components/detail/CourseDetail'
 import { safeJsonLd } from '@/lib/json-ld'
-import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd } from '@/lib/seo'
+import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd, jsonLdDescription, toIsoDuration } from '@/lib/seo'
 
 const baseUrl = SITE_URL
 
@@ -33,9 +32,9 @@ export async function generateMetadata({ params }: { params: { category: string;
       title,
       description: seoDescriptionText,
       type: 'article',
-      siteName: 'AI Hunt',
+      siteName: 'AIHubTools',
       url: `${baseUrl}/courses/${course.category}/${course.slug}`,
-      images: [{ url: ogImage.src, alt: `${course.name} - AI Hunt` }],
+      images: [{ url: ogImage.src, alt: `${course.name} - AIHubTools` }],
     },
     twitter: {
       card: ogImage.isLogo ? 'summary' : 'summary_large_image',
@@ -63,11 +62,9 @@ export default async function CourseDetailPage({ params }: { params: { category:
     notFound()
   }
 
-  const user = findSeedUserById(course.submittedBy)
-
   // Provider must be a real organization, not words sliced from the course
-  // title. Derive it from the course URL host (e.g. udemy.com -> Udemy).
-  let providerName = 'AI Hunt'
+  // title. Derive it from the course URL host (e.g. udemy.com -> udemy.com).
+  let providerName = 'AIHubTools'
   try {
     const host = new URL(course.url).hostname.replace(/^www\./, '')
     if (host) providerName = host
@@ -76,18 +73,44 @@ export default async function CourseDetailPage({ params }: { params: { category:
   }
 
   const isFree = course.pricing === 'free' || course.pricing === 'open-source'
+  const isoDuration = toIsoDuration(course.duration)
+  const educationalLevel =
+    course.difficulty === 'beginner'
+      ? 'Beginner'
+      : course.difficulty === 'intermediate'
+        ? 'Intermediate'
+        : 'Advanced'
 
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'Course',
     name: course.name,
-    description: course.tagline,
+    description: jsonLdDescription(course.description, course.tagline),
     provider: {
       '@type': 'Organization',
       name: providerName,
+      sameAs: course.url,
     },
-    educationalCredentialAwarded: course.difficulty === 'beginner' ? 'Beginner' : course.difficulty === 'intermediate' ? 'Intermediate' : 'Advanced',
-    timeRequired: course.duration,
+    publisher: {
+      '@id': `${baseUrl}/#organization`,
+    },
+    educationalLevel,
+    ...(isoDuration ? { timeRequired: isoDuration } : {}),
+    ...(course.tags?.length ? { keywords: course.tags.join(', ') } : {}),
+    hasCourseInstance: {
+      '@type': 'CourseInstance',
+      courseMode: 'online',
+      courseWorkload: isoDuration ?? 'PT10H',
+    },
+    ...(course.roadmap?.length
+      ? {
+          syllabusSections: course.roadmap.map((step) => ({
+            '@type': 'Syllabus',
+            name: step.title,
+            description: step.description,
+          })),
+        }
+      : {}),
     // Only emit offers when the price is known: free courses get price 0,
     // paid courses with unknown price omit offers entirely (price: undefined
     // + priceCurrency fails rich-result validation).
@@ -95,16 +118,13 @@ export default async function CourseDetailPage({ params }: { params: { category:
       ? {
           offers: {
             '@type': 'Offer',
+            category: 'Free',
             price: '0',
             priceCurrency: 'USD',
             url: course.url,
           },
         }
       : {}),
-    author: user ? {
-      '@type': 'Person',
-      name: user.displayName,
-    } : undefined,
     url: `${baseUrl}/courses/${course.category}/${course.slug}`,
     datePublished: course.createdAt,
     dateModified: course.updatedAt,
