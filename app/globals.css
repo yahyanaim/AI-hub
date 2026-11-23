@@ -582,18 +582,27 @@ p {
    Uses native <dialog popover="manual"> so the page stays interactive with zero dark backdrop. */
 dialog.course-side-drawer {
   position: fixed;
-  inset: 4.75rem 1rem 1rem auto;
+  inset: 6rem 1rem 1rem auto;
   margin: 0;
   padding: 0;
   width: min(440px, calc(100vw - 2rem));
   max-width: calc(100vw - 2rem);
   height: auto;
-  max-height: calc(100dvh - 5.75rem);
+  max-height: calc(100dvh - 7rem);
   opacity: 0;
   transition-property: opacity, transform, display, overlay;
   transition-duration: 220ms;
   transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   transition-behavior: allow-discrete;
+}
+
+@media (max-width: 639px) {
+  dialog.course-side-drawer {
+    inset: 5.85rem 0.75rem 0.75rem 0.75rem;
+    width: calc(100vw - 1.5rem);
+    max-width: calc(100vw - 1.5rem);
+    max-height: calc(100dvh - 6.6rem);
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

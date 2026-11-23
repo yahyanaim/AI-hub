@@ -49,7 +49,7 @@ export function SupportReminder() {
   }
 
   return (
-    <div className="relative mt-8 overflow-hidden rounded-xl border border-brand-orange/60 bg-background px-6 py-10 text-center transition-all duration-200 hover:border-accent hover:shadow-[0_0_24px_var(--accent-glow)]">
+    <div className="liquid-glass-sidebar relative mt-8 overflow-hidden rounded-3xl px-6 py-10 text-center transition-all duration-200 hover:border-brand-orange/45">
       {/* Decorative support artwork; reduced motion keeps the illustration still. */}
       <div className="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
         {FLOATING_ART.map(({ kind, x, y, size, delay, duration, opacity }, i) => (
@@ -81,13 +81,13 @@ export function SupportReminder() {
         <div className="mt-6 flex flex-col items-center justify-center gap-3 sm:flex-row">
           <Link
             href="/support"
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-orange px-7 py-3 text-sm font-semibold text-white transition-all duration-200 hover:scale-[1.02] hover:border-accent/40 hover:shadow-[0_0_24px_var(--accent-glow)] active:scale-[0.98] sm:w-auto"
+            className="btn-primary w-full rounded-full px-7 py-3 active:scale-[0.98] sm:w-auto"
           >
             Donate &amp; Support
           </Link>
           <button
             onClick={handleShare}
-            className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-7 py-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:w-auto"
+            className="btn-secondary w-full rounded-full px-7 py-3 active:scale-[0.98] sm:w-auto"
           >
             {copied ? (
               <>

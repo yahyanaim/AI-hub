@@ -1,6 +1,7 @@
 import type { Metadata } from 'next'
 import { SITE_URL } from '@/lib/site'
 import { GoalFinder } from '@/components/goal/GoalFinder'
+import { FacetedArt } from '@/components/ui/FacetedArt'
 import { safeJsonLd } from '@/lib/json-ld'
 
 const baseUrl = SITE_URL
@@ -49,21 +50,59 @@ export default function FindByGoalPage() {
           }),
         }}
       />
-      <div className="container-page pb-8 pt-12 md:pt-14">
-        <div className="mb-8">
-          <div className="mb-1 text-xs font-semibold uppercase tracking-wider text-accent">
-            The goal-first finder
+      <div className="container-page pb-8 pt-8 md:pt-10">
+        <section
+          aria-label="Find the best AI tool for your goal"
+          className="relative mb-7 overflow-hidden rounded-2xl border border-slate-800/80 bg-brand-navy px-6 py-6 text-white shadow-sm dark:border-white/10 sm:px-8 sm:py-7"
+        >
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute -right-12 top-1/2 h-56 w-56 -translate-y-1/2 rounded-full bg-brand-orange/15 blur-3xl"
+          />
+
+          <div className="relative flex items-center justify-between gap-6">
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
+                <h1 className="font-heading text-2xl font-bold leading-tight tracking-tight text-white sm:text-[28px]">
+                  Find the best AI tool for your goal
+                </h1>
+                <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-orange px-2.5 py-1 text-xs font-semibold leading-none text-brand-navy shadow-sm">
+                  <svg
+                    aria-hidden="true"
+                    viewBox="0 0 16 16"
+                    fill="none"
+                    className="h-3.5 w-3.5 shrink-0"
+                  >
+                    <path d="M8 2 14 5.2 8 8.4 2 5.2 8 2Z" fill="currentColor" />
+                    <path
+                      d="M2.5 8.2 8 11.1 13.5 8.2M2.5 11 8 13.9 13.5 11"
+                      stroke="currentColor"
+                      strokeWidth="1.4"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                  The goal-first finder
+                </span>
+              </div>
+              <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-[15px]">
+                Start with the outcome. Explore real directory listings, see why
+                they matched, compare available details, and find a path that fits.
+              </p>
+            </div>
+
+            <div
+              aria-hidden="true"
+              className="hidden shrink-0 items-center justify-center sm:flex"
+            >
+              <FacetedArt
+                kind="banner-layers"
+                size={156}
+                className="h-[104px] w-[132px] md:h-[116px] md:w-[148px]"
+              />
+            </div>
           </div>
-          <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Find the best AI tool for what you&apos;re trying to accomplish
-          </h1>
-          <div className="mt-3 w-full rounded-xl border border-brand-orange/50 bg-card px-4 py-3 transition-all duration-200 hover:border-accent hover:shadow-[0_0_24px_var(--accent-glow)]">
-            <p className="text-sm leading-relaxed text-muted-foreground">
-              Start with the outcome. Explore real directory listings, see why
-              they matched, compare available details, and find a path that fits.
-            </p>
-          </div>
-        </div>
+        </section>
         <GoalFinder />
       </div>
     </>

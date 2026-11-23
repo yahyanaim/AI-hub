@@ -97,7 +97,7 @@ export function FaqSection() {
             </h3>
             <a
               href={CONSULT_MAILTO}
-              className="btn-secondary group/email mt-5 flex w-full items-center justify-center gap-2 rounded-full border-brand-orange/35 px-5 py-2.5 text-sm font-semibold text-brand-orange hover:border-brand-orange hover:bg-brand-orange hover:text-white active:scale-[0.98]"
+              className="liquid-glass-chip group/email mt-5 flex w-full items-center justify-center gap-2 rounded-full border-brand-orange/40 px-5 py-2.5 text-sm font-semibold text-brand-orange transition-all duration-200 hover:-translate-y-0.5 hover:border-brand-orange hover:!bg-brand-orange hover:!bg-none hover:text-white hover:shadow-[0_10px_24px_-8px_rgba(255,107,0,0.55)] active:scale-[0.98]"
             >
               <FacetedGlyph kind="mail" className="size-4 group-hover/email:hidden" />
               <FacetedGlyph kind="mail" onAccent className="hidden size-4 group-hover/email:block" />
