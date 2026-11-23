@@ -6,7 +6,7 @@ import { OfferDetail } from '@/components/detail/OfferDetail'
 import { safeJsonLd } from '@/lib/json-ld'
 import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd, jsonLdDescription } from '@/lib/seo'
 import { isPaidGuide, GUIDES_ENABLED } from '@/lib/guides'
-import { SITE_URL, resolveOgImage } from '@/lib/site'
+import { SITE_URL, buildItemOgImage } from '@/lib/site'
 
 export const dynamicParams = true
 export const revalidate = false
@@ -28,7 +28,7 @@ export async function generateMetadata({
   if (!offer) return { title: 'Offer Not Found', robots: { index: false, follow: false } }
   const title = seoTitle(offer.name, offer.tagline)
   const seoDescriptionText = seoDescriptionWithName(offer.name, offer.description, offer.tagline)
-  const ogImage = resolveOgImage(offer.logoUrl)
+  const ogImage = buildItemOgImage('offer', offer.slug)
   // Paid guides are not launched yet: keep their detail pages out of the
   // index until GUIDES_ENABLED flips true (auto-reverts on launch).
   const robots = isPaidGuide(offer) && !GUIDES_ENABLED
@@ -44,13 +44,13 @@ export async function generateMetadata({
       type: 'article',
       siteName: 'AIHubTools',
       url: `${SITE_URL}/offers/${offer.category}/${offer.slug}`,
-      images: [{ url: ogImage.src, alt: `${offer.name} - AIHubTools` }],
+      images: [{ url: ogImage.url, width: ogImage.width, height: ogImage.height, type: 'image/png', alt: `${offer.name} - AIHubTools` }],
     },
     twitter: {
-      card: ogImage.isLogo ? 'summary' : 'summary_large_image',
+      card: 'summary_large_image',
       title,
       description: seoDescriptionText,
-      images: [ogImage.src],
+      images: [ogImage.url],
     },
     alternates: {
       canonical: `${SITE_URL}/offers/${offer.category}/${offer.slug}`,
@@ -87,7 +87,7 @@ export default async function OfferDetailPage({
     '@type': 'Article',
     headline: offer.name,
     description: offerDescription,
-    image: resolveOgImage(offer.logoUrl).src,
+    image: buildItemOgImage('offer', offer.slug).url,
     author: { '@id': `${SITE_URL}/#organization` },
     publisher: { '@id': `${SITE_URL}/#organization` },
     mainEntityOfPage: {

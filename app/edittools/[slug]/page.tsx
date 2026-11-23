@@ -4,7 +4,7 @@ import { SEED_REPOS } from '@/lib/seed/repos'
 import { RepoDetail } from '@/components/detail/RepoDetail'
 import { safeJsonLd } from '@/lib/json-ld'
 import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd, jsonLdDescription, editToolApplicationCategory } from '@/lib/seo'
-import { SITE_URL, resolveOgImage } from '@/lib/site'
+import { SITE_URL, buildItemOgImage } from '@/lib/site'
 
 export const dynamicParams = true
 export const revalidate = false
@@ -18,7 +18,7 @@ export async function generateMetadata({ params }: { params: { slug: string } })
   if (!repo) return { title: 'Editing Tool Not Found', robots: { index: false, follow: false } }
   const title = seoTitle(repo.name, repo.tagline)
   const seoDescriptionText = seoDescriptionWithName(repo.name, repo.description, repo.tagline)
-  const ogImage = resolveOgImage(repo.logoUrl)
+  const ogImage = buildItemOgImage('edittool', repo.slug)
   return {
     title,
     description: seoDescriptionText,
@@ -28,13 +28,13 @@ export async function generateMetadata({ params }: { params: { slug: string } })
       type: 'article',
       siteName: 'AIHubTools',
       url: `${SITE_URL}/edittools/${repo.slug}`,
-      images: [{ url: ogImage.src, alt: `${repo.name} - AIHubTools` }],
+      images: [{ url: ogImage.url, width: ogImage.width, height: ogImage.height, type: 'image/png', alt: `${repo.name} - AIHubTools` }],
     },
     twitter: {
-      card: ogImage.isLogo ? 'summary' : 'summary_large_image',
+      card: 'summary_large_image',
       title,
       description: seoDescriptionText,
-      images: [ogImage.src],
+      images: [ogImage.url],
     },
     alternates: {
       canonical: `${SITE_URL}/edittools/${repo.slug}`,

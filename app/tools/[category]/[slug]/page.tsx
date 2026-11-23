@@ -5,7 +5,7 @@ import { TOOL_CATEGORY_LABELS } from '@/types'
 import { ToolDetail } from '@/components/detail/ToolDetail'
 import { safeJsonLd } from '@/lib/json-ld'
 import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd, jsonLdDescription, toolApplicationCategory } from '@/lib/seo'
-import { SITE_URL, resolveOgImage } from '@/lib/site'
+import { SITE_URL, buildItemOgImage } from '@/lib/site'
 
 export const dynamicParams = true
 export const revalidate = false
@@ -27,7 +27,7 @@ export async function generateMetadata({
   if (!tool) return { title: 'Tool Not Found', robots: { index: false, follow: false } }
   const title = seoTitle(tool.name, tool.tagline)
   const seoDescriptionText = seoDescriptionWithName(tool.name, tool.description, tool.tagline)
-  const ogImage = resolveOgImage(tool.logoUrl)
+  const ogImage = buildItemOgImage('tool', tool.slug)
   return {
     title,
     description: seoDescriptionText,
@@ -37,13 +37,13 @@ export async function generateMetadata({
       type: 'article',
       siteName: 'AIHubTools',
       url: `${SITE_URL}/tools/${tool.category}/${tool.slug}`,
-      images: [{ url: ogImage.src, alt: `${tool.name} - AIHubTools` }],
+      images: [{ url: ogImage.url, width: ogImage.width, height: ogImage.height, type: 'image/png', alt: `${tool.name} - AIHubTools` }],
     },
     twitter: {
-      card: ogImage.isLogo ? 'summary' : 'summary_large_image',
+      card: 'summary_large_image',
       title,
       description: seoDescriptionText,
-      images: [ogImage.src],
+      images: [ogImage.url],
     },
     alternates: {
       canonical: `${SITE_URL}/tools/${tool.category}/${tool.slug}`,

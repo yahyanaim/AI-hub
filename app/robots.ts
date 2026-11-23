@@ -7,7 +7,7 @@ export default function robots(): MetadataRoute.Robots {
     rules: [
       {
         userAgent: '*',
-        allow: '/',
+        allow: ['/', '/api/og'],
         // NOTE: /search and /profile/ intentionally have NO Disallow here.
         // Both pages serve a real `noindex` meta, and Google can only honour a
         // noindex if it is allowed to crawl the page. Blocking them would leave

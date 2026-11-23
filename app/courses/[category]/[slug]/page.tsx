@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { SITE_URL, resolveOgImage } from '@/lib/site'
+import { SITE_URL, buildItemOgImage } from '@/lib/site'
 import { redirect, notFound } from 'next/navigation'
 import { findCourseByCategorySlug, findCourseBySlug } from '@/lib/server/index-courses'
 import { COURSE_CATEGORY_LABELS } from '@/types'
@@ -24,7 +24,7 @@ export async function generateMetadata({ params }: { params: { category: string;
 
   const seoDescriptionText = seoDescriptionWithName(course.name, course.description, course.tagline)
   const title = seoTitle(course.name, course.tagline)
-  const ogImage = resolveOgImage(course.logoUrl)
+  const ogImage = buildItemOgImage('course', course.slug)
   return {
     title,
     description: seoDescriptionText,
@@ -34,13 +34,13 @@ export async function generateMetadata({ params }: { params: { category: string;
       type: 'article',
       siteName: 'AIHubTools',
       url: `${baseUrl}/courses/${course.category}/${course.slug}`,
-      images: [{ url: ogImage.src, alt: `${course.name} - AIHubTools` }],
+      images: [{ url: ogImage.url, width: ogImage.width, height: ogImage.height, type: 'image/png', alt: `${course.name} - AIHubTools` }],
     },
     twitter: {
-      card: ogImage.isLogo ? 'summary' : 'summary_large_image',
+      card: 'summary_large_image',
       title,
       description: seoDescriptionText,
-      images: [ogImage.src],
+      images: [ogImage.url],
     },
     alternates: {
       canonical: `${baseUrl}/courses/${course.category}/${course.slug}`,

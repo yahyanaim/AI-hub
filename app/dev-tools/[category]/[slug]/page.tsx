@@ -5,7 +5,7 @@ import { DEVTOOL_CATEGORY_LABELS } from '@/types'
 import { DevToolDetail } from '@/components/detail/DevToolDetail'
 import { safeJsonLd } from '@/lib/json-ld'
 import { seoTitle, seoDescriptionWithName, breadcrumbJsonLd, jsonLdDescription } from '@/lib/seo'
-import { SITE_URL, resolveOgImage } from '@/lib/site'
+import { SITE_URL, buildItemOgImage } from '@/lib/site'
 
 export const dynamicParams = true
 export const revalidate = false
@@ -38,7 +38,7 @@ export async function generateMetadata({
   }
   const seoDescriptionText = seoDescriptionWithName(tool.name, tool.description, tool.tagline)
   const title = seoTitle(tool.name, tool.tagline)
-  const ogImage = resolveOgImage(tool.logoUrl)
+  const ogImage = buildItemOgImage('devtool', tool.slug)
   return {
     title,
     description: seoDescriptionText,
@@ -48,13 +48,13 @@ export async function generateMetadata({
       type: 'article',
       siteName: 'AIHubTools',
       url: `${SITE_URL}/dev-tools/${tool.category}/${tool.slug}`,
-      images: [{ url: ogImage.src, alt: `${tool.name} - AIHubTools` }],
+      images: [{ url: ogImage.url, width: ogImage.width, height: ogImage.height, type: 'image/png', alt: `${tool.name} - AIHubTools` }],
     },
     twitter: {
-      card: ogImage.isLogo ? 'summary' : 'summary_large_image',
+      card: 'summary_large_image',
       title,
       description: seoDescriptionText,
-      images: [ogImage.src],
+      images: [ogImage.url],
     },
     alternates: {
       canonical: `${SITE_URL}/dev-tools/${tool.category}/${tool.slug}`,

@@ -41,3 +41,20 @@ export function resolveOgImage(logoUrl?: string): { src: string; isLogo: boolean
   }
   return { src: `${SITE_URL}/og.png`, isLogo: false }
 }
+
+/**
+ * Dynamic 1200x630 PNG social preview card (/api/og) featuring the item's
+ * actual logo, title, tagline, and pricing badge — guarantees crisp previews
+ * on Facebook, WhatsApp, LinkedIn, Discord, and X even when the item's raw
+ * logo is an SVG or 32px .ico favicon.
+ */
+export function buildItemOgImage(
+  type: 'offer' | 'course' | 'tool' | 'devtool' | 'edittool',
+  slug: string
+): { url: string; width: number; height: number } {
+  return {
+    url: `${SITE_URL}/api/og?type=${type}&slug=${encodeURIComponent(slug)}`,
+    width: 1200,
+    height: 630,
+  }
+}
