@@ -281,7 +281,18 @@ export function CourseDetailModal() {
   const course = courses.find((c) => c.id === detailModalCourseId) ?? null
   const dialogRef = useRef<HTMLDialogElement>(null)
   const lastCourseRef = useRef<Course | null>(null)
+  const prevPathnameRef = useRef<string | null>(pathname)
   const titleId = useId()
+
+  // Always close the course modal/panel whenever the user navigates to another route.
+  useEffect(() => {
+    if (prevPathnameRef.current !== pathname) {
+      prevPathnameRef.current = pathname
+      if (detailModalCourseId) {
+        closeDetailModalForCourse()
+      }
+    }
+  }, [pathname, detailModalCourseId, closeDetailModalForCourse])
 
   if (course) {
     lastCourseRef.current = course
