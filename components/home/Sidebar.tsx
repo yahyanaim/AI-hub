@@ -93,19 +93,21 @@ export function Sidebar() {
           </span>
           Quick Links
         </h3>
-        <div className="space-y-2">
+        <div className="space-y-2.5">
           <Link
             href="/submit"
-            className="liquid-glass-chip flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-foreground/85 transition-all hover:border-brand-orange/45 hover:text-brand-orange"
+            className="liquid-glass-btn-accent group/submit flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-semibold active:scale-[0.98]"
           >
-            <FacetedGlyph kind="star" className="h-4 w-4 text-brand-orange" />
+            <FacetedGlyph kind="star" className="h-4 w-4 group-hover/submit:hidden" />
+            <FacetedGlyph kind="star" onAccent className="hidden h-4 w-4 group-hover/submit:block" />
             Submit a Tool
           </Link>
           <Link
-            href="/search"
-            className="liquid-glass-chip flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium text-foreground/85 transition-all hover:border-brand-orange/45 hover:text-brand-orange"
+            href="/edittools"
+            className="liquid-glass-btn-accent group/repos flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-semibold active:scale-[0.98]"
           >
-            <FacetedGlyph kind="repository" className="h-4 w-4 text-brand-orange" />
+            <FacetedGlyph kind="repository" className="h-4 w-4 group-hover/repos:hidden" />
+            <FacetedGlyph kind="repository" onAccent className="hidden h-4 w-4 group-hover/repos:block" />
             Browse Repos
           </Link>
         </div>

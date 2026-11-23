@@ -248,7 +248,7 @@ export function GoalFinder() {
                 setGoal(s)
                 setDone(false)
               }}
-              className="rounded-full border-2 border-brand-orange bg-white px-3 py-1 text-xs font-medium text-foreground transition-colors hover:bg-brand-orange/10 dark:bg-card"
+              className="liquid-glass-btn-accent rounded-full px-3.5 py-1.5 text-xs font-semibold active:scale-[0.98]"
             >
               {s}
             </button>
@@ -325,7 +325,7 @@ export function GoalFinder() {
                 Goal: <strong className="font-medium text-foreground">{searchedGoal.slice(0, 140)}</strong>
               </p>
             </div>
-            <span className="shrink-0 rounded-full border border-border px-2.5 py-1 text-[10px] text-muted-foreground">
+            <span className="liquid-glass-badge shrink-0 rounded-full border-border/70 bg-secondary/40 px-2.5 py-1 text-[10px] font-medium text-muted-foreground">
               {matches.length} found
             </span>
           </div>
@@ -384,7 +384,7 @@ export function GoalFinder() {
                   // textarea's current text (which may have drifted and
                   // would relabel the results as a different search).
                   onClick={() => submit(searchedGoal)}
-                  className="mt-3 rounded-full border-2 border-brand-orange bg-white px-4 py-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-brand-orange/10 dark:bg-card"
+                  className="liquid-glass-btn-accent mt-3 rounded-full px-4 py-1.5 text-xs font-semibold active:scale-[0.98]"
                 >
                   Retry AI matching
                 </button>
@@ -404,10 +404,10 @@ export function GoalFinder() {
                     )}
                     <p className="mt-1.5 flex items-center gap-1.5 text-xs leading-relaxed text-muted-foreground">
                       <span
-                        className={`inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold ${
+                        className={`liquid-glass-badge inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold ${
                           pct >= 20
-                            ? 'bg-green-500/10 text-green-600 dark:text-green-400'
-                            : 'bg-red-500/10 text-red-500 dark:text-red-400'
+                            ? 'border-green-500/35 bg-green-500/15 text-green-700 dark:text-green-400'
+                            : 'border-red-500/35 bg-red-500/15 text-red-600 dark:text-red-400'
                         }`}
                         title="Keyword overlap with your goal, a rough relevance signal, not a quality score or guarantee"
                         aria-label={`Keyword overlap ${pct} percent`}

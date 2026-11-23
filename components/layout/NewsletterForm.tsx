@@ -61,7 +61,7 @@ export function NewsletterForm({
           <button
             type="submit"
             disabled={status === 'loading' || status === 'done'}
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg bg-[#0B1220] px-3.5 text-xs font-semibold text-white transition-all hover:bg-[#1E293B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98] disabled:opacity-60"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-white/25 bg-[#0B1220]/85 px-3.5 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-md transition-all hover:bg-[#1E293B]/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98] disabled:opacity-60"
           >
             {status === 'loading' ? (
               <FacetedGlyph onAccent kind="spinner" className="h-3.5 w-3.5 animate-spin" />
@@ -109,7 +109,7 @@ export function NewsletterForm({
         <button
           type="submit"
           disabled={status === 'loading' || status === 'done'}
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-xl bg-brand-orange px-5 text-sm font-semibold text-white transition-all hover:brightness-110 active:scale-[0.98] disabled:opacity-60"
+          className="btn-primary h-10 shrink-0 rounded-full px-5 active:scale-[0.98] disabled:opacity-60"
         >
           {status === 'loading' ? (
             <FacetedGlyph onAccent kind="spinner" className="h-4 w-4 animate-spin" />

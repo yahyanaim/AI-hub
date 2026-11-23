@@ -180,22 +180,24 @@ export function ReferralDonateModal() {
                 <Link
                   href="/support"
                   onClick={dismiss}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-brand-orange px-7 py-3 text-sm font-semibold text-white transition-all duration-200 hover:scale-[1.02] hover:shadow-[0_0_24px_var(--accent-glow)] active:scale-[0.98] sm:w-auto"
+                  className="btn-primary w-full rounded-full px-7 py-3 active:scale-[0.98] sm:w-auto"
                 >
                   Donate &amp; Support
                 </Link>
                 <button
                   onClick={handleShare}
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-card px-7 py-3 text-sm font-semibold text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:w-auto"
+                  className="liquid-glass-btn-accent group/share inline-flex w-full items-center justify-center gap-2 rounded-full px-7 py-3 text-sm font-semibold active:scale-[0.98] sm:w-auto"
                 >
                   {copied ? (
                     <>
-                      <FacetedGlyph kind="check" className="h-4 w-4 text-green-600" />
+                      <FacetedGlyph kind="check" className="h-4 w-4 text-green-600 group-hover/share:hidden" />
+                      <FacetedGlyph kind="check" onAccent className="hidden h-4 w-4 group-hover/share:block" />
                       Link copied!
                     </>
                   ) : (
                     <>
-                      <FacetedGlyph kind="share" className="h-4 w-4" />
+                      <FacetedGlyph kind="share" className="h-4 w-4 group-hover/share:hidden" />
+                      <FacetedGlyph kind="share" onAccent className="hidden h-4 w-4 group-hover/share:block" />
                       Share the platform
                     </>
                   )}

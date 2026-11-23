@@ -66,7 +66,7 @@ export default function FindByGoalPage() {
                 <h1 className="font-heading text-2xl font-bold leading-tight tracking-tight text-white sm:text-[28px]">
                   Find the best AI tool for your goal
                 </h1>
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-orange px-2.5 py-1 text-xs font-semibold leading-none text-brand-navy shadow-sm">
+                <span className="liquid-glass-badge inline-flex items-center gap-1.5 rounded-full border-brand-orange/50 bg-brand-orange/25 px-3 py-1 text-xs font-semibold leading-none text-amber-100">
                   <svg
                     aria-hidden="true"
                     viewBox="0 0 16 16"

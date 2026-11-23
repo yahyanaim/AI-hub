@@ -87,16 +87,18 @@ export function SupportReminder() {
           </Link>
           <button
             onClick={handleShare}
-            className="btn-secondary w-full rounded-full px-7 py-3 active:scale-[0.98] sm:w-auto"
+            className="liquid-glass-btn-accent group/share inline-flex w-full items-center justify-center gap-2 rounded-full px-7 py-3 text-sm font-semibold active:scale-[0.98] sm:w-auto"
           >
             {copied ? (
               <>
-                <FacetedGlyph kind="check" className="h-4 w-4 text-green-600" />
+                <FacetedGlyph kind="check" className="h-4 w-4 text-green-600 group-hover/share:hidden" />
+                <FacetedGlyph kind="check" onAccent className="hidden h-4 w-4 group-hover/share:block" />
                 Link copied!
               </>
             ) : (
               <>
-                <FacetedGlyph kind="share" className="h-4 w-4" />
+                <FacetedGlyph kind="share" className="h-4 w-4 group-hover/share:hidden" />
+                <FacetedGlyph kind="share" onAccent className="hidden h-4 w-4 group-hover/share:block" />
                 Share the platform
               </>
             )}

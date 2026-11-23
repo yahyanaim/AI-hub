@@ -21,16 +21,20 @@ export function ChatBot() {
     <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2">
       <button
         onClick={() => window.open('/chat', '_blank', 'noopener')}
-        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-orange shadow-xl transition-all duration-200 hover:scale-105 hover:shadow-2xl active:scale-95"
+        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-transparent transition-all duration-200 hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/60"
         aria-label="Open the AI Career Advisor"
         title="Open the AI Career Advisor"
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src="/chatbot-mascot.svg" alt="" className="h-11 w-11 object-contain" />
+        <img
+          src="/chatbot-mascot.svg"
+          alt=""
+          className="h-14 w-14 object-contain drop-shadow-[0_10px_20px_rgba(15,23,42,0.22)]"
+        />
       </button>
       <button
         onClick={() => window.open('/chat', '_blank', 'noopener')}
-        className="flex items-center gap-1 rounded-full bg-brand-orange px-3 py-2 text-xs font-semibold text-white shadow-lg transition-all duration-200 hover:bg-orange-600 sm:hidden"
+        className="liquid-glass-btn-accent flex items-center gap-1 rounded-full px-3.5 py-2 text-xs font-semibold sm:hidden"
         aria-label="Open the AI Career Advisor"
       >
         AI Career Advisor

@@ -46,7 +46,7 @@ export function Footer() {
       className="relative z-10 mt-12 overflow-hidden bg-[#d35400] text-white md:min-h-[370px] lg:min-h-[400px] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]"
       style={{ backgroundImage: FOOTER_HORIZON_GRADIENT }}
     >
-      {/* Desktop/tablet backdrop: renders the full uncropped 1376x768 LEGO horizon
+      {/* Desktop/tablet backdrop: renders the crisp pure-vector horizon illustration
           at natural aspect ratio (h-full w-auto) anchored flush right, with a
           soft left-edge mask into the pixel-matched orange sky & water gradient. */}
       <div
@@ -60,12 +60,12 @@ export function Footer() {
             maskImage: 'linear-gradient(to right, transparent 0%, black 14%, black 100%)',
           }}
         >
-          <Image
-            src="/footer-horizon.jpg"
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/footer-horizon-vector.svg"
             alt=""
             width={1376}
             height={768}
-            quality={85}
             className="h-full w-auto max-w-none object-contain"
           />
         </div>
@@ -194,14 +194,13 @@ export function Footer() {
               Made with <FacetedGlyph kind="heart" onAccent className="h-3.5 w-3.5" /> by Yahia Naim
             </span>
             <p className="text-left text-white/95">
-              &copy; {new Date().getFullYear()} AI Hunt. Built for the AI community.
+              &copy; {new Date().getFullYear()} AIHubTools. Built for the AI community.
             </p>
           </div>
         </div>
       </div>
 
-      {/* Mobile full-width panoramic footer illustration: displays the entire
-          uncropped LEGO scene cleanly at the bottom without awkward zooming */}
+      {/* Mobile full-width panoramic footer vector illustration */}
       <div className="relative z-10 w-full md:hidden" aria-hidden="true">
         <div
           className="w-full"
@@ -210,14 +209,13 @@ export function Footer() {
             maskImage: 'linear-gradient(to bottom, transparent 0%, black 18%, black 100%)',
           }}
         >
-          <Image
-            src="/footer-horizon.jpg"
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/footer-horizon-vector.svg"
             alt=""
             width={1376}
             height={768}
-            sizes="100vw"
-            quality={85}
-            className="h-auto w-full block"
+            className="block h-auto w-full"
           />
         </div>
       </div>

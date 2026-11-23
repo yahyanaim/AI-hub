@@ -105,14 +105,16 @@ export function HeroSection({ onSearch, toolCount, promptCount, repoCount, cours
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
-            <Link href="/tools" className="btn-primary rounded-2xl px-6 py-3">
+            <Link href="/tools" className="btn-primary rounded-full px-6 py-3">
               <FacetedGlyph kind="trending" onAccent className="h-4 w-4" />
               Browse tools
             </Link>
-            <Link href="/submit" className="btn-secondary rounded-2xl px-6 py-3">
-              <FacetedGlyph kind="sparkles" className="h-4 w-4" />
+            <Link href="/submit" className="liquid-glass-btn-accent group/hero-submit inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold active:scale-[0.98]">
+              <FacetedGlyph kind="sparkles" className="h-4 w-4 group-hover/hero-submit:hidden" />
+              <FacetedGlyph kind="sparkles" onAccent className="hidden h-4 w-4 group-hover/hero-submit:block" />
               Submit yours
-              <FacetedGlyph kind="arrow" className="h-4 w-4" />
+              <FacetedGlyph kind="arrow" className="h-4 w-4 group-hover/hero-submit:hidden" />
+              <FacetedGlyph kind="arrow" onAccent className="hidden h-4 w-4 group-hover/hero-submit:block" />
             </Link>
           </div>
         </div>

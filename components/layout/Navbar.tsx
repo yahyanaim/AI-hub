@@ -173,8 +173,9 @@ export function Navbar() {
           )}
 
           {/* Submit button */}
-          <Link href="/submit" className="liquid-glass-control hidden h-9 items-center rounded-full px-3.5 text-sm font-medium text-foreground transition-all sm:inline-flex">
-            <FacetedGlyph kind="plus" className="mr-1 h-4 w-4" />
+          <Link href="/submit" className="liquid-glass-btn-accent group/nav-submit hidden h-9 items-center rounded-full px-3.5 text-sm font-semibold sm:inline-flex">
+            <FacetedGlyph kind="plus" className="mr-1 h-4 w-4 group-hover/nav-submit:hidden" />
+            <FacetedGlyph kind="plus" onAccent className="mr-1 hidden h-4 w-4 group-hover/nav-submit:block" />
             Submit
           </Link>
 
