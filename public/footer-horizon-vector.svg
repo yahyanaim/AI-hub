@@ -1,7 +1,7 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1376 768" fill="none" role="img" aria-hidden="true">
   <defs>
-    <!-- Exact match to FOOTER_HORIZON_GRADIENT so left edge blends invisibly -->
-    <linearGradient id="bg-sky-water" x1="0" y1="0" x2="0" y2="768" gradientUnits="userSpaceOnUse">
+    <!-- Exact match to FOOTER_HORIZON_GRADIENT so the left edge melts seamlessly -->
+    <linearGradient id="sky-water" x1="0" y1="0" x2="0" y2="768" gradientUnits="userSpaceOnUse">
       <stop offset="0%" stop-color="#bb4200"/>
       <stop offset="15%" stop-color="#d35400"/>
       <stop offset="30%" stop-color="#e76700"/>
@@ -14,329 +14,200 @@
       <stop offset="100%" stop-color="#dd6409"/>
     </linearGradient>
 
-    <radialGradient id="moon-halo" cx="300" cy="182" r="115" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#fff4c4" stop-opacity="0.52"/>
-      <stop offset="45%" stop-color="#ffd26f" stop-opacity="0.18"/>
-      <stop offset="100%" stop-color="#fc7e00" stop-opacity="0"/>
+    <radialGradient id="sun-glow" cx="980" cy="492" r="290" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fff4c4" stop-opacity="0.88"/>
+      <stop offset="30%" stop-color="#ffd06b" stop-opacity="0.52"/>
+      <stop offset="65%" stop-color="#ff9b26" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#ff9300" stop-opacity="0"/>
     </radialGradient>
 
-    <radialGradient id="moon-fill" cx="288" cy="168" r="52" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#fffbe6"/>
-      <stop offset="65%" stop-color="#ffe8a8"/>
-      <stop offset="100%" stop-color="#ffd175"/>
-    </radialGradient>
-
-    <linearGradient id="tower-front" x1="1044" y1="142" x2="1126" y2="444" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#192842"/>
-      <stop offset="100%" stop-color="#0b1322"/>
+    <linearGradient id="sun-disc" x1="980" y1="398" x2="980" y2="526" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fff9db"/>
+      <stop offset="55%" stop-color="#ffdc7a"/>
+      <stop offset="100%" stop-color="#ffb13d"/>
     </linearGradient>
 
-    <linearGradient id="tower-side" x1="1126" y1="142" x2="1182" y2="444" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0f1a2d"/>
-      <stop offset="100%" stop-color="#070d18"/>
+    <linearGradient id="mountain-far" x1="960" y1="360" x2="960" y2="525" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#b44308" stop-opacity="0.65"/>
+      <stop offset="100%" stop-color="#7c2808" stop-opacity="0.82"/>
     </linearGradient>
 
-    <linearGradient id="led-glow" x1="1058" y1="0" x2="1096" y2="0" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ff8c24"/>
-      <stop offset="50%" stop-color="#ffd479"/>
-      <stop offset="100%" stop-color="#ff7a14"/>
+    <linearGradient id="mountain-mid" x1="1080" y1="390" x2="1080" y2="525" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#7a2510"/>
+      <stop offset="100%" stop-color="#48161a"/>
     </linearGradient>
 
-    <radialGradient id="led-bloom" cx="0.5" cy="0.5" r="0.5">
-      <stop offset="0%" stop-color="#ffb84d" stop-opacity="0.72"/>
-      <stop offset="100%" stop-color="#ff6b00" stop-opacity="0"/>
-    </radialGradient>
-
-    <linearGradient id="shore-top" x1="680" y1="538" x2="1340" y2="578" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#f27d1c"/>
-      <stop offset="50%" stop-color="#e3640d"/>
-      <stop offset="100%" stop-color="#cc5206"/>
+    <linearGradient id="mountain-mid-light" x1="1150" y1="380" x2="1240" y2="525" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#a63910"/>
+      <stop offset="100%" stop-color="#611e14"/>
     </linearGradient>
 
-    <linearGradient id="shore-edge" x1="680" y1="566" x2="1340" y2="594" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#b84204"/>
-      <stop offset="100%" stop-color="#8f2e02"/>
+    <linearGradient id="headland-dark" x1="1160" y1="450" x2="1376" y2="620" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#2c162b"/>
+      <stop offset="100%" stop-color="#170f24"/>
     </linearGradient>
 
-    <linearGradient id="island-dark" x1="910" y1="448" x2="1280" y2="555" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#152238"/>
-      <stop offset="100%" stop-color="#0a1220"/>
+    <linearGradient id="headland-facet" x1="1100" y1="470" x2="1280" y2="560" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#521d24"/>
+      <stop offset="100%" stop-color="#291426"/>
     </linearGradient>
 
-    <linearGradient id="island-deck" x1="916" y1="436" x2="1244" y2="462" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#f7ecd4"/>
-      <stop offset="100%" stop-color="#decba8"/>
+    <linearGradient id="water-reflection" x1="980" y1="522" x2="980" y2="768" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#fff1b8" stop-opacity="0.72"/>
+      <stop offset="35%" stop-color="#ffd06b" stop-opacity="0.38"/>
+      <stop offset="100%" stop-color="#ff9a26" stop-opacity="0"/>
     </linearGradient>
 
-    <linearGradient id="water-fade" x1="0" y1="546" x2="0" y2="768" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.62"/>
-      <stop offset="60%" stop-color="#ffffff" stop-opacity="0.28"/>
-      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.06"/>
+    <linearGradient id="glass-prism-1" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.52"/>
+      <stop offset="100%" stop-color="#ffd58a" stop-opacity="0.1"/>
     </linearGradient>
 
-    <mask id="reflection-mask">
-      <rect x="0" y="546" width="1376" height="222" fill="url(#water-fade)"/>
-      <!-- Subtle horizontal water-ripple cutouts in reflection -->
-      <rect x="680" y="566" width="660" height="2.5" fill="#000" opacity="0.28"/>
-      <rect x="680" y="588" width="660" height="3" fill="#000" opacity="0.26"/>
-      <rect x="680" y="614" width="660" height="3" fill="#000" opacity="0.32"/>
-      <rect x="680" y="644" width="660" height="3.5" fill="#000" opacity="0.36"/>
-      <rect x="680" y="678" width="660" height="4" fill="#000" opacity="0.4"/>
-      <rect x="680" y="714" width="660" height="4.5" fill="#000" opacity="0.45"/>
-    </mask>
+    <linearGradient id="glass-prism-2" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#fff4cf" stop-opacity="0.4"/>
+      <stop offset="100%" stop-color="#ff8a1f" stop-opacity="0.06"/>
+    </linearGradient>
 
-    <!-- Reusable island + tower + workstation + pier + person group for clean reflection -->
-    <g id="tech-island-scene">
-      <!-- Pier -->
-      <rect x="758" y="474" width="168" height="10" rx="3" fill="#132036"/>
-      <rect x="758" y="474" width="168" height="3" rx="1.5" fill="#2c4163"/>
-      <!-- Pier support pillars -->
-      <rect x="788" y="484" width="24" height="62" rx="3" fill="#0c1526"/>
-      <rect x="788" y="484" width="8" height="62" rx="2" fill="#1b2b45"/>
-      <rect x="816" y="484" width="10" height="58" rx="2" fill="#09101d"/>
-
-      <!-- Minimalist modern vector developer silhouette standing on pier looking left -->
-      <g fill="#0c1424">
-        <!-- Head -->
-        <circle cx="798" cy="415" r="8.5"/>
-        <!-- Torso & coat -->
-        <path d="M792 425 C792 423 804 423 805 426 L807 451 L790 451 Z"/>
-        <!-- Subtle forward arm gesturing/holding coffee or tablet -->
-        <path d="M793 431 L782 440 C780 441.5 781.5 444.5 784 443.5 L794 438 Z"/>
-        <!-- Legs -->
-        <rect x="791.5" y="449" width="5.5" height="25" rx="2.5"/>
-        <rect x="799.5" y="449" width="5.5" height="25" rx="2.5"/>
-      </g>
-      <!-- Subtle warm rim light on left edge of silhouette facing the sunset -->
-      <path d="M790.5 415 A8.5 8.5 0 0 1 798 406.5" stroke="#ffbd59" stroke-opacity="0.55" stroke-width="1.3" stroke-linecap="round"/>
-
-      <!-- Dark-navy faceted rock island body -->
-      <path d="M862 544 L916 456 L1256 456 L1292 544 Z" fill="url(#island-dark)"/>
-      <!-- Geometric rocky facets on cliff face -->
-      <polygon points="862,544 916,456 938,488 906,544" fill="#1e2f4a"/>
-      <polygon points="906,544 938,488 972,544" fill="#0f1b2e"/>
-      <polygon points="1018,544 1054,502 1094,544" fill="#2d3b4e"/>
-      <polygon points="1054,502 1094,544 1076,544" fill="#475569" opacity="0.65"/>
-      <polygon points="1178,544 1218,494 1256,544" fill="#1c2a42"/>
-      <!-- Warm cream/sand top platform deck -->
-      <path d="M914 456 C914 447 930 441 954 441 L1222 441 C1244 441 1258 447 1258 456 L1254 461 L918 461 Z" fill="url(#island-deck)"/>
-
-      <!-- Workstation desk & retro-modern vector computer monitor -->
-      <g>
-        <!-- Pedestal desk -->
-        <rect x="954" y="410" width="76" height="34" rx="4" fill="#4b5563"/>
-        <rect x="954" y="410" width="76" height="6" rx="2" fill="#6b7280"/>
-        <rect x="962" y="422" width="60" height="16" rx="2" fill="#374151"/>
-        <!-- Keyboard -->
-        <polygon points="964,410 1020,410 1024,403 960,403" fill="#cbd5e1"/>
-        <line x1="966" y1="406.5" x2="1018" y2="406.5" stroke="#64748b" stroke-width="1.5" stroke-dasharray="4 3"/>
-        <!-- Monitor stand -->
-        <rect x="984" y="396" width="16" height="8" rx="1.5" fill="#334155"/>
-        <!-- Monitor casing -->
-        <rect x="952" y="346" width="76" height="52" rx="6" fill="#475569"/>
-        <rect x="955" y="349" width="70" height="46" rx="4" fill="#334155"/>
-        <!-- Dark screen -->
-        <rect x="960" y="354" width="60" height="36" rx="3" fill="#0f172a"/>
-        <!-- Glowing orange code lines -->
-        <g fill="#ff9436">
-          <rect x="966" y="360" width="18" height="2.4" rx="1.2" fill="#ffd074"/>
-          <rect x="988" y="360" width="12" height="2.4" rx="1.2" opacity="0.7"/>
-          <rect x="970" y="366" width="28" height="2.4" rx="1.2"/>
-          <rect x="970" y="372" width="20" height="2.4" rx="1.2" fill="#ffb85c"/>
-          <rect x="994" y="372" width="14" height="2.4" rx="1.2" opacity="0.8"/>
-          <rect x="966" y="378" width="24" height="2.4" rx="1.2"/>
-          <rect x="966" y="384" width="14" height="2.4" rx="1.2" fill="#ffd074"/>
-        </g>
-      </g>
-
-      <!-- 3 Floating modern vector tech badges above monitor (>_ , </> , AI chip) -->
-      <g>
-        <!-- Badge 1: >_ terminal -->
-        <rect x="988" y="266" width="22" height="19" rx="4.5" fill="#131c2e" stroke="#334155" stroke-width="1"/>
-        <path d="M993.5 272.5 L997.5 275.5 L993.5 278.5" stroke="#ff9f40" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-        <line x1="1000" y1="278.5" x2="1005" y2="278.5" stroke="#ffd27d" stroke-width="1.6" stroke-linecap="round"/>
-
-        <!-- Badge 2: </> code -->
-        <rect x="955" y="294" width="29" height="22" rx="5" fill="#131c2e" stroke="#334155" stroke-width="1"/>
-        <path d="M964 301.5 L960.5 305 L964 308.5 M975 301.5 L978.5 305 L975 308.5 M971 300.5 L968 309.5" stroke="#ff9f40" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-
-        <!-- Badge 3: AI chip / node -->
-        <rect x="991" y="317" width="25" height="23" rx="5" fill="#131c2e" stroke="#334155" stroke-width="1"/>
-        <rect x="998.5" y="323.5" width="10" height="10" rx="2" fill="#ff9436" fill-opacity="0.25" stroke="#ffb85c" stroke-width="1.4"/>
-        <circle cx="1003.5" cy="328.5" r="2" fill="#ffd685"/>
-      </g>
-
-      <!-- Tall dark-navy vector server monolith tower -->
-      <g>
-        <!-- Tower body (front + right bevel) -->
-        <path d="M1044 156 L1060 142 L1164 142 L1182 156 L1182 444 L1044 444 Z" fill="url(#tower-side)"/>
-        <path d="M1044 156 L1060 142 L1128 142 L1128 444 L1044 444 Z" fill="url(#tower-front)"/>
-        <!-- Top highlight bevel -->
-        <polygon points="1044,156 1060,142 1164,142 1182,156 1128,156" fill="#233657"/>
-        <!-- Subtle vertical edge highlights -->
-        <line x1="1128" y1="156" x2="1128" y2="444" stroke="#2c446b" stroke-width="1.2" opacity="0.65"/>
-        <line x1="1044" y1="156" x2="1044" y2="444" stroke="#3b5682" stroke-width="1" opacity="0.45"/>
-
-        <!-- Recessed dark server rack bay -->
-        <rect x="1055" y="168" width="46" height="264" rx="4" fill="#080f1c"/>
-
-        <!-- Horizontal ventilation slats -->
-        <g fill="#1c2a42">
-          <rect x="1060" y="232" width="36" height="3.5" rx="1.75"/>
-          <rect x="1060" y="242" width="36" height="3.5" rx="1.75"/>
-          <rect x="1060" y="252" width="36" height="3.5" rx="1.75"/>
-          <rect x="1060" y="262" width="36" height="3.5" rx="1.75"/>
-          <rect x="1060" y="314" width="36" height="3.5" rx="1.75"/>
-          <rect x="1060" y="324" width="36" height="3.5" rx="1.75"/>
-          <rect x="1060" y="334" width="36" height="3.5" rx="1.75"/>
-          <rect x="1060" y="344" width="36" height="3.5" rx="1.75"/>
-          <rect x="1060" y="396" width="36" height="3.5" rx="1.75"/>
-          <rect x="1060" y="406" width="36" height="3.5" rx="1.75"/>
-        </g>
-
-        <!-- 3 Glowing amber-orange LED server light bars -->
-        <ellipse cx="1078" cy="208" rx="34" ry="20" fill="url(#led-bloom)"/>
-        <rect x="1060" y="199" width="36" height="18" rx="3.5" fill="url(#led-glow)"/>
-        <rect x="1064" y="203" width="28" height="5" rx="2.5" fill="#fff4cf" fill-opacity="0.72"/>
-
-        <ellipse cx="1078" cy="291" rx="34" ry="20" fill="url(#led-bloom)"/>
-        <rect x="1060" y="282" width="36" height="18" rx="3.5" fill="url(#led-glow)"/>
-        <rect x="1064" y="286" width="28" height="5" rx="2.5" fill="#fff4cf" fill-opacity="0.72"/>
-
-        <ellipse cx="1078" cy="371" rx="34" ry="20" fill="url(#led-bloom)"/>
-        <rect x="1060" y="362" width="36" height="18" rx="3.5" fill="url(#led-glow)"/>
-        <rect x="1064" y="366" width="28" height="5" rx="2.5" fill="#fff4cf" fill-opacity="0.72"/>
-
-        <!-- Sleek side tech accents (minimalist vertical lines instead of LEGO studs) -->
-        <g stroke="#1b2c47" stroke-width="2" stroke-linecap="round">
-          <line x1="1146" y1="176" x2="1146" y2="420"/>
-          <line x1="1162" y1="176" x2="1162" y2="420"/>
-        </g>
-      </g>
-
-      <!-- Right pedestal & interlocking crisp vector gears -->
-      <g>
-        <rect x="1126" y="424" width="114" height="22" rx="3" fill="#475569"/>
-        <rect x="1126" y="424" width="114" height="5" rx="2" fill="#64748b"/>
-
-        <!-- Gear 1 (top-right, medium silver) -->
-        <g transform="translate(1203, 366)">
-          <circle r="19" fill="#94a3b8"/>
-          <g fill="#94a3b8">
-            <rect x="-3.5" y="-24" width="7" height="8" rx="1.5"/>
-            <rect x="-3.5" y="16" width="7" height="8" rx="1.5"/>
-            <rect x="-24" y="-3.5" width="8" height="7" rx="1.5"/>
-            <rect x="16" y="-3.5" width="8" height="7" rx="1.5"/>
-            <rect x="-3.5" y="-24" width="7" height="8" rx="1.5" transform="rotate(45)"/>
-            <rect x="-3.5" y="16" width="7" height="8" rx="1.5" transform="rotate(45)"/>
-            <rect x="-24" y="-3.5" width="8" height="7" rx="1.5" transform="rotate(45)"/>
-            <rect x="16" y="-3.5" width="8" height="7" rx="1.5" transform="rotate(45)"/>
-          </g>
-          <circle r="12" fill="#475569"/>
-          <circle r="5.5" fill="#1e293b"/>
-        </g>
-
-        <!-- Gear 2 (bottom-left, medium-large silver) -->
-        <g transform="translate(1180, 396)">
-          <circle r="17" fill="#cbd5e1"/>
-          <g fill="#cbd5e1">
-            <rect x="-3" y="-21.5" width="6" height="7" rx="1.5"/>
-            <rect x="-3" y="14.5" width="6" height="7" rx="1.5"/>
-            <rect x="-21.5" y="-3" width="7" height="6" rx="1.5"/>
-            <rect x="14.5" y="-3" width="7" height="6" rx="1.5"/>
-            <rect x="-3" y="-21.5" width="6" height="7" rx="1.5" transform="rotate(45)"/>
-            <rect x="-3" y="14.5" width="6" height="7" rx="1.5" transform="rotate(45)"/>
-            <rect x="-21.5" y="-3" width="7" height="6" rx="1.5" transform="rotate(45)"/>
-            <rect x="14.5" y="-3" width="7" height="6" rx="1.5" transform="rotate(45)"/>
-          </g>
-          <circle r="10.5" fill="#64748b"/>
-          <circle r="4.5" fill="#1e293b"/>
-        </g>
-
-        <!-- Gear 3 (far-right, small dark-navy) -->
-        <g transform="translate(1222, 398)">
-          <circle r="13" fill="#1e293b"/>
-          <g fill="#1e293b">
-            <rect x="-2.5" y="-17" width="5" height="6" rx="1"/>
-            <rect x="-2.5" y="11" width="5" height="6" rx="1"/>
-            <rect x="-17" y="-2.5" width="6" height="5" rx="1"/>
-            <rect x="11" y="-2.5" width="6" height="5" rx="1"/>
-            <rect x="-2.5" y="-17" width="5" height="6" rx="1" transform="rotate(45)"/>
-            <rect x="-2.5" y="11" width="5" height="6" rx="1" transform="rotate(45)"/>
-            <rect x="-17" y="-2.5" width="6" height="5" rx="1" transform="rotate(45)"/>
-            <rect x="11" y="-2.5" width="6" height="5" rx="1" transform="rotate(45)"/>
-          </g>
-          <circle r="7.5" fill="#334155"/>
-          <circle r="3.5" fill="#0f172a"/>
-        </g>
-
-        <!-- Small gear 4 (left accent) -->
-        <g transform="translate(1152, 412)">
-          <circle r="11" fill="#94a3b8"/>
-          <g fill="#94a3b8">
-            <rect x="-2" y="-14.5" width="4" height="5" rx="1"/>
-            <rect x="-2" y="9.5" width="4" height="5" rx="1"/>
-            <rect x="-14.5" y="-2" width="5" height="4" rx="1"/>
-            <rect x="9.5" y="-2" width="5" height="4" rx="1"/>
-            <rect x="-2" y="-14.5" width="4" height="5" rx="1" transform="rotate(45)"/>
-            <rect x="-2" y="9.5" width="4" height="5" rx="1" transform="rotate(45)"/>
-            <rect x="-14.5" y="-2" width="5" height="4" rx="1" transform="rotate(45)"/>
-            <rect x="9.5" y="-2" width="5" height="4" rx="1" transform="rotate(45)"/>
-          </g>
-          <circle r="6" fill="#334155"/>
-          <circle r="2.8" fill="#0f172a"/>
-        </g>
-      </g>
-    </g>
+    <clipPath id="above-horizon">
+      <rect x="0" y="0" width="1376" height="522"/>
+    </clipPath>
+    <clipPath id="below-horizon">
+      <rect x="0" y="522" width="1376" height="246"/>
+    </clipPath>
   </defs>
 
-  <!-- 1. Seamless vertical sunset sky & water gradient -->
-  <rect width="1376" height="768" fill="url(#bg-sky-water)"/>
+  <!-- Base seamless sky & water gradient -->
+  <rect width="1376" height="768" fill="url(#sky-water)"/>
 
-  <!-- 2. Crisp glowing vector moon/sun in upper-left sky (exact original position) -->
-  <circle cx="300" cy="182" r="115" fill="url(#moon-halo)"/>
-  <circle cx="300" cy="182" r="43" fill="url(#moon-fill)"/>
-  <!-- Subtle smooth vector lunar craters (no pixel blocks) -->
-  <g fill="#f5c96e" opacity="0.38">
-    <circle cx="286" cy="168" r="10"/>
-    <circle cx="316" cy="184" r="12"/>
-    <circle cx="294" cy="201" r="7"/>
-    <circle cx="310" cy="160" r="5"/>
+  <!-- Atmospheric sun halo -->
+  <circle cx="980" cy="492" r="290" fill="url(#sun-glow)"/>
+
+  <!-- Subtle concentric geometric glass orbit rings in upper-right sky -->
+  <g opacity="0.22" stroke="#fff3cf" stroke-width="1.2">
+    <circle cx="980" cy="492" r="142" stroke-dasharray="6 8"/>
+    <circle cx="980" cy="492" r="212" opacity="0.65"/>
+    <circle cx="980" cy="492" r="300" opacity="0.35" stroke-dasharray="3 10"/>
   </g>
 
-  <!-- 3. Subtle glowing horizon line at y=522 -->
-  <line x1="0" y1="522" x2="1376" y2="522" stroke="#ffe599" stroke-opacity="0.35" stroke-width="1.2"/>
-
-  <!-- 4. Smooth vector golden moon reflection on the calm water (exact left position, no pixel tiles) -->
-  <g fill="#ffe48f">
-    <rect x="176" y="530" width="248" height="4.5" rx="2.25" opacity="0.62"/>
-    <rect x="212" y="542" width="176" height="4.5" rx="2.25" opacity="0.72"/>
-    <rect x="164" y="555" width="272" height="4" rx="2" opacity="0.52"/>
-    <rect x="228" y="568" width="144" height="4.5" rx="2.25" opacity="0.74"/>
-    <rect x="192" y="582" width="216" height="4" rx="2" opacity="0.58"/>
-    <rect x="242" y="597" width="116" height="4" rx="2" opacity="0.68"/>
-    <rect x="208" y="613" width="184" height="3.5" rx="1.75" opacity="0.48"/>
-    <rect x="252" y="630" width="96" height="3.5" rx="1.75" opacity="0.55"/>
-    <rect x="226" y="648" width="148" height="3.5" rx="1.75" opacity="0.4"/>
-    <rect x="262" y="667" width="76" height="3" rx="1.5" opacity="0.44"/>
-    <rect x="244" y="688" width="112" height="3" rx="1.5" opacity="0.3"/>
-    <rect x="272" y="710" width="56" height="2.5" rx="1.25" opacity="0.28"/>
-    <rect x="258" y="732" width="84" height="2.5" rx="1.25" opacity="0.18"/>
+  <!-- Crisp vector horizon clouds (smooth geometric capsules, right side only) -->
+  <g opacity="0.26" fill="#ffe6a3">
+    <rect x="742" y="218" width="118" height="10" rx="5"/>
+    <rect x="774" y="206" width="64" height="8" rx="4"/>
+    <rect x="1146" y="168" width="136" height="11" rx="5.5"/>
+    <rect x="1178" y="156" width="76" height="8" rx="4"/>
+    <rect x="1038" y="286" width="96" height="8" rx="4" opacity="0.7"/>
   </g>
 
-  <!-- 5. Clean mirrored water reflection of the tech island, pier, figure & server tower -->
-  <g mask="url(#reflection-mask)">
-    <g transform="translate(0, 1094) scale(1, -1)">
-      <use href="#tech-island-scene"/>
+  <!-- Floating faceted vector prisms & AI constellation nodes (matching FacetedArt) -->
+  <g>
+    <!-- Faceted diamond 1 -->
+    <polygon points="864,158 886,186 864,214 842,186" fill="url(#glass-prism-1)" stroke="#fff3cf" stroke-opacity="0.45" stroke-width="1"/>
+    <polygon points="864,158 886,186 864,186" fill="#ffffff" fill-opacity="0.26"/>
+    <polygon points="864,214 842,186 864,186" fill="#a63700" fill-opacity="0.16"/>
+
+    <!-- Faceted diamond 2 -->
+    <polygon points="1248,236 1266,258 1248,280 1230,258" fill="url(#glass-prism-2)" stroke="#fff3cf" stroke-opacity="0.4" stroke-width="1"/>
+    <polygon points="1248,236 1266,258 1248,258" fill="#ffffff" fill-opacity="0.22"/>
+
+    <!-- Small vector sparkles & nodes -->
+    <path d="M1072 138 L1076 148 L1086 152 L1076 156 L1072 166 L1068 156 L1058 152 L1068 148 Z" fill="#fff6d6" fill-opacity="0.78"/>
+    <path d="M936 254 L938.5 260 L944.5 262.5 L938.5 265 L936 271 L933.5 265 L927.5 262.5 L933.5 260 Z" fill="#fff6d6" fill-opacity="0.58"/>
+    <path d="M1162 296 L1164.5 302 L1170.5 304.5 L1164.5 307 L1162 313 L1159.5 307 L1153.5 304.5 L1159.5 302 Z" fill="#fff6d6" fill-opacity="0.65"/>
+
+    <!-- Subtle vector constellation lines -->
+    <path d="M886 186 L1072 152 L1230 258" stroke="#fff3cf" stroke-opacity="0.18" stroke-width="1" stroke-dasharray="4 6"/>
+    <circle cx="1072" cy="152" r="3" fill="#fff7da" fill-opacity="0.8"/>
+    <circle cx="886" cy="186" r="2.5" fill="#fff7da" fill-opacity="0.65"/>
+    <circle cx="1230" cy="258" r="2.5" fill="#fff7da" fill-opacity="0.65"/>
+  </g>
+
+  <!-- Crisp vector Sun disc clipped cleanly at horizon line (y=522) -->
+  <g clip-path="url(#above-horizon)">
+    <circle cx="980" cy="492" r="88" fill="url(#sun-disc)"/>
+    <!-- Subtle geometric specular bands across sun -->
+    <rect x="888" y="492" width="184" height="4" rx="2" fill="#ff9f24" fill-opacity="0.28"/>
+    <rect x="896" y="505" width="168" height="4.5" rx="2.25" fill="#f58412" fill-opacity="0.34"/>
+  </g>
+
+  <!-- Distant faceted vector mountain range (smooth low-poly editorial planes) -->
+  <g clip-path="url(#above-horizon)">
+    <!-- Far ridge -->
+    <polygon points="640,522 768,452 872,522" fill="url(#mountain-far)" opacity="0.52"/>
+    <polygon points="768,452 818,488 872,522 790,522" fill="#d95814" opacity="0.35"/>
+
+    <polygon points="1030,522 1175,376 1340,522" fill="url(#mountain-far)"/>
+    <polygon points="1175,376 1265,456 1340,522 1198,522" fill="#cc5112" opacity="0.32"/>
+
+    <!-- Mid faceted mountain massif -->
+    <polygon points="1070,522 1218,402 1376,522" fill="url(#mountain-mid)"/>
+    <polygon points="1218,402 1296,464 1376,522 1236,522" fill="url(#mountain-mid-light)"/>
+    <polygon points="1142,464 1218,402 1236,522 1168,522" fill="#3a121b" opacity="0.55"/>
+
+    <!-- Low-profile sleek modern coastal observatory / lighthouse silhouette -->
+    <g transform="translate(1152, 412)">
+      <!-- Modern faceted tower -->
+      <polygon points="18,0 26,0 32,74 12,74" fill="#231226"/>
+      <polygon points="22,0 26,0 32,74 22,74" fill="#4f1c24"/>
+      <!-- Beacon lantern -->
+      <rect x="16" y="-11" width="12" height="11" rx="2" fill="#ffe89c"/>
+      <polygon points="13,-11 22,-20 31,-11" fill="#231226"/>
+      <!-- Soft beacon light beam -->
+      <polygon points="16,-6 -130,-38 -130,18 16,-4" fill="#fff3c4" fill-opacity="0.12"/>
+      <!-- Minimalist modern dome pavilion beside tower -->
+      <path d="M36,74 L36,56 C36,44 64,44 64,56 L64,74 Z" fill="#2c1528"/>
+      <path d="M50,47 C58,47 64,51 64,56 L64,74 L50,74 Z" fill="#461b26"/>
+      <rect x="44" y="58" width="12" height="5" rx="2.5" fill="#ffd97d" fill-opacity="0.85"/>
+    </g>
+
+    <!-- Foreground dark geometric headland on far right -->
+    <polygon points="1062,522 1146,480 1258,468 1376,438 1376,522" fill="url(#headland-dark)"/>
+    <polygon points="1146,480 1258,468 1222,522 1062,522" fill="url(#headland-facet)"/>
+
+    <!-- Stylized geometric vector cypress / coastal pines (clean faceted triangles) -->
+    <g fill="#1c0f24">
+      <polygon points="1282,424 1294,468 1270,468"/>
+      <polygon points="1306,408 1322,464 1290,464"/>
+      <polygon points="1336,418 1350,460 1322,460"/>
+    </g>
+    <g fill="#421928" opacity="0.7">
+      <polygon points="1282,424 1294,468 1282,468"/>
+      <polygon points="1306,408 1322,464 1306,464"/>
+      <polygon points="1336,418 1350,460 1336,460"/>
     </g>
   </g>
 
-  <!-- 6. Warm orange vector shoreline reef platform under the island -->
-  <path d="M680 554 C718 538 810 534 910 534 L1264 534 C1310 534 1344 544 1348 558 C1352 574 1288 588 1172 590 L862 590 C742 588 674 574 680 554 Z" fill="url(#shore-edge)"/>
-  <path d="M684 550 C724 534 816 530 912 530 L1262 530 C1306 530 1338 540 1342 552 C1344 565 1280 577 1168 579 L864 579 C746 577 678 564 684 550 Z" fill="url(#shore-top)"/>
-  <!-- Soft sunset highlight along front rim of shore -->
-  <path d="M726 568 C820 578 1180 579 1308 564" stroke="#ffbd59" stroke-opacity="0.38" stroke-width="1.5" stroke-linecap="round"/>
+  <!-- Crisp glowing horizon hairline -->
+  <line x1="560" y1="522" x2="1376" y2="522" stroke="#ffe7a3" stroke-opacity="0.58" stroke-width="1.5"/>
 
-  <!-- 7. Crisp vector tech island, pier, developer, workstation, server tower & gears -->
-  <use href="#tech-island-scene"/>
+  <!-- Calm water reflections below horizon (y=522..768) -->
+  <g clip-path="url(#below-horizon)">
+    <!-- Reflected mountain & headland shadow in water -->
+    <polygon points="1062,522 1146,558 1258,568 1376,596 1376,522" fill="#231022" opacity="0.34"/>
+    <polygon points="1070,522 1218,610 1376,522" fill="#4f1714" opacity="0.22"/>
+
+    <!-- Shimmering vector sun reflection bars on the water -->
+    <path d="M892,522 L1068,522 L1026,768 L934,768 Z" fill="url(#water-reflection)" opacity="0.32"/>
+
+    <g fill="#fff0b8" opacity="0.72">
+      <rect x="910" y="530" width="140" height="5" rx="2.5"/>
+      <rect x="926" y="544" width="108" height="4.5" rx="2.25" opacity="0.88"/>
+      <rect x="904" y="558" width="152" height="4" rx="2" opacity="0.65"/>
+      <rect x="938" y="574" width="84" height="4" rx="2" opacity="0.82"/>
+      <rect x="920" y="592" width="120" height="3.5" rx="1.75" opacity="0.62"/>
+      <rect x="948" y="612" width="64" height="3.5" rx="1.75" opacity="0.72"/>
+      <rect x="934" y="634" width="92" height="3" rx="1.5" opacity="0.48"/>
+      <rect x="954" y="658" width="52" height="3" rx="1.5" opacity="0.42"/>
+      <rect x="942" y="684" width="76" height="2.5" rx="1.25" opacity="0.32"/>
+      <rect x="960" y="712" width="40" height="2.5" rx="1.25" opacity="0.24"/>
+    </g>
+
+    <!-- Subtle calm horizontal water ripples -->
+    <g fill="#ffe29c" opacity="0.22">
+      <rect x="720" y="548" width="96" height="2.5" rx="1.25"/>
+      <rect x="1126" y="566" width="118" height="2.5" rx="1.25"/>
+      <rect x="782" y="608" width="74" height="2" rx="1"/>
+      <rect x="1164" y="628" width="92" height="2" rx="1"/>
+      <rect x="1082" y="676" width="108" height="2" rx="1"/>
+    </g>
+  </g>
 </svg>
