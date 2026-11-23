@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 184 40" fill="none" role="img" aria-label="Re:Coded">
+  <!-- Minimalist Re:Coded emblem (geometric bracket + glowing colon) -->
+  <rect x="2" y="4" width="32" height="32" rx="9" fill="#0B1220"/>
+  <rect x="2.75" y="4.75" width="30.5" height="30.5" rx="8.25" stroke="url(#rc-ring)" stroke-width="1.5"/>
+  <path d="M12.5 14.5L8.5 20L12.5 25.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="18" cy="16.5" r="2.2" fill="#38BDF8"/>
+  <circle cx="18" cy="23.5" r="2.2" fill="#3B82F6"/>
+  <path d="M23.5 14.5L27.5 20L23.5 25.5" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <!-- Clean geometric Re:Coded wordmark -->
+  <text x="44" y="27" font-family="Plus Jakarta Sans, Inter, system-ui, -apple-system, sans-serif" font-size="22" font-weight="800" letter-spacing="-0.03em" fill="currentColor">
+    Re<tspan fill="#2563EB">:</tspan>Coded
+  </text>
+
+  <defs>
+    <linearGradient id="rc-ring" x1="2" y1="4" x2="34" y2="36" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.7"/>
+      <stop offset="100%" stop-color="#2563EB" stop-opacity="0.35"/>
+    </linearGradient>
+  </defs>
+</svg>
