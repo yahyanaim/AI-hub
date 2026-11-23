@@ -31,6 +31,8 @@ const BLOCKED_ADMIN_UA =
   /\b(sqlmap|nikto|hydra|gobuster|dirbuster|wfuzz|nuclei|masscan|zgrab|nmap|acunetix|burpsuite|scrapy|libwww-perl)\b|^(curl|wget|python-requests|go-http-client|python-urllib|httpie)\//i
 
 function getEdgeClientIp(request: NextRequest): string {
+  const vercelIp = request.headers.get('x-vercel-forwarded-for')?.split(',')[0]?.trim()
+  if (vercelIp) return vercelIp
   const xff = request.headers.get('x-forwarded-for')
   if (xff) {
     const first = xff.split(',')[0]?.trim()
@@ -41,6 +43,13 @@ function getEdgeClientIp(request: NextRequest): string {
     request.headers.get('cf-connecting-ip')?.trim() ||
     ''
   )
+}
+
+async function sha256HexEdge(input: string): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input))
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('')
 }
 
 function applyAdminSecurityHeaders(res: NextResponse): NextResponse {
@@ -111,7 +120,7 @@ async function hasValidAdminJwtEdge(request: NextRequest): Promise<boolean> {
       exp?: unknown
     }
     const now = Math.floor(Date.now() / 1000)
-    if (typeof payload.exp === 'number' && payload.exp <= now) return false
+    if (typeof payload.exp !== 'number' || payload.exp <= now) return false
     return payload.role === 'admin' && typeof payload.sub === 'string' && payload.sub.length > 0
   } catch {
     return false
@@ -152,12 +161,13 @@ async function runAdminFirewall(request: NextRequest): Promise<NextResponse | nu
   if (gateKey && gateKey.length >= 12) {
     const isLoginPath = pathname === '/admin/login' || pathname === '/api/auth/admin-login'
     const queryGate = request.nextUrl.searchParams.get('gate')?.trim() ?? ''
+    const expectedCookieDigest = await sha256HexEdge(`admin-gate:${gateKey}`)
 
     if (pathname === '/admin/login' && queryGate && constantTimeStringEqual(queryGate, gateKey)) {
       const cleanUrl = request.nextUrl.clone()
       cleanUrl.searchParams.delete('gate')
       const redirectRes = NextResponse.redirect(cleanUrl, 307)
-      redirectRes.cookies.set(ADMIN_GATE_COOKIE, gateKey, {
+      redirectRes.cookies.set(ADMIN_GATE_COOKIE, expectedCookieDigest, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
         sameSite: 'lax',
@@ -169,7 +179,7 @@ async function runAdminFirewall(request: NextRequest): Promise<NextResponse | nu
 
     if (isLoginPath) {
       const cookieGate = request.cookies.get(ADMIN_GATE_COOKIE)?.value ?? ''
-      const hasGate = cookieGate.length > 0 && constantTimeStringEqual(cookieGate, gateKey)
+      const hasGate = cookieGate.length > 0 && constantTimeStringEqual(cookieGate, expectedCookieDigest)
       const hasJwt = hasGate ? false : await hasValidAdminJwtEdge(request)
       if (!hasGate && !hasJwt) {
         return applyAdminSecurityHeaders(new NextResponse('Not Found', { status: 404 }))

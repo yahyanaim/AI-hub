@@ -161,6 +161,7 @@ export async function POST(req: NextRequest) {
         body: html,
         status: mode === 'send' ? 'about_to_send' : 'draft',
       }),
+      signal: AbortSignal.timeout(10000),
     })
 
     const data = (await res.json().catch(() => null)) as { id?: string; detail?: string; absolute_url?: string } | null

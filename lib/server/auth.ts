@@ -1,14 +1,19 @@
 import 'server-only'
+import { randomUUID } from 'node:crypto'
 import { SignJWT, jwtVerify } from 'jose'
 import type { NextRequest } from 'next/server'
+import { isRedisConfigured, redisCommandResult } from '@/lib/server/redis'
 
 export const ADMIN_COOKIE = 'aihunt_admin'
 export const ADMIN_JWT_TTL_SECONDS = 60 * 60 * 12 // 12 hours
+const ADMIN_REVOKED_JTI_PREFIX = 'aihunt:admin:revoked:'
+const memRevokedAdminJtis = new Set<string>()
 
 export type AdminClaims = {
   sub: 'yahia-naim'
   role: 'admin'
   name: 'Yahia Naim'
+  jti?: string
 }
 
 function getSecret(): Uint8Array | null {
@@ -28,14 +33,58 @@ export async function signAdminJwt(): Promise<string | null> {
   return new SignJWT({ role: 'admin', name: 'Yahia Naim' })
     .setProtectedHeader({ alg: 'HS256', typ: 'JWT' })
     .setSubject('yahia-naim')
+    .setJti(randomUUID())
     .setIssuedAt()
     .setExpirationTime(`${ADMIN_JWT_TTL_SECONDS}s`)
     .sign(secret)
 }
 
+export async function revokeAdminJwt(token: string | undefined | null): Promise<void> {
+  const secret = getSecret()
+  if (!secret || !token) return
+  try {
+    const { payload } = await jwtVerify(token, secret, { algorithms: ['HS256'] })
+    const jti = typeof payload.jti === 'string' ? payload.jti : ''
+    if (!jti) return
+    memRevokedAdminJtis.add(jti)
+    if (isRedisConfigured()) {
+      const now = Math.floor(Date.now() / 1000)
+      const ttl =
+        typeof payload.exp === 'number' && payload.exp > now
+          ? Math.min(ADMIN_JWT_TTL_SECONDS, Math.max(60, payload.exp - now + 60))
+          : ADMIN_JWT_TTL_SECONDS
+      await redisCommandResult([
+        'SET',
+        `${ADMIN_REVOKED_JTI_PREFIX}${jti}`,
+        '1',
+        'EX',
+        String(ttl),
+      ]).catch(() => null)
+    }
+  } catch {
+    // Already invalid/expired
+  }
+}
+
+async function isAdminJtiRevoked(jti: string | undefined): Promise<boolean> {
+  if (!jti) return false
+  if (memRevokedAdminJtis.has(jti)) return true
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string | null>([
+      'GET',
+      `${ADMIN_REVOKED_JTI_PREFIX}${jti}`,
+    ])
+    if (res.ok && res.result) {
+      memRevokedAdminJtis.add(jti)
+      return true
+    }
+  }
+  return false
+}
+
 /**
- * Verifies signature + claims of an incoming admin JWT. Returns the claims
- * only if the token is genuinely signed by us and not expired.
+ * Verifies signature + claims + revocation of an incoming admin JWT. Returns the claims
+ * only if the token is genuinely signed by us, not expired, and not revoked.
  */
 export async function verifyAdminJwt(
   token: string | undefined | null
@@ -51,6 +100,10 @@ export async function verifyAdminJwt(
       payload.role !== 'admin' ||
       payload.name !== 'Yahia Naim'
     ) {
+      return null
+    }
+    const jti = typeof payload.jti === 'string' ? payload.jti : undefined
+    if (await isAdminJtiRevoked(jti)) {
       return null
     }
     return payload as AdminClaims

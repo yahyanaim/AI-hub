@@ -153,7 +153,6 @@ export async function isUserSessionRevoked(username: string): Promise<boolean> {
   if (!clean) return true
   if (isRedisConfigured()) {
     const res = await redisCommandResult<string | null>(['GET', userRevokedKey(clean)])
-    // Fail-closed only if explicitly revoked; tolerate transient Redis blip on non-critical reads
     if (res.ok) {
       if (res.result) {
         memRevokedUsers.add(clean)
@@ -162,6 +161,8 @@ export async function isUserSessionRevoked(username: string): Promise<boolean> {
       memRevokedUsers.delete(clean)
       return false
     }
+    // Fail closed in production so suspended/deleted users cannot slip through a Redis outage.
+    if (isFailClosedMode()) return true
     return memRevokedUsers.has(clean)
   }
   return memRevokedUsers.has(clean)

@@ -48,6 +48,7 @@ export async function POST(req: Request) {
         email_address: email.trim().toLowerCase(),
         tags: ['ai-hunt-footer'],
       }),
+      signal: AbortSignal.timeout(10000),
     })
 
     if (res.status === 201) {

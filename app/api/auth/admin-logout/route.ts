@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { ADMIN_COOKIE, isCrossSiteRequest } from '@/lib/server/auth'
+import { ADMIN_COOKIE, isCrossSiteRequest, revokeAdminJwt } from '@/lib/server/auth'
 
 export async function POST(req: NextRequest) {
   if (isCrossSiteRequest(req)) {
@@ -8,6 +8,7 @@ export async function POST(req: NextRequest) {
       { status: 403, headers: { 'Cache-Control': 'no-store' } }
     )
   }
+  await revokeAdminJwt(req.cookies.get(ADMIN_COOKIE)?.value)
   const res = NextResponse.json({ ok: true }, { headers: { 'Cache-Control': 'no-store' } })
   res.cookies.set(ADMIN_COOKIE, '', {
     httpOnly: true,

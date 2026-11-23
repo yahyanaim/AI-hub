@@ -50,6 +50,7 @@ export async function redisCommandResult<T = unknown>(
       },
       body: JSON.stringify([cmd]),
       cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
     })
     if (!res.ok) return { ok: false, error: `Redis HTTP ${res.status}` }
     const body = (await res.json()) as Array<{ result: T | null; error?: string }>
@@ -110,6 +111,7 @@ export async function redisPipeline(
       },
       body: JSON.stringify(cmds),
       cache: 'no-store',
+      signal: AbortSignal.timeout(5000),
     })
     if (!res.ok) return []
     const body = (await res.json()) as Array<{ result: unknown; error?: string }>

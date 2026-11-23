@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isCrossSiteRequest } from '@/lib/server/auth'
 import { redisEval, isRedisConfigured } from '@/lib/server/redis'
-import { getClientIp } from '@/lib/server/visitor'
+import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
+import { hmacIdentifier } from '@/lib/server/visitor'
 
 const ATOMIC_SIGNUP_COUNT_LUA = `
 local ok = redis.call('SET', KEYS[1], '1', 'EX', ARGV[1], 'NX')
@@ -11,23 +13,30 @@ return redis.call('INCR', KEYS[2])
 `
 
 /**
- * Signup counter endpoint. Called fire-and-forget by the client when a new
- * account is created. Rate-limited per IP so reload scripts can't inflate the
- * number, and only the bare count is stored — no personal data.
+ * Signup counter endpoint. Requires same-origin CSRF check and an active signed-in
+ * user session, keyed per user so scripts/third parties cannot inflate the counter.
  */
 export async function POST(req: NextRequest) {
+  if (isCrossSiteRequest(req)) {
+    return NextResponse.json({ ok: false, error: 'forbidden-cross-site' }, { status: 403 })
+  }
   if (!isRedisConfigured()) {
     // Silent no-op during local dev / before Upstash is wired up on Vercel.
     return NextResponse.json({ ok: false, reason: 'redis-not-configured' }, { status: 200 })
   }
 
-  const ip = getClientIp(req)
-  const rlKey = `aihunt:rl:signup:${ip}`
+  const user = await getActiveUserSessionFromRequest(req)
+  if (!user) {
+    return NextResponse.json({ ok: false, error: 'unauthorized' }, { status: 401 })
+  }
+
+  const userHash = hmacIdentifier('usr', user.username)
+  const rlKey = `aihunt:rl:signup:u:${userHash}`
 
   const count = await redisEval<number>(
     ATOMIC_SIGNUP_COUNT_LUA,
     [rlKey, 'aihunt:signups:count'],
-    [60 * 60]
+    [60 * 60 * 24 * 365]
   )
 
   if (count === -1) {
