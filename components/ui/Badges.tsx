@@ -35,17 +35,17 @@ export function CategoryBadge({
             ? OFFER_CATEGORY_LABELS[category as OfferCategory]
             : REPO_CATEGORY_LABELS[category as EditToolCategory]
   return (
-    <span className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-brand-orange/35 bg-brand-orange/18 px-2.5 py-0.5 text-[11px] font-medium text-orange-700 dark:border-brand-orange/30 dark:bg-brand-orange/20 dark:text-brand-orange', className)}>
+    <span className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-brand-orange/35 bg-brand-orange/15 px-2.5 py-0.5 text-[11px] font-medium text-orange-700 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange', className)}>
       {label}
     </span>
   )
 }
 
 const pricingStyles: Record<Pricing, string> = {
-  free: 'border-emerald-500/35 bg-emerald-500/18 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/20 dark:text-emerald-300',
-  'open-source': 'border-emerald-500/35 bg-emerald-500/18 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/20 dark:text-emerald-300',
-  freemium: 'border-amber-500/35 bg-amber-500/18 text-amber-700 dark:border-amber-400/30 dark:bg-amber-500/20 dark:text-amber-300',
-  paid: 'border-red-500/35 bg-red-500/18 text-red-700 dark:border-red-400/30 dark:bg-red-500/20 dark:text-red-300',
+  free: 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-300',
+  'open-source': 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-300',
+  freemium: 'border-amber-500/35 bg-amber-500/15 text-amber-700 dark:border-amber-400/35 dark:bg-amber-500/20 dark:text-amber-300',
+  paid: 'border-red-500/35 bg-red-500/15 text-red-700 dark:border-red-400/35 dark:bg-red-500/20 dark:text-red-300',
 }
 
 export function PricingBadge({
@@ -71,7 +71,7 @@ export function isCourseraFreeWithRecoded(url: string): boolean {
 export function RecodedBadge({ className }: { className?: string }) {
   return (
     <span
-      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-blue-500/35 bg-blue-500/18 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 dark:border-blue-400/30 dark:bg-blue-500/20 dark:text-blue-300', className)}
+      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-blue-500/35 bg-blue-500/15 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 dark:border-blue-400/35 dark:bg-blue-500/20 dark:text-blue-300', className)}
       title="Free with ReCoded"
     >
       <FacetedGlyph kind="graduation" className="h-3 w-3" />
@@ -92,7 +92,7 @@ export function isDatacampFreeWithPlan(url: string): boolean {
 export function DatacampBadge({ className }: { className?: string }) {
   return (
     <span
-      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-teal-500/35 bg-teal-500/18 px-2.5 py-0.5 text-[11px] font-medium text-teal-700 dark:border-teal-400/30 dark:bg-teal-500/20 dark:text-teal-300', className)}
+      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-teal-500/35 bg-teal-500/15 px-2.5 py-0.5 text-[11px] font-medium text-teal-700 dark:border-teal-400/35 dark:bg-teal-500/20 dark:text-teal-300', className)}
       title="Free with DataCamp"
     >
       <FacetedGlyph kind="graduation" className="h-3 w-3" />
@@ -137,7 +137,7 @@ export function OfferUrgencyBadge({
   if (!endsAt) {
     return (
       <span
-        className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-emerald-500/35 bg-emerald-500/18 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/20 dark:text-emerald-300', className)}
+        className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-300', className)}
         title="This offer is ongoing"
       >
         <FacetedGlyph kind="infinity" className="h-3 w-3" />
@@ -151,7 +151,7 @@ export function OfferUrgencyBadge({
   if (urgency === 'ended') {
     return (
       <span
-        className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-red-500/35 bg-red-500/18 px-2.5 py-0.5 text-[11px] font-medium text-red-700 dark:border-red-400/30 dark:bg-red-500/20 dark:text-red-300', className)}
+        className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-red-500/35 bg-red-500/15 px-2.5 py-0.5 text-[11px] font-medium text-red-700 dark:border-red-400/35 dark:bg-red-500/20 dark:text-red-300', className)}
         title="This offer has ended"
       >
         <FacetedGlyph kind="calendar" className="h-3 w-3" />
@@ -169,7 +169,7 @@ export function OfferUrgencyBadge({
   const label = calendarDays <= 0 ? 'Ends today' : calendarDays === 1 ? 'Ends tomorrow' : `Ends in ${calendarDays} days`
   return (
     <span
-      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-amber-500/35 bg-amber-500/18 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-400/30 dark:bg-amber-500/20 dark:text-amber-300', className)}
+      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-400/35 dark:bg-amber-500/20 dark:text-amber-300', className)}
       title={label}
     >
       <FacetedGlyph kind="clock" className="h-3 w-3" />
@@ -205,7 +205,7 @@ export function OfferDateBadge({ endsAt, className }: { endsAt?: string; classNa
 export function HotBadge({ className }: { className?: string }) {
   return (
     <span
-      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-red-500/40 bg-red-500/22 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-red-600 dark:border-red-400/35 dark:bg-red-500/25 dark:text-red-300', className)}
+      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-red-500/40 bg-red-500/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-red-600 dark:border-red-400/35 dark:bg-red-500/25 dark:text-red-300', className)}
       title="Hot offer - ending soon"
     >
       <FacetedGlyph kind="flame" className="h-3 w-3" />
@@ -224,16 +224,16 @@ export function Tag({
   color?: 'orange' | 'blue' | 'purple' | 'green' | 'amber' | 'red' | 'cyan' | 'pink' | 'emerald' | 'violet'
 }) {
   const colorStyles: Record<string, string> = {
-    orange: 'border-orange-500/35 bg-orange-500/18 text-orange-700 dark:border-orange-400/30 dark:bg-orange-500/20 dark:text-orange-300',
-    blue: 'border-blue-500/35 bg-blue-500/18 text-blue-700 dark:border-blue-400/30 dark:bg-blue-500/20 dark:text-blue-300',
-    purple: 'border-purple-500/35 bg-purple-500/18 text-purple-700 dark:border-purple-400/30 dark:bg-purple-500/20 dark:text-purple-300',
-    green: 'border-green-500/35 bg-green-500/18 text-green-700 dark:border-green-400/30 dark:bg-green-500/20 dark:text-green-300',
-    amber: 'border-amber-500/35 bg-amber-500/18 text-amber-700 dark:border-amber-400/30 dark:bg-amber-500/20 dark:text-amber-300',
-    red: 'border-red-500/35 bg-red-500/18 text-red-700 dark:border-red-400/30 dark:bg-red-500/20 dark:text-red-300',
-    cyan: 'border-cyan-500/35 bg-cyan-500/18 text-cyan-700 dark:border-cyan-400/30 dark:bg-cyan-500/20 dark:text-cyan-300',
-    pink: 'border-pink-500/35 bg-pink-500/18 text-pink-700 dark:border-pink-400/30 dark:bg-pink-500/20 dark:text-pink-300',
-    emerald: 'border-emerald-500/35 bg-emerald-500/18 text-emerald-700 dark:border-emerald-400/30 dark:bg-emerald-500/20 dark:text-emerald-300',
-    violet: 'border-violet-500/35 bg-violet-500/18 text-violet-700 dark:border-violet-400/30 dark:bg-violet-500/20 dark:text-violet-300',
+    orange: 'border-orange-500/35 bg-orange-500/15 text-orange-700 dark:border-orange-400/35 dark:bg-orange-500/20 dark:text-orange-300',
+    blue: 'border-blue-500/35 bg-blue-500/15 text-blue-700 dark:border-blue-400/35 dark:bg-blue-500/20 dark:text-blue-300',
+    purple: 'border-purple-500/35 bg-purple-500/15 text-purple-700 dark:border-purple-400/35 dark:bg-purple-500/20 dark:text-purple-300',
+    green: 'border-green-500/35 bg-green-500/15 text-green-700 dark:border-green-400/35 dark:bg-green-500/20 dark:text-green-300',
+    amber: 'border-amber-500/35 bg-amber-500/15 text-amber-700 dark:border-amber-400/35 dark:bg-amber-500/20 dark:text-amber-300',
+    red: 'border-red-500/35 bg-red-500/15 text-red-700 dark:border-red-400/35 dark:bg-red-500/20 dark:text-red-300',
+    cyan: 'border-cyan-500/35 bg-cyan-500/15 text-cyan-700 dark:border-cyan-400/35 dark:bg-cyan-500/20 dark:text-cyan-300',
+    pink: 'border-pink-500/35 bg-pink-500/15 text-pink-700 dark:border-pink-400/35 dark:bg-pink-500/20 dark:text-pink-300',
+    emerald: 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-300',
+    violet: 'border-violet-500/35 bg-violet-500/15 text-violet-700 dark:border-violet-400/35 dark:bg-violet-500/20 dark:text-violet-300',
   }
 
   return (

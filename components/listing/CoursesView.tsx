@@ -117,7 +117,7 @@ export function CoursesView({
         {selectedCourse && (
           <aside
             aria-label={`${selectedCourse.name} details`}
-            className="fixed right-4 top-[5.85rem] z-30 h-[calc(100dvh-6.75rem)] w-[400px] xl:w-[440px]"
+            className="fixed right-4 top-[7.5rem] z-30 h-[calc(100dvh-8.5rem)] w-[400px] xl:w-[440px]"
           >
             <CourseDetailPanel course={selectedCourse} onClose={closeDetailModalForCourse} />
           </aside>
