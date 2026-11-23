@@ -25,15 +25,23 @@ function hashStr(s: string): number {
 }
 
 const HEAT_LEVELS = [
-  'rgba(0,0,0,0.07)',
-  'rgba(255,107,0,0.25)',
-  'rgba(255,107,0,0.45)',
-  'rgba(255,107,0,0.7)',
-  '#FF6B00',
+  'linear-gradient(145deg, rgba(255,255,255,0.68), rgba(255,255,255,0.28))',
+  'linear-gradient(145deg, rgba(255,148,72,0.42), rgba(255,107,0,0.22))',
+  'linear-gradient(145deg, rgba(255,134,42,0.62), rgba(255,107,0,0.42))',
+  'linear-gradient(145deg, rgba(255,124,28,0.82), rgba(245,98,0,0.66))',
+  'linear-gradient(145deg, rgba(255,138,48,0.96), rgba(255,107,0,0.92))',
 ]
 
-/** GitHub-style contribution heatmap rendered as the profile banner.
- *  The dot grid always spans the full banner width, newest week on the right. */
+const SVG_HEAT_STOPS: Array<{ top: string; bottom: string; stroke: string }> = [
+  { top: 'rgba(255,255,255,0.62)', bottom: 'rgba(148,163,184,0.16)', stroke: 'rgba(255,255,255,0.65)' },
+  { top: 'rgba(255,156,82,0.46)', bottom: 'rgba(255,107,0,0.22)', stroke: 'rgba(255,255,255,0.7)' },
+  { top: 'rgba(255,142,56,0.66)', bottom: 'rgba(255,107,0,0.42)', stroke: 'rgba(255,255,255,0.72)' },
+  { top: 'rgba(255,130,36,0.84)', bottom: 'rgba(240,94,0,0.68)', stroke: 'rgba(255,255,255,0.68)' },
+  { top: 'rgba(255,148,62,0.98)', bottom: 'rgba(255,107,0,0.92)', stroke: 'rgba(255,255,255,0.75)' },
+]
+
+/** GitHub-style contribution heatmap rendered as a Liquid Glass profile banner.
+ *  The glossy glass dot grid always spans the full banner width, newest week on the right. */
 function ContributionBanner({
   username,
   contributions,
@@ -44,8 +52,8 @@ function ContributionBanner({
   const rowRef = useRef<HTMLDivElement>(null)
   const [bannerW, setBannerW] = useState(1200)
   const [bannerH, setBannerH] = useState(160)
-  const cell = 11
-  const gap = 3
+  const cell = 12
+  const gap = 3.5
   const step = cell + gap
 
   useEffect(() => {
@@ -63,7 +71,7 @@ function ContributionBanner({
 
   const weeks = Math.max(8, Math.floor(bannerW / step))
   // Full-depth grid from the top, with a small breathing gap above so the
-  // squares don't butt against the banner's edge.
+  // dots don't butt against the banner's edge.
   const rows = Math.max(4, Math.floor((bannerH - 12) / step))
   const width = weeks * step
   const height = rows * step
@@ -83,36 +91,59 @@ function ContributionBanner({
   return (
     <div
       ref={rowRef}
-      className="relative h-36 overflow-hidden bg-gradient-to-br from-orange-50 via-white to-zinc-50 md:h-44"
+      className="relative h-36 overflow-hidden border-b border-white/55 bg-gradient-to-br from-orange-400/15 via-white/30 to-sky-400/15 dark:border-white/10 dark:from-orange-500/15 dark:via-slate-900/35 dark:to-sky-500/15 md:h-44"
     >
       <svg
         width={width}
         height={height}
         viewBox={`0 0 ${width} ${height}`}
-        className="absolute right-0 top-1.5"
+        className="absolute right-0 top-1.5 drop-shadow-[0_2px_4px_rgba(15,23,42,0.08)]"
         aria-hidden
       >
+        <defs>
+          {SVG_HEAT_STOPS.map((s, idx) => (
+            <linearGradient key={idx} id={`glass-dot-${idx}`} x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor={s.top} />
+              <stop offset="100%" stopColor={s.bottom} />
+            </linearGradient>
+          ))}
+        </defs>
         {cells.map((c, i) => (
-          <rect
-            key={i}
-            x={c.x}
-            y={c.y}
-            width={cell}
-            height={cell}
-            rx={2.5}
-            fill={HEAT_LEVELS[c.level]}
-          />
+          <g key={i}>
+            <rect
+              x={c.x + 0.5}
+              y={c.y + 0.5}
+              width={cell - 1}
+              height={cell - 1}
+              rx={3.5}
+              fill={`url(#glass-dot-${c.level})`}
+              stroke={SVG_HEAT_STOPS[c.level]!.stroke}
+              strokeWidth={0.85}
+            />
+            <rect
+              x={c.x + 2}
+              y={c.y + 1.5}
+              width={cell - 4}
+              height={2.2}
+              rx={1.1}
+              fill="rgba(255,255,255,0.52)"
+            />
+          </g>
         ))}
       </svg>
-      <div className="absolute inset-0 bg-gradient-to-r from-white/90 via-white/50 to-transparent" />
-      <div className="absolute left-5 top-4 flex items-center gap-1.5 rounded-full border border-zinc-300/70 bg-zinc-100/90 px-3 py-1 text-xs font-medium text-zinc-800 shadow-sm">
+      <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-white/75 via-white/30 to-transparent dark:from-slate-950/75 dark:via-slate-950/30 dark:to-transparent" />
+      <div className="liquid-glass-chip absolute left-5 top-4 flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold text-foreground">
         <FacetedGlyph kind="sparkles" className="h-3.5 w-3.5 text-brand-orange" />
         {formatNumber(contributions)} contributions
       </div>
-      <div className="absolute bottom-3 right-5 flex items-center gap-2 rounded-full border border-zinc-300/60 bg-zinc-100/90 px-2.5 py-1 text-[10px] font-medium text-zinc-700">
+      <div className="liquid-glass-chip absolute bottom-3 right-5 flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-medium text-foreground/80">
         Less
-        {HEAT_LEVELS.map((c, i) => (
-          <span key={i} className="inline-block size-2.5 rounded-[3px]" style={{ background: c }} />
+        {HEAT_LEVELS.map((bg, i) => (
+          <span
+            key={i}
+            className="inline-block size-3 rounded-[4px] border border-white/75 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] dark:border-white/25"
+            style={{ background: bg }}
+          />
         ))}
         More
       </div>
@@ -181,8 +212,8 @@ export function ProfileView({ username }: { username: string }) {
 
   return (
     <div className="container-page py-8">
-      <div className="overflow-hidden rounded-xl border border-border bg-background">
-        {/* Banner: GitHub-style contribution heatmap */}
+      <div className="liquid-glass-sidebar overflow-hidden rounded-3xl">
+        {/* Banner: GitHub-style Liquid Glass contribution heatmap */}
         <ContributionBanner username={user.username} contributions={totalContributions} />
 
         {/* Twitter-style header: overlapping avatar + identity */}
@@ -192,7 +223,7 @@ export function ProfileView({ username }: { username: string }) {
               name={user.displayName}
               src={user.avatarUrl}
               size={88}
-              className="rounded-full ring-4 ring-background"
+              className="rounded-full shadow-lg ring-4 ring-white/85 dark:ring-slate-900/80"
             />
           </div>
 
@@ -278,22 +309,21 @@ export function ProfileView({ username }: { username: string }) {
           </div>
         </div>
 
-        {/* Twitter-style tab bar */}
-        <div className="flex items-center border-b border-border">
+        {/* Liquid Glass tab bar */}
+        <div className="flex items-center gap-1.5 border-t border-white/55 px-4 py-2.5 dark:border-white/10 md:px-6">
           {tabs.map(({ value, label, count }) => (
             <button
               key={value}
               onClick={() => setTab(value)}
               className={cn(
-                'relative flex-1 px-4 py-3.5 text-sm font-medium transition-colors hover:bg-secondary/60 sm:flex-none sm:px-6',
-                tab === value ? 'text-foreground' : 'text-muted-foreground'
+                'relative flex-1 rounded-full px-4 py-2 text-sm font-semibold transition-all sm:flex-none sm:px-5',
+                tab === value
+                  ? 'liquid-glass-pill-active text-brand-orange'
+                  : 'text-muted-foreground hover:bg-white/45 hover:text-foreground dark:hover:bg-white/10'
               )}
             >
               {label}
-              <span className="ml-1.5 text-xs text-muted-foreground">{count}</span>
-              {tab === value && (
-                <span className="absolute inset-x-4 bottom-0 h-1 rounded-full bg-brand-orange sm:inset-x-6" />
-              )}
+              <span className="ml-1.5 text-xs opacity-75">{count}</span>
             </button>
           ))}
         </div>
@@ -416,7 +446,7 @@ function Section({
         <div className="mt-5 flex justify-center">
           <button
             onClick={() => setVisible((v) => v + SECTION_PAGE)}
-            className="rounded-full border border-border bg-card px-5 py-2 text-sm font-medium text-foreground transition-colors hover:border-brand-orange/50 hover:text-brand-orange"
+            className="liquid-glass-action rounded-full px-5 py-2 text-sm font-semibold text-foreground hover:text-brand-orange"
           >
             Show more ({remaining} remaining)
           </button>
@@ -428,7 +458,7 @@ function Section({
 
 function EmptyState({ message }: { message: string }) {
   return (
-    <div className="rounded-lg border border-dashed border-border py-12 text-center text-sm text-muted-foreground">
+    <div className="liquid-glass-sidebar rounded-2xl py-12 text-center text-sm text-muted-foreground">
       {message}
     </div>
   )
