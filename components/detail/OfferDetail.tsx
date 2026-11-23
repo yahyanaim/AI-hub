@@ -269,7 +269,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
 
       {/* Coursera-style Floating Key-Facts Strip with inset vertical dividers */}
       <div className="container-page relative z-10 -mt-10">
-        <div className="rounded-2xl border border-border/80 bg-card px-3 py-4 shadow-[0_10px_32px_-12px_rgba(15,23,42,0.12)] dark:shadow-[0_10px_32px_-12px_rgba(0,0,0,0.45)] sm:flex sm:items-center sm:px-2 sm:py-5">
+        <div className="liquid-glass-nav rounded-2xl px-3 py-4 sm:flex sm:items-center sm:px-2 sm:py-5">
           <div className="grid grid-cols-2 gap-y-4 sm:contents">
             <button
               type="button"
@@ -330,7 +330,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
       </div>
 
       {/* Coursera-style Sticky Section Tabs */}
-      <div className="sticky top-16 z-20 mt-6 border-b border-border bg-background/95 backdrop-blur">
+      <div className="sticky top-16 z-20 mt-6 border-b border-white/60 bg-white/55 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/55">
         <div className="container-page flex items-center gap-6 overflow-x-auto">
           {(
             [
@@ -366,7 +366,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
           <div className="space-y-10 lg:col-span-8">
             {/* About this offer */}
             <section id="offer-about" className="scroll-mt-32">
-              <div className="rounded-xl border border-border bg-card p-6 md:p-7">
+              <div className="liquid-glass-sidebar rounded-2xl p-6 md:p-7">
                 <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
                   About this offer
                 </h2>
@@ -431,7 +431,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
                 )}
               </div>
 
-              <div className="overflow-hidden rounded-xl border border-border bg-card">
+              <div className="liquid-glass-sidebar overflow-hidden rounded-2xl">
                 {offer.steps.map((en, i) => {
                   const ar = offer.stepsAr?.[i]
                   const isOpen = openSteps.has(i)
@@ -523,7 +523,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
 
           {/* Right Sticky Sidebar (Coursera-style Action & Quick Summary Card) */}
           <aside id="offer-details" className="scroll-mt-32 lg:col-span-4">
-            <div className="rounded-xl border border-border bg-card p-6 shadow-sm lg:sticky lg:top-32">
+            <div className="liquid-glass-sidebar rounded-2xl p-6 lg:sticky lg:top-32">
               <div className="flex items-center gap-3 pb-5 border-b border-border">
                 <OfferLogo offer={offer} size={44} />
                 <div className="min-w-0">

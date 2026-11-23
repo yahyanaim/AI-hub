@@ -134,7 +134,7 @@ export function ReferralDonateModal() {
             aria-hidden="true"
           />
           <motion.div
-            className="relative w-full max-w-md overflow-hidden rounded-2xl border border-brand-orange/60 bg-background shadow-2xl sm:max-w-lg"
+            className="liquid-glass-modal relative w-full max-w-md overflow-hidden rounded-3xl sm:max-w-lg"
             initial={{ opacity: 0, y: 16, scale: 0.98 }}
             animate={{ opacity: leaving ? 0 : 1, y: leaving ? 8 : 0, scale: 1 }}
             exit={{ opacity: 0, y: 8 }}

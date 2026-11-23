@@ -1864,7 +1864,7 @@ export default function ChatPage() {
   ) : null
 
   const ComposerPill = (
-    <div className="flex items-end gap-2 rounded-[24px] border border-border bg-card px-3 py-2.5 shadow-[0_2px_12px_hsl(var(--foreground)/0.06)] focus-within:shadow-[0_2px_16px_hsl(var(--foreground)/0.1)] sm:rounded-[28px] sm:px-4">
+    <div className="liquid-glass-nav flex items-end gap-2 rounded-[26px] px-3 py-2.5 sm:rounded-[30px] sm:px-4">
       <button
         onClick={newChat}
         className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
@@ -1932,7 +1932,7 @@ export default function ChatPage() {
   }
 
   const SidebarInner = (
-    <div className="flex h-full w-[280px] max-w-[85vw] flex-col bg-background">
+    <div className="liquid-glass-sidebar flex h-full w-[280px] max-w-[85vw] flex-col rounded-r-3xl border-y-0 border-l-0">
       {/* Top: mascot + badge + collapse */}
       <div className="flex items-center justify-between gap-1 px-3 py-3">
         <span className="flex min-w-0 items-center gap-2 pl-0.5">
@@ -2178,8 +2178,8 @@ export default function ChatPage() {
     }
 
     return (
-      <div className="flex h-dvh items-center justify-center bg-background px-4">
-        <div className="w-full max-w-sm rounded-2xl border border-border bg-card p-6 shadow-xl">
+      <div className="flex h-dvh items-center justify-center bg-transparent px-4">
+        <div className="liquid-glass-modal w-full max-w-sm rounded-3xl p-6">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-orange/10">
             <FacetedGlyph kind="message" className="h-6 w-6 text-brand-orange" />
           </div>
@@ -2246,7 +2246,7 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="flex h-dvh overflow-hidden bg-background text-foreground">
+    <div className="flex h-dvh overflow-hidden bg-transparent text-foreground">
       {/* ---- SIDEBAR (static column on desktop, slide-in drawer on mobile) ---- */}
       <AnimatePresence>
         {isMobile && sidebarOpen && (
@@ -2369,7 +2369,7 @@ export default function ChatPage() {
           </div>
         ) : (
           <>
-            <main className="flex-1 overflow-y-auto bg-background">
+            <main className="flex-1 overflow-y-auto bg-transparent">
               <div className="mx-auto flex w-full max-w-3xl flex-col px-3 py-5 sm:px-6">
                 {messages.map((msg, i) => {
                   const docBody = msg.role === 'assistant' ? extractDocBody(msg.content) : null
@@ -2399,7 +2399,7 @@ export default function ChatPage() {
                                     setOpenDocId(id)
                                     if (isMobile) setSidebarOpen(false)
                                   }}
-                                  className="mt-3 flex w-full items-center gap-2.5 rounded-xl border border-border bg-card px-3.5 py-3 text-left text-sm transition-colors hover:border-brand-orange/50 hover:bg-muted/70"
+                                  className="liquid-glass-card mt-3 flex w-full items-center gap-2.5 rounded-2xl px-3.5 py-3 text-left text-sm"
                                 >
                                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-orange/10">
                                     <FacetedGlyph kind="file" className="h-4 w-4 text-brand-orange" />
@@ -2414,7 +2414,7 @@ export default function ChatPage() {
                                 <button
                                   type="button"
                                   onClick={() => void openSavedPortfolio(portfolioCard.id)}
-                                  className="mt-3 flex w-full items-center gap-2.5 rounded-xl border border-emerald-500/35 bg-card px-3.5 py-3 text-left text-sm transition-colors hover:border-emerald-500/70 hover:bg-muted/70"
+                                  className="liquid-glass-card mt-3 flex w-full items-center gap-2.5 rounded-2xl !border-emerald-500/35 px-3.5 py-3 text-left text-sm"
                                 >
                                   <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15">
                                     <FacetedGlyph kind="sparkles" className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
@@ -2578,7 +2578,7 @@ export default function ChatPage() {
                 className="pointer-events-none sticky bottom-0 z-10 flex justify-center px-4"
                 style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
               >
-                <div className="pointer-events-auto relative flex items-center gap-0.5 rounded-full border border-border bg-card/95 p-1 shadow-[0_8px_30px_hsl(var(--foreground)/0.14)] backdrop-blur">
+                <div className="liquid-glass-nav pointer-events-auto relative flex items-center gap-0.5 rounded-full p-1">
                   <button
                     onClick={() => setTocOpen((v) => !v)}
                     disabled={toc.length === 0 || editingDoc}
@@ -2641,7 +2641,7 @@ export default function ChatPage() {
                     </a>
                   )}
                   {tocOpen && (
-                    <div className="absolute bottom-full left-0 z-50 mb-2 max-h-[50vh] w-72 overflow-y-auto rounded-xl border border-border bg-card p-1.5 shadow-xl">
+                    <div className="liquid-glass-popover absolute bottom-full left-0 z-50 mb-2 max-h-[50vh] w-72 overflow-y-auto rounded-2xl p-1.5">
                       <p className="px-2.5 pb-1 pt-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
                         Contents
                       </p>
@@ -2772,7 +2772,7 @@ export default function ChatPage() {
                   `${cleanHandle}.json`
                 )}&value=${encodeURIComponent(registerJson)}`
                 return (
-                  <div className="absolute inset-x-3 bottom-16 z-20 max-h-[calc(100%-5.5rem)] overflow-y-auto rounded-2xl border border-border bg-card/98 p-4 text-card-foreground shadow-2xl backdrop-blur">
+                  <div className="liquid-glass-modal absolute inset-x-3 bottom-16 z-20 max-h-[calc(100%-5.5rem)] overflow-y-auto rounded-3xl p-4 text-card-foreground">
                     <div className="mb-3 flex items-start justify-between gap-2">
                       <div>
                         <p className="text-sm font-semibold text-foreground">
@@ -2901,7 +2901,7 @@ export default function ChatPage() {
                 className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-center px-4"
                 style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
               >
-                <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-0.5 rounded-full border border-border bg-card/95 p-1 shadow-[0_8px_30px_hsl(var(--foreground)/0.14)] backdrop-blur">
+                <div className="liquid-glass-nav pointer-events-auto flex flex-wrap items-center justify-center gap-0.5 rounded-full p-1">
                   <button
                     type="button"
                     onClick={() => setPortfolioViewTab('preview')}
@@ -3050,7 +3050,7 @@ export default function ChatPage() {
           }}
         >
           <div
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-border bg-card p-5 shadow-2xl"
+            className="liquid-glass-modal max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
