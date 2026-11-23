@@ -124,9 +124,10 @@ export function CourseDetailPanel({
           <button
             type="button"
             onClick={() => downloadRoadmapPlan(course)}
-            className="btn-secondary shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold"
+            className="liquid-glass-btn-accent group/pdf inline-flex shrink-0 items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold active:scale-[0.98]"
           >
-            <FacetedGlyph kind="download" className="h-3.5 w-3.5 text-brand-orange" />
+            <FacetedGlyph kind="download" className="h-3.5 w-3.5 group-hover/pdf:hidden" />
+            <FacetedGlyph kind="download" onAccent className="hidden h-3.5 w-3.5 group-hover/pdf:block" />
             PDF Plan
           </button>
         </div>
@@ -593,9 +594,10 @@ export function CourseDetail({ slug, initial }: { slug: string; initial?: Course
                 <button
                   type="button"
                   onClick={() => downloadRoadmapPlan(course)}
-                  className="btn-secondary rounded-full px-5 py-3"
+                  className="liquid-glass-btn-accent group/pdf inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold active:scale-[0.98]"
                 >
-                  <FacetedGlyph kind="download" className="h-4 w-4 text-brand-orange" />
+                  <FacetedGlyph kind="download" className="h-4 w-4 group-hover/pdf:hidden" />
+                  <FacetedGlyph kind="download" onAccent className="hidden h-4 w-4 group-hover/pdf:block" />
                   PDF Plan
                 </button>
                 <UpvoteButton
@@ -974,9 +976,10 @@ export function CourseDetail({ slug, initial }: { slug: string; initial?: Course
                 <button
                   type="button"
                   onClick={() => downloadRoadmapPlan(course)}
-                  className="btn-secondary flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold"
+                  className="liquid-glass-btn-accent group/pdf flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-sm font-semibold active:scale-[0.98]"
                 >
-                  <FacetedGlyph kind="download" className="h-4 w-4 text-brand-orange" />
+                  <FacetedGlyph kind="download" className="h-4 w-4 group-hover/pdf:hidden" />
+                  <FacetedGlyph kind="download" onAccent className="hidden h-4 w-4 group-hover/pdf:block" />
                   Download PDF Plan
                 </button>
 

@@ -192,7 +192,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
                   href={offer.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-brand-orange px-6 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2"
+                  className="btn-primary rounded-full px-6 py-3 active:scale-[0.98]"
                 >
                   Visit offer
                   <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
@@ -573,7 +573,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
                   href={offer.url}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex w-full items-center justify-center gap-2 rounded-lg bg-brand-orange px-4 py-3 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2"
+                  className="btn-primary flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 text-sm font-semibold active:scale-[0.98]"
                 >
                   Get this offer
                   <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
@@ -597,7 +597,7 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
               <div className="mt-5 border-t border-border pt-4">
                 <Link
                   href={`/offers/${offer.category}`}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-muted/50 px-3 py-1.5 text-xs font-semibold text-foreground/80 transition-colors hover:border-brand-orange/40 hover:bg-muted hover:text-brand-orange"
+                  className="liquid-glass-btn-accent inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold active:scale-[0.98]"
                 >
                   ← Browse more {categoryLabel} offers
                 </Link>
