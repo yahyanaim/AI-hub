@@ -207,6 +207,15 @@ export default function ChatPage() {
   const [portfolioCodeSaving, setPortfolioCodeSaving] = useState(false)
   const [portfolioCopied, setPortfolioCopied] = useState(false)
   const [promoCodeInput, setPromoCodeInput] = useState('')
+  const [liveBannerPromo, setLiveBannerPromo] = useState<{
+    code: string
+    displayCode: string
+    credits: number
+    cvCredits: number
+    priceLabel: string
+    badgeText: string
+    bannerMessage: string
+  } | null>(null)
   const [promoBusy, setPromoBusy] = useState(false)
   const [promoFeedback, setPromoFeedback] = useState<{ text: string; ok: boolean } | null>(null)
   const [appliedPromo, setAppliedPromo] = useState<{
@@ -973,9 +982,13 @@ export default function ChatPage() {
       return
     }
     if (cvQuota && cvQuota.remaining <= 0) {
-      setCvError('Monthly CV limit reached. Need more? Get 10 more ATS CV credits for $5 via Support.')
+      setCvError(
+        liveBannerPromo
+          ? `Monthly CV limit reached. ${liveBannerPromo.bannerMessage} (code: ${liveBannerPromo.displayCode}).`
+          : 'Monthly CV limit reached. Apply an active promo offer to unlock more ATS CV credits.'
+      )
       autoPromptedCreditModalRef.current = true
-      openCreditModal()
+      openCreditModal(liveBannerPromo ? 'bundle' : 'cv_credits')
       return
     }
     const lower = file.name.toLowerCase()
@@ -1405,6 +1418,39 @@ export default function ChatPage() {
   )
 
   useEffect(() => {
+    let active = true
+    fetch('/api/promo/banner')
+      .then((r) => (r.ok ? r.json() : null))
+      .then(
+        (
+          d: {
+            enabled?: boolean
+            promo?: {
+              code: string
+              displayCode: string
+              credits: number
+              cvCredits: number
+              priceLabel: string
+              badgeText: string
+              bannerMessage: string
+            } | null
+          } | null
+        ) => {
+          if (!active) return
+          if (d?.enabled && d.promo) {
+            setLiveBannerPromo(d.promo)
+          } else {
+            setLiveBannerPromo(null)
+          }
+        }
+      )
+      .catch(() => {})
+    return () => {
+      active = false
+    }
+  }, [])
+
+  useEffect(() => {
     if (typeof window === 'undefined') return
     const url = new URL(window.location.href)
     const promoParam = url.searchParams.get('promo')?.trim()
@@ -1715,11 +1761,11 @@ export default function ChatPage() {
     const isBundle = creditModalKind === 'bundle'
     if (!username) {
       setReceiptModalError(
-        isBundle
-          ? 'Please sign in first so we can unlock 10 ATS CV credits + 1 Portfolio on your account.'
+        isBundle && liveBannerPromo
+          ? `Please sign in first so we can unlock ${liveBannerPromo.cvCredits} ATS CV credits + ${liveBannerPromo.credits} Portfolio on your account.`
           : isPortfolio
             ? 'Please sign in first so we can unlock Portfolio Generation on your account.'
-            : 'Please sign in first so we can add +10 CV credits to your account.'
+            : 'Please sign in first so we can add ATS CV credits to your account.'
       )
       return
     }
@@ -1766,11 +1812,11 @@ export default function ChatPage() {
         const waText = [
           appliedPromo
             ? `Salam, I just sent payment with promo code ${appliedPromo.code} (${appliedPromo.promoCvCredits > 0 ? `+${appliedPromo.promoCvCredits} ATS CV & ` : ''}+${appliedPromo.promoPortfolioCredits} Portfolio).`
-            : isBundle
-              ? 'Salam, I just sent $5 (50 MAD) for the -30% OFF Bundle: 10 ATS CV credits + 1 Portfolio.'
+            : isBundle && liveBannerPromo
+              ? `Salam, I just sent ${liveBannerPromo.priceLabel} for the offer: ${liveBannerPromo.bannerMessage} (code: ${liveBannerPromo.displayCode}).`
               : isPortfolio
                 ? 'Salam, I just sent $3 (30 MAD) to unlock Portfolio Generation.'
-                : 'Salam, I just sent $5 for +10 ATS CV credits.',
+                : 'Salam, I just sent payment to unlock ATS CV credits.',
           `Account: @${username}`,
           receiptNote.trim() ? `Name/Ref: ${receiptNote.trim()}` : null,
           data.id ? `Request ID: ${data.id}` : null,
@@ -3025,7 +3071,7 @@ export default function ChatPage() {
         >
           <div className="flex-1">
             <p className="text-xs font-semibold text-emerald-600 dark:text-emerald-400">
-              +10 ATS CV Credits Approved!
+              ATS CV Credits Approved!
             </p>
             <p className="mt-0.5 text-xs text-muted-foreground">
               Your payment was verified by the admin and your monthly CV quota has been updated.
@@ -3059,24 +3105,33 @@ export default function ChatPage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div>
-                {creditModalKind === 'bundle' && (
+                {creditModalKind !== 'portfolio' && liveBannerPromo?.badgeText && (
                   <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-brand-orange px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white">
-                    -30% OFF BUNDLE
+                    {liveBannerPromo.badgeText}
                   </span>
                 )}
                 <h2 id="cv-credit-modal-title" className="font-heading text-base font-semibold text-foreground">
-                  {creditModalKind === 'bundle'
-                    ? '10 ATS CVs + 1 Portfolio ($5)'
-                    : creditModalKind === 'portfolio'
-                      ? 'Generate Your Portfolio ($3)'
-                      : 'Get +10 ATS CV Credits ($5)'}
+                  {creditModalKind === 'portfolio' && !appliedPromo
+                    ? 'Generate Your Portfolio ($3)'
+                    : appliedPromo
+                      ? `${[
+                          appliedPromo.promoCvCredits > 0 ? `${appliedPromo.promoCvCredits} ATS CVs` : null,
+                          appliedPromo.promoPortfolioCredits > 0
+                            ? `${appliedPromo.promoPortfolioCredits} Portfolio`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' + ')} (${appliedPromo.code})`
+                      : liveBannerPromo
+                        ? liveBannerPromo.bannerMessage
+                        : 'Unlock ATS CV Credits'}
                 </h2>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {creditModalKind === 'bundle'
-                    ? 'Scan the CIH Bank QR code below (50 MAD / $5), then attach your payment receipt to unlock 10 ATS CV credits and 1 Portfolio.'
-                    : creditModalKind === 'portfolio'
-                      ? 'Scan the CIH Bank QR code below, then attach your payment receipt to unlock your CV portfolio.'
-                      : 'Scan the CIH Bank QR code below, then attach your payment receipt.'}
+                  {creditModalKind === 'portfolio' && !appliedPromo
+                    ? 'Scan the CIH Bank QR code below ($3 / 30 MAD), then attach your payment receipt to unlock your CV portfolio.'
+                    : liveBannerPromo
+                      ? `Scan the CIH Bank QR code below (${liveBannerPromo.priceLabel}), apply promo code ${liveBannerPromo.displayCode}, then attach your payment receipt.`
+                      : 'Enter your promo code below, scan the CIH Bank QR code, and attach your payment receipt.'}
                 </p>
               </div>
               <button
@@ -3177,13 +3232,18 @@ export default function ChatPage() {
                 />
               </div>
               <p className="text-[11px] text-muted-foreground">
-                {creditModalKind === 'portfolio' ? (
+                {creditModalKind === 'portfolio' && !appliedPromo ? (
                   <>
                     Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer $3 (30 MAD).
                   </>
+                ) : liveBannerPromo ? (
+                  <>
+                    Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer{' '}
+                    <span className="font-medium text-foreground">{liveBannerPromo.priceLabel}</span>.
+                  </>
                 ) : (
                   <>
-                    Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer $5 (50 MAD).
+                    Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to complete your transfer.
                   </>
                 )}
               </p>

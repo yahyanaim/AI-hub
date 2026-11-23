@@ -184,7 +184,7 @@ export async function POST(req: NextRequest) {
   const user = await getActiveUserSessionFromRequest(req)
   if (!user) {
     return NextResponse.json(
-      { error: 'Please sign in first so we can add +10 CV credits to your account.' },
+      { error: 'Please sign in first so we can add ATS CV credits to your account.' },
       { status: 401, headers: NO_STORE_HEADERS }
     )
   }
