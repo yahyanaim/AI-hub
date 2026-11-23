@@ -27,7 +27,7 @@ export function OfferCard({ offer, className, lang }: { offer: Offer; className?
   return (
     <article
       className={cn(
-        'liquid-glass-card group relative flex h-full min-h-[252px] cursor-pointer flex-col rounded-2xl p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40',
+        'liquid-glass-card group relative flex h-full cursor-pointer flex-col rounded-2xl p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40',
         className
       )}
     >
@@ -39,8 +39,8 @@ export function OfferCard({ offer, className, lang }: { offer: Offer; className?
         <span className="sr-only">{offer.name}</span>
       </Link>
 
-      <div className="relative mb-3 flex items-start gap-3.5">
-        <OfferLogo offer={offer} size={56} />
+      <div className="relative mb-2.5 flex items-start gap-3">
+        <OfferLogo offer={offer} size={48} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
             <h3 className="truncate font-heading text-base font-bold text-foreground transition-colors group-hover:text-brand-orange">
@@ -76,18 +76,18 @@ export function OfferCard({ offer, className, lang }: { offer: Offer; className?
         </div>
       </div>
 
-      <div className="mb-3 flex h-7 flex-nowrap items-center gap-1.5 overflow-hidden">
+      <div className="mb-2.5 flex h-6 flex-nowrap items-center gap-1.5 overflow-hidden">
         <CategoryBadge kind="offer" category={offer.category} />
         {offer.pricing && <PricingBadge pricing={offer.pricing} />}
         <OfferUrgencyBadge endsAt={offer.endsAt} />
         <OfferDateBadge endsAt={offer.endsAt} />
       </div>
 
-      <p className="mb-4 line-clamp-2 h-[2.75rem] text-sm leading-relaxed text-muted-foreground">
+      <p className="mb-3 line-clamp-2 h-[2.5rem] text-xs leading-relaxed text-muted-foreground sm:text-[13px]">
         <HoverTranslate en={offer.description} ar={offer.descriptionAr} className="line-clamp-2" />
       </p>
 
-      <div className="relative z-20 mt-auto flex flex-nowrap items-center justify-between gap-2 border-t border-border/50 pt-3">
+      <div className="relative z-20 mt-auto flex flex-nowrap items-center justify-between gap-2 border-t border-border/50 pt-2.5">
         <div className="flex min-w-0 items-center gap-2">
           {submitter && (
             <>
