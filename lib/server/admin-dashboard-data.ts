@@ -586,7 +586,7 @@ export async function buildAdminDashboardPayload(opts?: {
       requestsPending,
       requestsApproved,
       requestsRejected,
-      estimatedRevenueUsd: requestsApproved * 3,
+      estimatedRevenueUsd: requestsApproved * 5,
       cvPackApproved,
       promoRedemptionsTotal,
       promoBannerEnabled,

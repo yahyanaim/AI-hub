@@ -96,16 +96,9 @@ export async function POST(req: NextRequest) {
           void recordAdminMetric('portfolio_paid_ok')
           void incrementLifetimeMetric('portfolio_paid_ok')
         }
-      } else if (target.kind === 'portfolio') {
-        const granted = await grantPortfolioCredits(target.username, 1)
-        if (!granted.ok) {
-          await resolveCvCreditRequest(id, 'pending')
-          return NextResponse.json({ error: granted.error }, { status: 503, headers: NO_STORE_HEADERS })
-        }
-        void recordAdminMetric('portfolio_paid_ok')
-        void incrementLifetimeMetric('portfolio_paid_ok')
-      } else if (target.kind === 'bundle') {
-        const grantedCv = await grantCvBonusCredits(target.username, 10)
+      } else {
+        // Unified $5 paid offer: 5 ATS CV credits + 1 Portfolio
+        const grantedCv = await grantCvBonusCredits(target.username, 5)
         if (!grantedCv.ok) {
           await resolveCvCreditRequest(id, 'pending')
           return NextResponse.json({ error: grantedCv.error }, { status: 503, headers: NO_STORE_HEADERS })
@@ -119,24 +112,12 @@ export async function POST(req: NextRequest) {
         void incrementLifetimeMetric('cv_pack_paid_ok')
         void recordAdminMetric('portfolio_paid_ok')
         void incrementLifetimeMetric('portfolio_paid_ok')
-      } else {
-        const granted = await grantCvBonusCredits(target.username, 10)
-        if (!granted.ok) {
-          await resolveCvCreditRequest(id, 'pending')
-          return NextResponse.json({ error: granted.error }, { status: 503, headers: NO_STORE_HEADERS })
-        }
-        void recordAdminMetric('cv_pack_paid_ok')
-        void incrementLifetimeMetric('cv_pack_paid_ok')
       }
     }
 
     const kindAuditLabel = target.promoCode
       ? `promo(${target.promoCode})`
-      : target.kind === 'portfolio'
-        ? 'portfolio($3)'
-        : target.kind === 'bundle'
-          ? 'bundle_10cv_1portfolio($5)'
-          : 'cv_pack($5)'
+      : 'paid_5cv_1portfolio($5)'
     void recordAdminAudit(
       `receipt_${nextStatus}`,
       target.username || id,

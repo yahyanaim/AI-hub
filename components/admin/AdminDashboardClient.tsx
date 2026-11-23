@@ -34,7 +34,7 @@ const NAV_ITEMS: Array<{
   { id: 'analytics', label: 'Analytics', group: 'Overview', subtitle: 'Daily active actors (DAU/WAU/MAU), signups, and endpoint breakdown.', icon: 'bar-chart' },
   { id: 'google-analytics', label: 'Google Analytics', group: 'Overview', subtitle: 'Organic search clicks, impressions, CTR, rankings, top queries, and landing pages.', icon: 'search' },
   { id: 'users', label: 'Users', group: 'Users', subtitle: 'Registered accounts, safe metadata, and monthly CV quota consumption.', icon: 'users' },
-  { id: 'cv-quotas', label: 'CV & Portfolios', group: 'Users', subtitle: 'Monthly CV quotas, portfolio statistics (Cloudinary + $3 / promo), and payment requests.', icon: 'file' },
+  { id: 'cv-quotas', label: 'CV & Portfolios', group: 'Users', subtitle: 'Monthly CV quotas, portfolio statistics (Cloudinary + $5 paid pack / promo), and payment requests.', icon: 'file' },
   { id: 'ai-usage', label: 'AI Usage', group: 'Operations', subtitle: 'AI Chat and Goal Match throughput, success rates, and rejections.', icon: 'cpu' },
   { id: 'content', label: 'Content', group: 'Operations', subtitle: 'Catalog counts across tools, dev tools, courses, offers, and repos.', icon: 'folder' },
   { id: 'newsletter', label: 'Newsletter', group: 'Operations', subtitle: 'Build, preview, and export subscriber newsletters featuring new AI tools, dev tools, and editing tools.', icon: 'mail' },
@@ -643,8 +643,8 @@ export function AdminDashboardClient({
         )
         setToastCreditReq((prev) => (prev?.id === reqItem.id ? null : prev))
         if (action === 'approve' && reqItem.username) {
-          const addPortfolio = reqItem.promoCode || reqItem.kind === 'portfolio' || reqItem.kind === 'bundle' ? 1 : 0
-          const addCv = reqItem.promoCode ? 5 : reqItem.kind !== 'portfolio' ? 10 : 0
+          const addPortfolio = 1
+          const addCv = 5
           setUsersData((prev) =>
             prev
               ? {
@@ -907,18 +907,14 @@ export function AdminDashboardClient({
             <div>
               <p className="text-xs font-semibold text-brand-orange">
                 {toastCreditReq.kind === 'bundle'
-                  ? 'New -30% Bundle Receipt'
-                  : toastCreditReq.kind === 'portfolio'
-                    ? 'New Portfolio Payment Receipt'
-                    : 'New CV Credit Receipt'}
+                  ? 'New $5 Pack Payment Receipt'
+                  : 'New $5 Pack Payment Receipt'}
               </p>
               <p className="mt-0.5 text-xs font-medium text-slate-900 dark:text-white">
                 @{toastCreditReq.username || toastCreditReq.displayName || 'user'}{' '}
-                {toastCreditReq.kind === 'bundle'
-                  ? 'requested 10 CV + 1 Portfolio Bundle ($5)'
-                  : toastCreditReq.kind === 'portfolio'
-                    ? 'requested Portfolio Generation ($3)'
-                    : 'requested +10 credits ($5)'}
+                {toastCreditReq.promoCode
+                  ? `requested Promo ${toastCreditReq.promoCode} (+5 ATS CVs + 1 Portfolio · $5)`
+                  : 'requested 5 ATS CVs + 1 Portfolio ($5)'}
               </p>
               {toastCreditReq.note && (
                 <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
@@ -954,7 +950,7 @@ export function AdminDashboardClient({
               onClick={() => void handleCreditRequestAction(toastCreditReq, 'approve')}
               className="btn-primary px-2.5 py-1 text-[11px]"
             >
-              Approve +10
+              Approve ($5)
             </button>
           </div>
         </div>
@@ -1177,7 +1173,7 @@ export function AdminDashboardClient({
                   </p>
                   <div className="mt-3 flex items-center justify-between border-t border-slate-200/70 pt-2.5 text-xs dark:border-white/10">
                     <span className="font-medium text-slate-600 dark:text-slate-300">
-                      Portfolio Credits ($3) / Cloudinary
+                      Portfolio Credits / Cloudinary
                     </span>
                     <span className="font-sans font-semibold text-emerald-700 dark:text-emerald-300">
                       {formatNumber(renderedUser.portfolioCredits ?? 0)} credits · {formatNumber(renderedUser.portfoliosCount ?? 0)} saved
@@ -1204,10 +1200,10 @@ export function AdminDashboardClient({
 
                 <div className="rounded-xl border border-brand-orange/25 bg-brand-orange/5 p-4 dark:border-brand-orange/30 dark:bg-brand-orange/10">
                   <div className="text-xs font-semibold text-slate-900 dark:text-white">
-                    Extra CV ATS Credits ($5 Pack)
+                    Paid Offer Pack ($5): 5 ATS CVs + 1 Portfolio
                   </div>
                   <p className="mt-1 text-[11px] text-slate-600 dark:text-slate-300">
-                    Grant +10 extra CV ATS generations to @{renderedUser.username} for this month.
+                    Grant +5 ATS CV credits and +1 Portfolio credit to @{renderedUser.username}.
                   </p>
                   <button
                     type="button"
@@ -1217,17 +1213,34 @@ export function AdminDashboardClient({
                       setCreditBusy(true)
                       setCreditFeedback(null)
                       try {
-                        const res = await fetch('/api/admin/cv-credits', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ username: target.username, credits: 10 }),
-                        })
-                        const json = (await res.json()) as { ok?: boolean; error?: string; totalBonus?: number }
-                        if (!res.ok || !json.ok) {
-                          setCreditFeedback({ text: json.error || 'Failed to grant credits.', ok: false })
+                        const [cvRes, pfRes] = await Promise.all([
+                          fetch('/api/admin/cv-credits', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ username: target.username, credits: 5 }),
+                          }),
+                          fetch('/api/admin/cv-credits', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ username: target.username, kind: 'portfolio', credits: 1 }),
+                          }),
+                        ])
+                        const cvJson = (await cvRes.json()) as { ok?: boolean; error?: string; totalBonus?: number }
+                        const pfJson = (await pfRes.json()) as { ok?: boolean; error?: string; totalCredits?: number }
+                        if (!cvRes.ok || !cvJson.ok || !pfRes.ok || !pfJson.ok) {
+                          setCreditFeedback({
+                            text: cvJson.error || pfJson.error || 'Failed to grant paid pack credits.',
+                            ok: false,
+                          })
                         } else {
                           setInspectedUser((prev) =>
-                            prev ? { ...prev, cvMonthlyLimit: prev.cvMonthlyLimit + 10 } : prev
+                            prev
+                              ? {
+                                  ...prev,
+                                  cvMonthlyLimit: prev.cvMonthlyLimit + 5,
+                                  portfolioCredits: (prev.portfolioCredits ?? 0) + 1,
+                                }
+                              : prev
                           )
                           setUsersData((prev) =>
                             prev
@@ -1235,14 +1248,18 @@ export function AdminDashboardClient({
                                   ...prev,
                                   users: prev.users.map((u) =>
                                     u.username === target.username
-                                      ? { ...u, cvMonthlyLimit: u.cvMonthlyLimit + 10 }
+                                      ? {
+                                          ...u,
+                                          cvMonthlyLimit: u.cvMonthlyLimit + 5,
+                                          portfolioCredits: (u.portfolioCredits ?? 0) + 1,
+                                        }
                                       : u
                                   ),
                                 }
                               : prev
                           )
                           setCreditFeedback({
-                            text: `+10 CV ATS credits granted to @${target.username} (bonus total: ${json.totalBonus ?? 10}).`,
+                            text: `Granted $5 Pack (+5 ATS CVs & +1 Portfolio) to @${target.username}.`,
                             ok: true,
                           })
                         }
@@ -1254,54 +1271,7 @@ export function AdminDashboardClient({
                     }}
                     className="btn-primary mt-3 w-full py-2 text-xs"
                   >
-                    {creditBusy ? 'Granting…' : 'Grant +10 CV ATS Credits ($5)'}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={creditBusy}
-                    onClick={async () => {
-                      const target = renderedUser
-                      setCreditBusy(true)
-                      setCreditFeedback(null)
-                      try {
-                        const res = await fetch('/api/admin/cv-credits', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({ username: target.username, kind: 'portfolio', credits: 1 }),
-                        })
-                        const json = (await res.json()) as { ok?: boolean; error?: string; totalCredits?: number }
-                        if (!res.ok || !json.ok) {
-                          setCreditFeedback({ text: json.error || 'Failed to grant portfolio credit.', ok: false })
-                        } else {
-                          setInspectedUser((prev) =>
-                            prev ? { ...prev, portfolioCredits: (prev.portfolioCredits ?? 0) + 1 } : prev
-                          )
-                          setUsersData((prev) =>
-                            prev
-                              ? {
-                                  ...prev,
-                                  users: prev.users.map((u) =>
-                                    u.username === target.username
-                                      ? { ...u, portfolioCredits: (u.portfolioCredits ?? 0) + 1 }
-                                      : u
-                                  ),
-                                }
-                              : prev
-                          )
-                          setCreditFeedback({
-                            text: `+1 Portfolio credit ($3) granted to @${target.username} (total: ${json.totalCredits ?? 1}).`,
-                            ok: true,
-                          })
-                        }
-                      } catch {
-                        setCreditFeedback({ text: 'Network error granting portfolio credit.', ok: false })
-                      } finally {
-                        setCreditBusy(false)
-                      }
-                    }}
-                    className="mt-2 w-full rounded-xl border border-emerald-500/40 bg-emerald-500/10 py-2 text-xs font-semibold text-emerald-700 hover:bg-emerald-500/20 disabled:opacity-50 dark:text-emerald-300"
-                  >
-                    {creditBusy ? 'Granting…' : 'Grant +1 Portfolio Credit ($3)'}
+                    {creditBusy ? 'Granting…' : 'Grant 5 ATS CVs + 1 Portfolio ($5)'}
                   </button>
                   {creditFeedback && (
                     <p
@@ -1626,12 +1596,8 @@ export function AdminDashboardClient({
                                 </p>
                                 <p className="text-[11px] text-slate-500 dark:text-slate-400">
                                   {reqItem.promoCode
-                                    ? `Promo ${reqItem.promoCode}: +5 CV + 1 Portfolio`
-                                    : reqItem.kind === 'bundle'
-                                      ? 'Bundle: 10 CV + 1 Portfolio ($5)'
-                                      : reqItem.kind === 'portfolio'
-                                        ? 'Portfolio ($3)'
-                                        : '+10 CV ATS ($5)'}{' '}
+                                    ? `Promo ${reqItem.promoCode}: 5 ATS CVs + 1 Portfolio ($5)`
+                                    : '5 ATS CVs + 1 Portfolio ($5)'}{' '}
                                   · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
                                 </p>
                                 {reqItem.note && (
@@ -1669,11 +1635,7 @@ export function AdminDashboardClient({
                               >
                                 {resolvingCreditId === reqItem.id
                                   ? 'Granting…'
-                                  : reqItem.kind === 'bundle'
-                                    ? 'Approve Bundle ($5)'
-                                    : reqItem.kind === 'portfolio'
-                                      ? 'Approve ($3)'
-                                      : 'Approve +10'}
+                                  : 'Approve ($5)'}
                               </button>
                               <button
                                 type="button"
@@ -1872,14 +1834,14 @@ export function AdminDashboardClient({
             </div>
           </div>
 
-          {/* Pending CV Credit Requests ($5 / +10 Pack) */}
+          {/* Pending Payment Requests ($5: 5 ATS CVs + 1 Portfolio) */}
           {creditRequests.some((r) => r.status === 'pending') && (
             <div className="rounded-2xl border border-brand-orange/30 bg-brand-orange/5 p-4 dark:border-brand-orange/30 dark:bg-brand-orange/10">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <FacetedGlyph kind="file" className="h-4 w-4 text-brand-orange" />
                   <h3 className="font-heading text-xs font-semibold text-slate-900 dark:text-white">
-                    Payment Requests (CV Credits $5 &amp; Portfolio $3)
+                    Payment Requests ($5: 5 ATS CVs + 1 Portfolio)
                   </h3>
                   <span className="rounded-full bg-brand-orange px-2 py-0.5 text-[10px] font-bold text-white">
                     {creditRequests.filter((r) => r.status === 'pending').length}
@@ -1907,12 +1869,8 @@ export function AdminDashboardClient({
                           </p>
                           <p className="text-[11px] text-slate-500 dark:text-slate-400">
                             {reqItem.promoCode
-                              ? `Promo ${reqItem.promoCode} Paid Receipt (+5 CV + 1 Portfolio · 3d)`
-                              : reqItem.kind === 'bundle'
-                                ? 'Requested -30% Bundle: 10 CV ATS + 1 Portfolio ($5)'
-                                : reqItem.kind === 'portfolio'
-                                  ? 'Requested Portfolio Generation ($3 / 30 MAD)'
-                                  : 'Requested +10 CV ATS credits ($5)'}{' '}
+                              ? `Promo ${reqItem.promoCode} Paid Receipt (5 ATS CVs + 1 Portfolio · $5)`
+                              : 'Requested 5 ATS CVs + 1 Portfolio ($5)'}{' '}
                             · {reqItem.createdAt.slice(0, 16).replace('T', ' ')} UTC
                             {reqItem.note ? ` · Note: ${reqItem.note}` : ''}
                           </p>
@@ -1943,13 +1901,7 @@ export function AdminDashboardClient({
                           onClick={() => void handleCreditRequestAction(reqItem, 'approve')}
                           className="btn-primary px-3 py-1.5 text-[11px]"
                         >
-                          {resolvingCreditId === reqItem.id
-                            ? 'Granting…'
-                            : reqItem.kind === 'bundle'
-                              ? 'Approve Bundle ($5)'
-                              : reqItem.kind === 'portfolio'
-                                ? 'Approve Portfolio ($3)'
-                                : 'Approve +10 Credits'}
+                          {resolvingCreditId === reqItem.id ? 'Granting…' : 'Approve ($5)'}
                         </button>
                         <button
                           type="button"
@@ -3022,7 +2974,7 @@ export function AdminDashboardClient({
                                                   )}
                                                   {pendingPortfolio && (
                                                     <span className="shrink-0 rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
-                                                      Pending $3
+                                                      Pending $5
                                                     </span>
                                                   )}
                                                 </div>
@@ -3602,10 +3554,10 @@ export function AdminDashboardClient({
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <div>
                           <h2 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
-                            Portfolio Statistics (Cloudinary + $3 / Promo)
+                            Portfolio &amp; Paid Offer Statistics ($5: 5 ATS CVs + 1 Portfolio)
                           </h2>
                           <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Generated natochi.cv portfolios stored on Cloudinary, public /p/[slug] URLs, $3 payment receipts, and promo unlocks.
+                            Generated natochi.cv portfolios stored on Cloudinary, public /p/[slug] URLs, $5 paid receipts (5 ATS CVs + 1 Portfolio), and promo unlocks.
                           </p>
                         </div>
                         <span className="inline-flex rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
@@ -3629,7 +3581,7 @@ export function AdminDashboardClient({
                           tone="orange"
                         />
                         <KpiCard
-                          label="$3 Paid & Promo Unlocks"
+                          label="$5 Paid Packs & Promo Unlocks"
                           value={`${formatNumber(data.portfolioStats.requestsApproved)} paid ($${formatNumber(data.portfolioStats.estimatedRevenueUsd)})`}
                           sub={`${formatNumber(data.portfolioStats.promoRedemptionsTotal)} promo redemptions · ${formatNumber(data.portfolioStats.requestsPending)} pending review`}
                           icon="check"
@@ -3655,14 +3607,14 @@ export function AdminDashboardClient({
                         />
                         <HorizontalBreakdown
                           title="Portfolio Fulfillment & Requests"
-                          subtitle="Portrait photos attached, $3 receipt approvals, and promo unlocks"
+                          subtitle="Portrait photos attached, $5 pack receipt approvals, and promo unlocks"
                           variant="donut"
                           showLegend
                           items={[
                             { label: 'With Portrait Photo', value: data.portfolioStats.portfoliosWithPhoto, colorClass: 'bg-emerald-500' },
                             { label: 'Without Photo (Placeholder)', value: Math.max(0, data.portfolioStats.totalSaved - data.portfolioStats.portfoliosWithPhoto), colorClass: 'bg-slate-400' },
-                            { label: 'Approved $3 Requests', value: data.portfolioStats.requestsApproved, colorClass: 'bg-brand-orange' },
-                            { label: 'Pending $3 Requests', value: data.portfolioStats.requestsPending, colorClass: 'bg-amber-500' },
+                            { label: 'Approved $5 Packs', value: data.portfolioStats.requestsApproved, colorClass: 'bg-brand-orange' },
+                            { label: 'Pending $5 Requests', value: data.portfolioStats.requestsPending, colorClass: 'bg-amber-500' },
                             { label: 'Promo Redemptions', value: data.portfolioStats.promoRedemptionsTotal, colorClass: 'bg-violet-500' },
                           ]}
                         />
@@ -3672,16 +3624,16 @@ export function AdminDashboardClient({
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
                             <h3 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
-                              Portfolio Promo Codes &amp; Payment Summary
+                              Paid Offer &amp; Promo Summary
                             </h3>
                             <p className="text-xs text-slate-500 dark:text-slate-400">
-                              Live tracking for promo redemptions (e.g. Welcome2026) and manual CIH receipt approvals ($3 Portfolio / $5 +10 ATS CV).
+                              Live tracking for promo redemptions and manual CIH receipt approvals ($5: 5 ATS CVs + 1 Portfolio).
                             </p>
                           </div>
                           <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
                             <span>Dismissed receipts: {formatNumber(data.portfolioStats.requestsRejected)}</span>
                             <span>·</span>
-                            <span>Approved +10 CV packs: {formatNumber(data.portfolioStats.cvPackApproved)}</span>
+                            <span>Approved $5 packs: {formatNumber(data.portfolioStats.cvPackApproved)}</span>
                           </div>
                         </div>
                         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
