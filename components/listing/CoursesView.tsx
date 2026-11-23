@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect } from 'react'
-import Image from 'next/image'
 import { ListingView, ListingCrawlLinks, type FilterOption, type ListingHeading } from '@/components/listing/ListingView'
 import { CourseCard } from '@/components/cards/CourseCard'
 import { CourseDetailPanel } from '@/components/detail/CourseDetail'
@@ -54,107 +53,29 @@ export function CoursesView({
           <div className="container-page pt-6 md:pt-8">
             <section
               aria-label="Re:Coded Free Access and Coursera Certification"
-              className="liquid-glass-card relative mb-6 overflow-hidden rounded-2xl px-6 py-6 sm:px-8 sm:py-7"
+              className="liquid-glass-card mb-6 flex flex-col items-start justify-between gap-3 rounded-2xl px-5 py-3.5 sm:flex-row sm:items-center sm:px-6"
             >
-              {/* Minimalist ambient Liquid Glass aura accents */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -left-16 -top-16 h-48 w-48 rounded-full bg-blue-500/15 blur-3xl dark:bg-blue-500/20"
-              />
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute -bottom-20 -right-16 h-52 w-52 rounded-full bg-sky-400/15 blur-3xl dark:bg-sky-400/15"
-              />
-
-              <div className="relative flex flex-col items-start justify-between gap-5 md:flex-row md:items-center">
-                <div className="min-w-0 flex-1">
-                  <div className="mb-3 flex flex-wrap items-center gap-2.5">
-                    <span className="liquid-glass-badge inline-flex items-center gap-1.5 rounded-full border-blue-500/35 bg-blue-500/15 px-3 py-1 text-[11px] font-semibold tracking-wide text-blue-700 dark:text-blue-300">
-                      <FacetedGlyph kind="sparkles" className="h-3 w-3" />
-                      Free Access &amp; Coursera Certification
-                    </span>
-                  </div>
-
-                  {/* Minimalist partner lockup: Re:Coded × AIHubTools */}
-                  <div className="flex flex-wrap items-center gap-3">
-                    <div className="liquid-glass-control inline-flex items-center gap-2 rounded-xl px-3 py-1.5">
-                      <svg
-                        viewBox="0 0 36 36"
-                        fill="none"
-                        className="h-6 w-6 shrink-0"
-                        aria-hidden="true"
-                      >
-                        <rect x="1" y="1" width="34" height="34" rx="10" fill="#0B1220" />
-                        <rect
-                          x="1.75"
-                          y="1.75"
-                          width="32.5"
-                          height="32.5"
-                          rx="9.25"
-                          stroke="#38BDF8"
-                          strokeOpacity="0.45"
-                          strokeWidth="1.5"
-                        />
-                        <path
-                          d="M12 12.5 8 18l4 5.5"
-                          stroke="#ffffff"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                        <circle cx="18" cy="14.5" r="2.2" fill="#38BDF8" />
-                        <circle cx="18" cy="21.5" r="2.2" fill="#3B82F6" />
-                        <path
-                          d="M24 12.5 28 18l-4 5.5"
-                          stroke="#ffffff"
-                          strokeWidth="2.2"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        />
-                      </svg>
-                      <span className="font-heading text-base font-extrabold tracking-tight text-foreground">
-                        Re<span className="text-blue-600 dark:text-blue-400">:</span>Coded
-                      </span>
-                    </div>
-
-                    <span className="text-sm font-light text-muted-foreground/60" aria-hidden="true">
-                      ×
-                    </span>
-
-                    <div className="flex items-center gap-2">
-                      <span className="flex h-7 w-7 items-center justify-center overflow-hidden rounded-lg bg-white p-0.5 shadow-sm ring-1 ring-black/5 dark:bg-white/95">
-                        <Image
-                          src="/logo.png"
-                          alt="AIHubTools"
-                          width={22}
-                          height={22}
-                          className="h-full w-full object-contain"
-                        />
-                      </span>
-                      <span className="font-heading text-sm font-bold tracking-tight text-foreground">
-                        AIHubTools
-                      </span>
-                    </div>
-                  </div>
-
-                  <p className="mt-2.5 max-w-xl text-sm leading-relaxed text-muted-foreground">
-                    Unlock free Coursera courses and earn verified certificates through the Re:Coded scholarship form.
-                  </p>
-                </div>
-
-                <div className="shrink-0">
-                  <a
-                    href="https://recoded.typeform.com/apricot?typeform-source=l.facebook.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="liquid-glass-btn-accent group/recoded inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-sm font-semibold active:scale-[0.98]"
-                  >
-                    Apply for Free Access
-                    <FacetedGlyph kind="arrow" className="h-4 w-4 group-hover/recoded:hidden" />
-                    <FacetedGlyph kind="arrow" onAccent className="hidden h-4 w-4 group-hover/recoded:block" />
-                  </a>
-                </div>
+              <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
+                <span className="inline-flex shrink-0 items-center font-heading text-sm font-extrabold tracking-tight text-foreground">
+                  Re<span className="text-brand-orange">:</span>Coded
+                </span>
+                <span className="hidden h-4 w-px bg-border/80 sm:inline-block" aria-hidden="true" />
+                <p className="text-xs text-muted-foreground sm:text-sm">
+                  <strong className="font-semibold text-foreground">Free access &amp; certification:</strong>{' '}
+                  Get free Coursera courses and a verified certificate.
+                </p>
               </div>
+
+              <a
+                href="https://recoded.typeform.com/apricot?typeform-source=l.facebook.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="liquid-glass-btn-accent group/recoded inline-flex shrink-0 items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold active:scale-[0.98]"
+              >
+                Apply Free
+                <FacetedGlyph kind="arrow" className="h-3.5 w-3.5 group-hover/recoded:hidden" />
+                <FacetedGlyph kind="arrow" onAccent className="hidden h-3.5 w-3.5 group-hover/recoded:block" />
+              </a>
             </section>
           </div>
         )}
