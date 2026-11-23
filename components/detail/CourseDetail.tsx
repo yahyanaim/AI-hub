@@ -132,7 +132,7 @@ export function CourseDetailPanel({
       </div>
 
       {/* Scrollable Inspector Body */}
-      <div ref={bodyScrollRef} className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+      <div ref={bodyScrollRef} className="flex-1 space-y-5 overflow-y-auto overscroll-contain px-5 py-4">
         {/* 3-Tile Apple Glass Stat Strip */}
         <div className="grid grid-cols-3 gap-2">
           <div className="liquid-glass-chip rounded-2xl px-3 py-2.5 text-center">
@@ -329,6 +329,11 @@ export function CourseDetailModal() {
         } else {
           dialog.show()
         }
+      }
+      const prevOverflow = document.body.style.overflow
+      document.body.style.overflow = 'hidden'
+      return () => {
+        document.body.style.overflow = prevOverflow
       }
     } else if (isPanelOpen(dialog)) {
       void requestAnimatedClose(dialog)

@@ -103,8 +103,9 @@ export function CoursesView({
         />
       </div>
 
-      {/* Right docked push panel on desktop (lg+): pushes the courses list to the left
-          so zero cards are ever covered, staying sticky while you browse courses. */}
+      {/* Right docked push spacer + fixed inspector panel on desktop (lg+):
+          the spacer pushes the courses grid to the left so zero cards are covered,
+          while the fixed aside stays locked in the viewport unaffected by page scroll. */}
       <div
         className={cn(
           'hidden shrink-0 transition-[width,opacity] duration-300 ease-out lg:block',
@@ -116,7 +117,7 @@ export function CoursesView({
         {selectedCourse && (
           <aside
             aria-label={`${selectedCourse.name} details`}
-            className="sticky top-20 h-[calc(100dvh-6rem)] w-[400px] py-2 pr-4 xl:w-[440px]"
+            className="fixed right-4 top-[5.85rem] z-30 h-[calc(100dvh-6.75rem)] w-[400px] xl:w-[440px]"
           >
             <CourseDetailPanel course={selectedCourse} onClose={closeDetailModalForCourse} />
           </aside>
