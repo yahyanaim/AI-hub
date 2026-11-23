@@ -133,7 +133,7 @@ export function PushSubscribeButton() {
       <button
         onClick={enable}
         disabled={busy || state === 'unsupported'}
-        className="inline-flex items-center gap-1.5 rounded-md border border-border px-2.5 py-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:border-accent hover:text-foreground disabled:opacity-60"
+        className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-semibold text-foreground transition-all hover:border-brand-orange/45 hover:text-brand-orange disabled:opacity-60"
         title={
           state === 'unsupported'
             ? 'Push not supported in this browser'
