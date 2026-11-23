@@ -75,7 +75,7 @@ export function CoursesView({
                     href="https://recoded.typeform.com/apricot?typeform-source=l.facebook.com"
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 rounded-full border border-sky-400/35 bg-sky-400/15 px-3 py-0.5 text-xs font-semibold text-sky-200 backdrop-blur-md transition-all hover:border-sky-300/60 hover:bg-sky-400/25 hover:text-white"
+                    className="liquid-glass-badge inline-flex items-center gap-1.5 rounded-full border-blue-400/50 bg-blue-600/80 px-3.5 py-1 text-xs font-semibold text-white shadow-[0_6px_18px_-6px_rgba(37,99,235,0.65)] transition-all duration-200 hover:-translate-y-px hover:border-blue-300/70 hover:bg-blue-500/90 hover:shadow-[0_10px_24px_-6px_rgba(59,130,246,0.75)] active:scale-[0.98]"
                   >
                     Apply Free
                     <FacetedGlyph kind="arrow" onAccent className="h-3 w-3" />
