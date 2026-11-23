@@ -53,23 +53,25 @@ export function DevToolDetail({ slug, initial }: { slug: string; initial?: DevTo
     <div className="container-page py-8">
       <Link
         href="/dev-tools"
-        className="mb-6 inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-muted-foreground"
+        className="liquid-glass-chip mb-6 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-brand-orange/45 hover:text-brand-orange"
       >
-        <FacetedGlyph kind="chevron-left" className="h-4 w-4" />
+        <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
         All dev tools
       </Link>
 
       {/* Hero */}
-      <div className="rounded-xl border border-border bg-muted p-6 md:p-8">
+      <div className="liquid-glass-sidebar rounded-3xl p-6 md:p-8">
         <div className="flex flex-col gap-6 md:flex-row md:items-start">
-          <Logo src={devtool.logoUrl} name={devtool.name} size={80} />
+          <div className="liquid-glass-chip shrink-0 self-start rounded-2xl p-2">
+            <Logo src={devtool.logoUrl} name={devtool.name} size={72} />
+          </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-3">
               <h1 className="font-heading text-3xl font-bold tracking-tight">
                 {devtool.name}
               </h1>
               {devtool.featured && (
-                <span className="inline-flex items-center gap-1 rounded-full bg-brand-orange px-3 py-1 text-xs font-bold uppercase tracking-wider text-white shadow-md">
+                <span className="liquid-glass-badge inline-flex items-center gap-1 rounded-full border-brand-orange/40 bg-brand-orange px-3 py-1 text-xs font-bold uppercase tracking-wider text-white shadow-md">
                   <FacetedGlyph onAccent kind="sparkles" className="h-3 w-3" />
                   Featured
                 </span>
@@ -90,7 +92,7 @@ export function DevToolDetail({ slug, initial }: { slug: string; initial?: DevTo
             {submitter && (
               <Link
                 href={`/profile/${submitter.username}`}
-                className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-muted-foreground"
+                className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
               >
                 <Avatar
                   name={submitter.displayName}
@@ -103,7 +105,7 @@ export function DevToolDetail({ slug, initial }: { slug: string; initial?: DevTo
           </div>
 
           {/* Actions */}
-          <div className="flex shrink-0 gap-2">
+          <div className="flex shrink-0 flex-wrap gap-2">
             <UpvoteButton
               itemType="devtool"
               itemId={devtool.id}
@@ -119,12 +121,12 @@ export function DevToolDetail({ slug, initial }: { slug: string; initial?: DevTo
               href={devtool.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="btn-primary"
+              className="btn-primary rounded-full"
             >
               <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
               Visit
             </a>
-            <button onClick={share} className="btn-secondary" aria-label="Share">
+            <button onClick={share} className="btn-secondary rounded-full" aria-label="Share">
               <FacetedGlyph kind="share" className="h-4 w-4" />
             </button>
             {currentUser?.id === devtool.submittedBy && (
@@ -135,7 +137,7 @@ export function DevToolDetail({ slug, initial }: { slug: string; initial?: DevTo
                     router.push('/dev-tools')
                   }
                 }}
-                className="btn-secondary text-red-500 hover:border-red-500/30 hover:bg-red-500/10"
+                className="btn-secondary rounded-full text-red-500 hover:border-red-500/30 hover:bg-red-500/10"
                 aria-label="Delete dev tool"
               >
                 <FacetedGlyph kind="trash" className="h-4 w-4" />
@@ -148,11 +150,13 @@ export function DevToolDetail({ slug, initial }: { slug: string; initial?: DevTo
       {/* Body */}
       <div className="mt-8 grid gap-8 lg:grid-cols-3">
         <div className="lg:col-span-2">
-          <h2 className="mb-3 font-heading text-lg font-semibold">Overview</h2>
-          <Markdown>{devtool.description}</Markdown>
+          <div className="liquid-glass-sidebar rounded-3xl p-6 md:p-7">
+            <h2 className="mb-3 font-heading text-lg font-bold text-foreground">Overview</h2>
+            <Markdown>{devtool.description}</Markdown>
+          </div>
 
           {/* Meta stats in mobile-friendly layout */}
-          <div className="mt-8 grid grid-cols-2 gap-4 sm:grid-cols-4 lg:hidden">
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4 lg:hidden">
             <MetaStat label="Upvotes" value={formatNumber(devtool.upvotes)} />
             <MetaStat label="Bookmarks" value={formatNumber(devtool.bookmarks)} />
             <MetaStat label="Added" value={formatDate(devtool.createdAt)} />
@@ -160,14 +164,14 @@ export function DevToolDetail({ slug, initial }: { slug: string; initial?: DevTo
           </div>
 
           {/* Discussion */}
-          <div className="mt-10">
+          <div className="mt-8">
             <CommentThread itemId={devtool.id} />
           </div>
         </div>
 
         {/* Sidebar */}
         <aside className="space-y-4">
-          <div className="rounded-lg border border-border bg-muted p-4">
+          <div className="liquid-glass-sidebar rounded-2xl p-5">
             <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
               Stats
             </h3>
@@ -186,7 +190,7 @@ export function DevToolDetail({ slug, initial }: { slug: string; initial?: DevTo
 
 function MetaStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-md border border-border bg-muted p-3">
+    <div className="liquid-glass-card rounded-2xl p-3.5">
       <div className="text-xs text-muted-foreground">{label}</div>
       <div className="mt-1 font-heading text-sm font-semibold text-foreground">
         {value}

@@ -52,7 +52,7 @@ export function RepoDetailModal() {
           />
 
           <motion.div
-            className="relative flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-2xl bg-card shadow-xl"
+            className="liquid-glass-modal relative flex max-h-[85vh] w-full max-w-lg flex-col overflow-hidden rounded-3xl"
             initial={{ opacity: 0, scale: 0.95, y: 16 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, scale: 0.97, y: 8 }}
@@ -60,14 +60,16 @@ export function RepoDetailModal() {
           >
             <button
               onClick={closeDetailModalForRepo}
-              className="absolute right-3 top-3 z-10 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="liquid-glass-control absolute right-3.5 top-3.5 z-10 flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-all hover:text-foreground"
               aria-label="Close"
             >
               <FacetedGlyph kind="close" className="h-4 w-4" />
             </button>
 
             <div className="flex items-start gap-4 px-6 pb-0 pt-6">
-              <Logo src={repo.logoUrl} name={repo.name} size={52} />
+              <div className="liquid-glass-chip shrink-0 rounded-2xl p-1.5">
+                <Logo src={repo.logoUrl} name={repo.name} size={48} />
+              </div>
               <div className="min-w-0 flex-1 pr-6">
                 <h2 className="text-lg font-semibold text-foreground">
                   {repo.name}
@@ -104,9 +106,11 @@ export function RepoDetailModal() {
                 ))}
               </div>
 
-              <p className="text-sm leading-relaxed text-muted-foreground">
-                {stripMarkdown(repo.description)}
-              </p>
+              <div className="liquid-glass-card rounded-2xl p-4">
+                <p className="text-sm leading-relaxed text-foreground/90">
+                  {stripMarkdown(repo.description)}
+                </p>
+              </div>
 
               <div className="mt-5 flex items-center gap-4 text-sm text-muted-foreground">
                 <span className="flex items-center gap-1">
@@ -118,7 +122,7 @@ export function RepoDetailModal() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between gap-3 border-t border-border px-6 py-4">
+            <div className="flex items-center justify-between gap-3 border-t border-white/55 px-6 py-4 dark:border-white/10">
               <div className="flex items-center gap-2">
                 <UpvoteButton itemType="repo" itemId={repo.id} count={repo.upvotes} variant="detail" />
                 <BookmarkButton itemType="repo" itemId={repo.id} variant="detail" />
@@ -142,7 +146,7 @@ export function RepoDetailModal() {
                 href={repo.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-orange px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-orange-600"
+                className="btn-primary rounded-full px-5 py-2 text-sm"
               >
                 Visit
                 <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
@@ -166,11 +170,21 @@ export function RepoDetail({ slug, initial }: { slug: string; initial?: Repo }) 
 
   return (
     <div className="container-page py-8">
-      <div className="rounded-xl border border-border bg-muted p-6 md:p-8">
+      <Link
+        href="/edittools"
+        className="liquid-glass-chip mb-6 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-brand-orange/45 hover:text-brand-orange"
+      >
+        <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
+        All editing tools
+      </Link>
+
+      <div className="liquid-glass-sidebar rounded-3xl p-6 md:p-8">
         <div className="flex flex-col gap-6 md:flex-row md:items-start">
-          <Logo src={repo.logoUrl} name={repo.name} size={80} />
+          <div className="liquid-glass-chip shrink-0 self-start rounded-2xl p-2">
+            <Logo src={repo.logoUrl} name={repo.name} size={72} />
+          </div>
           <div className="min-w-0 flex-1">
-            <h1 className="font-heading text-3xl font-bold tracking-tight">
+            <h1 className="font-heading text-3xl font-bold tracking-tight text-foreground">
               {repo.name}
             </h1>
             <p className="mt-2 w-full text-base leading-relaxed text-muted-foreground">
@@ -179,11 +193,14 @@ export function RepoDetail({ slug, initial }: { slug: string; initial?: Repo }) 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <CategoryBadge kind="repo" category={repo.category} />
               <PricingBadge pricing={repo.pricing} />
+              {repo.tags.map((t) => (
+                <Tag key={t}>{t}</Tag>
+              ))}
             </div>
             {submitter && (
               <Link
                 href={`/profile/${submitter.username}`}
-                className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-muted-foreground"
+                className="mt-4 inline-flex items-center gap-2 text-sm text-muted-foreground transition-colors hover:text-foreground"
               >
                 <Avatar name={submitter.displayName} src={submitter.avatarUrl} size={24} />
                 Submitted by @{submitter.username}
@@ -191,17 +208,25 @@ export function RepoDetail({ slug, initial }: { slug: string; initial?: Repo }) 
             )}
           </div>
         </div>
-        <p className="mt-6 text-sm leading-relaxed text-muted-foreground">
-          {repo.description}
-        </p>
-        <div className="mt-6 flex items-center gap-4">
+
+        {/* Dedicated Liquid Glass Description Card */}
+        <div className="liquid-glass-card mt-6 rounded-2xl p-5 md:p-6">
+          <h2 className="mb-2.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+            About {repo.name}
+          </h2>
+          <p className="text-[15px] leading-7 text-foreground/90">
+            {repo.description}
+          </p>
+        </div>
+
+        <div className="mt-6 flex flex-wrap items-center gap-3">
           <UpvoteButton itemType="repo" itemId={repo.id} count={repo.upvotes} variant="detail" />
           <BookmarkButton itemType="repo" itemId={repo.id} variant="detail" />
           <a
             href={repo.url}
             target="_blank"
             rel="noopener noreferrer"
-            className="btn-primary"
+            className="btn-primary rounded-full px-6 py-2.5"
           >
             Visit site
             <FacetedGlyph onAccent kind="external" className="h-4 w-4" />
@@ -214,7 +239,7 @@ export function RepoDetail({ slug, initial }: { slug: string; initial?: Repo }) 
                   router.push('/edittools')
                 }
               }}
-              className="btn-secondary text-red-500 hover:border-red-500/30 hover:bg-red-500/10"
+              className="btn-secondary rounded-full text-red-500 hover:border-red-500/30 hover:bg-red-500/10"
               aria-label="Delete repo"
             >
               <FacetedGlyph kind="trash" className="h-4 w-4" />
