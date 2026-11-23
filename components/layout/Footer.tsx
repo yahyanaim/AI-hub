@@ -46,7 +46,7 @@ export function Footer() {
       className="relative z-10 mt-12 overflow-hidden bg-[#d35400] text-white md:min-h-[370px] lg:min-h-[400px] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]"
       style={{ backgroundImage: FOOTER_HORIZON_GRADIENT }}
     >
-      {/* Desktop/tablet backdrop: renders the crisp pure-vector horizon illustration
+      {/* Desktop/tablet backdrop: renders the full uncropped 1376x768 LEGO horizon
           at natural aspect ratio (h-full w-auto) anchored flush right, with a
           soft left-edge mask into the pixel-matched orange sky & water gradient. */}
       <div
@@ -60,12 +60,12 @@ export function Footer() {
             maskImage: 'linear-gradient(to right, transparent 0%, black 14%, black 100%)',
           }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/footer-horizon-vector.svg"
+          <Image
+            src="/footer-horizon.jpg"
             alt=""
             width={1376}
             height={768}
+            quality={85}
             className="h-full w-auto max-w-none object-contain"
           />
         </div>
@@ -200,7 +200,8 @@ export function Footer() {
         </div>
       </div>
 
-      {/* Mobile full-width panoramic footer vector illustration */}
+      {/* Mobile full-width panoramic footer illustration: displays the entire
+          uncropped LEGO scene cleanly at the bottom without awkward zooming */}
       <div className="relative z-10 w-full md:hidden" aria-hidden="true">
         <div
           className="w-full"
@@ -209,12 +210,13 @@ export function Footer() {
             maskImage: 'linear-gradient(to bottom, transparent 0%, black 18%, black 100%)',
           }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="/footer-horizon-vector.svg"
+          <Image
+            src="/footer-horizon.jpg"
             alt=""
             width={1376}
             height={768}
+            sizes="100vw"
+            quality={85}
             className="block h-auto w-full"
           />
         </div>
