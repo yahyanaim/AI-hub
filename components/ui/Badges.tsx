@@ -35,17 +35,17 @@ export function CategoryBadge({
             ? OFFER_CATEGORY_LABELS[category as OfferCategory]
             : REPO_CATEGORY_LABELS[category as EditToolCategory]
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-md bg-brand-orange/10 px-2 py-0.5 text-[11px] font-medium text-orange-700 dark:text-brand-orange', className)}>
+    <span className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full bg-brand-orange/14 px-2.5 py-0.5 text-[11px] font-medium text-orange-700 dark:text-brand-orange', className)}>
       {label}
     </span>
   )
 }
 
 const pricingStyles: Record<Pricing, string> = {
-  free: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  'open-source': 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-  freemium: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-  paid: 'bg-red-500/10 text-red-600 dark:text-red-400',
+  free: 'bg-emerald-500/14 text-emerald-700 dark:text-emerald-400',
+  'open-source': 'bg-emerald-500/14 text-emerald-700 dark:text-emerald-400',
+  freemium: 'bg-amber-500/14 text-amber-700 dark:text-amber-400',
+  paid: 'bg-red-500/14 text-red-700 dark:text-red-400',
 }
 
 export function PricingBadge({
@@ -56,7 +56,7 @@ export function PricingBadge({
   className?: string
 }) {
   return (
-    <span className={cn('inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium', pricingStyles[pricing], className)}>
+    <span className={cn('liquid-glass-badge inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium', pricingStyles[pricing], className)}>
       {PRICING_LABELS[pricing]}
     </span>
   )
@@ -71,7 +71,7 @@ export function isCourseraFreeWithRecoded(url: string): boolean {
 export function RecodedBadge({ className }: { className?: string }) {
   return (
     <span
-      className={cn('inline-flex items-center gap-1 rounded-md bg-blue-500/10 px-2 py-0.5 text-[11px] font-medium text-blue-600 dark:text-blue-400', className)}
+      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full bg-blue-500/14 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 dark:text-blue-400', className)}
       title="Free with ReCoded"
     >
       <FacetedGlyph kind="graduation" className="h-3 w-3" />
@@ -92,7 +92,7 @@ export function isDatacampFreeWithPlan(url: string): boolean {
 export function DatacampBadge({ className }: { className?: string }) {
   return (
     <span
-      className={cn('inline-flex items-center gap-1 rounded-md bg-teal-500/10 px-2 py-0.5 text-[11px] font-medium text-teal-600 dark:text-teal-400', className)}
+      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full bg-teal-500/14 px-2.5 py-0.5 text-[11px] font-medium text-teal-700 dark:text-teal-400', className)}
       title="Free with DataCamp"
     >
       <FacetedGlyph kind="graduation" className="h-3 w-3" />
@@ -137,7 +137,7 @@ export function OfferUrgencyBadge({
   if (!endsAt) {
     return (
       <span
-        className={cn('inline-flex items-center gap-1 rounded-md bg-emerald-500/10 px-2 py-0.5 text-[11px] font-medium text-emerald-600 dark:text-emerald-400', className)}
+        className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full bg-emerald-500/14 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:text-emerald-400', className)}
         title="This offer is ongoing"
       >
         <FacetedGlyph kind="infinity" className="h-3 w-3" />
@@ -151,7 +151,7 @@ export function OfferUrgencyBadge({
   if (urgency === 'ended') {
     return (
       <span
-        className={cn('inline-flex items-center gap-1 rounded-md bg-red-500/10 px-2 py-0.5 text-[11px] font-medium text-red-600 dark:text-red-400', className)}
+        className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full bg-red-500/14 px-2.5 py-0.5 text-[11px] font-medium text-red-700 dark:text-red-400', className)}
         title="This offer has ended"
       >
         <FacetedGlyph kind="calendar" className="h-3 w-3" />
@@ -169,7 +169,7 @@ export function OfferUrgencyBadge({
   const label = calendarDays <= 0 ? 'Ends today' : calendarDays === 1 ? 'Ends tomorrow' : `Ends in ${calendarDays} days`
   return (
     <span
-      className={cn('inline-flex items-center gap-1 rounded-md bg-amber-500/10 px-2 py-0.5 text-[11px] font-medium text-amber-600 dark:text-amber-400', className)}
+      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full bg-amber-500/14 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400', className)}
       title={label}
     >
       <FacetedGlyph kind="clock" className="h-3 w-3" />
@@ -192,7 +192,7 @@ export function OfferDateBadge({ endsAt, className }: { endsAt?: string; classNa
   const label = `Until ${d.toLocaleDateString('en', { month: 'short', day: 'numeric' })}${d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : ''}`
   return (
     <span
-      className={cn('inline-flex items-center gap-1 rounded-md border border-border bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground', className)}
+      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full bg-white/55 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:bg-white/10', className)}
       title={`Offer valid until ${d.toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' })}`}
     >
       <FacetedGlyph kind="calendar" className="h-3 w-3" />
@@ -205,7 +205,7 @@ export function OfferDateBadge({ endsAt, className }: { endsAt?: string; classNa
 export function HotBadge({ className }: { className?: string }) {
   return (
     <span
-      className={cn('inline-flex items-center gap-1 rounded-md bg-gradient-to-r from-red-500/20 to-orange-500/20 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400', className)}
+      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full bg-red-500/18 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-red-600 dark:text-red-400', className)}
       title="Hot offer - ending soon"
     >
       <FacetedGlyph kind="flame" className="h-3 w-3" />
@@ -224,20 +224,20 @@ export function Tag({
   color?: 'orange' | 'blue' | 'purple' | 'green' | 'amber' | 'red' | 'cyan' | 'pink' | 'emerald' | 'violet'
 }) {
   const colorStyles: Record<string, string> = {
-    orange: 'bg-orange-500/10 text-orange-600 dark:text-orange-400',
-    blue: 'bg-blue-500/10 text-blue-600 dark:text-blue-400',
-    purple: 'bg-purple-500/10 text-purple-600 dark:text-purple-400',
-    green: 'bg-green-500/10 text-green-600 dark:text-green-400',
-    amber: 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-    red: 'bg-red-500/10 text-red-600 dark:text-red-400',
-    cyan: 'bg-cyan-500/10 text-cyan-600 dark:text-cyan-400',
-    pink: 'bg-pink-500/10 text-pink-600 dark:text-pink-400',
-    emerald: 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-    violet: 'bg-violet-500/10 text-violet-600 dark:text-violet-400',
+    orange: 'bg-orange-500/14 text-orange-700 dark:text-orange-400',
+    blue: 'bg-blue-500/14 text-blue-700 dark:text-blue-400',
+    purple: 'bg-purple-500/14 text-purple-700 dark:text-purple-400',
+    green: 'bg-green-500/14 text-green-700 dark:text-green-400',
+    amber: 'bg-amber-500/14 text-amber-700 dark:text-amber-400',
+    red: 'bg-red-500/14 text-red-700 dark:text-red-400',
+    cyan: 'bg-cyan-500/14 text-cyan-700 dark:text-cyan-400',
+    pink: 'bg-pink-500/14 text-pink-700 dark:text-pink-400',
+    emerald: 'bg-emerald-500/14 text-emerald-700 dark:text-emerald-400',
+    violet: 'bg-violet-500/14 text-violet-700 dark:text-violet-400',
   }
 
   return (
-    <span className={cn('inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium', color ? colorStyles[color] : 'bg-muted text-muted-foreground', className)}>
+    <span className={cn('liquid-glass-badge inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium', color ? colorStyles[color] : 'bg-white/50 text-muted-foreground dark:bg-white/10', className)}>
       #{children}
     </span>
   )

@@ -40,10 +40,10 @@ export function BookmarkButton({
         onClick={handleClick}
         whileTap={{ scale: 0.95 }}
         className={cn(
-          'inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors',
+          'inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold',
           active
-            ? 'border-brand-orange/40 bg-brand-orange/10 text-brand-orange'
-            : 'border-border bg-secondary text-muted-foreground hover:border-brand-orange/40 hover:text-brand-orange',
+            ? 'liquid-glass-action-active text-brand-orange'
+            : 'liquid-glass-action text-muted-foreground hover:text-brand-orange',
           className
         )}
         aria-pressed={active}
@@ -60,8 +60,8 @@ export function BookmarkButton({
       onClick={handleClick}
       whileTap={{ scale: 0.9 }}
       className={cn(
-        'rounded-lg border border-border bg-card p-1.5 text-muted-foreground shadow-sm transition-colors hover:border-brand-orange/40 hover:text-brand-orange',
-        active && 'border-brand-orange/40 text-brand-orange',
+        'rounded-xl p-1.5 text-muted-foreground hover:text-brand-orange',
+        active ? 'liquid-glass-action-active text-brand-orange' : 'liquid-glass-action',
         className
       )}
       aria-pressed={active}

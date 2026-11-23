@@ -36,9 +36,9 @@ export function UpvoteButton({
     toggleUpvote(itemType, itemId)
   }
 
-  const activeCls = 'border-[#FF6B00]/40 bg-[#FF6B00]/10 text-[#FF6B00]'
+  const activeCls = 'liquid-glass-action-active text-[#FF6B00]'
   const idleCls =
-    'border-border bg-secondary text-muted-foreground hover:border-brand-orange/40 hover:text-brand-orange'
+    'liquid-glass-action text-muted-foreground hover:text-brand-orange'
 
   if (variant === 'detail') {
     return (
@@ -46,7 +46,7 @@ export function UpvoteButton({
         onClick={handleClick}
         whileTap={{ scale: 0.95 }}
         className={cn(
-          'inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition-colors',
+          'inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold',
           active ? activeCls : idleCls,
           className
         )}
@@ -70,7 +70,7 @@ export function UpvoteButton({
       onClick={handleClick}
       whileTap={{ scale: 0.9 }}
       className={cn(
-        'flex flex-col items-center gap-0 rounded-md border px-2.5 py-1.5 transition-colors',
+        'flex flex-col items-center gap-0 rounded-xl px-2.5 py-1.5',
         active ? activeCls : idleCls,
         className
       )}
