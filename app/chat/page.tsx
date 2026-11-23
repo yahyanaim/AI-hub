@@ -3090,80 +3090,78 @@ export default function ChatPage() {
               </button>
             </div>
 
-            {(creditModalKind === 'portfolio' || creditModalKind === 'bundle') && (
-              <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
-                <div className="flex items-center justify-between gap-2">
-                  <label htmlFor="portfolio-promo-input" className="block text-xs font-semibold text-foreground">
-                    Have a Promo Code?
-                  </label>
-                  {appliedPromo && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setAppliedPromo(null)
-                        setPromoCodeInput('')
-                        setPromoFeedback(null)
-                      }}
-                      className="text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                    >
-                      Remove
-                    </button>
-                  )}
-                </div>
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  Apply a promo code, then upload your payment receipt below.
-                </p>
-                {appliedPromo ? (
-                  <div className="mt-2 flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs">
-                    <span className="font-semibold text-emerald-700 dark:text-emerald-300">
-                      {appliedPromo.code} applied
-                    </span>
-                    <span className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
-                      +{appliedPromo.promoCvCredits} CV · +{appliedPromo.promoPortfolioCredits} Portfolio
-                    </span>
-                  </div>
-                ) : (
-                  <div className="mt-2 flex items-center gap-2">
-                    <input
-                      id="portfolio-promo-input"
-                      type="text"
-                      maxLength={32}
-                      value={promoCodeInput}
-                      onChange={(e) => {
-                        setPromoCodeInput(e.target.value)
-                        if (promoFeedback) setPromoFeedback(null)
-                      }}
-                      onKeyDown={(e) => {
-                        if (e.key === 'Enter') {
-                          e.preventDefault()
-                          void applyPortfolioPromo()
-                        }
-                      }}
-                      placeholder="Enter promo code (e.g. Welcome2026)"
-                      className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-emerald-500 focus:outline-none"
-                    />
-                    <button
-                      type="button"
-                      disabled={promoBusy || !promoCodeInput.trim()}
-                      onClick={() => void applyPortfolioPromo()}
-                      className="shrink-0 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-40"
-                    >
-                      {promoBusy ? 'Checking…' : 'Apply'}
-                    </button>
-                  </div>
-                )}
-                {promoFeedback && (
-                  <p
-                    className={cn(
-                      'mt-1.5 text-[11px] font-medium',
-                      promoFeedback.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
-                    )}
+            <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
+              <div className="flex items-center justify-between gap-2">
+                <label htmlFor="portfolio-promo-input" className="block text-xs font-semibold text-foreground">
+                  Have a Promo Code?
+                </label>
+                {appliedPromo && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setAppliedPromo(null)
+                      setPromoCodeInput('')
+                      setPromoFeedback(null)
+                    }}
+                    className="text-[11px] font-medium text-muted-foreground hover:text-foreground"
                   >
-                    {promoFeedback.text}
-                  </p>
+                    Remove
+                  </button>
                 )}
               </div>
-            )}
+              <p className="mt-0.5 text-[11px] text-muted-foreground">
+                Apply a promo code, then upload your payment receipt below.
+              </p>
+              {appliedPromo ? (
+                <div className="mt-2 flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs">
+                  <span className="font-semibold text-emerald-700 dark:text-emerald-300">
+                    {appliedPromo.code} applied
+                  </span>
+                  <span className="text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
+                    +{appliedPromo.promoCvCredits} CV · +{appliedPromo.promoPortfolioCredits} Portfolio
+                  </span>
+                </div>
+              ) : (
+                <div className="mt-2 flex items-center gap-2">
+                  <input
+                    id="portfolio-promo-input"
+                    type="text"
+                    maxLength={32}
+                    value={promoCodeInput}
+                    onChange={(e) => {
+                      setPromoCodeInput(e.target.value)
+                      if (promoFeedback) setPromoFeedback(null)
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault()
+                        void applyPortfolioPromo()
+                      }
+                    }}
+                    placeholder="Enter promo code (e.g. Welcome2026)"
+                    className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-emerald-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    disabled={promoBusy || !promoCodeInput.trim()}
+                    onClick={() => void applyPortfolioPromo()}
+                    className="shrink-0 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-40"
+                  >
+                    {promoBusy ? 'Checking…' : 'Apply'}
+                  </button>
+                </div>
+              )}
+              {promoFeedback && (
+                <p
+                  className={cn(
+                    'mt-1.5 text-[11px] font-medium',
+                    promoFeedback.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
+                  )}
+                >
+                  {promoFeedback.text}
+                </p>
+              )}
+            </div>
 
             <div className="mt-4 flex flex-col items-center rounded-xl border border-border bg-muted/30 p-3.5 text-center">
               <div className="text-[11px] font-semibold uppercase tracking-wide text-foreground">
