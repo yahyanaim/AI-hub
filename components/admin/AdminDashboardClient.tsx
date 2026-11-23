@@ -167,7 +167,7 @@ function KpiCard({
       : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
 
   return (
-    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] transition-colors hover:border-slate-300/90 dark:border-white/10 dark:bg-[#13161E] dark:hover:border-white/20">
+    <div className="liquid-glass-card rounded-2xl p-5">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
@@ -175,7 +175,7 @@ function KpiCard({
             {value}
           </p>
         </div>
-        <span className={cn('inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl', iconTone)}>
+        <span className={cn('liquid-glass-badge inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-white/60 dark:border-white/15', iconTone)}>
           <FacetedGlyph kind={icon} className="h-4 w-4" />
         </span>
       </div>
@@ -185,12 +185,12 @@ function KpiCard({
             <div>
               <span
                 className={cn(
-                  'inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums',
+                  'liquid-glass-badge inline-block rounded-full px-2 py-0.5 text-[10px] font-semibold tabular-nums',
                   delta.startsWith('+')
-                    ? 'bg-emerald-500/12 text-emerald-600 dark:text-emerald-400'
+                    ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-300'
                     : delta.startsWith('-')
-                    ? 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
-                    : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-300'
+                    ? 'border-rose-500/35 bg-rose-500/15 text-rose-700 dark:border-rose-400/35 dark:bg-rose-500/20 dark:text-rose-300'
+                    : 'border-white/60 bg-slate-100/80 text-slate-600 dark:border-white/15 dark:bg-white/10 dark:text-slate-300'
                 )}
               >
                 {delta} vs prev
@@ -886,7 +886,7 @@ export function AdminDashboardClient({
   )
 
   return (
-    <div className="min-h-screen overflow-x-clip bg-[#F5F6FA] text-slate-900 dark:bg-[#0B0D12] dark:text-slate-100">
+    <div className="admin-liquid-glass min-h-screen overflow-x-clip text-slate-900 dark:text-slate-100">
       {/* Live Floating Toast when a new payment receipt arrives */}
       {toastCreditReq && (
         <div

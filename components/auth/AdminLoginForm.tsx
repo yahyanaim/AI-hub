@@ -97,14 +97,14 @@ export function AdminLoginForm() {
 
   if (checking) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#F5F6FA] px-4 dark:bg-[#0B0D12]">
+      <div className="flex min-h-screen items-center justify-center px-4">
         <FacetedGlyph kind="spinner" className="h-5 w-5 animate-spin text-brand-orange" />
       </div>
     )
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col justify-between overflow-hidden bg-[#F5F6FA] px-4 py-8 text-slate-900 dark:bg-[#0B0D12] dark:text-slate-100">
+    <div className="admin-liquid-glass relative flex min-h-screen flex-col justify-between overflow-hidden px-4 py-8 text-slate-900 dark:text-slate-100">
       {/* Subtle ambient accent */}
       <div
         aria-hidden

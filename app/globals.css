@@ -1166,6 +1166,234 @@ body {
   }
 }
 
+/* ==========================================================================
+   Admin Dashboard Apple Liquid Glass Theme (.admin-liquid-glass)
+   Harmonizes every admin card, table, modal, input, badge, and button with
+   the client-side Apple Liquid Glass design system.
+   ========================================================================== */
+
+.admin-liquid-glass :is(.rounded-2xl, .rounded-3xl, .rounded-xl).bg-white,
+.admin-liquid-glass :is(.rounded-2xl, .rounded-3xl, .rounded-xl).bg-card {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.74) 0%,
+    rgba(255, 255, 255, 0.48) 56%,
+    rgba(255, 249, 244, 0.68) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(205%);
+  backdrop-filter: blur(26px) saturate(205%);
+  border-color: rgba(255, 255, 255, 0.88) !important;
+  box-shadow:
+    0 14px 36px -18px rgba(15, 23, 42, 0.16),
+    0 0 0 1px rgba(15, 23, 42, 0.06),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96),
+    inset 1px 0 0 rgba(255, 255, 255, 0.65);
+}
+
+.dark .admin-liquid-glass :is(.rounded-2xl, .rounded-3xl, .rounded-xl)[class*='dark:bg-[#13161E]'],
+.dark .admin-liquid-glass :is(.rounded-2xl, .rounded-3xl, .rounded-xl).bg-card {
+  background: linear-gradient(
+    145deg,
+    rgba(24, 34, 54, 0.76) 0%,
+    rgba(13, 20, 36, 0.62) 60%,
+    rgba(24, 34, 54, 0.72) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(200%);
+  backdrop-filter: blur(26px) saturate(200%);
+  border-color: rgba(255, 255, 255, 0.15) !important;
+  box-shadow:
+    0 18px 44px -18px rgba(0, 0, 0, 0.7),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.18),
+    inset 1px 0 0 rgba(255, 255, 255, 0.06);
+}
+
+/* Floating pill navs & utility bars inside admin header */
+.admin-liquid-glass :is(nav, div).rounded-full.bg-white {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 255, 255, 0.76) 0%,
+    rgba(255, 255, 255, 0.56) 55%,
+    rgba(255, 250, 245, 0.72) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(200%);
+  backdrop-filter: blur(26px) saturate(200%);
+  border-color: rgba(255, 255, 255, 0.85) !important;
+  box-shadow:
+    0 12px 32px -14px rgba(15, 23, 42, 0.14),
+    0 0 0 1px rgba(15, 23, 42, 0.055),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.96);
+}
+
+.dark .admin-liquid-glass :is(nav, div).rounded-full[class*='dark:bg-[#13161E]'] {
+  background: linear-gradient(
+    135deg,
+    rgba(30, 41, 59, 0.68) 0%,
+    rgba(15, 23, 42, 0.56) 55%,
+    rgba(30, 41, 59, 0.64) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(26px) saturate(200%);
+  backdrop-filter: blur(26px) saturate(200%);
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    0 16px 38px -14px rgba(0, 0, 0, 0.62),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+/* Admin Inputs, Textareas, Selects */
+.admin-liquid-glass input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.admin-liquid-glass textarea,
+.admin-liquid-glass select {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.68) 0%,
+    rgba(255, 255, 255, 0.48) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(185%);
+  backdrop-filter: blur(18px) saturate(185%);
+  border-color: rgba(255, 255, 255, 0.88) !important;
+  box-shadow:
+    0 2px 10px -4px rgba(15, 23, 42, 0.08),
+    0 0 0 1px rgba(15, 23, 42, 0.08),
+    inset 0 1.5px 2px rgba(15, 23, 42, 0.04),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.9);
+  transition: all 0.2s ease;
+}
+
+.admin-liquid-glass input:not([type='checkbox']):not([type='radio']):not([type='range']):focus,
+.admin-liquid-glass textarea:focus,
+.admin-liquid-glass select:focus {
+  background: rgba(255, 255, 255, 0.86) !important;
+  border-color: rgba(255, 107, 0, 0.58) !important;
+  box-shadow:
+    0 0 0 3px rgba(255, 107, 0, 0.18),
+    0 8px 20px -10px rgba(255, 107, 0, 0.25),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.dark .admin-liquid-glass input:not([type='checkbox']):not([type='radio']):not([type='range']),
+.dark .admin-liquid-glass textarea,
+.dark .admin-liquid-glass select {
+  background: linear-gradient(
+    180deg,
+    rgba(15, 23, 42, 0.62) 0%,
+    rgba(30, 41, 59, 0.48) 100%
+  ) !important;
+  border-color: rgba(255, 255, 255, 0.14) !important;
+  box-shadow:
+    0 2px 10px -4px rgba(0, 0, 0, 0.45),
+    inset 0 1px 2px rgba(0, 0, 0, 0.35),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+
+.dark .admin-liquid-glass input:not([type='checkbox']):not([type='radio']):not([type='range']):focus,
+.dark .admin-liquid-glass textarea:focus,
+.dark .admin-liquid-glass select:focus {
+  background: rgba(15, 23, 42, 0.78) !important;
+  border-color: rgba(255, 107, 0, 0.6) !important;
+  box-shadow:
+    0 0 0 3px rgba(255, 107, 0, 0.22),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+}
+
+/* Admin Badges & Status Pills (preserves original semantic colors with Liquid Glass gloss) */
+.admin-liquid-glass span.rounded-full {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.38) 0%,
+    rgba(255, 255, 255, 0.06) 48%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  -webkit-backdrop-filter: blur(12px) saturate(210%);
+  backdrop-filter: blur(12px) saturate(210%);
+  box-shadow:
+    0 2px 8px -3px rgba(15, 23, 42, 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.72);
+}
+
+.dark .admin-liquid-glass span.rounded-full {
+  background-image: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.16) 0%,
+    rgba(255, 255, 255, 0.02) 48%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  box-shadow:
+    0 2px 10px -3px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+
+/* Admin Primary Orange Buttons */
+.admin-liquid-glass :is(button, a).bg-brand-orange {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 134, 42, 0.94) 0%,
+    rgba(255, 107, 0, 0.92) 100%
+  ) !important;
+  -webkit-backdrop-filter: blur(16px) saturate(190%);
+  backdrop-filter: blur(16px) saturate(190%);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    0 8px 20px -8px rgba(255, 107, 0, 0.55),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.52),
+    inset 0 -1px 0 rgba(154, 52, 18, 0.25);
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.admin-liquid-glass :is(button, a).bg-brand-orange:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow:
+    0 12px 26px -8px rgba(255, 107, 0, 0.65),
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.65);
+}
+
+/* Admin Secondary / Bordered Buttons */
+.admin-liquid-glass :is(button, a).border:not(.bg-brand-orange):not([class*='bg-emerald']):not([class*='bg-rose']):not([class*='bg-amber']):not([class*='bg-red']) {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.74) 0%,
+    rgba(255, 255, 255, 0.46) 100%
+  );
+  -webkit-backdrop-filter: blur(16px) saturate(190%);
+  backdrop-filter: blur(16px) saturate(190%);
+  border-color: rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 4px 12px -6px rgba(15, 23, 42, 0.12),
+    0 0 0 1px rgba(15, 23, 42, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.admin-liquid-glass :is(button, a).border:not(.bg-brand-orange):not([class*='bg-emerald']):not([class*='bg-rose']):not([class*='bg-amber']):not([class*='bg-red']):hover:not(:disabled) {
+  transform: translateY(-1px);
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.9) 0%,
+    rgba(255, 247, 240, 0.72) 100%
+  );
+  border-color: rgba(255, 107, 0, 0.4);
+}
+
+.dark .admin-liquid-glass :is(button, a).border:not(.bg-brand-orange):not([class*='bg-emerald']):not([class*='bg-rose']):not([class*='bg-amber']):not([class*='bg-red']) {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.11) 0%,
+    rgba(255, 255, 255, 0.04) 100%
+  );
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 6px 16px -8px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+
+.dark .admin-liquid-glass :is(button, a).border:not(.bg-brand-orange):not([class*='bg-emerald']):not([class*='bg-rose']):not([class*='bg-amber']):not([class*='bg-red']):hover:not(:disabled) {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 107, 0, 0.12) 100%
+  );
+  border-color: rgba(255, 107, 0, 0.45);
+}
+
 
 
 
