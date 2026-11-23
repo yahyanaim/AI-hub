@@ -18863,4 +18863,74 @@ export const SEED_OFFERS: Offer[] = [
     createdAt: '2026-11-21T16:50:00.000Z',
     updatedAt: '2026-11-21T16:50:00.000Z',
   },
+
+  {
+    id: 'o349',
+    slug: 'microsoft-datacenter-academy-bootcamp-2027',
+    name: 'Microsoft Datacenter Academy - Free 12-Week Bootcamp 2027',
+    tagline: 'Free online training in Cloud, Networking, IT Infrastructure & Security, led by Microsoft employees.',
+    description:
+      'Microsoft offers a free 12-week virtual bootcamp (5 hours/week) covering Cloud Basics, Networking, Datacenter Infrastructure, Cooling & Power, Security, AI Infrastructure, and Live Labs. Includes CV clinics, LinkedIn tips, and interview preparation. Open to applicants across Europe, the Middle East, and Africa (EMEA). No prior experience required. Application Deadline: December 18, 2026. Start Date: January 11, 2027.',
+    nameAr: 'أكاديمية مراكز بيانات مايكروسوفت - معسكر تدريبي مجاني لمدة 12 أسبوعاً 2027',
+    taglineAr: 'تدريب مجاني عبر الإنترنت في الحوسبة السحابية والشبكات والبنية التحتية والأمن السيبراني بإشراف موظفي مايكروسوفت.',
+    descriptionAr:
+      'تقدم مايكروسوفت معسكراً تدريبياً افتراضياً مجانياً لمدة 12 أسبوعاً (5 ساعات أسبوعياً) يغطي أساسيات السحابة، الشبكات، البنية التحتية لمراكز البيانات، التبريد والطاقة، الأمن السيبراني، البنية التحتية للذكاء الاصطناعي، ومختبرات تطبيقية مباشرة. يشمل البرنامج جلسات لمراجعة السيرة الذاتية، نصائح LinkedIn، والتحضير لمقابلات العمل. مفتوح للمتقدمين من أوروبا والشرق الأوسط وأفريقيا (EMEA) ولا يتطلب أي خبرة سابقة. آخر موعد للتقديم: 18 ديسمبر 2026. تاريخ البدء: 11 يناير 2027.',
+    url: 'https://forms.cloud.microsoft/pages/responsepage.aspx?id=v4j5cvGGr0GRqy180BHbR1d6wCZXMv1Htb-XI2Og10ZUQkJEUzgxRTJJU1Q2RVNTVVhYVlhFWjJJUi4u',
+    logoUrl: '/logos/microsoft.svg',
+    category: 'learning',
+    tags: [
+      'microsoft',
+      'cloud',
+      'networking',
+      'it-infrastructure',
+      'security',
+      'ai-infrastructure',
+      'bootcamp',
+      'emea',
+      'free',
+    ],
+    pricing: 'free',
+    steps: [
+      {
+        title: 'Check eligibility (EMEA, no prior experience needed)',
+        description:
+          'Confirm you are based in Europe, the Middle East, or Africa (EMEA) and can commit ~5 hours per week for 12 weeks starting January 11, 2027.',
+      },
+      {
+        title: 'Submit the official Microsoft application form',
+        description:
+          'Complete and submit the official Microsoft Datacenter Academy registration form before the December 18, 2026 deadline.',
+        url: 'https://forms.cloud.microsoft/pages/responsepage.aspx?id=v4j5cvGGr0GRqy180BHbR1d6wCZXMv1Htb-XI2Og10ZUQkJEUzgxRTJJU1Q2RVNTVVhYVlhFWjJJUi4u',
+      },
+      {
+        title: 'Join the 12-week virtual bootcamp & career clinics',
+        description:
+          'Attend live Microsoft-led sessions covering Cloud, Networking, Datacenter Infrastructure, Security, AI Infrastructure, Live Labs, CV clinics, LinkedIn tips, and interview prep.',
+      },
+    ],
+    stepsAr: [
+      {
+        title: 'تأكد من الأهلية (منطقة EMEA، لا خبرة مسبقة مطلوبة)',
+        description:
+          'تأكد من إقامتك في أوروبا أو الشرق الأوسط أو أفريقيا (EMEA) واستعدادك للالتزام بحوالي 5 ساعات أسبوعياً لمدة 12 أسبوعاً ابتداءً من 11 يناير 2027.',
+      },
+      {
+        title: 'املأ استمارة التقديم الرسمية من مايكروسوفت',
+        description:
+          'أكمل استمارة التسجيل الرسمية لأكاديمية مراكز بيانات مايكروسوفت وأرسلها قبل الموعد النهائي في 18 ديسمبر 2026.',
+        url: 'https://forms.cloud.microsoft/pages/responsepage.aspx?id=v4j5cvGGr0GRqy180BHbR1d6wCZXMv1Htb-XI2Og10ZUQkJEUzgxRTJJU1Q2RVNTVVhYVlhFWjJJUi4u',
+      },
+      {
+        title: 'انضم للمعسكر التدريبي وجلسات الإعداد المهني',
+        description:
+          'شارك في الجلسات المباشرة بإشراف موظفي مايكروسوفت حول السحابة والشبكات والبنية التحتية والأمن والذكاء الاصطناعي، مع ورش السيرة الذاتية وLinkedIn والمقابلات.',
+      },
+    ],
+    upvotes: 0,
+    bookmarks: 0,
+    submittedBy: 'u1',
+    featured: true,
+    createdAt: '2026-11-23T15:52:00.000Z',
+    updatedAt: '2026-11-23T15:52:00.000Z',
+  },
 ]
