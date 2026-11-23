@@ -143,8 +143,8 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
 
   return (
     <div className="pb-16">
-      {/* Coursera-style full-width tinted Hero Band */}
-      <section className="border-b border-border bg-gradient-to-br from-slate-50 via-orange-50/35 to-slate-100/70 dark:from-[#0C1220] dark:via-[#111827] dark:to-[#0F172A]">
+      {/* Coursera-style full-width translucent Hero Band (seamless under Liquid Glass navbar) */}
+      <section className="border-b border-border/60 bg-gradient-to-b from-transparent via-white/25 to-white/45 dark:from-transparent dark:via-slate-900/20 dark:to-slate-900/40">
         <div className="container-page pb-16 pt-6 md:pb-20 md:pt-8">
           {/* Breadcrumb */}
           <nav
