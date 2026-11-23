@@ -60,6 +60,12 @@ const EDIT_TOOLS_SUMMARY: NewsletterItem[] = sortNewestFirst(SEED_REPOS).map((r)
   pageUrl: `${SITE_URL}/edittools/${r.slug}`,
 }))
 
+const ALL_LATEST_SUMMARY: NewsletterItem[] = sortNewestFirst([
+  ...AI_TOOLS_SUMMARY,
+  ...DEV_TOOLS_SUMMARY,
+  ...EDIT_TOOLS_SUMMARY,
+])
+
 export async function GET(req: NextRequest) {
   const admin = await getAdminFromRequest(req)
   if (!admin) {
@@ -93,6 +99,7 @@ export async function GET(req: NextRequest) {
         devTools: DEV_TOOLS_SUMMARY.length,
         editTools: EDIT_TOOLS_SUMMARY.length,
       },
+      latestAdded: filterList(ALL_LATEST_SUMMARY),
       aiTools: filterList(AI_TOOLS_SUMMARY),
       devTools: filterList(DEV_TOOLS_SUMMARY),
       editTools: filterList(EDIT_TOOLS_SUMMARY),

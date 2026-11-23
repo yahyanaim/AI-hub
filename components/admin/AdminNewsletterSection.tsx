@@ -11,13 +11,15 @@ import {
 import { SITE_URL } from '@/lib/site'
 import { cn, formatNumber } from '@/lib/utils'
 
-type PickerTab = 'aiTools' | 'devTools' | 'editTools'
+type PickerTab = 'latest' | 'aiTools' | 'devTools' | 'editTools'
 type PreviewMode = 'desktop' | 'mobile' | 'code'
+type LatestCount = 10 | 15 | 20 | 30
 
 type CatalogResponse = {
   ok: boolean
   buttondownConfigured: boolean
   counts: { aiTools: number; devTools: number; editTools: number }
+  latestAdded?: NewsletterItem[]
   aiTools: NewsletterItem[]
   devTools: NewsletterItem[]
   editTools: NewsletterItem[]
@@ -31,12 +33,15 @@ export function AdminNewsletterSection() {
   const [buttondownConfigured, setButtondownConfigured] = useState(false)
   const [counts, setCounts] = useState({ aiTools: 0, devTools: 0, editTools: 0 })
 
+  const [latestCatalog, setLatestCatalog] = useState<NewsletterItem[]>([])
   const [aiCatalog, setAiCatalog] = useState<NewsletterItem[]>([])
   const [devCatalog, setDevCatalog] = useState<NewsletterItem[]>([])
   const [editCatalog, setEditCatalog] = useState<NewsletterItem[]>([])
+  const [latestCount, setLatestCount] = useState<LatestCount>(15)
+  const [pullingLatest, setPullingLatest] = useState(false)
 
   const [selectedMap, setSelectedMap] = useState<Map<string, NewsletterItem>>(() => new Map())
-  const [pickerTab, setPickerTab] = useState<PickerTab>('aiTools')
+  const [pickerTab, setPickerTab] = useState<PickerTab>('latest')
   const [searchQuery, setSearchQuery] = useState('')
   const [previewMode, setPreviewMode] = useState<PreviewMode>('desktop')
 
@@ -70,6 +75,7 @@ export function AdminNewsletterSection() {
       const json = (await res.json()) as CatalogResponse
       setButtondownConfigured(Boolean(json.buttondownConfigured))
       setCounts(json.counts)
+      setLatestCatalog(json.latestAdded ?? [])
       setAiCatalog(json.aiTools)
       setDevCatalog(json.devTools)
       setEditCatalog(json.editTools)
@@ -116,6 +122,53 @@ export function AdminNewsletterSection() {
       return next
     })
   }, [])
+
+  const bringLatestAdded = useCallback(
+    async (count: LatestCount = latestCount) => {
+      setPullingLatest(true)
+      setSendNotice(null)
+      try {
+        const res = await fetch(`/api/admin/newsletter?limit=${Math.max(80, count)}`, {
+          cache: 'no-store',
+        })
+        if (!res.ok) throw new Error(`Failed to fetch latest tools (${res.status})`)
+        const json = (await res.json()) as CatalogResponse
+        const latest = json.latestAdded ?? []
+        setLatestCatalog(latest)
+        setAiCatalog(json.aiTools)
+        setDevCatalog(json.devTools)
+        setEditCatalog(json.editTools)
+        setCounts(json.counts)
+
+        const picked = latest.slice(0, count)
+        const next = new Map<string, NewsletterItem>()
+        let aiN = 0
+        let devN = 0
+        let editN = 0
+        for (const item of picked) {
+          next.set(`${item.kind}:${item.id}`, item)
+          if (item.kind === 'tool') aiN++
+          else if (item.kind === 'devtool') devN++
+          else editN++
+        }
+        setSelectedMap(next)
+        setPickerTab('latest')
+        setSearchQuery('')
+        setSendNotice({
+          ok: true,
+          text: `Loaded the ${picked.length} latest tools added on AIHubTools (${aiN} AI Tools, ${devN} Dev Tools, ${editN} Editing Tools).`,
+        })
+      } catch (err) {
+        setSendNotice({
+          ok: false,
+          text: err instanceof Error ? err.message : 'Could not load latest added tools.',
+        })
+      } finally {
+        setPullingLatest(false)
+      }
+    },
+    [latestCount]
+  )
 
   const applyPreset = useCallback(
     (preset: 'balanced' | 'ai-heavy' | 'clear') => {
@@ -238,7 +291,13 @@ export function AdminNewsletterSection() {
   }
 
   const activeCatalog: NewsletterItem[] =
-    pickerTab === 'aiTools' ? aiCatalog : pickerTab === 'devTools' ? devCatalog : editCatalog
+    pickerTab === 'latest'
+      ? latestCatalog
+      : pickerTab === 'aiTools'
+        ? aiCatalog
+        : pickerTab === 'devTools'
+          ? devCatalog
+          : editCatalog
 
   const kindBadge = (kind: NewsletterItemKind) => {
     if (kind === 'tool') return 'bg-orange-500/10 text-orange-600 dark:text-orange-400'
@@ -268,6 +327,28 @@ export function AdminNewsletterSection() {
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
+          <div className="inline-flex items-center gap-1.5 rounded-full border border-brand-orange/35 bg-brand-orange/10 p-1">
+            <select
+              aria-label="Number of latest tools to load"
+              value={latestCount}
+              onChange={(e) => setLatestCount(Number(e.target.value) as LatestCount)}
+              className="rounded-full border-0 bg-transparent py-1 pl-2.5 pr-1 text-xs font-semibold text-foreground outline-none"
+            >
+              <option value={10}>Latest 10</option>
+              <option value={15}>Latest 15</option>
+              <option value={20}>Latest 20</option>
+              <option value={30}>Latest 30</option>
+            </select>
+            <button
+              type="button"
+              disabled={pullingLatest || loading}
+              onClick={() => void bringLatestAdded(latestCount)}
+              className="btn-primary rounded-full px-3.5 py-1.5 text-xs font-semibold disabled:opacity-60"
+            >
+              <FacetedGlyph kind="sparkles" onAccent className="h-3.5 w-3.5" />
+              {pullingLatest ? 'Loading…' : 'Bring Latest Added'}
+            </button>
+          </div>
           <button
             type="button"
             onClick={() => applyPreset('balanced')}
@@ -402,9 +483,10 @@ export function AdminNewsletterSection() {
             </div>
 
             {/* Category Tabs */}
-            <div className="grid grid-cols-1 gap-1.5 rounded-xl bg-slate-100 p-1 sm:grid-cols-3 dark:bg-white/5">
+            <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-slate-100 p-1 sm:grid-cols-4 dark:bg-white/5">
               {(
                 [
+                  { id: 'latest', label: 'Latest', sel: totalSelected, total: counts.aiTools + counts.devTools + counts.editTools },
                   { id: 'aiTools', label: 'AI Tools', sel: selectedLists.aiTools.length, total: counts.aiTools },
                   { id: 'devTools', label: 'Dev Tools', sel: selectedLists.devTools.length, total: counts.devTools },
                   { id: 'editTools', label: 'Editing', sel: selectedLists.editTools.length, total: counts.editTools },
