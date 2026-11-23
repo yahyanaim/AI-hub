@@ -370,11 +370,24 @@ export async function middleware(request: NextRequest) {
 }
 
 export const config = {
-  // Match all page/API/SEO routes (for canonical host 308 and legacy URL
-  // handling) while skipping _next internals and static image/font/CSS/JS
-  // assets to avoid unnecessary Edge Middleware invocations.
+  // Scope Edge Middleware strictly to routes that require it (Edge Admin Firewall,
+  // legacy catalog 308/404 redirects, and root subdomain rewrite). Public APIs
+  // (/api/analytics/*, /api/chat/*, /api/auth/login, etc.) and static pages
+  // (/chat, /support, /submit, /search, /find-by-goal) bypass Edge Middleware
+  // completely to minimize Vercel Edge invocations.
   matcher: [
     '/',
-    '/((?!_next/static|_next/image|favicon\\.ico|icons/|.*\\.(?:png|jpg|jpeg|gif|webp|svg|ico|woff|woff2|css|js|map)$).*)',
+    '/admin',
+    '/admin/:path*',
+    '/api/admin/:path*',
+    '/api/auth/admin-login',
+    '/tools/:path*',
+    '/dev-tools/:path*',
+    '/courses/:path*',
+    '/offers/:path*',
+    '/edittools/:path*',
+    '/categories/:path*',
+    '/guides',
+    '/guides/:path*',
   ],
 }

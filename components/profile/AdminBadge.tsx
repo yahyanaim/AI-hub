@@ -183,17 +183,6 @@ export function AdminBadge({
     load()
   }, [load])
 
-  // Refresh the count & verify admin session gently while the admin stays on the profile page.
-  useEffect(() => {
-    if (status !== 'authed') return
-    const tick = () => {
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
-      void load()
-    }
-    const t = setInterval(tick, 180_000)
-    return () => clearInterval(t)
-  }, [status, load])
-
   const logout = async () => {
     await fetch('/api/auth/admin-logout', { method: 'POST', cache: 'no-store' }).catch(() => {})
     try { sessionStorage.removeItem('aihub_admin_ping_v1') } catch {}

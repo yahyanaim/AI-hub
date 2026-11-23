@@ -1349,7 +1349,7 @@ export default function ChatPage() {
     const timer = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
       void checkStatus()
-    }, 45000)
+    }, 90000)
     return () => {
       alive = false
       clearInterval(timer)

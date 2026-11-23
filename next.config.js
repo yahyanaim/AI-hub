@@ -26,7 +26,7 @@ const nextConfig = {
       hostname,
     })),
     formats: ['image/avif', 'image/webp'],
-    minimumCacheTTL: 86400,
+    minimumCacheTTL: 2678400, // 31 days to minimize Vercel Image Optimization transformations
   },
   async headers() {
     return [

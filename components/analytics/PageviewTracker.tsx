@@ -115,21 +115,5 @@ export function PageviewTracker() {
     }
   }, [pathname])
 
-  // Gentle active-tab heartbeat so live visitor count stays accurate without pinging hidden tabs
-  useEffect(() => {
-    if (!pathname || pathname.startsWith('/admin')) return
-    const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return
-      const now = Date.now()
-      const lastLiveAt = Number(safeStorageGet(LIVE_PING_AT_KEY) || '0')
-      if (Number.isFinite(lastLiveAt) && now - lastLiveAt < LIVE_HEARTBEAT_MS) return
-      const vid = getOrCreateStableVid()
-      if (!vid) return
-      safeStorageSet(LIVE_PING_AT_KEY, String(now))
-      sendBeaconPayload({ vid, isHeartbeat: true })
-    }, LIVE_HEARTBEAT_MS)
-    return () => clearInterval(timer)
-  }, [pathname])
-
   return null
 }

@@ -306,11 +306,8 @@ export function AdminDashboardClient({
   useEffect(() => {
     if (section !== 'google-analytics') return
     if (preset === 'custom' && (!customFrom || !customTo)) return
-    void fetchGsc({ forceRefresh: true })
-    const timer = setInterval(() => {
-      void fetchGsc({ forceRefresh: true })
-    }, 120_000)
-    return () => clearInterval(timer)
+    // GSC data updates daily — fetch once on tab open (manual Refresh button forces refresh).
+    void fetchGsc({ forceRefresh: false })
   }, [section, preset, customFrom, customTo, fetchGsc])
 
   // Paginated tables state
@@ -596,7 +593,7 @@ export function AdminDashboardClient({
     }
     const timer = setInterval(() => {
       void pollCreditRequests()
-    }, 120_000)
+    }, 300_000)
     return () => clearInterval(timer)
   }, [])
 

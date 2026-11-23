@@ -1,11 +1,31 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { recordLiveVisit, recordPageview } from '@/lib/server/admin-metrics'
-import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
+import { getClientIp } from '@/lib/server/visitor'
 
 export const dynamic = 'force-dynamic'
 
 const BOT_UA_RE =
   /\b(bot|crawl|spider|slurp|curl|wget|python-requests|python-urllib|httpx|aiohttp|go-http-client|headlesschrome|lighthouse|pingdom|uptimerobot|facebookexternalhit|whatsapp|bytespider|gptbot|claudebot|semrush|ahrefs|mj12bot|dotbot|yandex|bingpreview)\b/i
+
+// Zero-Redis in-memory rate limiter for non-critical analytics beacons
+// (saves 1 Upstash Lua EVAL command on every single pageview).
+const memPageviewRl = new Map<string, { count: number; resetAt: number }>()
+function isPageviewRateLimited(ip: string): boolean {
+  const now = Date.now()
+  if (memPageviewRl.size > 2000) {
+    for (const [k, v] of memPageviewRl) {
+      if (v.resetAt <= now) memPageviewRl.delete(k)
+    }
+    if (memPageviewRl.size > 2000) memPageviewRl.clear()
+  }
+  const entry = memPageviewRl.get(ip)
+  if (!entry || entry.resetAt <= now) {
+    memPageviewRl.set(ip, { count: 1, resetAt: now + 60_000 })
+    return false
+  }
+  entry.count += 1
+  return entry.count > 120
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -33,7 +53,7 @@ export async function POST(req: NextRequest) {
     }
 
     const ip = getClientIp(req)
-    if (await checkRateLimit('pageview', ip, 120, 60)) {
+    if (isPageviewRateLimited(ip)) {
       return new NextResponse(null, { status: 204 })
     }
 
