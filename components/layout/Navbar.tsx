@@ -65,7 +65,7 @@ export function Navbar() {
 
   return (
     <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5 sm:pt-4">
-      <div className="mx-auto flex w-full max-w-7xl items-center gap-4 rounded-2xl border border-brand-orange/20 bg-background/80 px-4 py-2.5 shadow-[0_6px_24px_-12px_rgba(249,115,22,0.25)] backdrop-blur-xl">
+      <div className="liquid-glass-nav mx-auto flex w-full max-w-7xl items-center gap-4 rounded-[22px] px-4 py-2">
         {/* Left side: Logo */}
         <div className="flex items-center gap-2.5">
           <Link
@@ -87,10 +87,10 @@ export function Navbar() {
                 aria-haspopup="menu"
                 aria-expanded={toolsOpen}
                 className={cn(
-                  'flex items-center gap-1 rounded-lg px-3 py-1.5 text-sm transition-colors',
+                  'flex items-center gap-1 rounded-full px-3.5 py-1.5 text-sm transition-all',
                   toolsActive
-                    ? 'bg-secondary font-semibold text-foreground'
-                    : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                    ? 'liquid-glass-pill-active font-semibold text-foreground'
+                    : 'text-muted-foreground hover:bg-white/50 hover:text-foreground dark:hover:bg-white/10'
                 )}
               >
                 AI Tools
@@ -104,7 +104,7 @@ export function Navbar() {
               <div
                 aria-hidden={!toolsOpen}
                 className={cn(
-                  'absolute left-0 top-10 z-50 w-44 overflow-hidden rounded-xl border border-border bg-background p-1 shadow-xl transition-opacity',
+                  'liquid-glass-popover absolute left-0 top-11 z-50 w-44 overflow-hidden rounded-2xl p-1.5 transition-opacity',
                   toolsOpen ? 'visible opacity-100' : 'invisible pointer-events-none opacity-0'
                 )}
               >
@@ -138,10 +138,10 @@ export function Navbar() {
                   key={link.href}
                   href={link.href}
                   className={cn(
-                    'flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm transition-colors',
+                    'flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm transition-all',
                     active
-                      ? 'bg-secondary font-semibold text-foreground'
-                      : 'text-muted-foreground hover:bg-secondary hover:text-foreground'
+                      ? 'liquid-glass-pill-active font-semibold text-foreground'
+                      : 'text-muted-foreground hover:bg-white/50 hover:text-foreground dark:hover:bg-white/10'
                   )}
                 >
                   {link.href === '/support' && <SupportArt kind="coffee" size={20} className="h-5 w-5" />}
@@ -162,18 +162,18 @@ export function Navbar() {
             <button
               onClick={() => setPaletteOpen(true)}
               aria-label="Search tools"
-              className="hidden h-9 items-center gap-2 rounded-xl border border-border bg-muted/50 px-3 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:inline-flex"
+              className="liquid-glass-control hidden h-9 items-center gap-2 rounded-full px-3.5 text-sm text-muted-foreground transition-all hover:text-foreground sm:inline-flex"
             >
               <FacetedGlyph kind="search" className="h-4 w-4" />
               <span className="hidden lg:inline">Search…</span>
-              <kbd className="hidden rounded-md border border-border bg-background px-1.5 py-0.5 font-sans text-[11px] xl:inline-block">
+              <kbd className="hidden rounded-md border border-border/80 bg-background/70 px-1.5 py-0.5 font-sans text-[11px] xl:inline-block">
                 ⌘K
               </kbd>
             </button>
           )}
 
           {/* Submit button */}
-          <Link href="/submit" className="hidden h-9 items-center rounded-xl border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:bg-muted sm:inline-flex">
+          <Link href="/submit" className="liquid-glass-control hidden h-9 items-center rounded-full px-3.5 text-sm font-medium text-foreground transition-all sm:inline-flex">
             <FacetedGlyph kind="plus" className="mr-1 h-4 w-4" />
             Submit
           </Link>
@@ -229,7 +229,7 @@ export function Navbar() {
 
       {/* Mobile drawer */}
       {mobileOpen && (
-        <div id="mobile-nav" className="mx-auto mt-2 w-full max-w-7xl rounded-2xl border border-border bg-background/90 p-2 shadow-lg backdrop-blur-xl lg:hidden">
+        <div id="mobile-nav" className="liquid-glass-popover mx-auto mt-2 w-full max-w-7xl rounded-[22px] p-2.5 lg:hidden">
           <nav className="flex flex-col gap-1">
             {showSearch && (
               <button

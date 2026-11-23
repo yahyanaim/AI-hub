@@ -29,7 +29,7 @@ export function ToolCard({
   return (
     <article
       className={cn(
-        'group relative flex flex-col rounded-2xl border border-border bg-card p-5 shadow-sm transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md focus-within:ring-2 focus-within:ring-brand-orange/40',
+        'liquid-glass-card group relative flex flex-col rounded-2xl p-5 focus-within:ring-2 focus-within:ring-brand-orange/40',
         className
       )}
     >

@@ -30,7 +30,7 @@ export function CardLink({ href, children, className }: CardLinkProps) {
       <Link
         href={href}
         className={cn(
-          'group relative flex h-full flex-col rounded-md border border-border bg-muted p-4 transition-all duration-200 hover:border-accent/40 hover:shadow-[0_0_24px_var(--accent-glow)]',
+          'liquid-glass-card group relative flex h-full flex-col rounded-2xl p-4',
           className
         )}
       >
