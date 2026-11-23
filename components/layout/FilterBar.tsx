@@ -44,10 +44,8 @@ export function Dropdown({
       <button
         onClick={() => setOpen((o) => !o)}
         className={cn(
-          'flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm transition-colors',
-          open
-            ? 'border-ring'
-            : 'hover:border-ring',
+          'liquid-glass-chip flex items-center gap-2 rounded-xl px-3.5 py-2 text-sm transition-all',
+          open && '!border-brand-orange/50 ring-2 ring-brand-orange/20',
           value !== 'all' ? 'text-foreground' : 'text-muted-foreground'
         )}
         aria-haspopup="listbox"
@@ -64,7 +62,7 @@ export function Dropdown({
         <div
           role="listbox"
           className={cn(
-            'absolute z-30 mt-2 min-w-[200px] overflow-hidden rounded-md border border-border bg-card py-1 shadow-xl animate-fade-in',
+            'liquid-glass-popover absolute z-30 mt-2 min-w-[200px] overflow-hidden rounded-2xl p-1.5 animate-fade-in',
             align === 'right' ? 'right-0' : 'left-0'
           )}
         >
@@ -141,10 +139,10 @@ export function ChipFilter({
             aria-pressed={isActive}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'shrink-0 rounded-lg px-3.5 py-2 text-[13px] font-medium leading-none transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+              'shrink-0 rounded-xl px-3.5 py-2 text-[13px] font-medium leading-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               isActive
-                ? 'bg-brand-navy text-white shadow-sm dark:bg-brand-orange dark:text-brand-navy dark:font-semibold'
-                : 'bg-muted/85 text-foreground/85 hover:bg-muted hover:text-foreground dark:bg-white/[0.07] dark:text-slate-200 dark:hover:bg-white/[0.13]'
+                ? 'bg-brand-navy text-white shadow-md ring-1 ring-white/20 dark:bg-brand-orange dark:text-brand-navy dark:font-semibold'
+                : 'liquid-glass-chip text-foreground/85 hover:text-foreground dark:text-slate-200'
             )}
           >
             {opt.label}

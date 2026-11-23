@@ -208,7 +208,7 @@ export function Navbar() {
           ) : (
             <button
               onClick={() => setAuthModalOpen(true)}
-              className="inline-flex h-9 items-center rounded-xl bg-brand-orange px-3 text-sm font-medium text-white transition-colors hover:bg-orange-600"
+              className="btn-primary h-9 rounded-full px-4 py-0 text-sm font-semibold"
             >
               Sign in
             </button>
