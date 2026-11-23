@@ -153,10 +153,16 @@ export type AdminDashboardPayload = {
     estimatedRevenueUsd: number
     cvPackApproved: number
     promoRedemptionsTotal: number
+    promoBannerEnabled?: boolean
     promoCodes: Array<{
       code: string
       displayCode: string
       credits: number
+      cvCredits?: number
+      priceLabel?: string
+      badgeText?: string
+      bannerMessage?: string
+      showOnBanner?: boolean
       active: boolean
       expiresAt: string
       redemptions: number

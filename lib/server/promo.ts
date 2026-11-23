@@ -12,6 +12,10 @@ export type PromoCodeRecord = {
   displayCode: string
   credits: number
   cvCredits?: number
+  priceLabel?: string
+  badgeText?: string
+  bannerMessage?: string
+  showOnBanner?: boolean
   createdAt: string
   expiresAt: string
   active: boolean
@@ -20,28 +24,35 @@ export type PromoCodeRecord = {
 }
 
 const PROMO_LIST_KEY = 'aihunt:promo:codes'
-const PROMO_SEEDED_KEY = 'aihunt:promo:seeded_welcome2026_v2'
+const PROMO_SEEDED_KEY = 'aihunt:promo:seeded_welcome2026_v3'
+const PROMO_BANNER_ENABLED_KEY = 'aihunt:promo:banner_enabled'
 const PROMO_USED_USER_PREFIX = 'aihunt:promo:used:usr:'
 const PROMO_USED_DEV_PREFIX = 'aihunt:promo:used:dev:'
 
-// Valid for 3 days (72 hours): 5 ATS CV credits + 1 Portfolio (unused promo quota expires to 0)
+// Refreshed default promo: 5 ATS CV credits + 1 Portfolio for $5 (valid 7 days)
 const DEFAULT_WELCOME_PROMO: PromoCodeRecord = {
   code: 'WELCOME2026',
   displayCode: 'Welcome2026',
   credits: 1,
   cvCredits: 5,
-  createdAt: '2026-11-19T14:15:00.000Z',
-  expiresAt: '2026-11-22T14:15:00.000Z',
+  priceLabel: '$5',
+  badgeText: '-30% OFF',
+  bannerMessage: 'Get 5 ATS CVs & 1 Portfolio for only $5',
+  showOnBanner: true,
+  createdAt: '2026-11-23T15:00:00.000Z',
+  expiresAt: '2026-11-30T15:00:00.000Z',
   active: true,
   redemptions: 0,
   maxRedemptions: null,
 }
 
 let memPromos: PromoCodeRecord[] | null = null
+let memBannerEnabled = true
 const memUsedKeys = new Set<string>()
 
 export function __resetPromoForTests(): void {
   memPromos = null
+  memBannerEnabled = true
   memUsedKeys.clear()
 }
 
@@ -64,7 +75,12 @@ async function readPromos(): Promise<PromoCodeRecord[]> {
       }
     }
     if (!seeded) {
-      list = [{ ...DEFAULT_WELCOME_PROMO }, ...list.filter((p) => p.code !== DEFAULT_WELCOME_PROMO.code)]
+      const prevWelcome = list.find((p) => p.code === DEFAULT_WELCOME_PROMO.code)
+      const refreshed: PromoCodeRecord = {
+        ...DEFAULT_WELCOME_PROMO,
+        redemptions: prevWelcome?.redemptions ?? 0,
+      }
+      list = [refreshed, ...list.filter((p) => p.code !== DEFAULT_WELCOME_PROMO.code)]
       await redisCommand(['MSET', PROMO_LIST_KEY, JSON.stringify(list), PROMO_SEEDED_KEY, '1'])
     }
     return list
@@ -74,6 +90,44 @@ async function readPromos(): Promise<PromoCodeRecord[]> {
     memPromos = [{ ...DEFAULT_WELCOME_PROMO }]
   }
   return memPromos
+}
+
+export async function isPromoBannerEnabled(): Promise<boolean> {
+  if (isRedisConfigured()) {
+    const raw = await redisCommand<string | null>(['GET', PROMO_BANNER_ENABLED_KEY])
+    if (raw === '0' || raw === 'false') return false
+    return true
+  }
+  return memBannerEnabled
+}
+
+export async function setPromoBannerEnabled(enabled: boolean): Promise<boolean> {
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string>(['SET', PROMO_BANNER_ENABLED_KEY, enabled ? '1' : '0'])
+    return res.ok
+  }
+  if (isFailClosedMode()) return false
+  memBannerEnabled = enabled
+  return true
+}
+
+export async function getActiveBannerPromo(): Promise<{
+  enabled: boolean
+  promo: PromoCodeRecord | null
+}> {
+  const [enabled, list] = await Promise.all([isPromoBannerEnabled(), readPromos()])
+  if (!enabled) return { enabled: false, promo: null }
+  const now = Date.now()
+  const live = list.filter((p) => {
+    if (!p.active) return false
+    const exp = Date.parse(p.expiresAt)
+    if (!Number.isFinite(exp) || exp <= now) return false
+    if (p.maxRedemptions && p.redemptions >= p.maxRedemptions) return false
+    return true
+  })
+  if (live.length === 0) return { enabled: true, promo: null }
+  const featured = live.find((p) => p.showOnBanner) ?? live[0]!
+  return { enabled: true, promo: featured }
 }
 
 async function writePromos(list: PromoCodeRecord[]): Promise<boolean> {
@@ -97,6 +151,10 @@ export async function createOrUpdatePromoCode(input: {
   credits?: number
   cvCredits?: number
   validDays?: number
+  priceLabel?: string
+  badgeText?: string
+  bannerMessage?: string
+  showOnBanner?: boolean
   active?: boolean
   maxRedemptions?: number | null
 }): Promise<{ ok: true; promo: PromoCodeRecord } | { ok: false; error: string }> {
@@ -107,7 +165,11 @@ export async function createOrUpdatePromoCode(input: {
   }
   const credits = Math.max(0, Math.min(10, Math.floor(input.credits ?? 1)))
   const cvCredits = Math.max(0, Math.min(100, Math.floor(input.cvCredits ?? 0)))
-  const validDays = Math.max(1, Math.min(90, Math.floor(input.validDays ?? 3)))
+  const validDays = Math.max(1, Math.min(365, Math.floor(input.validDays ?? 7)))
+  const priceLabel = (input.priceLabel ?? '').trim().slice(0, 24)
+  const badgeText = (input.badgeText ?? '').trim().slice(0, 24)
+  const bannerMessage = (input.bannerMessage ?? '').trim().slice(0, 140)
+  const showOnBanner = Boolean(input.showOnBanner)
   const now = Date.now()
   const expiresAt = new Date(now + validDays * 24 * 60 * 60 * 1000).toISOString()
 
@@ -118,6 +180,10 @@ export async function createOrUpdatePromoCode(input: {
     displayCode: displayCode || code,
     credits,
     cvCredits,
+    priceLabel: priceLabel || existing?.priceLabel || undefined,
+    badgeText: badgeText || existing?.badgeText || undefined,
+    bannerMessage: bannerMessage || existing?.bannerMessage || undefined,
+    showOnBanner,
     createdAt: existing?.createdAt ?? new Date(now).toISOString(),
     expiresAt,
     active: input.active ?? true,
@@ -127,7 +193,10 @@ export async function createOrUpdatePromoCode(input: {
         ? Math.floor(input.maxRedemptions)
         : null,
   }
-  const next = [promo, ...list.filter((p) => p.code !== code)]
+  const others = list
+    .filter((p) => p.code !== code)
+    .map((p) => (showOnBanner ? { ...p, showOnBanner: false } : p))
+  const next = [promo, ...others]
   const ok = await writePromos(next)
   if (!ok) return { ok: false, error: 'Could not save promo code.' }
   return { ok: true, promo }
@@ -145,6 +214,39 @@ export async function togglePromoCodeActive(
   list[idx] = updated
   const ok = await writePromos(list)
   if (!ok) return { ok: false, error: 'Could not update promo code.' }
+  return { ok: true, promo: updated }
+}
+
+export async function setFeaturedBannerPromo(
+  rawCode: string
+): Promise<{ ok: true; promos: PromoCodeRecord[] } | { ok: false; error: string }> {
+  const code = normalizePromoCode(rawCode)
+  const list = await readPromos()
+  if (!list.some((p) => p.code === code)) return { ok: false, error: 'Promo code not found.' }
+  const next = list.map((p) => ({ ...p, showOnBanner: p.code === code }))
+  const ok = await writePromos(next)
+  if (!ok) return { ok: false, error: 'Could not update featured banner promo.' }
+  return { ok: true, promos: next }
+}
+
+export async function extendPromoCode(
+  rawCode: string,
+  addDays: number
+): Promise<{ ok: true; promo: PromoCodeRecord } | { ok: false; error: string }> {
+  const code = normalizePromoCode(rawCode)
+  const days = Math.max(1, Math.min(365, Math.floor(addDays || 7)))
+  const list = await readPromos()
+  const idx = list.findIndex((p) => p.code === code)
+  if (idx === -1) return { ok: false, error: 'Promo code not found.' }
+  const baseMs = Math.max(Date.now(), Date.parse(list[idx]!.expiresAt) || 0)
+  const updated: PromoCodeRecord = {
+    ...list[idx]!,
+    active: true,
+    expiresAt: new Date(baseMs + days * 24 * 60 * 60 * 1000).toISOString(),
+  }
+  list[idx] = updated
+  const ok = await writePromos(list)
+  if (!ok) return { ok: false, error: 'Could not extend promo code.' }
   return { ok: true, promo: updated }
 }
 

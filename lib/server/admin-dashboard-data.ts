@@ -29,7 +29,7 @@ import { getBudgetConfig, isAiEmergencyDisabled } from '@/lib/server/budget-conf
 import { CHAT_LOCK_KEY } from '@/lib/server/chat-lock'
 import { getCloudinaryUsage } from '@/lib/server/cloudinary'
 import { listCvCreditRequests } from '@/lib/server/cv-credit-requests'
-import { listPromoCodes } from '@/lib/server/promo'
+import { isPromoBannerEnabled, listPromoCodes } from '@/lib/server/promo'
 import { nextUtcMonthResetIso, utcDayKey, utcMonthKey } from '@/lib/server/quota'
 import { isFailClosedMode, isRedisConfigured, redisPipeline, SIGNUP_COUNT_KEY } from '@/lib/server/redis'
 import { listSafeUsersPage, type SafeUserSummary, type UserPortfolioSummaryStats } from '@/lib/server/user-auth'
@@ -502,11 +502,12 @@ export async function buildAdminDashboardPayload(opts?: {
     }
   }
 
-  const [topPages, cloudinaryUsage, allCreditRequests, promoCodes, lifetimeMetrics, auditLogs] = await Promise.all([
+  const [topPages, cloudinaryUsage, allCreditRequests, promoCodes, promoBannerEnabled, lifetimeMetrics, auditLogs] = await Promise.all([
     getTopPages(days, 10),
     getCloudinaryUsage(),
     listCvCreditRequests().catch(() => []),
     listPromoCodes().catch(() => []),
+    isPromoBannerEnabled().catch(() => true),
     getLifetimeMetrics().catch(() => ({} as Record<string, number>)),
     listAdminAuditLogs(25).catch(() => []),
   ])
@@ -588,11 +589,16 @@ export async function buildAdminDashboardPayload(opts?: {
       estimatedRevenueUsd: requestsApproved * 3,
       cvPackApproved,
       promoRedemptionsTotal,
+      promoBannerEnabled,
       promoCodes: promoCodes.map((p) => ({
         code: p.code,
         displayCode: p.displayCode,
         credits: p.credits,
         cvCredits: p.cvCredits ?? 0,
+        priceLabel: p.priceLabel ?? '$5',
+        badgeText: p.badgeText ?? '-30% OFF',
+        bannerMessage: p.bannerMessage ?? '',
+        showOnBanner: Boolean(p.showOnBanner),
         active: p.active,
         expiresAt: p.expiresAt,
         redemptions: p.redemptions,

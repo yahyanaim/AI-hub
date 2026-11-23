@@ -1407,8 +1407,12 @@ export default function ChatPage() {
   useEffect(() => {
     if (typeof window === 'undefined') return
     const url = new URL(window.location.href)
-    if (url.searchParams.get('promo') === 'bundle') {
+    const promoParam = url.searchParams.get('promo')?.trim()
+    if (promoParam) {
       openCreditModal('bundle')
+      if (promoParam.toLowerCase() !== 'bundle') {
+        setPromoCodeInput(promoParam)
+      }
       url.searchParams.delete('promo')
       window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
     }

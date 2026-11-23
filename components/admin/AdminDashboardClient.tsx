@@ -430,15 +430,25 @@ export function AdminDashboardClient({
       displayCode: string
       credits: number
       cvCredits?: number
+      priceLabel?: string
+      badgeText?: string
+      bannerMessage?: string
+      showOnBanner?: boolean
       createdAt?: string
       expiresAt: string
       active: boolean
       redemptions: number
     }>
   >([])
+  const [promoBannerEnabled, setPromoBannerEnabled] = useState(true)
   const [newPromoCode, setNewPromoCode] = useState('')
-  const [newPromoDays, setNewPromoDays] = useState(3)
+  const [newPromoDays, setNewPromoDays] = useState(7)
   const [newPromoCvCredits, setNewPromoCvCredits] = useState(5)
+  const [newPromoPortfolioCredits, setNewPromoPortfolioCredits] = useState(1)
+  const [newPromoPrice, setNewPromoPrice] = useState('$5')
+  const [newPromoBadge, setNewPromoBadge] = useState('-30% OFF')
+  const [newPromoMessage, setNewPromoMessage] = useState('')
+  const [newPromoShowOnBanner, setNewPromoShowOnBanner] = useState(true)
   const [promoAdminBusy, setPromoAdminBusy] = useState(false)
   const [promoAdminMsg, setPromoAdminMsg] = useState<string | null>(null)
   const [dismissedBanner, setDismissedBanner] = useState(false)
@@ -502,6 +512,9 @@ export function AdminDashboardClient({
         setData(json)
         if (Array.isArray(json.portfolioStats?.promoCodes)) {
           setPromos(json.portfolioStats.promoCodes)
+        }
+        if (typeof json.portfolioStats?.promoBannerEnabled === 'boolean') {
+          setPromoBannerEnabled(json.portfolioStats.promoBannerEnabled)
         }
         if (usersQueryRef.current === '' && usersPageRef.current === 1 && quotaFilterRef.current === 'all') {
           if (json.usersPreview) usersLoadedKeyRef.current = '|1|all|createdAt|desc'
@@ -3121,93 +3134,238 @@ export function AdminDashboardClient({
                       })()}
                     </div>
 
-                    {/* Portfolio Promo Codes */}
+                    {/* Portfolio & Home Banner Promo Codes */}
                     <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
-                      <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <h3 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
-                            Portfolio Promo Codes (Free Portfolio Unlock)
+                            Promo Codes &amp; Home Page Banner
                           </h3>
                           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                            Each promo grants +1 free portfolio generation once per user/device before expiration.
+                            Create promo codes with price, duration, credits, and custom home banner message, or disable the home banner anytime.
                           </p>
                         </div>
-                        <form
-                          className="flex flex-wrap items-center gap-2"
-                          onSubmit={async (e) => {
-                            e.preventDefault()
-                            if (!newPromoCode.trim() || promoAdminBusy) return
+                        <button
+                          type="button"
+                          disabled={promoAdminBusy}
+                          onClick={async () => {
                             setPromoAdminBusy(true)
                             setPromoAdminMsg(null)
                             try {
+                              const nextEnabled = !promoBannerEnabled
                               const r = await fetch('/api/admin/promo', {
-                                method: 'POST',
+                                method: 'PATCH',
                                 headers: { 'Content-Type': 'application/json' },
-                                body: JSON.stringify({
-                                  code: newPromoCode.trim(),
-                                  credits: 1,
-                                  cvCredits: newPromoCvCredits,
-                                  validDays: newPromoDays,
-                                }),
+                                body: JSON.stringify({ bannerEnabled: nextEnabled }),
                               })
-                              const j = (await r.json()) as { ok?: boolean; promo?: (typeof promos)[number]; error?: string }
-                              if (r.ok && j.promo) {
-                                setPromos((prev) => [j.promo!, ...prev.filter((x) => x.code !== j.promo!.code)])
-                                setNewPromoCode('')
+                              const j = (await r.json()) as { ok?: boolean; bannerEnabled?: boolean; error?: string }
+                              if (r.ok && typeof j.bannerEnabled === 'boolean') {
+                                setPromoBannerEnabled(j.bannerEnabled)
                                 setPromoAdminMsg(
-                                  `Promo "${j.promo.displayCode}" saved (${newPromoCvCredits} CV + 1 Portfolio, ${newPromoDays}d).`
+                                  j.bannerEnabled
+                                    ? 'Home page promo banner is now ENABLED.'
+                                    : 'Home page promo banner is now DISABLED.'
                                 )
                               } else {
-                                setPromoAdminMsg(j.error || 'Could not save promo.')
+                                setPromoAdminMsg(j.error || 'Could not update banner visibility.')
                               }
                             } finally {
                               setPromoAdminBusy(false)
                             }
                           }}
+                          className={cn(
+                            'inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-all disabled:opacity-50',
+                            promoBannerEnabled
+                              ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 hover:bg-emerald-500/25 dark:text-emerald-300'
+                              : 'border-slate-300 bg-slate-100 text-slate-600 hover:bg-slate-200 dark:border-white/15 dark:bg-white/10 dark:text-slate-300'
+                          )}
                         >
+                          <span
+                            className={cn(
+                              'h-2 w-2 rounded-full',
+                              promoBannerEnabled ? 'bg-emerald-500' : 'bg-slate-400'
+                            )}
+                          />
+                          {promoBannerEnabled ? 'Home Banner: Enabled' : 'Home Banner: Disabled'}
+                        </button>
+                      </div>
+
+                      <form
+                        className="mt-4 grid gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-white/[0.02] sm:grid-cols-2 lg:grid-cols-6"
+                        onSubmit={async (e) => {
+                          e.preventDefault()
+                          if (!newPromoCode.trim() || promoAdminBusy) return
+                          setPromoAdminBusy(true)
+                          setPromoAdminMsg(null)
+                          try {
+                            const computedMessage =
+                              newPromoMessage.trim() ||
+                              `Get ${newPromoCvCredits} ATS CVs & ${newPromoPortfolioCredits} Portfolio for only ${newPromoPrice.trim() || '$5'}`
+                            const r = await fetch('/api/admin/promo', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                code: newPromoCode.trim(),
+                                credits: newPromoPortfolioCredits,
+                                cvCredits: newPromoCvCredits,
+                                validDays: newPromoDays,
+                                priceLabel: newPromoPrice.trim() || '$5',
+                                badgeText: newPromoBadge.trim() || '-30% OFF',
+                                bannerMessage: computedMessage,
+                                showOnBanner: newPromoShowOnBanner,
+                              }),
+                            })
+                            const j = (await r.json()) as {
+                              ok?: boolean
+                              promo?: (typeof promos)[number]
+                              promos?: typeof promos
+                              error?: string
+                            }
+                            if (r.ok && j.promo) {
+                              if (Array.isArray(j.promos)) {
+                                setPromos(j.promos)
+                              } else {
+                                setPromos((prev) => [j.promo!, ...prev.filter((x) => x.code !== j.promo!.code)])
+                              }
+                              setNewPromoCode('')
+                              setNewPromoMessage('')
+                              setPromoAdminMsg(
+                                `Promo "${j.promo.displayCode}" saved (${newPromoPrice.trim() || '$5'}, ${newPromoCvCredits} CV + ${newPromoPortfolioCredits} Portfolio, ${newPromoDays}d).`
+                              )
+                            } else {
+                              setPromoAdminMsg(j.error || 'Could not save promo.')
+                            }
+                          } finally {
+                            setPromoAdminBusy(false)
+                          }
+                        }}
+                      >
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            Promo Code
+                          </label>
                           <input
                             type="text"
                             maxLength={32}
                             value={newPromoCode}
                             onChange={(e) => setNewPromoCode(e.target.value)}
-                            placeholder="New code (e.g. Welcome2026)"
-                            className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-white/5"
+                            placeholder="e.g. Welcome2026"
+                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-white/5"
                           />
-                          <select
-                            aria-label="Promo CV credits"
-                            value={newPromoCvCredits}
-                            onChange={(e) => setNewPromoCvCredits(Number(e.target.value) || 0)}
-                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs outline-none dark:border-white/10 dark:bg-white/5"
-                          >
-                            <option value={0}>0 CV</option>
-                            <option value={5}>5 CV</option>
-                            <option value={10}>10 CV</option>
-                          </select>
-                          <select
-                            aria-label="Promo validity days"
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            Price
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={24}
+                            value={newPromoPrice}
+                            onChange={(e) => setNewPromoPrice(e.target.value)}
+                            placeholder="e.g. $5 or Free"
+                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-white/5"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            Badge
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={24}
+                            value={newPromoBadge}
+                            onChange={(e) => setNewPromoBadge(e.target.value)}
+                            placeholder="e.g. -30% OFF"
+                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-white/5"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            Duration (Days)
+                          </label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={365}
                             value={newPromoDays}
-                            onChange={(e) => setNewPromoDays(Number(e.target.value) || 1)}
-                            className="rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs outline-none dark:border-white/10 dark:bg-white/5"
-                          >
-                            <option value={1}>1 day</option>
-                            <option value={3}>3 days</option>
-                            <option value={7}>7 days</option>
-                            <option value={30}>30 days</option>
-                          </select>
+                            onChange={(e) => setNewPromoDays(Math.max(1, Math.min(365, Number(e.target.value) || 1)))}
+                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-white/5"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            CV Credits
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={100}
+                            value={newPromoCvCredits}
+                            onChange={(e) => setNewPromoCvCredits(Math.max(0, Math.min(100, Number(e.target.value) || 0)))}
+                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-white/5"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            Portfolios
+                          </label>
+                          <input
+                            type="number"
+                            min={0}
+                            max={10}
+                            value={newPromoPortfolioCredits}
+                            onChange={(e) =>
+                              setNewPromoPortfolioCredits(Math.max(0, Math.min(10, Number(e.target.value) || 0)))
+                            }
+                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-white/5"
+                          />
+                        </div>
+
+                        <div className="flex flex-col gap-1 sm:col-span-2 lg:col-span-4">
+                          <label className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                            Home Page Promo Message
+                          </label>
+                          <input
+                            type="text"
+                            maxLength={140}
+                            value={newPromoMessage}
+                            onChange={(e) => setNewPromoMessage(e.target.value)}
+                            placeholder={`Get ${newPromoCvCredits} ATS CVs & ${newPromoPortfolioCredits} Portfolio for only ${newPromoPrice || '$5'}`}
+                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-brand-orange dark:border-white/10 dark:bg-white/5"
+                          />
+                        </div>
+
+                        <div className="flex items-end justify-between gap-2 sm:col-span-2 lg:col-span-2">
+                          <label className="inline-flex cursor-pointer items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                            <input
+                              type="checkbox"
+                              checked={newPromoShowOnBanner}
+                              onChange={(e) => setNewPromoShowOnBanner(e.target.checked)}
+                              className="h-3.5 w-3.5 accent-brand-orange"
+                            />
+                            Show on Banner
+                          </label>
                           <button
                             type="submit"
                             disabled={promoAdminBusy || !newPromoCode.trim()}
-                            className="btn-primary px-3 py-1.5 text-xs disabled:opacity-50"
+                            className="btn-primary rounded-full px-4 py-1.5 text-xs disabled:opacity-50"
                           >
-                            Create / Reset
+                            Save Promo
                           </button>
-                        </form>
-                      </div>
+                        </div>
+                      </form>
+
                       {promoAdminMsg && (
-                        <p className="mt-2 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                        <p className="mt-2.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
                           {promoAdminMsg}
                         </p>
                       )}
+
                       <div className="mt-4 space-y-2">
                         {promos.map((p) => {
                           const expired = Date.now() > Date.parse(p.expiresAt)
@@ -3216,50 +3374,141 @@ export function AdminDashboardClient({
                               key={p.code}
                               className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-3.5 py-2.5 text-xs dark:border-white/10 dark:bg-white/[0.02]"
                             >
-                              <div className="flex items-center gap-2.5">
-                                <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono font-bold text-emerald-700 dark:text-emerald-300">
-                                  {p.displayCode}
-                                </span>
-                                <span
-                                  className={cn(
-                                    'rounded-full px-2 py-0.5 text-[10px] font-semibold',
-                                    !p.active
-                                      ? 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300'
-                                      : expired
-                                        ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
-                                        : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                              <div className="min-w-0 flex-1 space-y-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="rounded-md border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono font-bold text-emerald-700 dark:text-emerald-300">
+                                    {p.displayCode}
+                                  </span>
+                                  <span
+                                    className={cn(
+                                      'rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                                      !p.active
+                                        ? 'bg-slate-200 text-slate-600 dark:bg-white/10 dark:text-slate-300'
+                                        : expired
+                                          ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                                          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    )}
+                                  >
+                                    {!p.active ? 'Disabled' : expired ? 'Expired' : 'Active'}
+                                  </span>
+                                  {p.showOnBanner && (
+                                    <span className="rounded-full bg-brand-orange/15 px-2 py-0.5 text-[10px] font-semibold text-brand-orange">
+                                      On Home Banner
+                                    </span>
                                   )}
-                                >
-                                  {!p.active ? 'Paused' : expired ? 'Expired' : 'Active'}
-                                </span>
-                                <span className="text-[11px] text-slate-500 dark:text-slate-400">
-                                  {(p.cvCredits ?? 0) > 0 ? `+${p.cvCredits} CV · ` : ''}
-                                  +{p.credits} Portfolio · {p.redemptions} redeemed · expires {p.expiresAt.slice(0, 16).replace('T', ' ')} UTC
-                                </span>
+                                  {p.priceLabel && (
+                                    <span className="rounded-full border border-slate-200 bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-700 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+                                      {p.priceLabel}
+                                    </span>
+                                  )}
+                                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                    {(p.cvCredits ?? 0) > 0 ? `+${p.cvCredits} CV · ` : ''}
+                                    +{p.credits} Portfolio · {p.redemptions} redeemed · expires {p.expiresAt.slice(0, 16).replace('T', ' ')} UTC
+                                  </span>
+                                </div>
+                                {p.bannerMessage && (
+                                  <p className="truncate text-[11px] text-slate-600 dark:text-slate-400">
+                                    Banner: {p.badgeText ? `[${p.badgeText}] ` : ''}
+                                    {p.bannerMessage}
+                                  </p>
+                                )}
                               </div>
-                              <button
-                                type="button"
-                                disabled={promoAdminBusy}
-                                onClick={async () => {
-                                  setPromoAdminBusy(true)
-                                  try {
-                                    const r = await fetch('/api/admin/promo', {
-                                      method: 'PATCH',
-                                      headers: { 'Content-Type': 'application/json' },
-                                      body: JSON.stringify({ code: p.code, active: !p.active }),
-                                    })
-                                    const j = (await r.json()) as { ok?: boolean; promo?: typeof p }
-                                    if (r.ok && j.promo) {
-                                      setPromos((prev) => prev.map((x) => (x.code === p.code ? j.promo! : x)))
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                {!p.showOnBanner && p.active && !expired && (
+                                  <button
+                                    type="button"
+                                    disabled={promoAdminBusy}
+                                    onClick={async () => {
+                                      setPromoAdminBusy(true)
+                                      try {
+                                        const r = await fetch('/api/admin/promo', {
+                                          method: 'PATCH',
+                                          headers: { 'Content-Type': 'application/json' },
+                                          body: JSON.stringify({ code: p.code, showOnBanner: true }),
+                                        })
+                                        const j = (await r.json()) as { ok?: boolean; promos?: typeof promos }
+                                        if (r.ok && Array.isArray(j.promos)) {
+                                          setPromos(j.promos)
+                                          setPromoAdminMsg(`"${p.displayCode}" is now featured on the home page banner.`)
+                                        }
+                                      } finally {
+                                        setPromoAdminBusy(false)
+                                      }
+                                    }}
+                                    className="rounded-lg border border-brand-orange/35 bg-brand-orange/10 px-2.5 py-1 text-[11px] font-medium text-brand-orange hover:bg-brand-orange/20"
+                                  >
+                                    Show on Banner
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  disabled={promoAdminBusy}
+                                  onClick={async () => {
+                                    setPromoAdminBusy(true)
+                                    try {
+                                      const r = await fetch('/api/admin/promo', {
+                                        method: 'PATCH',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ code: p.code, extendDays: 7 }),
+                                      })
+                                      const j = (await r.json()) as { ok?: boolean; promo?: typeof p }
+                                      if (r.ok && j.promo) {
+                                        setPromos((prev) => prev.map((x) => (x.code === p.code ? j.promo! : x)))
+                                        setPromoAdminMsg(`Extended "${p.displayCode}" by +7 days.`)
+                                      }
+                                    } finally {
+                                      setPromoAdminBusy(false)
                                     }
-                                  } finally {
-                                    setPromoAdminBusy(false)
-                                  }
-                                }}
-                                className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
-                              >
-                                {p.active ? 'Pause' : 'Enable'}
-                              </button>
+                                  }}
+                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                                >
+                                  +7d
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={promoAdminBusy}
+                                  onClick={async () => {
+                                    setPromoAdminBusy(true)
+                                    try {
+                                      const r = await fetch('/api/admin/promo', {
+                                        method: 'PATCH',
+                                        headers: { 'Content-Type': 'application/json' },
+                                        body: JSON.stringify({ code: p.code, active: !p.active }),
+                                      })
+                                      const j = (await r.json()) as { ok?: boolean; promo?: typeof p }
+                                      if (r.ok && j.promo) {
+                                        setPromos((prev) => prev.map((x) => (x.code === p.code ? j.promo! : x)))
+                                      }
+                                    } finally {
+                                      setPromoAdminBusy(false)
+                                    }
+                                  }}
+                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                                >
+                                  {p.active ? 'Disable' : 'Enable'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={promoAdminBusy}
+                                  onClick={async () => {
+                                    setPromoAdminBusy(true)
+                                    try {
+                                      const r = await fetch(`/api/admin/promo?code=${encodeURIComponent(p.code)}`, {
+                                        method: 'DELETE',
+                                      })
+                                      if (r.ok) {
+                                        setPromos((prev) => prev.filter((x) => x.code !== p.code))
+                                        setPromoAdminMsg(`Deleted promo "${p.displayCode}".`)
+                                      }
+                                    } finally {
+                                      setPromoAdminBusy(false)
+                                    }
+                                  }}
+                                  className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-[11px] font-medium text-rose-600 hover:bg-rose-100 dark:border-rose-500/20 dark:bg-rose-500/10 dark:text-rose-400"
+                                >
+                                  Delete
+                                </button>
+                              </div>
                             </div>
                           )
                         })}
