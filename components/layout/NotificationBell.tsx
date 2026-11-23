@@ -191,7 +191,7 @@ export function NotificationBell() {
       {open && (
         <div
           className={cn(
-            'z-50 overflow-hidden rounded-xl border border-border bg-background shadow-xl',
+            'liquid-glass-popover z-50 overflow-hidden rounded-2xl',
             // Mobile: fixed sheet matching the navbar pill's exact width
             // (12px insets like the navbar container), sitting close to it —
             // only a 4px gap below the pill (88px tall: 56px logo + padding).

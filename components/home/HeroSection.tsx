@@ -5,7 +5,6 @@ import { useState, useEffect } from 'react'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { HeroIsometricHub } from '@/components/home/HeroIsometricHub'
 import Link from 'next/link'
-import { Button } from '@/components/ui/button'
 
 interface HeroSectionProps {
   onSearch: () => void
@@ -55,14 +54,14 @@ export function HeroSection({ onSearch, toolCount, promptCount, repoCount, cours
     : phraseAt(phraseIdx).slice(0, charCount)
 
   return (
-    <section className="relative overflow-x-clip bg-background py-10 md:py-16">
+    <section className="relative overflow-x-clip bg-transparent py-10 md:py-16">
       {/* Borderless 2-column split matching original hero footprint:
           left-aligned AIHubTools copy + interactive Overflow Design isometric hub on the right. */}
       <div className="relative z-10 grid items-center gap-10 lg:grid-cols-12 lg:gap-6">
         {/* Left column: LCP-critical H1, subtitle, search bar, and CTAs.
             Plain div (not motion) so first paint is immediate from SSR HTML. */}
         <div className="text-center lg:col-span-6 lg:text-left">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-border bg-muted/50 px-4 py-1.5 text-xs text-muted-foreground">
+          <div className="liquid-glass-chip mb-4 inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-medium text-muted-foreground">
             <span className="relative flex h-2 w-2">
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-green-500 opacity-75 motion-reduce:animate-none" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-green-500" />
@@ -95,32 +94,25 @@ export function HeroSection({ onSearch, toolCount, promptCount, repoCount, cours
             <button
               type="button"
               onClick={onSearch}
-              className="group flex w-full items-center gap-3 rounded-xl border border-border bg-muted/50 px-4 py-3 text-left text-sm text-muted-foreground transition-colors hover:border-foreground/20 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
+              className="liquid-glass-control group flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-sm text-muted-foreground transition-all hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
             >
               <FacetedGlyph kind="search" className="h-4 w-4 shrink-0" />
               <span className="flex-1">Search tools, dev tools, repos...</span>
-              <kbd className="hidden rounded-md border border-border bg-background px-1.5 py-0.5 font-sans text-xs text-muted-foreground sm:inline-block">
+              <kbd className="hidden rounded-md border border-border/80 bg-background/70 px-1.5 py-0.5 font-sans text-xs text-muted-foreground sm:inline-block">
                 &#8984;K
               </kbd>
             </button>
           </div>
 
           <div className="mt-6 flex flex-wrap items-center justify-center gap-3 lg:justify-start">
-            <Link href="/tools">
-              <Button className="gap-2 bg-brand-orange px-6 py-5 text-sm font-semibold text-white shadow-lg shadow-brand-orange/25 hover:bg-orange-600">
-                <FacetedGlyph kind="trending" onAccent className="h-4 w-4" />
-                Browse tools
-              </Button>
+            <Link href="/tools" className="btn-primary rounded-2xl px-6 py-3">
+              <FacetedGlyph kind="trending" onAccent className="h-4 w-4" />
+              Browse tools
             </Link>
-            <Link href="/submit">
-              <Button
-                variant="outline"
-                className="gap-2 px-6 py-5 text-sm font-semibold"
-              >
-                <FacetedGlyph kind="sparkles" className="h-4 w-4" />
-                Submit yours
-                <FacetedGlyph kind="arrow" className="h-4 w-4" />
-              </Button>
+            <Link href="/submit" className="btn-secondary rounded-2xl px-6 py-3">
+              <FacetedGlyph kind="sparkles" className="h-4 w-4" />
+              Submit yours
+              <FacetedGlyph kind="arrow" className="h-4 w-4" />
             </Link>
           </div>
         </div>

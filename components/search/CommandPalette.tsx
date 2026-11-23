@@ -269,7 +269,7 @@ export function CommandPalette() {
         onClick={() => setPaletteOpen(false)}
       />
       <div
-        className="relative w-full max-w-xl overflow-hidden rounded-lg border border-border bg-card shadow-2xl animate-slide-up"
+        className="liquid-glass-modal relative w-full max-w-xl overflow-hidden rounded-3xl animate-slide-up"
         onKeyDown={onKeyDown}
       >
         <div className="flex items-center gap-3 border-b border-border px-4">

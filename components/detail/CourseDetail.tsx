@@ -77,155 +77,178 @@ export function CourseDetailPanel({
   const submitter = getUser(course.submittedBy)
 
   return (
-    <div className="flex h-full min-h-0 flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white text-foreground shadow-xl dark:border-white/10 dark:bg-[#13161E]">
-      {/* Header (Admin Dashboard drawer style) */}
-      <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 px-5 py-4 dark:border-white/10">
-        <div className="flex min-w-0 items-start gap-3">
-          <Logo src={course.logoUrl} name={course.name} size={46} />
-          <div className="min-w-0 flex-1">
-            <h2
-              id={titleId}
-              className="font-heading text-base font-semibold leading-snug text-slate-900 dark:text-white"
-            >
-              {course.name}
-            </h2>
-            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-              {course.tagline}
-            </p>
-            <div className="mt-2 flex flex-wrap items-center gap-3">
-              {course.url && (
-                <a
-                  href={course.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-brand-orange hover:underline"
-                >
-                  Visit course <FacetedGlyph kind="external" className="h-3 w-3" />
-                </a>
-              )}
-              <Link
-                href={`/courses/${course.category}/${course.slug}`}
-                onClick={onClose}
-                className="inline-flex items-center gap-0.5 text-xs font-medium text-slate-500 transition-colors hover:text-brand-orange dark:text-slate-400"
+    <div className="liquid-glass-sidebar flex h-full min-h-0 flex-col overflow-hidden rounded-3xl text-foreground">
+      {/* Apple Liquid Glass Inspector Header */}
+      <div className="relative border-b border-white/60 bg-gradient-to-b from-white/50 to-transparent px-5 pb-4 pt-5 dark:border-white/10 dark:from-white/[0.04]">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 items-start gap-3.5">
+            <div className="liquid-glass-chip shrink-0 rounded-2xl p-1.5">
+              <Logo src={course.logoUrl} name={course.name} size={44} />
+            </div>
+            <div className="min-w-0 flex-1 pt-0.5">
+              <h2
+                id={titleId}
+                className="font-heading text-[17px] font-bold leading-snug tracking-tight text-foreground"
               >
-                View full page
-                <FacetedGlyph kind="external" className="h-3 w-3" />
-              </Link>
+                {course.name}
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
+                {course.tagline}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={onClose}
+            className="liquid-glass-control inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-all hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
+            aria-label="Close course details"
+          >
+            <FacetedGlyph kind="close" className="h-4 w-4" />
+          </button>
+        </div>
+
+        {/* Primary 2-button Glass Action Bar */}
+        <div className="mt-4 flex items-center gap-2">
+          {course.url && (
+            <a
+              href={course.url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="btn-primary flex-1 rounded-xl px-4 py-2 text-xs font-semibold"
+            >
+              Start course
+              <FacetedGlyph onAccent kind="external" className="h-3.5 w-3.5" />
+            </a>
+          )}
+          <button
+            type="button"
+            onClick={() => downloadRoadmapPlan(course)}
+            className="btn-secondary shrink-0 rounded-xl px-3.5 py-2 text-xs font-semibold"
+          >
+            <FacetedGlyph kind="download" className="h-3.5 w-3.5 text-brand-orange" />
+            PDF Plan
+          </button>
+        </div>
+      </div>
+
+      {/* Scrollable Inspector Body */}
+      <div ref={bodyScrollRef} className="flex-1 space-y-5 overflow-y-auto px-5 py-4">
+        {/* 3-Tile Apple Glass Stat Strip */}
+        <div className="grid grid-cols-3 gap-2">
+          <div className="liquid-glass-chip rounded-2xl px-3 py-2.5 text-center">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Level
+            </div>
+            <div
+              className={cn(
+                'mt-0.5 text-xs font-bold capitalize',
+                course.difficulty === 'beginner' && 'text-emerald-600 dark:text-emerald-400',
+                course.difficulty === 'intermediate' && 'text-amber-600 dark:text-amber-400',
+                course.difficulty === 'advanced' && 'text-red-600 dark:text-red-400'
+              )}
+            >
+              {course.difficulty}
+            </div>
+          </div>
+
+          <div className="liquid-glass-chip rounded-2xl px-3 py-2.5 text-center">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Duration
+            </div>
+            <div className="mt-0.5 truncate text-xs font-bold text-foreground">
+              {course.duration}
+            </div>
+          </div>
+
+          <div className="liquid-glass-chip rounded-2xl px-3 py-2.5 text-center">
+            <div className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+              Roadmap
+            </div>
+            <div className="mt-0.5 text-xs font-bold text-foreground">
+              {course.roadmap.length} steps
             </div>
           </div>
         </div>
-        <button
-          type="button"
-          onClick={onClose}
-          className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
-          aria-label="Close course details"
-        >
-          <FacetedGlyph kind="close" className="h-4 w-4" />
-        </button>
-      </div>
 
-      {/* Scrollable Body */}
-      <div ref={bodyScrollRef} className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
-        {/* Metadata summary card */}
-        <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-white/[0.02]">
+        {/* Badges + Curator row */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-1.5">
             <CategoryBadge kind="course" category={course.category} />
             <PricingBadge pricing={course.pricing} />
             {isCourseraFreeWithRecoded(course.url) && <RecodedBadge />}
             {isDatacampFreeWithPlan(course.url) && <DatacampBadge />}
-            <span
-              className={cn(
-                'inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium capitalize',
-                course.difficulty === 'beginner' && 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400',
-                course.difficulty === 'intermediate' && 'bg-amber-500/10 text-amber-600 dark:text-amber-400',
-                course.difficulty === 'advanced' && 'bg-red-500/10 text-red-600 dark:text-red-400'
-              )}
+          </div>
+          {submitter && (
+            <Link
+              href={`/profile/${submitter.username}`}
+              onClick={onClose}
+              className="inline-flex items-center gap-1.5 text-xs text-muted-foreground transition-colors hover:text-brand-orange"
             >
-              {course.difficulty}
-            </span>
-            <span className="inline-flex items-center gap-1 rounded-md bg-muted px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
-              <FacetedGlyph kind="clock" className="h-3 w-3" />
-              {course.duration}
-            </span>
-          </div>
-
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-2.5 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
-            {submitter ? (
-              <div className="flex items-center gap-1.5">
-                <Avatar name={submitter.displayName} src={submitter.avatarUrl} size={18} />
-                <span>by</span>
-                <Link
-                  href={`/profile/${submitter.username}`}
-                  onClick={onClose}
-                  className="font-medium text-slate-900 hover:text-brand-orange dark:text-white"
-                >
-                  @{submitter.username}
-                </Link>
-              </div>
-            ) : (
-              <span />
-            )}
-            <div className="flex items-center gap-3">
-              <span className="flex items-center gap-1">
-                <FacetedGlyph kind="flame" className="h-3.5 w-3.5 text-brand-orange" />
-                {formatNumber(course.upvotes)} upvotes
-              </span>
-              <span>{course.roadmap.length} steps</span>
-            </div>
-          </div>
+              <Avatar name={submitter.displayName} src={submitter.avatarUrl} size={18} />
+              <span className="font-medium text-foreground">@{submitter.username}</span>
+            </Link>
+          )}
         </div>
 
         {/* Description */}
-        <p className="text-left text-sm leading-relaxed text-slate-600 dark:text-slate-300">
+        <p className="text-left text-sm leading-relaxed text-foreground/85">
           {course.description}
         </p>
 
-        {/* Detailed Study Roadmap Timeline */}
+        {/* Glass Study Roadmap Timeline */}
         <div>
-          <h3 className="mb-3 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-            <FacetedGlyph kind="book" className="h-3.5 w-3.5 text-brand-orange" />
-            Roadmap ({course.roadmap.length} steps)
-          </h3>
-          <div className="relative">
-            <div className="absolute left-[9px] top-2 h-[calc(100%-1rem)] w-0.5 bg-slate-200 dark:bg-white/10" />
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground">
+              <FacetedGlyph kind="book" className="h-3.5 w-3.5 text-brand-orange" />
+              Study Roadmap
+            </h3>
+            <span className="text-[11px] font-medium text-muted-foreground">
+              {formatNumber(course.upvotes)} upvotes
+            </span>
+          </div>
+
+          <div className="space-y-2.5">
             {course.roadmap.map((step, i) => {
-              const isLast = i === course.roadmap.length - 1
               const isCapstone = step.title === 'Capstone Project'
               return (
-                <div key={i} className="relative flex gap-3.5 pb-4 last:pb-0">
-                  <div className="relative z-10 flex shrink-0 flex-col items-center">
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full border-2 border-brand-orange bg-white text-[9px] font-bold text-brand-orange dark:bg-[#13161E]">
-                      {i + 1}
-                    </span>
-                    {!isLast && <div className="mt-1 h-full w-0.5 bg-slate-200 dark:bg-white/10" />}
-                  </div>
-                  <div className="min-w-0 flex-1 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3 dark:border-white/10 dark:bg-white/[0.02]">
-                    <div className="flex items-start justify-between gap-2">
-                      <h4 className="text-xs font-semibold text-slate-900 dark:text-white">{step.title}</h4>
-                      <span className="shrink-0 font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                        {step.duration}
+                <div
+                  key={i}
+                  className="rounded-2xl border border-white/75 bg-white/50 p-3.5 shadow-[0_4px_14px_-8px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-md transition-colors hover:border-brand-orange/35 dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start gap-2.5">
+                      <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-orange/15 text-[10px] font-bold text-brand-orange">
+                        {i + 1}
                       </span>
+                      <h4 className="text-xs font-bold leading-snug text-foreground">
+                        {step.title}
+                      </h4>
                     </div>
-                    {!isCapstone && (
-                      <div className="mt-1.5 flex flex-wrap gap-1">
-                        {step.topics.map((topic) => (
-                          <Tag key={topic} color={topicColor(topic)}>{topic}</Tag>
-                        ))}
-                      </div>
-                    )}
-                    {step.description && (
-                      <p
-                        className={cn(
-                          'text-left leading-relaxed',
-                          isCapstone
-                            ? 'mt-2 text-xs text-slate-700 dark:text-slate-200'
-                            : 'mt-1.5 text-[11px] text-slate-500 dark:text-slate-400'
-                        )}
-                      >
-                        {step.description}
-                      </p>
-                    )}
+                    <span className="shrink-0 rounded-full bg-muted/80 px-2 py-0.5 font-mono text-[10px] font-medium text-muted-foreground dark:bg-white/[0.06]">
+                      {step.duration}
+                    </span>
                   </div>
+
+                  {!isCapstone && (
+                    <div className="mt-2 flex flex-wrap gap-1 pl-7">
+                      {step.topics.map((topic) => (
+                        <Tag key={topic} color={topicColor(topic)}>{topic}</Tag>
+                      ))}
+                    </div>
+                  )}
+
+                  {step.description && (
+                    <p
+                      className={cn(
+                        'pl-7 text-left leading-relaxed',
+                        isCapstone
+                          ? 'mt-2 text-xs text-foreground/85'
+                          : 'mt-1.5 text-[11px] text-muted-foreground'
+                      )}
+                    >
+                      {step.description}
+                    </p>
+                  )}
                 </div>
               )
             })}
@@ -233,20 +256,20 @@ export function CourseDetailPanel({
         </div>
       </div>
 
-      {/* Sticky Bottom Action Bar */}
-      <div className="flex items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/70 px-5 py-3.5 dark:border-white/10 dark:bg-white/[0.02]">
+      {/* Frosted Bottom Action Bar */}
+      <div className="flex items-center justify-between gap-3 border-t border-white/60 bg-white/45 px-5 py-3 backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.03]">
         <div className="flex items-center gap-2">
           <UpvoteButton itemType="course" itemId={course.id} count={course.upvotes} variant="detail" />
           <BookmarkButton itemType="course" itemId={course.id} variant="detail" />
         </div>
-        <button
-          type="button"
-          onClick={() => downloadRoadmapPlan(course)}
-          className="inline-flex items-center gap-1.5 rounded-lg bg-brand-orange px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-orange-600 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
+        <Link
+          href={`/courses/${course.category}/${course.slug}`}
+          onClick={onClose}
+          className="liquid-glass-chip inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
         >
-          Download Plan
-          <FacetedGlyph onAccent kind="download" className="h-3.5 w-3.5" />
-        </button>
+          Full page
+          <FacetedGlyph kind="external" className="h-3 w-3" />
+        </Link>
       </div>
     </div>
   )

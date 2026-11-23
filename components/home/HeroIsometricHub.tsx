@@ -330,10 +330,8 @@ export function HeroIsometricHub({
                 onMouseLeave={() => setActiveId(null)}
                 onFocus={() => setActiveId(node.id)}
                 onBlur={() => setActiveId(null)}
-                className={`group inline-flex w-max items-center gap-2 whitespace-nowrap rounded-xl border py-1.5 pl-2 pr-3 backdrop-blur-md transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange sm:gap-2.5 sm:rounded-2xl sm:py-2 sm:pl-2.5 sm:pr-4 ${
-                  isActive
-                    ? '-translate-y-1 border-brand-orange/60 bg-background/95 shadow-lg shadow-brand-orange/15'
-                    : 'border-border/60 bg-background/90 shadow-sm hover:-translate-y-1 hover:border-brand-orange/50 hover:bg-background/95 hover:shadow-md'
+                className={`liquid-glass-card group inline-flex w-max items-center gap-2 whitespace-nowrap rounded-xl py-1.5 pl-2 pr-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange sm:gap-2.5 sm:rounded-2xl sm:py-2 sm:pl-2.5 sm:pr-4 ${
+                  isActive ? '!border-brand-orange/60 -translate-y-1' : ''
                 }`}
               >
                 <div className="shrink-0 overflow-hidden transition-transform duration-200 group-hover:scale-105">
