@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp, notificationHref, type AppNotification } from '@/lib/store'
@@ -188,24 +189,23 @@ export function NotificationBell() {
         )}
       </button>
 
+      {open && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              aria-hidden="true"
+              onClick={() => setOpen(false)}
+              className="fixed inset-0 z-30 bg-slate-950/18 backdrop-blur-[2px] transition-opacity dark:bg-black/40"
+            />,
+            document.body
+          )
+        : null}
+
       {open && (
-        <>
-          <div
-            aria-hidden="true"
-            onClick={() => setOpen(false)}
-            className="fixed inset-0 z-40 bg-slate-950/15 backdrop-blur-[2px] transition-opacity dark:bg-black/35"
-          />
-          <div
-            className={cn(
-              'liquid-glass-popover z-50 overflow-hidden rounded-2xl !shadow-[0_24px_60px_-14px_rgba(15,23,42,0.28)] dark:!shadow-[0_28px_70px_-14px_rgba(0,0,0,0.78)]',
-              // Mobile: fixed sheet matching the navbar pill's exact width
-              // (12px insets like the navbar container), sitting close to it —
-              // only a 4px gap below the pill (88px tall: 56px logo + padding).
-              'fixed left-3 right-3 top-[5.75rem]',
-              // Desktop+: anchored dropdown from the bell.
-              'sm:absolute sm:inset-x-auto sm:right-0 sm:top-11 sm:w-[26rem]'
-            )}
-          >
+        <div
+          className={cn(
+            'liquid-glass-popover absolute -right-12 top-12 z-50 w-[min(26rem,calc(100vw-1.5rem))] overflow-hidden rounded-2xl !shadow-[0_24px_60px_-14px_rgba(15,23,42,0.28)] dark:!shadow-[0_28px_70px_-14px_rgba(0,0,0,0.78)] sm:right-0 sm:top-11'
+          )}
+        >
           <div className="flex items-center justify-between border-b border-border px-3.5 py-2.5">
             <span className="text-sm font-semibold text-foreground">Notifications</span>
             <div className="flex items-center gap-2">
@@ -287,8 +287,7 @@ export function NotificationBell() {
               })}
             </ul>
           )}
-          </div>
-        </>
+        </div>
       )}
     </div>
   )
