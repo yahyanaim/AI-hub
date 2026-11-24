@@ -159,7 +159,7 @@ export function NexoraSheet({
   title,
   description,
   icon = 'sparkles',
-  maxWidthClass = 'max-w-[380px]',
+  maxWidthClass = 'max-w-[460px]',
   children,
 }: {
   open: boolean
@@ -205,35 +205,35 @@ export function NexoraSheet({
         }`}
       />
       <aside
-        className={`fixed right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] ${maxWidthClass} flex-col justify-between overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xl transition-[transform,opacity] duration-200 ease-out dark:border-white/10 dark:bg-[#13161E] ${
+        className={`fixed bottom-4 right-4 top-4 z-10 flex w-[calc(100%-2rem)] ${maxWidthClass} flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl transition-[transform,opacity] duration-200 ease-out dark:border-white/10 dark:bg-[#13161E] ${
           visible ? 'translate-x-0 opacity-100' : 'translate-x-6 opacity-0'
         }`}
       >
-        <div>
-          <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-white/10">
-            <div className="flex min-w-0 items-center gap-3">
-              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-orange/12 text-brand-orange">
-                <FacetedGlyph kind={icon} className="h-5 w-5" />
-              </span>
-              <div className="min-w-0">
-                <h3 className="truncate font-heading text-base font-semibold text-slate-900 dark:text-white">
-                  {title}
-                </h3>
-                {description && (
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p>
-                )}
-              </div>
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200/80 px-6 py-5 dark:border-white/10">
+          <div className="flex min-w-0 items-center gap-3">
+            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-orange/12 text-brand-orange">
+              <FacetedGlyph kind={icon} className="h-5 w-5" />
+            </span>
+            <div className="min-w-0">
+              <h3 className="truncate font-heading text-base font-semibold text-slate-900 dark:text-white">
+                {title}
+              </h3>
+              {description && (
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p>
+              )}
             </div>
-            <button
-              type="button"
-              onClick={onClose}
-              aria-label="Close details"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
-            >
-              <FacetedGlyph kind="close" className="h-4 w-4" />
-            </button>
           </div>
-          <div className="mt-5 space-y-4">{children}</div>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close details"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
+          >
+            <FacetedGlyph kind="close" className="h-4 w-4" />
+          </button>
+        </div>
+        <div className="flex-1 overflow-y-auto px-6 py-5">
+          <div className="space-y-4">{children}</div>
         </div>
       </aside>
     </div>,

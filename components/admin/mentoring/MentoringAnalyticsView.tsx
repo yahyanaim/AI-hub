@@ -203,13 +203,16 @@ export function MentoringAnalyticsView({
         </div>
       </div>
 
-      {/* Morocco Plan Map + Track Seat Fill-Rate */}
+      {/* Combined Morocco & Global Map + Track Seat Fill-Rate */}
       <div className="grid gap-6 lg:grid-cols-12">
         <div className="lg:col-span-6">
-          <MoroccoRegionsMap regions={analytics.byMoroccoRegion || []} />
+          <MoroccoRegionsMap
+            regions={analytics.byMoroccoRegion || []}
+            countries={analytics.byCountry || []}
+          />
         </div>
 
-        <div className="space-y-6 lg:col-span-6">
+        <div className="lg:col-span-6">
           <NexoraPanel
             title="Learning Track Seat Fill-Rate & Demand"
             hint="Capacity utilization and application demand ratio per track"
@@ -219,7 +222,7 @@ export function MentoringAnalyticsView({
             ) : (
               <>
                 <div className="space-y-3">
-                  {paginate(analytics.byTrack, trackPage, 4).map((tr) => {
+                  {paginate(analytics.byTrack, trackPage, 5).map((tr) => {
                     const fillPct =
                       tr.availableSeats > 0
                         ? Math.min(100, Math.round((tr.beneficiaries / tr.availableSeats) * 100))
@@ -259,23 +262,12 @@ export function MentoringAnalyticsView({
                 <NexoraPager
                   page={trackPage}
                   total={analytics.byTrack.length}
-                  pageSize={4}
+                  pageSize={5}
                   onPageChange={setTrackPage}
                 />
               </>
             )}
           </NexoraPanel>
-
-          <HorizontalBreakdown
-            title="Global Country Breakdown"
-            subtitle="Anonymized applicant distribution across countries"
-            variant="segmented"
-            items={
-              analytics.byCountry.length > 0
-                ? analytics.byCountry.map((c) => ({ label: c.country, value: c.count }))
-                : [{ label: 'Morocco', value: 0 }]
-            }
-          />
         </div>
       </div>
 
