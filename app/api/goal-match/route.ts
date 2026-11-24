@@ -27,16 +27,14 @@ export const dynamic = 'force-dynamic'
 export const maxDuration = 120
 
 const API_URL = 'https://integrate.api.nvidia.com/v1/chat/completions'
-const API_KEY = process.env.NVIDIA_API_KEY ?? ''
-// openai/gpt-oss-20b is still LISTED but its inference endpoint hangs
-// forever (audit Nov 2026: valid key, /v1/models 200ms, other models
-// answer; 20b and deepseek-v4.1-flash stall with no response and no
-// error). Migrated to the measured-fast successors on the same key/
-// endpoint: 95s-budget live draw on the real 30-candidate payload —
-// nemotron-3.5-lightning 21.4s valid JSON, minimax-m3.1-flash 26.4s,
-// plus mistral-large-4-1t-a52b (live-verified on this account in /api/chat).
+const API_KEY = process.env.NVIDIA_API_KEY?.trim() ?? ''
+// Primary 2-model parallel fan-out (nemotron + minimax) with thinking disabled
+// so models emit JSON directly in message.content instead of burning tokens in
+// reasoning_content. If both primary models fail, RESCUE_MODEL (fast non-reasoning
+// model verified live on this NVIDIA account in /api/chat) runs as a safety net.
 const DEFAULT_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b'
 const FALLBACK_MODELS: string[] = ['minimaxai/minimax-m3.1-flash']
+const RESCUE_MODEL = 'mistralai/mistral-large-4-1t-a52b'
 
 // Candidates are prefiltered and RANKED locally so the prompt stays small
 // and the model can only pick from REAL catalogue entries (IDs validated
@@ -316,14 +314,13 @@ export async function POST(req: Request) {
           // so the cap rises instead of the timeout.
           max_tokens: 4000,
           temperature: 0.2,
-          // Evidence (latency probe on the production payload):
-          // gpt-oss-20b with default reasoning burns 1.4-3k thinking
-          // tokens (25-52s, sometimes truncating with no answer);
-          // with explicit reasoning_effort='medium' it emits a valid
-          // answer at ~25s (and 'low' under-thinks and abstains).
-          // glm-5.3-flash ignores this knob and runs >60s on this
-          // payload — it only ever contributes on cheap queries and is
-          // otherwise cancelled at the attempt deadline.
+          // Disable hidden thinking monologue on reasoning models (nemotron / minimax)
+          // so the JSON array is emitted directly in message.content in ~2-5s instead
+          // of burning the output budget in reasoning_content with empty content.
+          chat_template_kwargs: {
+            enable_thinking: false,
+            thinking: false,
+          },
           ...(model.startsWith('openai/') ? { reasoning_effort: 'medium' } : {}),
           stream: false,
         }),
@@ -492,6 +489,34 @@ export async function POST(req: Request) {
   }
 
   // ---- States 4/5: technical failure vs deadline expiry ----------------
+  // Safety-net rescue with non-reasoning model if primary fan-out failed and
+  // sufficient time remains inside SERVER_TOTAL_MS.
+  const remainingForRescue = SERVER_TOTAL_MS - (Date.now() - started)
+  if (!result.deadlineExpired && remainingForRescue >= 10_000) {
+    const rescueMs = Math.min(25_000, remainingForRescue - 500)
+    logGoalMatch('rescue-model-start', { model: RESCUE_MODEL, rescueMs })
+    const rescue = await send(RESCUE_MODEL, rescueMs)
+    if (rescue.ok && rescue.text) {
+      const outcome = parseProviderOutput(rescue, validIdSet)
+      if (outcome.kind === 'ok') {
+        const matches = buildMatches(outcome.picks)
+        logGoalMatch('goal-match-after-rescue', {
+          elapsedMs: Date.now() - started,
+          picked: matches.length,
+          dropped: outcome.dropped,
+        })
+        if (cacheKey && matches.length > 0) {
+          void redisCommand(['set', cacheKey, JSON.stringify({ matches }), 'EX', String(cfg.goalCacheTtlSeconds)])
+        }
+        return jsonWithCookie({ matches, abstained: false, meta })
+      }
+      if (outcome.kind === 'abstain') {
+        logGoalMatch('goal-abstained-after-rescue', { elapsedMs: Date.now() - started })
+        return jsonWithCookie({ matches: [], abstained: true, meta })
+      }
+    }
+  }
+
   logGoalMatch('goal-failure', { elapsedMs: Date.now() - started, cause: result.cause, deadlineExpired: result.deadlineExpired })
   return jsonWithCookie(
     { error: 'AI matching unavailable right now.', fallback: true, deadlineExpired: result.cause === 'deadline', meta },

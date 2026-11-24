@@ -36,6 +36,7 @@ const MIN_SIGNUP_PASSWORD_LENGTH = 8
 const MIN_LEGACY_LOGIN_PASSWORD_LENGTH = 6
 
 const USER_KEY_PREFIX = 'aihunt:user:'
+const EMAIL_INDEX_PREFIX = 'aihunt:email:'
 const DEVICE_ACCOUNT_PREFIX = 'aihunt:device:acct:'
 const ADMIN_RECOVERY_USERNAME = 'yahianaim'
 const ADMIN_RECOVERY_DISPLAY_NAME = 'Yahia Naim'
@@ -52,8 +53,62 @@ type StoredUser = {
 }
 
 const memUsers = new Map<string, StoredUser>()
+const memEmails = new Map<string, string>()
 const memDeviceAccounts = new Map<string, string>()
 let memAdminRecoveryUsed = false
+
+const DUPLICATE_EMAIL_ERROR = 'This email address is already linked to another account.'
+
+async function claimUniqueEmail(
+  rawEmail: string,
+  username: string
+): Promise<{ ok: true } | { ok: false; status: number; error: string }> {
+  const email = normalizeEmail(rawEmail)
+  if (!isValidEmail(email)) {
+    return { ok: false, status: 400, error: 'Please enter a valid email address.' }
+  }
+  if (!isRedisConfigured()) {
+    const owner = memEmails.get(email)
+    if (owner && owner !== username) {
+      return { ok: false, status: 409, error: DUPLICATE_EMAIL_ERROR }
+    }
+    for (const [uname, u] of memUsers) {
+      if (uname !== username && resolveStoredUserEmail(u) === email) {
+        memEmails.set(email, uname)
+        return { ok: false, status: 409, error: DUPLICATE_EMAIL_ERROR }
+      }
+    }
+    memEmails.set(email, username)
+    return { ok: true }
+  }
+  const emailKey = `${EMAIL_INDEX_PREFIX}${email}`
+  const claim = await redisCommandResult<string>(['SET', emailKey, username, 'NX'])
+  if (!claim.ok) {
+    return { ok: false, status: 503, error: 'Authentication service temporarily unavailable.' }
+  }
+  if (claim.result === 'OK') return { ok: true }
+  const current = await redisCommandResult<string>(['GET', emailKey])
+  if (!current.ok) {
+    return { ok: false, status: 503, error: 'Authentication service temporarily unavailable.' }
+  }
+  if (current.result === username) return { ok: true }
+  return { ok: false, status: 409, error: DUPLICATE_EMAIL_ERROR }
+}
+
+async function releaseEmailClaim(rawEmail: string | undefined, username: string): Promise<void> {
+  if (!rawEmail) return
+  const email = normalizeEmail(rawEmail)
+  if (!email) return
+  if (!isRedisConfigured()) {
+    if (memEmails.get(email) === username) memEmails.delete(email)
+    return
+  }
+  const emailKey = `${EMAIL_INDEX_PREFIX}${email}`
+  const current = await redisCommandResult<string>(['GET', emailKey])
+  if (current.ok && current.result === username) {
+    await redisCommandResult(['DEL', emailKey]).catch(() => {})
+  }
+}
 
 export function normalizeUsername(raw: string): string {
   return raw.trim().toLowerCase().replace(/[^a-z0-9_]/g, '')
@@ -192,6 +247,10 @@ export async function registerUser(
         error: 'Username already exists. Please sign in instead.',
       }
     }
+    if (initialEmail) {
+      const emailClaim = await claimUniqueEmail(initialEmail, v.username)
+      if (!emailClaim.ok) return emailClaim
+    }
     memUsers.set(v.username, record)
     if (deviceHash && !options?.bypassDeviceLimit) memDeviceAccounts.set(deviceHash, v.username)
     void recordAdminMetric('signups')
@@ -215,6 +274,11 @@ export async function registerUser(
     }
   }
 
+  if (initialEmail) {
+    const emailClaim = await claimUniqueEmail(initialEmail, v.username)
+    if (!emailClaim.ok) return emailClaim
+  }
+
   const res = await redisCommandResult<string>([
     'set',
     `${USER_KEY_PREFIX}${v.username}`,
@@ -222,9 +286,11 @@ export async function registerUser(
     'NX',
   ])
   if (!res.ok) {
+    if (initialEmail) await releaseEmailClaim(initialEmail, v.username)
     return { ok: false, status: 503, error: 'Authentication service temporarily unavailable.' }
   }
   if (res.result !== 'OK') {
+    if (initialEmail) await releaseEmailClaim(initialEmail, v.username)
     return {
       ok: false,
       status: 409,
@@ -241,6 +307,7 @@ export async function registerUser(
     ])
     if (!claim.ok || claim.result !== 'OK') {
       await redisCommandResult(['del', `${USER_KEY_PREFIX}${v.username}`]).catch(() => {})
+      if (initialEmail) await releaseEmailClaim(initialEmail, v.username)
       if (!claim.ok) {
         return { ok: false, status: 503, error: 'Authentication service temporarily unavailable.' }
       }
@@ -830,10 +897,19 @@ export async function updateOwnUserEmail(
       if (parsed.disabled) {
         return { ok: false, error: 'This account is disabled.' }
       }
+      const prevEmail = resolveStoredUserEmail(parsed)
+      const emailClaim = await claimUniqueEmail(email, uname)
+      if (!emailClaim.ok) {
+        return { ok: false, error: emailClaim.error }
+      }
       const updated: StoredUser = { ...parsed, email }
       const saveRes = await redisCommandResult(['SET', key, JSON.stringify(updated)])
       if (!saveRes.ok) {
+        if (prevEmail !== email) await releaseEmailClaim(email, uname)
         return { ok: false, error: 'Failed to save email. Please try again.' }
+      }
+      if (prevEmail && prevEmail !== email) {
+        await releaseEmailClaim(prevEmail, uname)
       }
       return { ok: true, email }
     } catch {
@@ -842,6 +918,11 @@ export async function updateOwnUserEmail(
   }
 
   const mem = memUsers.get(uname)
+  const prevEmail = resolveStoredUserEmail(mem)
+  const emailClaim = await claimUniqueEmail(email, uname)
+  if (!emailClaim.ok) {
+    return { ok: false, error: emailClaim.error }
+  }
   if (!mem) {
     // Dev/in-memory fallback for local preview accounts
     memUsers.set(uname, {
@@ -855,6 +936,9 @@ export async function updateOwnUserEmail(
     return { ok: true, email }
   }
   memUsers.set(uname, { ...mem, email })
+  if (prevEmail && prevEmail !== email) {
+    await releaseEmailClaim(prevEmail, uname)
+  }
   return { ok: true, email }
 }
 
@@ -866,6 +950,7 @@ export async function deleteUserByAdmin(
     return { ok: false, error: 'Invalid username.' }
   }
 
+  const existingEmail = await getStoredUserEmail(uname)
   await deleteAllUserPortfolios(uname).catch(() => 0)
   await revokeUserSessions(uname)
 
@@ -880,6 +965,7 @@ export async function deleteUserByAdmin(
       ['DEL', cvBonusQuotaKey(devHash)],
       ['DEL', cvPromoBonusQuotaKey(devHash)],
     ])
+    await releaseEmailClaim(existingEmail, uname)
     return { ok: true, username: uname }
   }
 
@@ -887,11 +973,13 @@ export async function deleteUserByAdmin(
     return { ok: false, error: 'User not found.' }
   }
   memUsers.delete(uname)
+  await releaseEmailClaim(existingEmail, uname)
   return { ok: true, username: uname }
 }
 
 export function __resetMemUsersForTests() {
   memUsers.clear()
+  memEmails.clear()
   memDeviceAccounts.clear()
   memAdminRecoveryUsed = false
 }
