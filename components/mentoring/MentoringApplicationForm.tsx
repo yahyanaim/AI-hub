@@ -1,7 +1,8 @@
 'use client'
 
 import { useMemo, useState } from 'react'
-import { CheckCircle2, FileCheck2, Loader2, ShieldCheck, Upload } from 'lucide-react'
+import { Loader2 } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import type { FormField, FormVersion, LearningTrack } from '@/types/mentoring'
 
 function isFieldVisibleClient(field: FormField, answers: Record<string, unknown>): boolean {
@@ -79,8 +80,8 @@ export function MentoringApplicationForm({
 
   if (!isOpen) {
     return (
-      <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm dark:border-white/10 dark:bg-[#13161E]">
-        <div className="h-2 w-full bg-gradient-to-r from-[#03787C] via-[#0F6CBD] to-brand-orange" />
+      <div className="liquid-glass-card mx-auto max-w-3xl overflow-hidden rounded-3xl">
+        <div className="h-1.5 w-full bg-gradient-to-r from-brand-orange via-orange-400 to-amber-400" />
         <div className="p-8 text-center text-sm text-slate-600 dark:text-slate-300">
           Applications for <strong>{programTitle}</strong> are not currently open.
         </div>
@@ -90,18 +91,18 @@ export function MentoringApplicationForm({
 
   if (submittedRef) {
     return (
-      <div className="mx-auto max-w-3xl overflow-hidden rounded-2xl border border-emerald-500/30 bg-white shadow-md dark:bg-[#13161E]">
-        <div className="h-2.5 w-full bg-gradient-to-r from-[#03787C] to-emerald-500" />
+      <div className="liquid-glass-card mx-auto max-w-3xl overflow-hidden rounded-3xl border border-emerald-500/30">
+        <div className="h-1.5 w-full bg-gradient-to-r from-brand-orange via-amber-400 to-emerald-500" />
         <div className="p-8 text-center sm:p-10">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-500/12 text-emerald-600 dark:text-emerald-400">
-            <CheckCircle2 className="h-8 w-8" />
+          <div className="liquid-glass-badge mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+            <FacetedGlyph kind="check-circle" className="h-7 w-7" />
           </div>
           <h3 className="mt-4 font-heading text-xl font-bold text-slate-900 dark:text-white">
             Thanks! Your response was submitted.
           </h3>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
             Reference code:{' '}
-            <span className="rounded-lg bg-slate-100 px-2.5 py-1 font-mono font-bold text-slate-900 dark:bg-white/10 dark:text-white">
+            <span className="liquid-glass-badge rounded-full px-3 py-1 font-mono font-bold text-brand-orange">
               {submittedRef}
             </span>
           </p>
@@ -172,31 +173,32 @@ export function MentoringApplicationForm({
 
   return (
     <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-4">
-      {/* Microsoft Forms Header Card */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_2px_10px_rgba(15,23,42,0.06)] dark:border-white/10 dark:bg-[#13161E]">
-        <div className="bg-gradient-to-r from-[#03787C] via-[#0F6CBD] to-[#115EA3] px-6 py-7 text-white sm:px-8">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold backdrop-blur-sm">
-            <ShieldCheck className="h-3.5 w-3.5" /> Official Scholarship Application Form
+      {/* Liquid Glass Header Card (AIHubTools Brand Orange + Microsoft Forms Structure) */}
+      <div className="liquid-glass-card overflow-hidden rounded-3xl">
+        <div className="h-1.5 w-full bg-gradient-to-r from-brand-orange via-orange-400 to-amber-400" />
+        <div className="bg-gradient-to-br from-brand-orange/12 via-white/40 to-amber-400/10 px-6 py-6 sm:px-8 dark:from-brand-orange/20 dark:via-white/[0.02] dark:to-amber-500/10">
+          <div className="liquid-glass-badge inline-flex items-center gap-1.5 rounded-full bg-brand-orange/15 px-3 py-1 text-[11px] font-semibold text-brand-orange">
+            <FacetedGlyph kind="shield-check" className="h-3.5 w-3.5" /> Official Scholarship Application Form
           </div>
-          <h2 className="mt-3 font-heading text-2xl font-bold tracking-tight sm:text-[26px]">
+          <h2 className="mt-3 font-heading text-2xl font-bold tracking-tight text-slate-900 sm:text-[26px] dark:text-white">
             {programTitle}
           </h2>
-          <p className="mt-1.5 text-xs text-white/85 sm:text-sm">
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-600 sm:text-sm dark:text-slate-300">
             {formVersion?.description ||
               'Complete the numbered questions below to apply. All required fields are marked with an asterisk (*).'}
           </p>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 bg-slate-50/70 px-6 py-3 text-xs dark:border-white/10 dark:bg-white/[0.02] sm:px-8">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-white/60 bg-white/45 px-6 py-3 text-xs sm:px-8 dark:border-white/10 dark:bg-white/[0.02]">
           <span className="text-slate-600 dark:text-slate-300">
-            <span className="font-bold text-rose-500">*</span> Required
+            <span className="font-bold text-brand-orange">*</span> Required
           </span>
           <div className="flex items-center gap-3">
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
-              {completedRequired} of {totalRequired} required completed ({progressPct}%)
+              {completedRequired} of {totalRequired} required ({progressPct}%)
             </span>
-            <div className="h-2 w-28 overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+            <div className="liquid-glass-track h-2.5 w-28 overflow-hidden rounded-full p-[1px]">
               <div
-                className="h-full rounded-full bg-[#0F6CBD] transition-all duration-300"
+                className="h-full rounded-full bg-gradient-to-r from-brand-orange to-amber-400 transition-all duration-300"
                 style={{ width: `${progressPct}%` }}
               />
             </div>
@@ -208,12 +210,10 @@ export function MentoringApplicationForm({
       {tracks.length > 0 && (() => {
         questionNumber += 1
         return (
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-shadow focus-within:border-[#0F6CBD] focus-within:shadow-[0_0_0_2px_rgba(15,108,189,0.14)] sm:p-6 dark:border-white/10 dark:bg-[#13161E]">
+          <div className="liquid-glass-card rounded-3xl p-5 transition-all focus-within:ring-2 focus-within:ring-brand-orange/35 sm:p-6">
             <label className="block text-sm font-semibold text-slate-900 dark:text-white">
-              <span className="mr-1.5 font-mono text-[#0F6CBD] dark:text-sky-400">
-                {questionNumber}.
-              </span>
-              Select your preferred Learning Track <span className="text-rose-500">*</span>
+              <span className="mr-1.5 font-mono text-brand-orange">{questionNumber}.</span>
+              Select your preferred Learning Track <span className="text-brand-orange">*</span>
             </label>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
               Choose the certification pathway that best matches your current goals.
@@ -224,10 +224,10 @@ export function MentoringApplicationForm({
                 return (
                   <label
                     key={tr.id}
-                    className={`flex cursor-pointer items-start gap-3 rounded-xl border px-4 py-3 text-xs transition-colors ${
+                    className={`flex cursor-pointer items-start gap-3 rounded-2xl border px-4 py-3 text-xs transition-all ${
                       selected
-                        ? 'border-[#0F6CBD] bg-[#0F6CBD]/[0.06] dark:border-sky-400 dark:bg-sky-400/10'
-                        : 'border-slate-200/80 bg-slate-50/40 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.02] dark:hover:bg-white/[0.05]'
+                        ? 'border-brand-orange/60 bg-brand-orange/10 shadow-sm dark:border-brand-orange/50 dark:bg-brand-orange/15'
+                        : 'border-white/60 bg-white/50 hover:bg-white/80 dark:border-white/10 dark:bg-white/[0.03] dark:hover:bg-white/[0.06]'
                     }`}
                   >
                     <input
@@ -236,14 +236,14 @@ export function MentoringApplicationForm({
                       required
                       checked={selected}
                       onChange={() => setSelectedTrackId(tr.id)}
-                      className="mt-0.5 accent-[#0F6CBD]"
+                      className="mt-0.5 accent-brand-orange"
                     />
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="font-semibold text-slate-900 dark:text-white">
                           {tr.name}
                         </span>
-                        <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-medium capitalize text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                        <span className="liquid-glass-badge rounded-full px-2 py-0.5 text-[10px] font-medium capitalize text-slate-600 dark:text-slate-300">
                           {tr.skillLevel}
                         </span>
                         <span className="text-[11px] text-slate-400">{tr.durationLabel}</span>
@@ -262,13 +262,13 @@ export function MentoringApplicationForm({
         )
       })()}
 
-      {/* Dynamic Numbered Microsoft-Forms Question Cards */}
+      {/* Dynamic Numbered Liquid Glass Question Cards */}
       {visibleFields.map((field) => {
         if (field.type === 'section_header') {
           return (
             <div
               key={field.id}
-              className="rounded-2xl border-l-4 border-l-[#0F6CBD] border-y border-r border-slate-200/80 bg-white/95 px-6 py-4 shadow-[0_1px_2px_rgba(15,23,42,0.03)] dark:border-y-white/10 dark:border-r-white/10 dark:bg-[#13161E]"
+              className="liquid-glass-card rounded-2xl border-l-4 border-l-brand-orange px-6 py-4"
             >
               <h3 className="font-heading text-base font-bold text-slate-900 dark:text-white">
                 {field.label}
@@ -288,18 +288,14 @@ export function MentoringApplicationForm({
         return (
           <div
             key={field.id}
-            className={`rounded-2xl border bg-white p-5 shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-shadow focus-within:border-[#0F6CBD] focus-within:shadow-[0_0_0_2px_rgba(15,108,189,0.14)] sm:p-6 dark:bg-[#13161E] ${
-              errMsg
-                ? 'border-rose-400 dark:border-rose-500/60'
-                : 'border-slate-200/80 dark:border-white/10'
+            className={`liquid-glass-card rounded-3xl p-5 transition-all focus-within:ring-2 focus-within:ring-brand-orange/35 sm:p-6 ${
+              errMsg ? 'ring-2 ring-rose-500/50' : ''
             }`}
           >
             {field.type !== 'checkbox' && (
               <label className="block text-sm font-semibold text-slate-900 dark:text-white">
-                <span className="mr-1.5 font-mono text-[#0F6CBD] dark:text-sky-400">
-                  {questionNumber}.
-                </span>
-                {field.label} {field.required && <span className="text-rose-500">*</span>}
+                <span className="mr-1.5 font-mono text-brand-orange">{questionNumber}.</span>
+                {field.label} {field.required && <span className="text-brand-orange">*</span>}
               </label>
             )}
 
@@ -315,7 +311,7 @@ export function MentoringApplicationForm({
                   placeholder={field.placeholder || 'Enter your answer'}
                   value={String(answers[field.key] ?? '')}
                   onChange={(e) => setAnswers({ ...answers, [field.key]: e.target.value })}
-                  className="w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm text-slate-900 transition-colors focus:border-[#0F6CBD] focus:bg-white focus:outline-none dark:border-white/10 dark:bg-white/[0.03] dark:text-white"
+                  className="w-full rounded-2xl border border-white/70 bg-white/65 px-4 py-3 text-sm text-slate-900 backdrop-blur-md transition-colors focus:border-brand-orange focus:bg-white focus:outline-none dark:border-white/10 dark:bg-white/[0.04] dark:text-white"
                 />
               )}
 
@@ -339,7 +335,7 @@ export function MentoringApplicationForm({
                   max={field.maxValue}
                   value={String(answers[field.key] ?? '')}
                   onChange={(e) => setAnswers({ ...answers, [field.key]: e.target.value })}
-                  className="w-full border-0 border-b-2 border-slate-200 bg-slate-50/40 px-3 py-2.5 text-sm text-slate-900 transition-colors focus:border-[#0F6CBD] focus:bg-white focus:outline-none dark:border-white/15 dark:bg-white/[0.03] dark:text-white"
+                  className="w-full rounded-xl border-0 border-b-2 border-slate-300/70 bg-white/55 px-3.5 py-2.5 text-sm text-slate-900 backdrop-blur-md transition-colors focus:border-brand-orange focus:bg-white/90 focus:outline-none dark:border-white/15 dark:bg-white/[0.04] dark:text-white"
                 />
               )}
 
@@ -348,7 +344,7 @@ export function MentoringApplicationForm({
                   required={field.required}
                   value={String(answers[field.key] ?? '')}
                   onChange={(e) => setAnswers({ ...answers, [field.key]: e.target.value })}
-                  className="h-10 w-full rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 text-sm text-slate-900 focus:border-[#0F6CBD] focus:bg-white focus:outline-none dark:border-white/10 dark:bg-slate-900 dark:text-white"
+                  className="h-10 w-full rounded-2xl border border-white/70 bg-white/65 px-3.5 text-sm text-slate-900 backdrop-blur-md focus:border-brand-orange focus:bg-white focus:outline-none dark:border-white/10 dark:bg-slate-900/80 dark:text-white"
                 >
                   <option value="">Select your answer</option>
                   {(field.options || []).map((opt) => (
@@ -366,10 +362,10 @@ export function MentoringApplicationForm({
                     return (
                       <label
                         key={opt.value}
-                        className={`flex cursor-pointer items-center gap-3 rounded-xl border px-3.5 py-2.5 text-sm transition-colors ${
+                        className={`flex cursor-pointer items-center gap-3 rounded-2xl border px-4 py-2.5 text-sm transition-all ${
                           checked
-                            ? 'border-[#0F6CBD] bg-[#0F6CBD]/[0.06] dark:border-sky-400 dark:bg-sky-400/10'
-                            : 'border-slate-200/80 bg-slate-50/40 hover:bg-slate-50 dark:border-white/10 dark:bg-white/[0.02]'
+                            ? 'border-brand-orange/60 bg-brand-orange/10 dark:border-brand-orange/50 dark:bg-brand-orange/15'
+                            : 'border-white/60 bg-white/50 hover:bg-white/80 dark:border-white/10 dark:bg-white/[0.03]'
                         }`}
                       >
                         <input
@@ -378,7 +374,7 @@ export function MentoringApplicationForm({
                           required={field.required}
                           checked={checked}
                           onChange={() => setAnswers({ ...answers, [field.key]: opt.value })}
-                          className="accent-[#0F6CBD]"
+                          className="accent-brand-orange"
                         />
                         <span className="text-slate-800 dark:text-slate-200">{opt.label}</span>
                       </label>
@@ -404,10 +400,10 @@ export function MentoringApplicationForm({
                             : [...arr, opt.value]
                           setAnswers({ ...answers, [field.key]: next })
                         }}
-                        className={`rounded-full border px-3.5 py-1.5 text-xs font-medium transition-colors ${
+                        className={`rounded-full px-3.5 py-1.5 text-xs font-medium transition-all ${
                           active
-                            ? 'border-[#0F6CBD] bg-[#0F6CBD]/12 text-[#0F6CBD] dark:border-sky-400 dark:text-sky-300'
-                            : 'border-slate-200 bg-slate-50/60 text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-300'
+                            ? 'bg-brand-orange text-white shadow-sm shadow-brand-orange/30'
+                            : 'liquid-glass-btn'
                         }`}
                       >
                         {opt.label}
@@ -424,13 +420,13 @@ export function MentoringApplicationForm({
                     required={field.required}
                     checked={Boolean(answers[field.key])}
                     onChange={(e) => setAnswers({ ...answers, [field.key]: e.target.checked })}
-                    className="mt-1 h-4 w-4 accent-[#0F6CBD]"
+                    className="mt-1 h-4 w-4 accent-brand-orange"
                   />
                   <span>
-                    <span className="mr-1.5 font-mono text-xs font-semibold text-[#0F6CBD] dark:text-sky-400">
+                    <span className="mr-1.5 font-mono text-xs font-semibold text-brand-orange">
                       {questionNumber}.
                     </span>
-                    {field.label} {field.required && <span className="text-rose-500">*</span>}
+                    {field.label} {field.required && <span className="text-brand-orange">*</span>}
                   </span>
                 </label>
               )}
@@ -438,7 +434,7 @@ export function MentoringApplicationForm({
               {field.type === 'file_upload' && (
                 <div className="flex flex-wrap items-center gap-3">
                   <label className="liquid-glass-btn inline-flex cursor-pointer items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold">
-                    <Upload className="h-3.5 w-3.5 text-[#0F6CBD] dark:text-sky-400" />
+                    <FacetedGlyph kind="file" className="h-3.5 w-3.5" />
                     {uploadingKey === field.key ? 'Uploading securely...' : 'Upload file (PDF/DOCX, max 5 MB)'}
                     <input
                       type="file"
@@ -451,8 +447,8 @@ export function MentoringApplicationForm({
                     />
                   </label>
                   {Boolean(answers[field.key]) && (
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
-                      <FileCheck2 className="h-3.5 w-3.5" /> Uploaded ({String(answers[field.key])})
+                    <span className="liquid-glass-badge inline-flex items-center gap-1.5 rounded-full bg-emerald-500/15 px-3 py-1 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+                      <FacetedGlyph kind="check-circle" className="h-3.5 w-3.5" /> Uploaded ({String(answers[field.key])})
                     </span>
                   )}
                 </div>
@@ -470,18 +466,22 @@ export function MentoringApplicationForm({
         </div>
       )}
 
-      {/* Microsoft Forms Submit Footer */}
-      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white px-6 py-4 shadow-[0_1px_3px_rgba(15,23,42,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+      {/* Liquid Glass Submit Footer */}
+      <div className="liquid-glass-card flex flex-wrap items-center justify-between gap-4 rounded-3xl px-6 py-4">
         <p className="text-[11px] text-slate-500 dark:text-slate-400">
           Protected under Morocco Law 09-08 &amp; GDPR · AIHubTools / 2NCODE SARL
         </p>
         <button
           type="submit"
           disabled={submitting || Boolean(uploadingKey)}
-          className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#0F6CBD] px-7 text-sm font-semibold text-white shadow-sm transition-colors hover:bg-[#115EA3] disabled:opacity-50"
+          className="liquid-glass-btn inline-flex h-10 items-center justify-center gap-2 rounded-full px-7 text-sm font-semibold disabled:opacity-50"
         >
-          {submitting && <Loader2 className="h-4 w-4 animate-spin" />}
-          Submit
+          {submitting ? (
+            <Loader2 className="h-4 w-4 animate-spin" />
+          ) : (
+            <FacetedGlyph kind="send" className="h-3.5 w-3.5" />
+          )}
+          Submit Application
         </button>
       </div>
     </form>
