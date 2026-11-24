@@ -398,7 +398,7 @@ export default function MyMentoringPage() {
                 Mentoring
               </span>
             </div>
-            <p className="mt-2 max-w-xl text-left text-sm leading-relaxed text-slate-300">
+            <p className="mt-2 text-left text-sm leading-relaxed text-slate-300 md:whitespace-nowrap">
               Track your certification scholarship applications, cohort progress, and assigned exam vouchers.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
