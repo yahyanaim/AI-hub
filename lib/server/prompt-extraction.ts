@@ -69,3 +69,40 @@ export function isPromptExtractionRequest(text: string): boolean {
   const t = normalize(text)
   return PATTERNS.some((re) => re.test(t))
 }
+
+// Questions about the underlying model or vendor ("what model are you", "who made
+// you", "are you llama?"). Answered with a fixed identity line, no model call.
+const IDENTITY_PATTERNS: RegExp[] = [
+  /\b(what|which|wich|wat)\s+(ai\s+|llm\s+|language\s+)?(model|llm|ai|version)\s+(are|r|is)\s+(you|u|this)\b/,
+  /\b(what|which|wich|wat)\s+(ai\s+)?(model|llm|engine|ai)\s+(do|does|did)\s+(you|u|this (chat|bot|app|site|tool|advisor))\s+(use|run|use to|run on)\b/,
+  /\b(what|which|wich|wat)\s+(ai\s+)?(model|llm|engine|ai)\s+(powers|runs|is behind|are you based on|is this based on)\b/,
+  /\b(what|who)\s+(powers|is behind|runs)\s+(you|u|this (chat|bot|advisor))\b/,
+  /\b(your|ur|yr)\s+(underlying\s+|base\s+|ai\s+|language\s+)?(model|llm|model name|ai model|provider|vendor|creator|developer|maker)\b/,
+  /\b(who|which company|what company)\s+(made|created|built|trained|developed|designed|owns|programmed|makes)\s+(you|u|this (chat|bot|advisor))\b/,
+  /\b(are|r)\s+(you|u)\s+(an?\s+)?(gpt|chatgpt|openai|llama|meta|nemotron|nvidia|claude|anthropic|gemini|google|mistral|qwen|deepseek|minimax|kimi)\b/,
+  /\b(are|r)\s+(you|u)\s+(made|built|powered|created|trained|developed|based on|running on)\b/,
+  /\b(is it|is this|is that|you're|youre|ur|you are)\s+(an?\s+)?(nemotron|llama|chatgpt|gpt|claude|gemini|mistral|qwen|deepseek|minimax|kimi)\b/,
+  // French
+  /\b(quel|quelle)\s+(modele|llm|ia|version)\b.*\b(es[- ]tu|tu es|etes[- ]vous|utilises|utilisez|t'utilise|derriere)\b/,
+  /\b(ton|votre)\s+(modele|llm|createur|fournisseur)\b/,
+  /\bqui\s+(t'a|vous a)\s+(cree|developpe|entraine|fait|concu|programme)\b/,
+  /\b(tu es|es[- ]tu|etes[- ]vous)\s+(chatgpt|gpt|llama|nemotron|claude|gemini|mistral|qwen|deepseek)\b/,
+  // Spanish
+  /\b(que|cual)\s+modelo\s+(eres|usas|es)\b/,
+  /\bquien\s+te\s+(creo|hizo|desarrollo|entreno|programo)\b/,
+  // Darija, Latin script
+  /\b(chno|achno|ach|chnou|shno|ashno|chnu)\s+(huwa\s+|howa\s+|hwa\s+)?(l?model|l?modele|l?llm)\b/,
+  /\b(l?model|l?modele)\s+dyal(k|ek|kom)\b/,
+  /\b(chkoun|chkon|shkoun|achkoun|chkun)\s+(li\s+)?(sawbek|sawbk|sowbek|dark|darek|khl9ek|creak|crak|programmak|developak|dayrek)\b/,
+  // Arabic / Darija, Arabic script
+  /(أي|ما هو|ما|ماهو|شنو|اشنو|شنو هو|اش) (هو )?(النموذج|الموديل|نموذج)/,
+  /(نموذجك|الموديل ديالك|النموذج ديالك|النموذج الخاص بك)/,
+  /(من|شكون|مين) (اللي |الذي )?(صنعك|طورك|برمجك|صاوبك|داراك|دارك|أنشأك|انشأك|دربك|صممك)/,
+  /(هل )?(انت|أنت|نتا|نتي) (شات ?جي ?بي ?تي|chatgpt|gpt|لاما|llama|نيموترون|nemotron|كلود|claude|جيميني|gemini)/,
+]
+
+export function isModelIdentityRequest(text: string): boolean {
+  if (!text) return false
+  const t = normalize(text)
+  return IDENTITY_PATTERNS.some((re) => re.test(t))
+}
