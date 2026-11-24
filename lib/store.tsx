@@ -425,27 +425,37 @@ function isNonCatalogRoute(pathname: string | null): boolean {
     pathname.startsWith('/chat') ||
     pathname.startsWith('/admin') ||
     pathname.startsWith('/about') ||
-    pathname.startsWith('/support')
+    pathname.startsWith('/support') ||
+    pathname.startsWith('/mentoring') ||
+    pathname.startsWith('/my-mentoring')
   )
 }
 
-/** Slices needed for first interaction on a route; the rest are idle-loaded. */
+/** Routes that genuinely need all catalog slices immediately (search, submit, profile, goal matcher). */
+function needsFullCatalog(pathname: string | null): boolean {
+  if (!pathname) return false
+  return (
+    pathname.startsWith('/search') ||
+    pathname.startsWith('/submit') ||
+    pathname.startsWith('/profile') ||
+    pathname.startsWith('/find-by-goal')
+  )
+}
+
+/** Slices needed for first interaction on a route; unrelated slices load only on demand. */
 function prioritySlicesFor(pathname: string | null): SliceKey[] {
   const tiny: SliceKey[] = ['prompts', 'comments'] // ~8 KB combined, always worth it
-  if (!pathname) return ALL_SLICES
+  if (!pathname) return []
   if (isNonCatalogRoute(pathname)) return []
+  if (needsFullCatalog(pathname)) return ALL_SLICES
   if (pathname.startsWith('/tools')) return ['tools', ...tiny]
   if (pathname.startsWith('/dev-tools')) return ['devTools', ...tiny]
   if (pathname.startsWith('/edittools')) return ['repos', ...tiny]
   if (pathname.startsWith('/courses')) return ['courses', ...tiny]
   if (pathname.startsWith('/offers') || pathname.startsWith('/guides')) return ['offers', ...tiny]
-  // Home, search, submit, profile, command palette: need the full catalogue.
-  // Exception: the homepage itself only renders tools/dev-tools/repos (counts
-  // arrive via server props), so courses/offers stream in on idle instead of
-  // competing with first paint. The palette/search show their loading state
-  // until the idle step completes.
+  // Homepage renders full SSR cards + sidebar counts; its slices stream in on idle.
   if (pathname === '/') return ['tools', 'devTools', 'repos', ...tiny]
-  return ALL_SLICES
+  return []
 }
 
 /** Seed data always wins; only user-created extras (by id) are appended. */
@@ -475,6 +485,7 @@ function freshSeed(): PersistedState {
 export function AppProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<PersistedState>(freshSeed)
   const [hydrated, setHydrated] = useState(false)
+  const [deltaReady, setDeltaReady] = useState(false)
   const [authModalOpen, setAuthModalOpen] = useState(false)
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [pendingAction, setPendingAction] = useState<
@@ -484,7 +495,6 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [detailModalToolId, setDetailModalToolId] = useState<string | null>(null)
   const [detailModalRepoId, setDetailModalRepoId] = useState<string | null>(null)
   const [detailModalCourseId, setDetailModalCourseId] = useState<string | null>(null)
-  const openDetailModalForCourse = useCallback((id: string) => setDetailModalCourseId(id), [])
   const closeDetailModalForCourse = useCallback(() => setDetailModalCourseId(null), [])
 
   // Hydrate lang from localStorage only (never ?lang= — query variants would
@@ -696,18 +706,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
         }
         return next
       })
+      if (ALL_SLICES.every((k) => loadedSlicesRef.current.has(k))) {
+        setHydrated(true)
+      }
     } finally {
       missing.forEach((k) => inflightSlicesRef.current.delete(k))
     }
   }, [])
 
-  // Mount: user deltas from localStorage + the current route's seed slices.
-  // Route slices load immediately; everything else follows on idle so a tool
-  // detail page fetches ~0.8 MB instead of ~2.3 MB before becoming
-  // interactive. `hydrated` still means "full library ready" (search and the
-  // command palette depend on it), so it flips only after the idle step.
+  // Mount: restore user deltas from localStorage immediately, then download
+  // ONLY the slices needed for the current route. Homepage defers its slices
+  // to browser idle because SSR already renders full cards & sidebar counts.
+  // Unrelated slices (e.g. 944 KB offers on /tools) never download until
+  // navigated to or until CommandPalette opens.
   useEffect(() => {
     let cancelled = false
+    const scheduleIdle = (cb: () => void) => {
+      try {
+        const w = window as Window & {
+          requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
+        }
+        if (typeof w.requestIdleCallback === 'function') {
+          w.requestIdleCallback(cb, { timeout: 1500 })
+          return
+        }
+      } catch {}
+      setTimeout(cb, 300)
+    }
+
     const load = async () => {
       let raw: string | null = null
       try {
@@ -724,9 +750,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (cancelled) return
       deltaRef.current = delta
       const initialSlices = prioritySlicesFor(pathname)
-      if (initialSlices.length > 0) {
-        await loadSliceSet(new Set(initialSlices))
-      } else if (delta && !restoredUsersRef.current) {
+      // Always restore user profile/notifications immediately so auth, bell,
+      // and bookmark state never wait on heavy seed chunks.
+      if (delta && !restoredUsersRef.current) {
         restoredUsersRef.current = true
         setState((prev) => ({
           ...prev,
@@ -750,29 +776,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
           seenCatalogIds: { ...prev.seenCatalogIds, ...delta.seenCatalogIds },
         }))
       }
-      if (cancelled) return
-      // Non-catalog routes (/chat, /admin, /about, /support) do NOT eagerly
-      // download the ~3.1 MB catalog on idle — slices load on demand only if
-      // the user opens CommandPalette or navigates to a catalog route.
-      if (isNonCatalogRoute(pathname)) return
-      const scheduleIdle = (cb: () => void) => {
-        try {
-          const w = window as Window & {
-            requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => number
-          }
-          if (typeof w.requestIdleCallback === 'function') {
-            w.requestIdleCallback(cb, { timeout: 2500 })
-            return
-          }
-        } catch {}
-        setTimeout(cb, 800)
-      }
-      scheduleIdle(() => {
-        if (cancelled) return
-        void loadSliceSet(new Set(ALL_SLICES)).then(() => {
-          if (!cancelled) setHydrated(true)
+      setDeltaReady(true)
+
+      if (initialSlices.length === 0) return
+
+      if (pathname === '/') {
+        // Homepage SSR already ships complete above-the-fold cards & sidebar counts.
+        // Stream home slices on idle so main thread stays 100% free during LCP/hydration.
+        scheduleIdle(() => {
+          if (!cancelled) void loadSliceSet(new Set(initialSlices))
         })
-      })
+      } else {
+        await loadSliceSet(new Set(initialSlices))
+      }
     }
     load()
     return () => {
@@ -781,29 +797,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  // Client-side navigation between sections: fetch slices the new route needs
-  // (deduped against the mount load by loadedSlicesRef/inflightSlicesRef).
-  // Views render server-provided initialItems meanwhile, so there is no flash.
+  // Client-side navigation between sections: fetch ONLY the slices the new
+  // route needs (deduped against mount load by loadedSlicesRef/inflightSlicesRef).
+  // Never eagerly downloads unrelated sections.
+  const firstRouteEffectRef = useRef(true)
   useEffect(() => {
+    if (firstRouteEffectRef.current) {
+      firstRouteEffectRef.current = false
+      return
+    }
     if (isNonCatalogRoute(pathname)) return
     const want = new Set(prioritySlicesFor(pathname))
+    if (want.size === 0) return
     if ([...want].some((k) => !loadedSlicesRef.current.has(k))) {
       void loadSliceSet(want)
     }
-    if (!hydrated) {
-      void loadSliceSet(new Set(ALL_SLICES)).then(() => setHydrated(true))
-    }
-  }, [pathname, loadSliceSet, hydrated])
+  }, [pathname, loadSliceSet])
 
-  // Opening CommandPalette on a non-catalog route loads the full catalog on demand.
+  // Opening CommandPalette loads the full catalog on demand.
   useEffect(() => {
     if (!paletteOpen || hydrated) return
-    void loadSliceSet(new Set(ALL_SLICES)).then(() => setHydrated(true))
+    void loadSliceSet(new Set(ALL_SLICES))
   }, [paletteOpen, hydrated, loadSliceSet])
 
   // Cross-tab sync: when another tab writes deltas, merge them in.
   useEffect(() => {
-    if (!hydrated) return
+    if (!deltaReady) return
     const onStorage = (e: StorageEvent) => {
       if (e.key !== STORAGE_KEY || !e.newValue) return
       try {
@@ -855,31 +874,36 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
     window.addEventListener('storage', onStorage)
     return () => window.removeEventListener('storage', onStorage)
-  }, [hydrated])
+  }, [deltaReady])
 
   // Persist ONLY user deltas (debounced 200ms). Seed content is never written.
+  // For slices that have not loaded on this route, preserve prior stored deltas
+  // so user submissions in other sections are never overwritten.
   const saveTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   useEffect(() => {
-    if (!hydrated) return
+    if (!deltaReady) return
     if (saveTimer.current) clearTimeout(saveTimer.current)
     saveTimer.current = setTimeout(() => {
       const ids = seedIdsRef.current
+      const loaded = loadedSlicesRef.current
+      const prevDelta = deltaRef.current
       if (!ids) return
       const delta: StoredDelta = {
         v: STORED_DELTA_VERSION,
         currentUserId: state.currentUserId,
         users: state.users, // small (~10 entries); carries votes/bookmarks/karma
         recentSearches: state.recentSearches,
-        addedTools: state.tools.filter((t) => !ids.tools.has(t.id)),
-        addedDevTools: state.devTools.filter((d) => !ids.devTools.has(d.id)),
-        addedPrompts: state.prompts.filter((p) => !ids.prompts.has(p.id)),
-        addedRepos: state.repos.filter((r) => !ids.repos.has(r.id)),
-        addedCourses: state.courses.filter((c) => !ids.courses.has(c.id)),
-        addedOffers: state.offers.filter((o) => !ids.offers.has(o.id)),
-        addedComments: state.comments.filter((c) => !ids.comments.has(c.id)),
+        addedTools: loaded.has('tools') ? state.tools.filter((t) => !ids.tools.has(t.id)) : (prevDelta?.addedTools ?? []),
+        addedDevTools: loaded.has('devTools') ? state.devTools.filter((d) => !ids.devTools.has(d.id)) : (prevDelta?.addedDevTools ?? []),
+        addedPrompts: loaded.has('prompts') ? state.prompts.filter((p) => !ids.prompts.has(p.id)) : (prevDelta?.addedPrompts ?? []),
+        addedRepos: loaded.has('repos') ? state.repos.filter((r) => !ids.repos.has(r.id)) : (prevDelta?.addedRepos ?? []),
+        addedCourses: loaded.has('courses') ? state.courses.filter((c) => !ids.courses.has(c.id)) : (prevDelta?.addedCourses ?? []),
+        addedOffers: loaded.has('offers') ? state.offers.filter((o) => !ids.offers.has(o.id)) : (prevDelta?.addedOffers ?? []),
+        addedComments: loaded.has('comments') ? state.comments.filter((c) => !ids.comments.has(c.id)) : (prevDelta?.addedComments ?? []),
         notifications: state.notifications,
         seenCatalogIds: state.seenCatalogIds,
       }
+      deltaRef.current = delta
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(delta))
       } catch (err) {
@@ -890,7 +914,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
         )
       }
     }, 200)
-  }, [state, hydrated])
+  }, [state, deltaReady])
 
   const currentUser = useMemo(
     () => state.users.find((u) => u.id === state.currentUserId) ?? null,
@@ -1041,9 +1065,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
   }, [])
 
   // Keep the bell fresh: expired (>24h) catalogue notifications drop quietly
-  // once the app has hydrated.
+  // once user deltas have been restored.
   useEffect(() => {
-    if (!hydrated) return
+    if (!deltaReady) return
     const cutoff = Date.now() - NOTIFICATION_TTL_MS
     setState((prev) => {
       const next = prev.notifications.filter(
@@ -1055,7 +1079,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (next.length === prev.notifications.length) return prev
       return { ...prev, notifications: next }
     })
-  }, [hydrated])
+  }, [deltaReady])
 
   // ---------------- Auth (local mock) ----------------
   // Signup analytics ping: every genuinely new account bumps the global
@@ -1619,10 +1643,29 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setPendingAction(null)
   }, [pendingAction])
 
-  const openDetailModal = useCallback((toolId: string) => setDetailModalToolId(toolId), [])
+  const openDetailModal = useCallback(
+    (toolId: string) => {
+      void loadSliceSet(new Set<SliceKey>(['tools', 'devTools', 'comments']))
+      setDetailModalToolId(toolId)
+    },
+    [loadSliceSet]
+  )
   const closeDetailModal = useCallback(() => setDetailModalToolId(null), [])
-  const openDetailModalForRepo = useCallback((repoId: string) => setDetailModalRepoId(repoId), [])
+  const openDetailModalForRepo = useCallback(
+    (repoId: string) => {
+      void loadSliceSet(new Set<SliceKey>(['repos', 'comments']))
+      setDetailModalRepoId(repoId)
+    },
+    [loadSliceSet]
+  )
   const closeDetailModalForRepo = useCallback(() => setDetailModalRepoId(null), [])
+  const openDetailModalForCourse = useCallback(
+    (courseId: string) => {
+      void loadSliceSet(new Set<SliceKey>(['courses', 'comments']))
+      setDetailModalCourseId(courseId)
+    },
+    [loadSliceSet]
+  )
 
   // Memoized so provider-local UI state (modals, palette, lang…) doesn't
   // re-render every consumer of useApp(); data consumers still update on

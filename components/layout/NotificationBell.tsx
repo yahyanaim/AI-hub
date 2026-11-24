@@ -3,7 +3,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useRouter } from 'next/navigation'
-import { AnimatePresence, motion } from 'framer-motion'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp, notificationHref, type AppNotification } from '@/lib/store'
 import { cn, relativeTime } from '@/lib/utils'
@@ -234,115 +233,101 @@ export function NotificationBell() {
         )}
       </button>
 
-      {mounted
+      {mounted && open
         ? createPortal(
-            <AnimatePresence>
-              {open && (
-                <>
-                  <motion.div
-                    key="notif-scrim"
-                    aria-hidden="true"
-                    onClick={() => setOpen(false)}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    exit={{ opacity: 0 }}
-                    transition={{ duration: 0.22, ease: 'easeOut' }}
-                    className="fixed inset-0 z-30 bg-slate-950/16 backdrop-blur-[2px] dark:bg-black/42"
-                  />
+            <>
+              <div
+                aria-hidden="true"
+                onClick={() => setOpen(false)}
+                className="animate-in fade-in-0 duration-200 fixed inset-0 z-30 bg-slate-950/16 backdrop-blur-[2px] dark:bg-black/42"
+              />
 
-                  <motion.div
-                    key="notif-popover"
-                    ref={panelRef}
-                    role="dialog"
-                    aria-label="Notifications"
-                    style={{ top: coords.top, right: coords.right }}
-                    initial={{ opacity: 0, scale: 0.92, y: -10, filter: 'blur(6px)' }}
-                    animate={{ opacity: 1, scale: 1, y: 0, filter: 'blur(0px)' }}
-                    exit={{ opacity: 0, scale: 0.95, y: -8, filter: 'blur(4px)' }}
-                    transition={{ duration: 0.26, ease: [0.22, 1, 0.36, 1] }}
-                    className="liquid-glass-popover fixed z-50 w-[min(25rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden rounded-3xl !shadow-[0_28px_64px_-16px_rgba(15,23,42,0.32)] dark:!shadow-[0_32px_72px_-16px_rgba(0,0,0,0.82)]"
-                  >
-                    <div className="flex items-center justify-between border-b border-white/55 px-4 py-3 dark:border-white/10">
-                      <span className="text-sm font-semibold text-foreground">Notifications</span>
-                      <div className="flex items-center gap-2.5">
-                        {notifications.length > 0 && (
-                          <>
-                            {unreadNotificationCount > 0 && (
-                              <button
-                                onClick={markAllNotificationsRead}
-                                className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-                                title="Mark all as read"
-                              >
-                                <FacetedGlyph kind="check" className="h-3 w-3" />
-                                Mark all read
-                              </button>
-                            )}
-                            <button
-                              onClick={clearNotifications}
-                              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-red-500"
-                              title="Clear all notifications"
-                            >
-                              <FacetedGlyph kind="trash" className="h-3 w-3" />
-                              Clear
-                            </button>
-                          </>
+              <div
+                ref={panelRef}
+                role="dialog"
+                aria-label="Notifications"
+                style={{ top: coords.top, right: coords.right }}
+                className="liquid-glass-popover animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-200 fixed z-50 w-[min(25rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden rounded-3xl !shadow-[0_28px_64px_-16px_rgba(15,23,42,0.32)] dark:!shadow-[0_32px_72px_-16px_rgba(0,0,0,0.82)]"
+              >
+                <div className="flex items-center justify-between border-b border-white/55 px-4 py-3 dark:border-white/10">
+                  <span className="text-sm font-semibold text-foreground">Notifications</span>
+                  <div className="flex items-center gap-2.5">
+                    {notifications.length > 0 && (
+                      <>
+                        {unreadNotificationCount > 0 && (
+                          <button
+                            onClick={markAllNotificationsRead}
+                            className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                            title="Mark all as read"
+                          >
+                            <FacetedGlyph kind="check" className="h-3 w-3" />
+                            Mark all read
+                          </button>
                         )}
-                      </div>
-                    </div>
-
-                    {isAdmin ? (
-                      <div className="flex items-center justify-between gap-2 border-b border-white/55 px-4 py-2.5 dark:border-white/10">
-                        <span className="text-xs font-medium text-muted-foreground">Push for new tools</span>
-                        <PushSubscribeButton />
-                      </div>
-                    ) : null}
-
-                    {sorted.length === 0 ? (
-                      <p className="flex min-h-24 items-center justify-center px-4 py-6 text-center text-xs text-muted-foreground">
-                        Nothing here yet.
-                      </p>
-                    ) : (
-                      <ul className="max-h-[min(22rem,58vh)] overflow-y-auto overscroll-contain p-1.5">
-                        {sorted.map((n) => (
-                          <li key={n.id}>
-                            <button
-                              onClick={() => openNotification(n)}
-                              className={cn(
-                                'flex w-full items-start gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-all hover:bg-white/60 dark:hover:bg-white/10',
-                                !n.read && 'bg-brand-orange/8'
-                              )}
-                            >
-                              <Logo
-                                src={logoFor(n)}
-                                name={n.name}
-                                size={28}
-                                className="mt-0.5 size-7 shrink-0 rounded-lg"
-                              />
-                              <span className="min-w-0 flex-1">
-                                <span className="flex items-center gap-1.5">
-                                  <span className="truncate text-xs font-medium text-muted-foreground">
-                                    {labelFor(n)}
-                                  </span>
-                                  {!n.read && (
-                                    <span className="size-1.5 shrink-0 rounded-full bg-brand-orange" aria-label="Unread" />
-                                  )}
-                                </span>
-                                <span className="mt-0.5 block truncate text-sm font-medium text-foreground">
-                                  {n.name}
-                                </span>
-                                <span className="mt-0.5 block text-[11px] text-muted-foreground">
-                                  {relativeTime(n.createdAt)}
-                                </span>
-                              </span>
-                            </button>
-                          </li>
-                        ))}
-                      </ul>
+                        <button
+                          onClick={clearNotifications}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground transition-colors hover:text-red-500"
+                          title="Clear all notifications"
+                        >
+                          <FacetedGlyph kind="trash" className="h-3 w-3" />
+                          Clear
+                        </button>
+                      </>
                     )}
-                  </motion.div>
-                </>
-              )}
-            </AnimatePresence>,
+                  </div>
+                </div>
+
+                {isAdmin ? (
+                  <div className="flex items-center justify-between gap-2 border-b border-white/55 px-4 py-2.5 dark:border-white/10">
+                    <span className="text-xs font-medium text-muted-foreground">Push for new tools</span>
+                    <PushSubscribeButton />
+                  </div>
+                ) : null}
+
+                {sorted.length === 0 ? (
+                  <p className="flex min-h-24 items-center justify-center px-4 py-6 text-center text-xs text-muted-foreground">
+                    Nothing here yet.
+                  </p>
+                ) : (
+                  <ul className="max-h-[min(22rem,58vh)] overflow-y-auto overscroll-contain p-1.5">
+                    {sorted.map((n) => (
+                      <li key={n.id}>
+                        <button
+                          onClick={() => openNotification(n)}
+                          className={cn(
+                            'flex w-full items-start gap-2.5 rounded-2xl px-3 py-2.5 text-left transition-all hover:bg-white/60 dark:hover:bg-white/10',
+                            !n.read && 'bg-brand-orange/8'
+                          )}
+                        >
+                          <Logo
+                            src={logoFor(n)}
+                            name={n.name}
+                            size={28}
+                            className="mt-0.5 size-7 shrink-0 rounded-lg"
+                          />
+                          <span className="min-w-0 flex-1">
+                            <span className="flex items-center gap-1.5">
+                              <span className="truncate text-xs font-medium text-muted-foreground">
+                                {labelFor(n)}
+                              </span>
+                              {!n.read && (
+                                <span className="size-1.5 shrink-0 rounded-full bg-brand-orange" aria-label="Unread" />
+                              )}
+                            </span>
+                            <span className="mt-0.5 block truncate text-sm font-medium text-foreground">
+                              {n.name}
+                            </span>
+                            <span className="mt-0.5 block text-[11px] text-muted-foreground">
+                              {relativeTime(n.createdAt)}
+                            </span>
+                          </span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            </>,
             document.body
           )
         : null}

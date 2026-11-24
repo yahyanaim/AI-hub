@@ -2,7 +2,6 @@
 
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { motion } from 'framer-motion'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp } from '@/lib/store'
 import { useRouter } from 'next/navigation'

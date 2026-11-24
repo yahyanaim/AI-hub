@@ -22,6 +22,8 @@ export function Avatar({ name, src, size = 32, className }: AvatarProps) {
         width={size}
         height={size}
         unoptimized
+        loading="lazy"
+        decoding="async"
         referrerPolicy="no-referrer"
         onError={() => setFailed(true)}
         className={cn('rounded-full object-cover', className)}

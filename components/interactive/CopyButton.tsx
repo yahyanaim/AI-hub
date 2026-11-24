@@ -1,6 +1,5 @@
 'use client'
 
-import { motion } from 'framer-motion'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useState } from 'react'
 import { cn } from '@/lib/utils'
@@ -47,11 +46,11 @@ export function CopyButton({
 
   if (variant === 'button') {
     return (
-      <motion.button
+      <button
+        type="button"
         onClick={handleCopy}
-        whileTap={{ scale: 0.95 }}
         className={cn(
-          'inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition-colors',
+          'inline-flex items-center gap-2 rounded-md border px-4 py-2 text-sm font-medium transition-all duration-150 active:scale-95',
           copied
             ? 'border-brand-green/40 bg-brand-green/10 text-brand-green'
             : 'border-border bg-card text-muted-foreground hover:border-accent/40 hover:text-accent',
@@ -61,16 +60,16 @@ export function CopyButton({
       >
         {copied ? <FacetedGlyph kind="check" className="h-4 w-4" /> : <FacetedGlyph kind="copy" className="h-4 w-4" />}
         {copied ? 'Copied!' : label}
-      </motion.button>
+      </button>
     )
   }
 
   return (
-    <motion.button
+    <button
+      type="button"
       onClick={handleCopy}
-      whileTap={{ scale: 0.9 }}
       className={cn(
-        'rounded-md border border-border bg-card p-1.5 transition-colors',
+        'rounded-md border border-border bg-card p-1.5 transition-all duration-150 active:scale-90',
         copied
           ? 'border-brand-green/40 text-brand-green'
           : 'text-muted-foreground hover:border-accent/40 hover:text-accent',
@@ -79,6 +78,6 @@ export function CopyButton({
       aria-label={copied ? 'Copied' : label}
     >
       {copied ? <FacetedGlyph kind="check" className="h-4 w-4" /> : <FacetedGlyph kind="copy" className="h-4 w-4" />}
-    </motion.button>
+    </button>
   )
 }

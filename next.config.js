@@ -20,6 +20,9 @@ const APP_CSP = [
 
 const nextConfig = {
   reactStrictMode: true,
+  experimental: {
+    optimizePackageImports: ['lucide-react', 'framer-motion'],
+  },
   images: {
     remotePatterns: IMAGE_HOSTS.map((hostname) => ({
       protocol: 'https',
@@ -63,6 +66,26 @@ const nextConfig = {
         // Disallow:ed in robots.txt — but an explicit header is more robust.
         source: '/api/:path*',
         headers: [{ key: 'X-Robots-Tag', value: 'noindex, nofollow' }],
+      },
+      {
+        // Long-lived browser/CDN caching for static fonts & versioned icons.
+        source: '/(fonts|icons)/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=31536000, immutable' },
+        ],
+      },
+      {
+        // 7-day cache + 30-day SWR for local logos, illustrations, and banners.
+        source: '/(logos|illustrations|patterns)/:path*',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' },
+        ],
+      },
+      {
+        source: '/(footer-horizon\\.jpg|logo\\.png|datacamp-donates-logo\\.png|og\\.png|og-hero\\.png)',
+        headers: [
+          { key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' },
+        ],
       },
     ]
   },

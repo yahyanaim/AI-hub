@@ -14,7 +14,7 @@ import { Analytics } from '@vercel/analytics/react'
 import { PageviewTracker } from '@/components/analytics/PageviewTracker'
 import dynamic from 'next/dynamic'
 import { safeJsonLd } from '@/lib/json-ld'
-import { SEED_TOOLS, SEED_DEV_TOOLS, SEED_REPOS, SEED_COURSES } from '@/lib/seed'
+import seedCounts from '@/lib/seed-counts.json'
 
 const roundDownTen = (n: number) => `${(Math.floor(n / 10) * 10).toLocaleString('en-US')}+`
 
@@ -24,10 +24,13 @@ const jakarta = Plus_Jakarta_Sans({
   display: 'swap',
 })
 
+// Secondary bilingual font: do not preload so it never competes with above-the-fold
+// Latin LCP resources; loads on demand when Arabic glyphs are rendered.
 const arabic = Noto_Kufi_Arabic({
   subsets: ['arabic'],
   variable: '--font-arabic',
   display: 'swap',
+  preload: false,
 })
 
 const baseUrl = SITE_URL
@@ -202,28 +205,28 @@ export default function RootLayout({
                   '@type': 'SiteNavigationElement',
                   position: 1,
                   name: 'AI Tools',
-                  description: `Browse ${roundDownTen(SEED_TOOLS.length)} community-ranked AI tools by category and pricing.`,
+                  description: `Browse ${roundDownTen(seedCounts.tools)} community-ranked AI tools by category and pricing.`,
                   url: `${baseUrl}/tools`,
                 },
                 {
                   '@type': 'SiteNavigationElement',
                   position: 2,
                   name: 'Dev Tools',
-                  description: `Discover ${roundDownTen(SEED_DEV_TOOLS.length)} developer tools, APIs, frameworks, and cloud utilities.`,
+                  description: `Discover ${roundDownTen(seedCounts.devtools)} developer tools, APIs, frameworks, and cloud utilities.`,
                   url: `${baseUrl}/dev-tools`,
                 },
                 {
                   '@type': 'SiteNavigationElement',
                   position: 3,
                   name: 'Editing Tools',
-                  description: `Explore ${roundDownTen(SEED_REPOS.length)} free online photo, video, PDF, design, and audio editing tools.`,
+                  description: `Explore ${roundDownTen(seedCounts.repos)} free online photo, video, PDF, design, and audio editing tools.`,
                   url: `${baseUrl}/edittools`,
                 },
                 {
                   '@type': 'SiteNavigationElement',
                   position: 4,
                   name: 'Courses',
-                  description: `Learn AI, SQL, coding, and data skills with ${roundDownTen(SEED_COURSES.length)} curated free and certificate courses.`,
+                  description: `Learn AI, SQL, coding, and data skills with ${roundDownTen(seedCounts.courses)} curated free and certificate courses.`,
                   url: `${baseUrl}/courses`,
                 },
                 {
@@ -270,9 +273,9 @@ export default function RootLayout({
             <>
               <Script
                 src={`https://www.googletagmanager.com/gtag/js?id=${process.env.NEXT_PUBLIC_GA_ID}`}
-                strategy="afterInteractive"
+                strategy="lazyOnload"
               />
-              <Script id="google-analytics" strategy="afterInteractive">
+              <Script id="google-analytics" strategy="lazyOnload">
                 {`window.dataLayer = window.dataLayer || [];function gtag(){dataLayer.push(arguments);}gtag('js', new Date());gtag('config', '${process.env.NEXT_PUBLIC_GA_ID}');`}
               </Script>
             </>

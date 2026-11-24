@@ -3,13 +3,27 @@
 import { useMemo } from 'react'
 import Link from 'next/link'
 import { useApp } from '@/lib/store'
-import { TOOL_CATEGORY_LABELS } from '@/types'
+import { TOOL_CATEGORY_LABELS, type Tool } from '@/types'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 
-export function Sidebar() {
+export function Sidebar({
+  initialTools = [],
+  initialCategoryCounts,
+}: {
+  initialTools?: Tool[]
+  initialCategoryCounts?: Record<string, number>
+}) {
   const { tools } = useApp()
 
   const allCategories = useMemo(() => {
+    if (tools.length === 0 && initialCategoryCounts) {
+      return Object.entries(TOOL_CATEGORY_LABELS).map(([key, label]) => ({
+        key,
+        label,
+        type: 'tools' as const,
+        count: initialCategoryCounts[key] ?? 0,
+      }))
+    }
     const counts = new Map<string, number>()
     for (const t of tools) counts.set(t.category, (counts.get(t.category) ?? 0) + 1)
     return Object.entries(TOOL_CATEGORY_LABELS).map(([key, label]) => ({
@@ -18,12 +32,12 @@ export function Sidebar() {
       type: 'tools' as const,
       count: counts.get(key) ?? 0,
     }))
-  }, [tools])
+  }, [tools, initialCategoryCounts])
 
-  const topTools = useMemo(
-    () => [...tools].sort((a, b) => b.upvotes - a.upvotes).slice(0, 5),
-    [tools]
-  )
+  const topTools = useMemo(() => {
+    const src = tools.length ? tools : initialTools
+    return [...src].sort((a, b) => b.upvotes - a.upvotes).slice(0, 5)
+  }, [tools, initialTools])
 
   return (
     <aside className="space-y-6">

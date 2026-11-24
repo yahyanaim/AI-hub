@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { SITE_URL } from '@/lib/site'
-import { getTopTools, TOOLS_COUNT } from '@/lib/server/index-tools'
+import { getTopTools, TOOLS_COUNT, TOOL_CATEGORY_COUNTS } from '@/lib/server/index-tools'
 import { getTopDevTools, DEV_TOOLS_COUNT } from '@/lib/server/index-dev-tools'
 import { getTopRepos, REPOS_COUNT } from '@/lib/server/index-repos'
 import { COURSES_COUNT } from '@/lib/server/index-courses'
@@ -78,6 +78,7 @@ export default function HomePage() {
         initialDevTools={initialDevTools}
         initialRepos={initialRepos}
         initialCounts={initialCounts}
+        initialCategoryCounts={TOOL_CATEGORY_COUNTS}
       />
       {/* Server-rendered: keeps the 20 crawlable directory links in the home
           HTML with zero client JS. Previously this lived behind MarqueeGate in

@@ -1,6 +1,5 @@
 'use client'
 
-import { motion } from 'framer-motion'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn, formatNumber } from '@/lib/utils'
 import { useApp } from '@/lib/store'
@@ -42,49 +41,41 @@ export function UpvoteButton({
 
   if (variant === 'detail') {
     return (
-      <motion.button
+      <button
+        type="button"
         onClick={handleClick}
-        whileTap={{ scale: 0.95 }}
         className={cn(
-          'inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold',
+          'inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-transform duration-150 active:scale-95',
           active ? activeCls : idleCls,
           className
         )}
         aria-pressed={active}
         aria-label={active ? 'Remove upvote' : 'Upvote'}
       >
-        <motion.span
-          initial={false}
-          animate={active ? { scale: [1, 1.3, 1] } : { scale: 1 }}
-          transition={{ duration: 0.3 }}
-        >
+        <span className={cn('block transition-transform duration-200', active && 'scale-110')}>
           <FacetedGlyph kind="thumbs-up" className="h-4 w-4" variant={active ? 'filled' : 'outline'} />
-        </motion.span>
+        </span>
         {formatNumber(count)}
-      </motion.button>
+      </button>
     )
   }
 
   return (
-    <motion.button
+    <button
+      type="button"
       onClick={handleClick}
-      whileTap={{ scale: 0.9 }}
       className={cn(
-        'flex flex-col items-center gap-0 rounded-xl px-2.5 py-1.5',
+        'flex flex-col items-center gap-0 rounded-xl px-2.5 py-1.5 transition-transform duration-150 active:scale-90',
         active ? activeCls : idleCls,
         className
       )}
       aria-pressed={active}
       aria-label={active ? 'Remove upvote' : 'Upvote'}
     >
-      <motion.span
-        initial={false}
-        animate={active ? { scale: [1, 1.3, 1] } : { scale: 1 }}
-        transition={{ duration: 0.3 }}
-      >
+      <span className={cn('block transition-transform duration-200', active && 'scale-110')}>
         <FacetedGlyph kind="arrow-up" className="h-4 w-4" variant={active ? 'filled' : 'outline'} />
-      </motion.span>
+      </span>
       <span className="text-xs font-semibold">{formatNumber(count)}</span>
-    </motion.button>
+    </button>
   )
 }

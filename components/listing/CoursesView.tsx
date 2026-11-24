@@ -1,15 +1,20 @@
 'use client'
 
 import { useEffect } from 'react'
+import dynamic from 'next/dynamic'
 import { ListingView, ListingCrawlLinks, type FilterOption, type ListingHeading } from '@/components/listing/ListingView'
 import { CourseCard } from '@/components/cards/CourseCard'
-import { CourseDetailPanel } from '@/components/detail/CourseDetail'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp } from '@/lib/store'
 import { COURSE_CATEGORY_LABELS, type Course } from '@/types'
 import { courseTrendingScore } from '@/lib/listing-order'
 import { cn } from '@/lib/utils'
 import { useRouter } from 'next/navigation'
+
+const CourseDetailPanel = dynamic(
+  () => import('@/components/detail/CourseDetail').then((m) => m.CourseDetailPanel),
+  { ssr: false, loading: () => null }
+)
 
 const categoryOptions: FilterOption[] = Object.entries(COURSE_CATEGORY_LABELS).map(
   ([value, label]) => ({ value, label })

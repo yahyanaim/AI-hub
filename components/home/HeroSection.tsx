@@ -1,10 +1,22 @@
 'use client'
 
-import { useReducedMotion } from 'framer-motion'
 import { useState, useEffect } from 'react'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { HeroIsometricHub } from '@/components/home/HeroIsometricHub'
 import Link from 'next/link'
+
+function usePrefersReducedMotion(): boolean {
+  const [reduced, setReduced] = useState(false)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !window.matchMedia) return
+    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
+    setReduced(mq.matches)
+    const onChange = (e: MediaQueryListEvent) => setReduced(e.matches)
+    mq.addEventListener?.('change', onChange)
+    return () => mq.removeEventListener?.('change', onChange)
+  }, [])
+  return reduced
+}
 
 interface HeroSectionProps {
   onSearch: () => void
@@ -20,7 +32,7 @@ const phraseAt = (i: number) => PHRASES[i % PHRASES.length] ?? 'AI tools'
 
 export function HeroSection({ onSearch, toolCount, promptCount, repoCount, courseCount, offerCount }: HeroSectionProps) {
   const totalCount = toolCount + promptCount + repoCount + courseCount + offerCount
-  const reduceMotion = useReducedMotion()
+  const reduceMotion = usePrefersReducedMotion()
 
   // Typewriter for the headline keyword
   const [phraseIdx, setPhraseIdx] = useState(0)

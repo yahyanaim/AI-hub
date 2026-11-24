@@ -113,5 +113,19 @@ out.extensionTools = extensionTools.sort()
 const dest = new URL('../lib/legacy-redirects.json', import.meta.url)
 writeFileSync(dest, JSON.stringify(out, null, 1) + '\n')
 
+// Lightweight prebuilt counts so RootLayout never loads 3.3 MB of seed modules
+// on dynamic serverless cold starts (e.g., /mentoring/*, /admin, /guides).
+const seedCounts = {
+  tools: (parsed.get('tools') ?? []).length,
+  devtools: (parsed.get('devtools') ?? []).length,
+  repos: (parsed.get('repos') ?? []).length,
+  courses: (parsed.get('courses') ?? []).length,
+  offers: (parsed.get('offers') ?? []).length,
+}
+writeFileSync(
+  new URL('../lib/seed-counts.json', import.meta.url),
+  JSON.stringify(seedCounts) + '\n'
+)
+
 const counts = Object.fromEntries(Object.entries(out).map(([k, v]) => [k, Object.keys(v).length]))
 console.log('legacy-redirects.json written:', JSON.stringify(counts))

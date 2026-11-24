@@ -17,26 +17,56 @@ type LivePromoBanner = {
   remainingHours: number
 }
 
+const PROMO_CACHE_KEY = 'aihunt_promo_banner_cache_v1'
+const PROMO_CACHE_TTL_MS = 60_000
+
 export function PromoBanner() {
   const [promo, setPromo] = useState<LivePromoBanner | null>(null)
   const [dismissed, setDismissed] = useState(false)
 
   useEffect(() => {
     let active = true
+    const applyPromo = (data: { enabled?: boolean; promo?: LivePromoBanner | null } | null) => {
+      if (!active || !data?.enabled || !data.promo) return
+      const dismissKey = `aihunt-promo-dismissed-${data.promo.code}-${data.promo.expiresAt.slice(0, 10)}`
+      try {
+        if (sessionStorage.getItem(dismissKey) === '1') {
+          setDismissed(true)
+          return
+        }
+      } catch {
+        // Ignore storage access errors in private contexts.
+      }
+      setPromo(data.promo)
+    }
+
+    try {
+      const cached = sessionStorage.getItem(PROMO_CACHE_KEY)
+      if (cached) {
+        const parsed = JSON.parse(cached) as {
+          ts?: number
+          data?: { enabled?: boolean; promo?: LivePromoBanner | null }
+        }
+        if (typeof parsed.ts === 'number' && Date.now() - parsed.ts < PROMO_CACHE_TTL_MS && parsed.data) {
+          applyPromo(parsed.data)
+          return () => {
+            active = false
+          }
+        }
+      }
+    } catch {
+      // Ignore storage access errors.
+    }
+
     fetch('/api/promo/banner')
       .then((r) => (r.ok ? r.json() : null))
       .then((data: { enabled?: boolean; promo?: LivePromoBanner | null } | null) => {
-        if (!active || !data?.enabled || !data.promo) return
-        const dismissKey = `aihunt-promo-dismissed-${data.promo.code}-${data.promo.expiresAt.slice(0, 10)}`
-        try {
-          if (sessionStorage.getItem(dismissKey) === '1') {
-            setDismissed(true)
-            return
-          }
-        } catch {
-          // Ignore storage access errors in private contexts.
+        if (data) {
+          try {
+            sessionStorage.setItem(PROMO_CACHE_KEY, JSON.stringify({ ts: Date.now(), data }))
+          } catch {}
         }
-        setPromo(data.promo)
+        applyPromo(data)
       })
       .catch(() => {
         // Hide banner silently on network failure.

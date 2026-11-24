@@ -29,11 +29,13 @@ export function HomeView({
   initialDevTools = [],
   initialRepos = [],
   initialCounts = { tools: 0, devTools: 0, repos: 0, courses: 0, offers: 0 },
+  initialCategoryCounts,
 }: {
   initialTools?: Tool[]
   initialDevTools?: DevTool[]
   initialRepos?: Repo[]
   initialCounts?: HomeCounts
+  initialCategoryCounts?: Record<string, number>
 }) {
   const { tools, devTools, repos, courses, offers, setPaletteOpen } = useApp()
   const t = tools.length ? tools : initialTools
@@ -95,7 +97,7 @@ export function HomeView({
           </section>
 
           {/* Trending Dev Tools */}
-          <section>
+          <section className="cv-below-fold">
             <SectionHeading
               eyebrow="Dev Tools"
               title="Trending dev tools"
@@ -109,7 +111,7 @@ export function HomeView({
           </section>
 
           {/* Trending Editing Tools */}
-          <section>
+          <section className="cv-below-fold">
             <SectionHeading
               eyebrow="Editing Tools"
               title="Trending Editing tools"
@@ -126,7 +128,7 @@ export function HomeView({
         {/* Sidebar */}
         <div className="w-full shrink-0 lg:w-80 xl:w-96">
           <div className="lg:sticky lg:top-24">
-            <Sidebar />
+            <Sidebar initialTools={initialTools} initialCategoryCounts={initialCategoryCounts} />
           </div>
         </div>
       </div>

@@ -1,6 +1,5 @@
 'use client'
 
-import { motion } from 'framer-motion'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn } from '@/lib/utils'
 import { useApp } from '@/lib/store'
@@ -36,11 +35,11 @@ export function BookmarkButton({
 
   if (variant === 'detail') {
     return (
-      <motion.button
+      <button
+        type="button"
         onClick={handleClick}
-        whileTap={{ scale: 0.95 }}
         className={cn(
-          'inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold',
+          'inline-flex items-center gap-2 rounded-full px-4 py-2 text-sm font-semibold transition-transform duration-150 active:scale-95',
           active
             ? 'liquid-glass-action-active text-brand-orange'
             : 'liquid-glass-action text-muted-foreground hover:text-brand-orange',
@@ -51,29 +50,25 @@ export function BookmarkButton({
       >
         <FacetedGlyph kind="bookmark" className="h-4 w-4" variant={active ? 'filled' : 'outline'} />
         {active ? 'Saved' : 'Save'}
-      </motion.button>
+      </button>
     )
   }
 
   return (
-    <motion.button
+    <button
+      type="button"
       onClick={handleClick}
-      whileTap={{ scale: 0.9 }}
       className={cn(
-        'rounded-xl p-1.5 text-muted-foreground hover:text-brand-orange',
+        'rounded-xl p-1.5 text-muted-foreground transition-transform duration-150 hover:text-brand-orange active:scale-90',
         active ? 'liquid-glass-action-active text-brand-orange' : 'liquid-glass-action',
         className
       )}
       aria-pressed={active}
       aria-label={active ? 'Remove bookmark' : 'Bookmark'}
     >
-      <motion.span
-        initial={false}
-        animate={active ? { scale: [1, 1.2, 1] } : { scale: 1 }}
-        transition={{ duration: 0.25 }}
-      >
+      <span className={cn('block transition-transform duration-200', active && 'scale-110')}>
         <FacetedGlyph kind="bookmark" className="h-4 w-4" variant={active ? 'filled' : 'outline'} />
-      </motion.span>
-    </motion.button>
+      </span>
+    </button>
   )
 }

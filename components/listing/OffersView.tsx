@@ -1,4 +1,5 @@
 'use client'
+import { useMemo } from 'react'
 import { ListingView, ListingCrawlLinks, type FilterOption, type ListingHeading } from '@/components/listing/ListingView'
 import { OfferCard } from '@/components/cards/OfferCard'
 import { useApp } from '@/lib/store'
@@ -27,8 +28,10 @@ export function OffersView({
   // Offers past their end date leave the feed entirely — a dead offer sitting
   // between ongoing ones reads as still claimable. Their detail URLs remain
   // reachable where the Ended badge tells the story.
-  const activeOffers = source.filter((o) => getOfferUrgency(o.endsAt) !== 'ended')
-  const visibleOffers = GUIDES_ENABLED ? activeOffers : activeOffers.filter((o) => !isPaidGuide(o))
+  const visibleOffers = useMemo(() => {
+    const activeOffers = source.filter((o) => getOfferUrgency(o.endsAt) !== 'ended')
+    return GUIDES_ENABLED ? activeOffers : activeOffers.filter((o) => !isPaidGuide(o))
+  }, [source])
   return (
     <>
       <div className="container-page pt-2 text-center text-xs text-muted-foreground">

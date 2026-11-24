@@ -276,13 +276,20 @@ function ListingViewInner<T extends { id: string }>({
     if (pricing !== 'all' && g.getPricing) arr = arr.filter((i) => g.getPricing!(i) === pricing)
     if (language !== 'all' && g.getLanguage) arr = arr.filter((i) => g.getLanguage!(i) === language)
 
+    // Precompute timestamps once in O(N) instead of allocating new Date() on
+    // every comparator call during O(N log N) sorting.
+    const timestamps =
+      sort === 'new'
+        ? new Map<T, number>(arr.map((item) => [item, Date.parse(g.getCreatedAt(item))]))
+        : null
+
     arr.sort((a, b) => {
       switch (sort) {
         case 'top':
           return g.getUpvotes(b) - g.getUpvotes(a)
         case 'new': {
-          const ta = new Date(g.getCreatedAt(a)).getTime()
-          const tb = new Date(g.getCreatedAt(b)).getTime()
+          const ta = timestamps!.get(a) ?? Number.NaN
+          const tb = timestamps!.get(b) ?? Number.NaN
           if (Number.isNaN(ta)) return 1
           if (Number.isNaN(tb)) return -1
           if (tb !== ta) return tb - ta
@@ -707,10 +714,13 @@ export function ListingCrawlLinks<T extends { id: string }>({
   label: string
 }) {
   if (!items.length) return null
+  // Cap at 24 links so SSR ships the full initial page for crawlers without
+  // mounting 1,300+ hidden DOM nodes after client-side catalog hydration.
+  const visible = items.length > 24 ? items.slice(0, 24) : items
   return (
     <nav aria-label={label} className="sr-only">
       <ul>
-        {items.map((item) => {
+        {visible.map((item) => {
           const href = getHref(item)
           return (
             <li key={item.id}>

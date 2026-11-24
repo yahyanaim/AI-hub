@@ -44,4 +44,8 @@ export function getTopTools(limit: number): Tool[] {
   return topByUpvotes.slice(0, limit)
 }
 
+export const TOOL_CATEGORY_COUNTS: Record<string, number> = Object.fromEntries(
+  Array.from(byCategory.entries()).map(([cat, list]) => [cat, list.length])
+)
+
 export const TOOLS_COUNT = SEED_TOOLS.length

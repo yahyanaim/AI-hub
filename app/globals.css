@@ -1487,6 +1487,24 @@ body {
   border-color: rgba(255, 107, 0, 0.45);
 }
 
+/* Defer layout and paint for strictly below-the-fold sections.
+   Paired with `auto` contain-intrinsic-size derived from real section heights
+   so off-screen subtrees never cause scrollbar jumps or CLS. */
+.cv-below-fold-sm {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 12rem;
+}
+
+.cv-below-fold {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 25rem;
+}
+
+.cv-below-fold-lg {
+  content-visibility: auto;
+  contain-intrinsic-size: auto none auto 38rem;
+}
+
 
 
 

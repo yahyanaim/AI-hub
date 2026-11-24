@@ -49,7 +49,7 @@ export function SupportReminder() {
   }
 
   return (
-    <div className="liquid-glass-sidebar relative mt-8 overflow-hidden rounded-3xl px-6 py-10 text-center transition-all duration-200 hover:border-brand-orange/45">
+    <div className="cv-below-fold liquid-glass-sidebar relative mt-8 overflow-hidden rounded-3xl px-6 py-10 text-center transition-all duration-200 hover:border-brand-orange/45">
       {/* Decorative support artwork; reduced motion keeps the illustration still. */}
       <div className="pointer-events-none absolute inset-0 select-none" aria-hidden="true">
         {FLOATING_ART.map(({ kind, x, y, size, delay, duration, opacity }, i) => (
