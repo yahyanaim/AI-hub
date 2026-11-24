@@ -73,18 +73,27 @@ export function CourseCard({ course, className }: { course: Course; className?: 
         {course.description}
       </p>
 
-      <div className="mb-3 flex h-[26px] flex-nowrap items-center gap-1.5 overflow-hidden">
-        <CategoryBadge kind="course" category={course.category} />
-        <PricingBadge pricing={course.pricing} />
-        {isCourseraFreeWithRecoded(course.url) && <RecodedBadge />}
-        {isDatacampFreeWithPlan(course.url) && <DatacampBadge />}
-        {(course as unknown as { tags?: string[] }).tags?.includes('high-recommended') && (
-          <span className="inline-flex items-center gap-1 rounded-full bg-red-500/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-red-600 ring-1 ring-red-500/20 dark:text-red-400">
-            <FacetedGlyph kind="award" className="h-3 w-3" />
-            High Recommended
-          </span>
-        )}
-      </div>
+      {(() => {
+        const isRecoded = isCourseraFreeWithRecoded(course.url)
+        const isDatacamp = isDatacampFreeWithPlan(course.url)
+        const isHighRec = Boolean((course as unknown as { tags?: string[] }).tags?.includes('high-recommended'))
+        const compact = isRecoded || isDatacamp || isHighRec
+        const compactCls = compact ? 'px-2 py-0.5 text-[10px]' : undefined
+        return (
+          <div className={cn('mb-3 flex h-[26px] flex-nowrap items-center overflow-hidden', compact ? 'gap-1' : 'gap-1.5')}>
+            <CategoryBadge kind="course" category={course.category} className={compactCls} />
+            <PricingBadge pricing={course.pricing} className={compactCls} />
+            {isRecoded && <RecodedBadge className={compactCls} />}
+            {isDatacamp && <DatacampBadge className={compactCls} />}
+            {isHighRec && (
+              <span className="liquid-glass-badge inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-red-500/35 bg-red-500/12 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-red-600 dark:border-red-400/35 dark:bg-red-500/20 dark:text-red-400">
+                <FacetedGlyph kind="award" className="h-2.5 w-2.5 shrink-0" />
+                High Recommended
+              </span>
+            )}
+          </div>
+        )
+      })()}
 
       <div className="relative z-20 mt-auto flex flex-nowrap items-center justify-between gap-2 border-t border-border/50 pt-3">
         <div className="flex min-w-0 items-center gap-2">
