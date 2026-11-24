@@ -35,6 +35,7 @@ import {
   verifyFileMagicBytes,
 } from '@/lib/server/mentoring/validation'
 import { getMentoringAnalytics } from '@/lib/server/mentoring/analytics'
+import { evaluateApplicationSmart } from '@/lib/server/mentoring/evaluator'
 import { storePrivateMentoringDocument } from '@/lib/server/mentoring/documents'
 import type { FormField } from '@/types/mentoring'
 
@@ -474,6 +475,40 @@ async function main() {
     // Restore updateProgram check
     const progPatch = await updateProgram(prog.id, { status: 'completed' }, 'admin')
     assert.ok(progPatch.ok)
+  })
+
+  await run('11. Multi-factor Smart Candidate Evaluation algorithm ranks strong fit above weak fit', async () => {
+    const pub = await listPublicProgramsByPartnerSlug('microsoft')
+    const allApps = await listApplications()
+    assert.ok(allApps.length > 0)
+    const sampleApp = allApps[0]!
+    const programs = await (await import('@/lib/server/mentoring/store')).listPrograms()
+    const prog = programs.find((p) => p.id === sampleApp.programId)!
+    const tracks = await listTracks({ programId: prog.id })
+    const strong = evaluateApplicationSmart(sampleApp, prog, tracks[0] ?? null)
+    assert.ok(strong.suggestedWeightedScore >= 60, `Expected strong candidate >= 60, got ${strong.suggestedWeightedScore}`)
+    assert.ok(strong.strengths.length > 0)
+
+    const weak = evaluateApplicationSmart(
+      {
+        ...sampleApp,
+        applicantCountry: 'Antarctica',
+        answers: {
+          ...sampleApp.answers,
+          motivation: 'yes ok ok ok ok ok ok ok ok ok ok ok ok ok ok ok',
+          weekly_hours: 2,
+        },
+        documentIds: [],
+        userId: undefined,
+      },
+      prog,
+      tracks[0] ?? null
+    )
+    assert.ok(
+      strong.suggestedWeightedScore > weak.suggestedWeightedScore,
+      `Expected strong (${strong.suggestedWeightedScore}) > weak (${weak.suggestedWeightedScore})`
+    )
+    assert.ok(weak.flags.length > 0)
   })
 
   console.log(`\nResults: ${passed} passed, ${failed} failed\n`)

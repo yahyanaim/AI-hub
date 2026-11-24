@@ -21,10 +21,12 @@ import {
   Search,
   Settings,
   ShieldCheck,
+  Sparkles,
   Users,
 } from 'lucide-react'
-import { HorizontalBreakdown } from '@/components/admin/AdminCharts'
 import { DynamicFormBuilder } from '@/components/admin/mentoring/DynamicFormBuilder'
+import { MentoringAnalyticsView } from '@/components/admin/mentoring/MentoringAnalyticsView'
+import type { SmartEvaluationResult } from '@/lib/server/mentoring/evaluator'
 import {
   NexoraMetricGrid,
   NexoraPager,
@@ -170,10 +172,10 @@ const INPUT_CLS =
   'h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 transition-colors focus:border-brand-orange focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white'
 
 const PRIMARY_BTN =
-  'inline-flex h-9 items-center justify-center gap-1.5 rounded-full bg-slate-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-orange dark:bg-white dark:text-slate-900 dark:hover:bg-brand-orange dark:hover:text-white'
+  'liquid-glass-btn inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold'
 
 const OUTLINE_BTN =
-  'inline-flex h-8 items-center justify-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10'
+  'liquid-glass-btn inline-flex h-8 items-center justify-center gap-1.5 rounded-full px-3.5 text-xs font-medium'
 
 export function AdminMentoringSection() {
   const [tab, setTab] = useState<SubTab>('overview')
@@ -204,6 +206,7 @@ export function AdminMentoringSection() {
   const [templates, setTemplates] = useState<FormTemplate[]>([])
   const [tracks, setTracks] = useState<LearningTrack[]>([])
   const [applications, setApplications] = useState<Application[]>([])
+  const [smartByApp, setSmartByApp] = useState<Record<string, SmartEvaluationResult>>({})
   const [beneficiaries, setBeneficiaries] = useState<Beneficiary[]>([])
   const [mentors, setMentors] = useState<Mentor[]>([])
   const [sessions, setSessions] = useState<MentoringSession[]>([])
@@ -320,6 +323,7 @@ export function AdminMentoringSection() {
       setTemplates(prRes.templates || [])
       setTracks(trRes.tracks || [])
       setApplications(aRes.applications || [])
+      setSmartByApp(aRes.smartByApp || {})
       setBeneficiaries(bRes.beneficiaries || [])
       setMentors(mRes.mentors || [])
       setSessions(mRes.sessions || [])
@@ -470,6 +474,27 @@ export function AdminMentoringSection() {
     await loadAll()
   }
 
+  const handleSmartPreScoreAll = async () => {
+    const res = await fetch('/api/admin/mentoring/applications', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action: 'apply_smart_unscored' }),
+    })
+    const data = await res.json()
+    if (!res.ok) return flash('err', data.error || 'Smart pre-scoring failed.')
+    flash('ok', `Smart multi-factor pre-score applied to ${data.scoredCount} unscored application(s).`)
+    await loadAll()
+  }
+
+  const handleAnalyticsFilter = async (filters: { partnerId?: string; programId?: string }) => {
+    const qs = new URLSearchParams()
+    if (filters.partnerId) qs.set('partnerId', filters.partnerId)
+    if (filters.programId) qs.set('programId', filters.programId)
+    const res = await fetch(`/api/admin/mentoring/analytics?${qs.toString()}`, { cache: 'no-store' })
+    const data = await res.json()
+    if (res.ok && data.analytics) setAnalytics(data.analytics)
+  }
+
   const handleCreateMentor = async (e: React.FormEvent) => {
     e.preventDefault()
     const res = await fetch('/api/admin/mentoring/mentors', {
@@ -616,9 +641,9 @@ export function AdminMentoringSection() {
 
   return (
     <div className="space-y-6">
-      {/* Nexora Console Sub-Nav Strip */}
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-3xl border border-slate-200/80 bg-white px-4 py-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
-        <div className="flex flex-wrap items-center gap-1">
+      {/* Liquid Glass Sub-Nav Strip */}
+      <div className="liquid-glass-card flex flex-wrap items-center justify-between gap-3 rounded-3xl px-4 py-3">
+        <div className="flex flex-wrap items-center gap-1.5">
           {SUB_TABS.map((t) => {
             const Icon = t.icon
             const active = tab === t.id
@@ -627,10 +652,10 @@ export function AdminMentoringSection() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-colors ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all ${
                   active
-                    ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-white/10 dark:hover:text-white'
+                    ? 'bg-brand-orange text-white shadow-sm shadow-brand-orange/30'
+                    : 'liquid-glass-btn'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -1031,6 +1056,14 @@ export function AdminMentoringSection() {
                   </option>
                 ))}
               </select>
+              <button
+                type="button"
+                onClick={() => void handleSmartPreScoreAll()}
+                className={PRIMARY_BTN}
+                title="Computes deterministic multi-factor rubric pre-scores for unscored applications (human reviewer always makes final decision)"
+              >
+                <Sparkles className="h-3.5 w-3.5" /> Smart Pre-Score Unscored
+              </button>
               <a href="/api/admin/mentoring/applications?format=csv" className={OUTLINE_BTN}>
                 <Download className="h-3.5 w-3.5" /> CSV
               </a>
@@ -1045,12 +1078,15 @@ export function AdminMentoringSection() {
                 headers={[
                   { label: 'Applicant' },
                   { label: 'Program / Track' },
+                  { label: 'Smart Fit' },
                   { label: 'Score', align: 'right' },
                   { label: 'Status' },
                   { label: 'Review', align: 'right' },
                 ]}
               >
-                {paginateSlice(filteredApps, pages.applications, 10).map((a) => (
+                {paginateSlice(filteredApps, pages.applications, 10).map((a) => {
+                  const smart = smartByApp[a.id]
+                  return (
                   <NexoraTableRow key={a.id}>
                     <NexoraTableCell>
                       <p className="font-semibold text-slate-900 dark:text-white">{a.applicantName}</p>
@@ -1061,6 +1097,28 @@ export function AdminMentoringSection() {
                     <NexoraTableCell>
                       <p className="font-medium">{programTitle(a.programId)}</p>
                       <p className="text-[11px] text-slate-400">{trackName(a.trackId)}</p>
+                    </NexoraTableCell>
+                    <NexoraTableCell>
+                      {smart ? (
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className={`liquid-glass-badge inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                              smart.tier === 'A'
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : smart.tier === 'B'
+                                ? 'bg-sky-500/15 text-sky-700 dark:text-sky-300'
+                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            }`}
+                          >
+                            Tier {smart.tier}
+                          </span>
+                          <span className="font-mono text-[11px] text-slate-500">
+                            {smart.suggestedWeightedScore}
+                          </span>
+                        </div>
+                      ) : (
+                        '—'
+                      )}
                     </NexoraTableCell>
                     <NexoraTableCell className="text-right font-mono font-semibold tabular-nums">
                       {a.averageWeightedScore !== null && a.averageWeightedScore !== undefined
@@ -1086,7 +1144,10 @@ export function AdminMentoringSection() {
                         onClick={() => {
                           const prog = programs.find((p) => p.id === a.programId)
                           const init: Record<string, number> = {}
-                          for (const c of prog?.evaluationCriteria || []) init[c.id] = 7
+                          const suggested = smartByApp[a.id]?.suggestedScores
+                          for (const c of prog?.evaluationCriteria || []) {
+                            init[c.id] = suggested?.[c.id] ?? 7
+                          }
                           setScoreInputs(init)
                           setScoringApp(a)
                         }}
@@ -1096,7 +1157,8 @@ export function AdminMentoringSection() {
                       </button>
                     </NexoraTableCell>
                   </NexoraTableRow>
-                ))}
+                  )
+                })}
               </NexoraTable>
               <NexoraPager
                 page={pages.applications}
@@ -1514,48 +1576,14 @@ export function AdminMentoringSection() {
         </NexoraPanel>
       )}
 
-      {/* 10. ANALYTICS */}
+      {/* 10. ANALYTICS (Executive Liquid Glass Suite) */}
       {tab === 'analytics' && analytics && (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <NexoraPanel title="Geographic Reach" hint="Anonymized application distribution by country">
-            <HorizontalBreakdown
-              title="Applications by Country"
-              items={analytics.byCountry.map((c) => ({
-                label: c.country,
-                value: c.count,
-              }))}
-            />
-          </NexoraPanel>
-          <NexoraPanel title="Partner Impact Summary" hint="Aggregated outcomes per partner (zero PII)">
-            <NexoraTable
-              headers={[
-                { label: 'Partner' },
-                { label: 'Apps', align: 'right' },
-                { label: 'Beneficiaries', align: 'right' },
-                { label: 'Certified', align: 'right' },
-              ]}
-            >
-              {paginateSlice(analytics.byPartner, pages.analyticsPartners, 8).map((bp) => (
-                <NexoraTableRow key={bp.partnerId}>
-                  <NexoraTableCell className="font-semibold text-slate-900 dark:text-white">
-                    {bp.partnerName}
-                  </NexoraTableCell>
-                  <NexoraTableCell className="text-right font-mono tabular-nums">{bp.applications}</NexoraTableCell>
-                  <NexoraTableCell className="text-right font-mono tabular-nums">{bp.beneficiaries}</NexoraTableCell>
-                  <NexoraTableCell className="text-right font-mono tabular-nums text-emerald-600 dark:text-emerald-400">
-                    {bp.certified}
-                  </NexoraTableCell>
-                </NexoraTableRow>
-              ))}
-            </NexoraTable>
-            <NexoraPager
-              page={pages.analyticsPartners}
-              total={analytics.byPartner.length}
-              pageSize={8}
-              onPageChange={(next) => setPage('analyticsPartners', next)}
-            />
-          </NexoraPanel>
-        </div>
+        <MentoringAnalyticsView
+          analytics={analytics}
+          partners={partners}
+          programs={programs}
+          onFilterChange={(filters) => void handleAnalyticsFilter(filters)}
+        />
       )}
 
       {/* 11. SETTINGS */}
@@ -2010,11 +2038,41 @@ export function AdminMentoringSection() {
       >
         {scoringApp && (
           <form onSubmit={handleSubmitEvaluation} className="space-y-4">
+            {smartByApp[scoringApp.id] && (
+              <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs dark:border-white/10 dark:bg-white/[0.03]">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
+                    <Sparkles className="h-3.5 w-3.5 text-brand-orange" />
+                    {smartByApp[scoringApp.id]!.tierLabel}
+                  </span>
+                  <span className="font-mono font-bold text-brand-orange">
+                    {smartByApp[scoringApp.id]!.suggestedWeightedScore}/100
+                  </span>
+                </div>
+                <p className="mt-1 text-[11px] text-slate-500">
+                  Algorithm confidence: {smartByApp[scoringApp.id]!.confidencePct}% · Pre-filled below for human review
+                </p>
+                {smartByApp[scoringApp.id]!.strengths.length > 0 && (
+                  <ul className="mt-2 space-y-0.5 text-[11px] text-emerald-700 dark:text-emerald-300">
+                    {smartByApp[scoringApp.id]!.strengths.map((s, i) => (
+                      <li key={i}>+ {s}</li>
+                    ))}
+                  </ul>
+                )}
+                {smartByApp[scoringApp.id]!.flags.length > 0 && (
+                  <ul className="mt-1.5 space-y-0.5 text-[11px] text-amber-700 dark:text-amber-300">
+                    {smartByApp[scoringApp.id]!.flags.map((f, i) => (
+                      <li key={i}>! {f}</li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+            )}
             {(programs.find((p) => p.id === scoringApp.programId)?.evaluationCriteria || []).map(
               (c) => (
                 <label
                   key={c.id}
-                  className="block rounded-2xl border border-slate-200/80 p-3 text-xs dark:border-white/10"
+                  className="block rounded-xl border border-slate-200/80 bg-slate-50/60 p-3 text-xs dark:border-white/10 dark:bg-white/[0.02]"
                 >
                   <span className="font-semibold text-slate-800 dark:text-slate-100">
                     {c.name} ({c.weight}% · max {c.maxScore})

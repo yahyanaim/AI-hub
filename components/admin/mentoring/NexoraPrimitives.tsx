@@ -19,8 +19,8 @@ export interface NexoraMetricItem {
 }
 
 /**
- * Adapted directly from yahyanaim/Nexora-Saas MetricCardGrid:
- * muted label, optional soft pill badge, large tabular figure, icon footer.
+ * Liquid Glass + Nexora MetricCardGrid:
+ * muted label, soft glass pill badge, large tabular figure, icon footer.
  */
 export function NexoraMetricGrid({
   cards,
@@ -36,7 +36,7 @@ export function NexoraMetricGrid({
         return (
           <div
             key={card.key}
-            className="flex flex-col justify-between rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]"
+            className="liquid-glass-card flex flex-col justify-between rounded-2xl"
           >
             <div className="p-4 pb-2 sm:p-5 sm:pb-2">
               <div className="flex items-center justify-between gap-2">
@@ -45,9 +45,9 @@ export function NexoraMetricGrid({
                 </p>
                 {card.badge && (
                   <span
-                    className={`hidden shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium sm:inline-flex ${
+                    className={`liquid-glass-badge hidden shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium sm:inline-flex ${
                       card.badge.className ||
-                      'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
+                      'bg-slate-100/80 text-slate-600 dark:bg-white/10 dark:text-slate-300'
                     }`}
                   >
                     {card.badge.label}
@@ -76,8 +76,7 @@ export function NexoraMetricGrid({
 }
 
 /**
- * Adapted directly from yahyanaim/Nexora-Saas Panel:
- * rounded-3xl container with title, hint, and top-right actions.
+ * Liquid Glass + Nexora Panel container.
  */
 export function NexoraPanel({
   title,
@@ -91,7 +90,7 @@ export function NexoraPanel({
   children: React.ReactNode
 }) {
   return (
-    <section className="rounded-3xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_3px_rgba(16,24,40,0.04)] md:p-5 dark:border-white/10 dark:bg-[#13161E]">
+    <section className="liquid-glass-card rounded-3xl p-4 md:p-5">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
@@ -107,8 +106,7 @@ export function NexoraPanel({
 }
 
 /**
- * Adapted directly from yahyanaim/Nexora-Saas Table:
- * border-separate border-spacing-y-1.5 with floating rounded-xl card rows.
+ * Nexora floating-row Table with Liquid Glass row surfaces.
  */
 export function NexoraTable({
   headers,
@@ -140,11 +138,7 @@ export function NexoraTable({
   )
 }
 
-export function NexoraTableRow({
-  children,
-}: {
-  children: React.ReactNode
-}) {
+export function NexoraTableRow({ children }: { children: React.ReactNode }) {
   return <tr className="group/row transition-colors">{children}</tr>
 }
 
@@ -157,7 +151,7 @@ export function NexoraTableCell({
 }) {
   return (
     <td
-      className={`border-y border-slate-200/80 bg-slate-50/40 px-4 py-3 align-middle text-xs text-slate-800 transition-colors first:rounded-s-xl first:border-s last:rounded-e-xl last:border-e group-hover/row:bg-slate-100/70 dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-200 dark:group-hover/row:bg-white/[0.05] ${className}`}
+      className={`border-y border-white/60 bg-white/65 px-4 py-3 align-middle text-xs text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,0.03)] backdrop-blur-md transition-colors first:rounded-s-xl first:border-s last:rounded-e-xl last:border-e group-hover/row:bg-white/90 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200 dark:group-hover/row:bg-white/[0.08] ${className}`}
     >
       {children}
     </td>
@@ -165,8 +159,8 @@ export function NexoraTableCell({
 }
 
 /**
- * Adapted directly from yahyanaim/Nexora-Saas DataTableEntityFormSheet:
- * clean right-hand slide-over sheet for Create/Edit/Inspect workflows.
+ * Floating Right-Side Detail Drawer matching the exact Users tab drawer in AdminDashboardClient.tsx:
+ * fixed right-4 top-4, rounded-2xl, max-h-[calc(100vh-2rem)], p-5, bg-black/30 backdrop, square close button.
  */
 export function NexoraSheet({
   open,
@@ -183,37 +177,42 @@ export function NexoraSheet({
 }) {
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex justify-end bg-slate-950/45 backdrop-blur-[2px]">
-      <div className="absolute inset-0" onClick={onClose} aria-hidden />
+    <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 overflow-hidden">
       <div
-        role="dialog"
-        aria-modal="true"
-        className="relative z-10 flex h-full w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl dark:border-white/10 dark:bg-[#13161E]"
-      >
-        <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-5 dark:border-white/10">
-          <div>
-            <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
-              {title}
-            </h3>
-            {description && (
-              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{description}</p>
-            )}
+        aria-hidden="true"
+        onClick={onClose}
+        className="fixed inset-0 bg-black/30 backdrop-blur-[1px] transition-opacity duration-200 ease-out"
+      />
+      <aside className="fixed right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[420px] flex-col justify-between overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xl transition-[transform,opacity] duration-200 ease-out dark:border-white/10 dark:bg-[#13161E]">
+        <div>
+          <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-white/10">
+            <div className="min-w-0">
+              <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                {title}
+              </h3>
+              {description && (
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close panel"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <button
-            type="button"
-            onClick={onClose}
-            aria-label="Close panel"
-            className="inline-flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10 dark:hover:text-white"
-          >
-            <X className="h-4 w-4" />
-          </button>
+          <div className="mt-5">{children}</div>
         </div>
-        <div className="flex-1 overflow-y-auto p-6">{children}</div>
-      </div>
+      </aside>
     </div>
   )
 }
 
+/**
+ * Liquid Glass Pagination Bar used consistently on every table and list.
+ */
 export function NexoraPager({
   page,
   total,
@@ -236,7 +235,7 @@ export function NexoraPager({
   for (let p = Math.max(1, maxP - 4); p <= maxP; p++) pages.push(p)
 
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-3.5 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/60 pt-3.5 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
       <span>
         Showing <strong className="text-slate-800 dark:text-slate-200">{start}</strong>–
         <strong className="text-slate-800 dark:text-slate-200">{end}</strong> of{' '}
@@ -247,7 +246,7 @@ export function NexoraPager({
           type="button"
           disabled={safePage <= 1}
           onClick={() => onPageChange(safePage - 1)}
-          className="inline-flex h-8 items-center rounded-full border border-slate-200 px-3 font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+          className="liquid-glass-btn inline-flex h-8 items-center rounded-full px-3 text-xs font-medium disabled:opacity-40"
         >
           Prev
         </button>
@@ -256,10 +255,10 @@ export function NexoraPager({
             key={p}
             type="button"
             onClick={() => onPageChange(p)}
-            className={`inline-flex h-8 min-w-[32px] items-center justify-center rounded-full px-2.5 font-semibold transition-colors ${
+            className={`inline-flex h-8 min-w-[32px] items-center justify-center rounded-full px-2.5 text-xs font-semibold transition-all ${
               p === safePage
-                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-                : 'border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5'
+                ? 'bg-brand-orange text-white shadow-sm shadow-brand-orange/30'
+                : 'liquid-glass-btn'
             }`}
           >
             {p}
@@ -269,7 +268,7 @@ export function NexoraPager({
           type="button"
           disabled={safePage >= totalPages}
           onClick={() => onPageChange(safePage + 1)}
-          className="inline-flex h-8 items-center rounded-full border border-slate-200 px-3 font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+          className="liquid-glass-btn inline-flex h-8 items-center rounded-full px-3 text-xs font-medium disabled:opacity-40"
         >
           Next
         </button>
