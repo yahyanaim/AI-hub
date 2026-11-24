@@ -69,7 +69,13 @@ export function buildModelConversation(
       mapped.push({ role: 'user', content: neutralizeContextTags(t.content) })
     } else if (t.role === 'assistant') {
       if (!t.content.trim()) continue
-      if (isSignedAssistantReply(t.content, t.sig)) {
+      const signed = isSignedAssistantReply(t.content, t.sig)
+      // An unsigned assistant turn before the first user message is the app's
+      // local greeting (or forged); it carries no context the model needs, and
+      // quoting it as <earlier_reply> made models echo the tag name, which
+      // tripped the leak guard on a plain "hi".
+      if (!signed && !mapped.some((m) => m.role === 'user')) continue
+      if (signed) {
         mapped.push({ role: 'assistant', content: t.content })
       } else {
         mapped.push({
