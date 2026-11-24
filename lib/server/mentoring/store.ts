@@ -139,7 +139,13 @@ function createEmptyMemState(): MemState {
   }
 }
 
-const mem: MemState = createEmptyMemState()
+const globalForMentoring = globalThis as unknown as {
+  __aihuntMentoringMem?: MemState
+}
+
+const mem: MemState =
+  globalForMentoring.__aihuntMentoringMem ??
+  (globalForMentoring.__aihuntMentoringMem = createEmptyMemState())
 
 /** Test helper: resets in-memory mentoring store cleanly between test suites. */
 export function __resetMentoringMemoryStoreForTests(): void {
