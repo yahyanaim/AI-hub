@@ -43,6 +43,7 @@ type SubTab =
   | 'overview'
   | 'partners'
   | 'programs'
+  | 'form'
   | 'tracks'
   | 'applications'
   | 'beneficiaries'
@@ -66,12 +67,13 @@ const SUB_TABS: Array<{ id: SubTab; label: string; icon: FacetedGlyphKind }> = [
   { id: 'overview', label: 'Overview', icon: 'dashboard' },
   { id: 'partners', label: 'Partners', icon: 'folder' },
   { id: 'programs', label: 'Programs', icon: 'graduation' },
+  { id: 'form', label: 'Form', icon: 'checklist' },
   { id: 'tracks', label: 'Tracks', icon: 'book' },
   { id: 'applications', label: 'Applications', icon: 'file' },
   { id: 'beneficiaries', label: 'Beneficiaries', icon: 'users' },
   { id: 'mentors', label: 'Mentors', icon: 'award' },
   { id: 'vouchers', label: 'Vouchers', icon: 'key' },
-  { id: 'announcements', label: 'Announcements', icon: 'megaphone' },
+  { id: 'announcements', label: 'News', icon: 'megaphone' },
   { id: 'analytics', label: 'Analytics', icon: 'bar-chart' },
   { id: 'settings', label: 'Settings', icon: 'settings' },
 ]
@@ -225,6 +227,8 @@ export function AdminMentoringSection() {
   const [editingFormProgramId, setEditingFormProgramId] = useState<string | null>(null)
   const [editingFormFields, setEditingFormFields] = useState<FormField[]>([])
   const [previewFormProgramId, setPreviewFormProgramId] = useState<string | null>(null)
+  const [selectedFormProgramId, setSelectedFormProgramId] = useState<string>('')
+  const [formTabMode, setFormTabMode] = useState<'preview' | 'builder'>('preview')
 
   const [trackForm, setTrackForm] = useState({
     programId: '',
@@ -613,9 +617,9 @@ export function AdminMentoringSection() {
 
   return (
     <div className="space-y-6">
-      {/* Liquid Glass Sub-Nav Strip */}
-      <div className="liquid-glass-card flex flex-wrap items-center justify-between gap-3 rounded-3xl px-4 py-3">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* Single-Line Liquid Glass Sub-Nav Strip */}
+      <div className="liquid-glass-card flex flex-nowrap items-center justify-between gap-1.5 overflow-x-auto rounded-full px-2.5 py-2">
+        <div className="flex flex-nowrap items-center gap-1">
           {SUB_TABS.map((t) => {
             const active = tab === t.id
             return (
@@ -623,21 +627,26 @@ export function AdminMentoringSection() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium transition-all ${
+                className={`inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-2.5 text-[11px] font-medium transition-all ${
                   active
                     ? 'bg-brand-orange text-white shadow-sm shadow-brand-orange/30'
                     : 'liquid-glass-btn'
                 }`}
               >
-                <FacetedGlyph kind={t.icon} onAccent={active} className="h-3.5 w-3.5" />
+                <FacetedGlyph kind={t.icon} onAccent={active} className="h-3.5 w-3.5 shrink-0" />
                 {t.label}
               </button>
             )
           })}
         </div>
-        <button type="button" onClick={() => void loadAll()} className={OUTLINE_BTN}>
+        <button
+          type="button"
+          onClick={() => void loadAll()}
+          title="Refresh mentoring data"
+          aria-label="Refresh mentoring data"
+          className="liquid-glass-btn inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full"
+        >
           <FacetedGlyph kind="refresh" className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
-          Refresh
         </button>
       </div>
 
@@ -954,6 +963,140 @@ export function AdminMentoringSection() {
           </NexoraPanel>
         </div>
       )}
+
+      {/* 3B. APPLICATION FORM (FORMULAIRE — MICROSOFT FORMS PREVIEW & BUILDER) */}
+      {tab === 'form' && (() => {
+        const activeProg =
+          programs.find((p) => p.id === selectedFormProgramId) || programs[0] || null
+        if (!activeProg) {
+          return (
+            <NexoraPanel title="Application Form (Formulaire)" hint="Create a program first to configure its application form.">
+              <p className="py-8 text-center text-xs text-slate-400">No programs available yet.</p>
+            </NexoraPanel>
+          )
+        }
+        const partnerObj = partners.find((p) => p.id === activeProg.partnerId)
+        const publicPath = partnerObj
+          ? `/mentoring/${partnerObj.slug}/${activeProg.slug}`
+          : `/mentoring/partner/${activeProg.slug}`
+        const progTracks = tracks
+          .filter((t) => t.programId === activeProg.id)
+          .map(({ deletedAt: _d, allocatedVouchers: _v, ...rest }) => rest)
+        const activeFv = formVersions[activeProg.id] ?? undefined
+
+        return (
+          <div className="space-y-6">
+            <NexoraPanel
+              title="Application Form (Le Formulaire Candidat)"
+              hint="Preview the live Microsoft-Forms application that learners fill out, copy its public URL, or customize questions."
+              actions={
+                <>
+                  <select
+                    value={activeProg.id}
+                    onChange={(e) => {
+                      const nextId = e.target.value
+                      setSelectedFormProgramId(nextId)
+                      setEditingFormProgramId(nextId)
+                      setEditingFormFields(formVersions[nextId]?.fields || templates[0]?.fields || [])
+                    }}
+                    className="h-8 rounded-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-slate-900"
+                  >
+                    {programs.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => setFormTabMode('preview')}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium ${
+                      formTabMode === 'preview'
+                        ? 'bg-brand-orange text-white shadow-sm'
+                        : 'liquid-glass-btn'
+                    }`}
+                  >
+                    <FacetedGlyph kind="eye" onAccent={formTabMode === 'preview'} className="h-3.5 w-3.5" />
+                    Live Form
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEditingFormProgramId(activeProg.id)
+                      setEditingFormFields(activeFv?.fields || templates[0]?.fields || [])
+                      setFormTabMode('builder')
+                    }}
+                    className={`inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium ${
+                      formTabMode === 'builder'
+                        ? 'bg-brand-orange text-white shadow-sm'
+                        : 'liquid-glass-btn'
+                    }`}
+                  >
+                    <FacetedGlyph kind="sliders" onAccent={formTabMode === 'builder'} className="h-3.5 w-3.5" />
+                    Edit Questions
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (typeof window !== 'undefined' && navigator.clipboard) {
+                        void navigator.clipboard.writeText(`${window.location.origin}${publicPath}`)
+                        flash('ok', `Copied public form URL: ${publicPath}`)
+                      }
+                    }}
+                    className={OUTLINE_BTN}
+                  >
+                    <FacetedGlyph kind="copy" className="h-3.5 w-3.5" /> Copy Link
+                  </button>
+                </>
+              }
+            >
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-slate-200/80 bg-slate-50/70 px-4 py-2.5 text-xs dark:border-white/10 dark:bg-white/[0.02]">
+                <span className="text-slate-600 dark:text-slate-300">
+                  Public Form URL:{' '}
+                  <code className="rounded bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-brand-orange dark:bg-slate-900">
+                    {publicPath}
+                  </code>
+                </span>
+                <span className="text-[11px] text-slate-500">
+                  {activeProg.isPublic && activeProg.status === 'open'
+                    ? 'Live & accepting submissions'
+                    : 'Draft preview (publish partner & open program when ready)'}
+                </span>
+              </div>
+
+              {formTabMode === 'preview' ? (
+                <MentoringApplicationForm
+                  programId={activeProg.id}
+                  programTitle={activeProg.title}
+                  tracks={progTracks}
+                  formVersion={activeFv}
+                  isOpen={true}
+                />
+              ) : (
+                <div className="space-y-4">
+                  <DynamicFormBuilder fields={editingFormFields} onChange={setEditingFormFields} />
+                  <div className="flex justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setFormTabMode('preview')}
+                      className={OUTLINE_BTN}
+                    >
+                      Back to Preview
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleSaveProgramForm()}
+                      className={PRIMARY_BTN}
+                    >
+                      Save New Form Version
+                    </button>
+                  </div>
+                </div>
+              )}
+            </NexoraPanel>
+          </div>
+        )
+      })()}
 
       {/* 4. LEARNING TRACKS */}
       {tab === 'tracks' && (
@@ -1621,6 +1764,7 @@ export function AdminMentoringSection() {
         onClose={() => setSheet(null)}
         title="Store Encrypted Exam Voucher"
         description="Encrypted with AES-256-GCM at rest. Codes remain masked until authorized reveal."
+        icon="key"
       >
         <form onSubmit={handleCreateVoucher} className="space-y-4">
           <div className="space-y-1.5">
@@ -1689,6 +1833,7 @@ export function AdminMentoringSection() {
         onClose={() => setSheet(null)}
         title="Add New Partner"
         description="Contacted or prospect organizations stay private until approved and published."
+        icon="folder"
       >
         <form onSubmit={handleCreatePartner} className="space-y-4">
           <div className="space-y-1.5">
@@ -1749,6 +1894,7 @@ export function AdminMentoringSection() {
         onClose={() => setSheet(null)}
         title="Create Scholarship Program"
         description="Starts in draft mode with the default scholarship application template."
+        icon="graduation"
       >
         <form onSubmit={handleCreateProgram} className="space-y-4">
           <div className="space-y-1.5">
@@ -1809,6 +1955,7 @@ export function AdminMentoringSection() {
         onClose={() => setSheet(null)}
         title="Add Learning Track"
         description="Configure a specialized certification pathway and seat allocation."
+        icon="book"
       >
         <form onSubmit={handleCreateTrack} className="space-y-4">
           <div className="space-y-1.5">
@@ -1861,6 +2008,7 @@ export function AdminMentoringSection() {
         onClose={() => setSheet(null)}
         title="Add Mentor"
         description="Link a mentor to their AIHubTools username for scoped cohort access."
+        icon="award"
       >
         <form onSubmit={handleCreateMentor} className="space-y-4">
           <input
@@ -1912,6 +2060,7 @@ export function AdminMentoringSection() {
         onClose={() => setSheet(null)}
         title="Schedule Mentoring Session"
         description="Beneficiaries in this program will see the session in their dashboard."
+        icon="calendar"
       >
         <form onSubmit={handleCreateSession} className="space-y-4">
           <select
@@ -1970,6 +2119,7 @@ export function AdminMentoringSection() {
         onClose={() => setSheet(null)}
         title="Publish Announcement"
         description="Displayed immediately in the Learner Mentoring Dashboard."
+        icon="megaphone"
       >
         <form onSubmit={handleCreateAnnouncement} className="space-y-4">
           <input

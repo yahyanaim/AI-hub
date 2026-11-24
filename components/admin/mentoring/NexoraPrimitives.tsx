@@ -1,6 +1,7 @@
 'use client'
 
-import React from 'react'
+import React, { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { FacetedGlyph, type FacetedGlyphKind } from '@/components/ui/FacetedGlyph'
 
 export interface NexoraMetricItem {
@@ -18,9 +19,6 @@ export interface NexoraMetricItem {
   }
 }
 
-/**
- * Liquid Glass + Nexora MetricCardGrid using AIHubTools FacetedGlyph vector art icons.
- */
 export function NexoraMetricGrid({
   cards,
   columnsClassName = 'grid-cols-2 lg:grid-cols-4',
@@ -151,9 +149,9 @@ export function NexoraTableCell({
 }
 
 /**
- * Exact Floating Right-Side Detail Modal matching the Users Data Table drawer
- * in AdminDashboardClient.tsx (fixed right-4 top-4, max-w-[380px], rounded-2xl, p-5,
- * bg-black/30 backdrop, FacetedGlyph close button).
+ * Portaled Floating Right-Side Detail Drawer matching the EXACT Users Data Table
+ * drawer in AdminDashboardClient.tsx (rendered into document.body so parent
+ * backdrop-filter/transforms never clip or distort fixed viewport positioning).
  */
 export function NexoraSheet({
   open,
@@ -172,21 +170,49 @@ export function NexoraSheet({
   maxWidthClass?: string
   children: React.ReactNode
 }) {
-  if (!open) return null
-  return (
+  const [mounted, setMounted] = useState(false)
+  const [visible, setVisible] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  useEffect(() => {
+    if (!open) {
+      setVisible(false)
+      return
+    }
+    const raf = requestAnimationFrame(() => setVisible(true))
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => {
+      cancelAnimationFrame(raf)
+      window.removeEventListener('keydown', onKey)
+    }
+  }, [open, onClose])
+
+  if (!mounted || !open) return null
+
+  return createPortal(
     <div role="dialog" aria-modal="true" className="fixed inset-0 z-50 overflow-hidden">
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-black/30 transition-opacity duration-200 ease-out"
+        className={`fixed inset-0 bg-black/30 transition-opacity duration-200 ease-out ${
+          visible ? 'opacity-100' : 'pointer-events-none opacity-0'
+        }`}
       />
       <aside
-        className={`fixed right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] ${maxWidthClass} flex-col justify-between overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xl transition-[transform,opacity] duration-200 ease-out dark:border-white/10 dark:bg-[#13161E]`}
+        className={`fixed right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] ${maxWidthClass} flex-col justify-between overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xl transition-[transform,opacity] duration-200 ease-out dark:border-white/10 dark:bg-[#13161E] ${
+          visible ? 'translate-x-0 opacity-100' : 'translate-x-6 opacity-0'
+        }`}
       >
         <div>
           <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-white/10">
             <div className="flex min-w-0 items-center gap-3">
-              <span className="liquid-glass-badge inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-orange/10 text-brand-orange">
+              <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-orange/12 text-brand-orange">
                 <FacetedGlyph kind={icon} className="h-5 w-5" />
               </span>
               <div className="min-w-0">
@@ -201,16 +227,17 @@ export function NexoraSheet({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Close panel"
+              aria-label="Close details"
               className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
             >
               <FacetedGlyph kind="close" className="h-4 w-4" />
             </button>
           </div>
-          <div className="mt-5">{children}</div>
+          <div className="mt-5 space-y-4">{children}</div>
         </div>
       </aside>
-    </div>
+    </div>,
+    document.body
   )
 }
 

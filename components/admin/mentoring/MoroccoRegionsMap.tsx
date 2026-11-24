@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from 'react'
 import { cn, formatNumber } from '@/lib/utils'
+import worldCountries from '@/components/admin/world-map-paths.json'
 
 export interface MoroccoRegionStat {
   regionId: string
@@ -9,105 +10,39 @@ export interface MoroccoRegionStat {
   count: number
 }
 
-interface RegionGeo {
+type WorldGeoEntry = {
   id: string
-  shortName: string
+  name: string
   d: string
-  pinX: number // % left in viewBox 0..500
-  pinY: number // % top in viewBox 0..540
 }
 
-/**
- * Complete 12-region vector plan map of the Kingdom of Morocco
- * (Tanger-Tétouan-Al Hoceïma through Laâyoune-Sakia El Hamra & Dakhla-Oued Ed-Dahab),
- * styled to match TopCountriesMap.tsx.
- */
-const MOROCCO_GEO: RegionGeo[] = [
-  {
-    id: 'tanger',
-    shortName: 'Tanger-Tétouan',
-    d: 'M 332 22 L 368 18 L 398 34 L 386 64 L 348 72 L 324 54 Z',
-    pinX: 71,
-    pinY: 9,
-  },
-  {
-    id: 'oriental',
-    shortName: 'Oriental',
-    d: 'M 398 34 L 468 42 L 478 96 L 456 176 L 410 170 L 396 116 L 386 64 Z',
-    pinX: 86,
-    pinY: 20,
-  },
-  {
-    id: 'fes',
-    shortName: 'Fès-Meknès',
-    d: 'M 348 72 L 386 64 L 396 116 L 410 170 L 352 162 L 336 114 Z',
-    pinX: 74,
-    pinY: 23,
-  },
-  {
-    id: 'rabat',
-    shortName: 'Rabat-Salé-Kénitra',
-    d: 'M 324 54 L 348 72 L 336 114 L 296 122 L 292 84 Z',
-    pinX: 64,
-    pinY: 17,
-  },
-  {
-    id: 'casablanca',
-    shortName: 'Casablanca-Settat',
-    d: 'M 292 84 L 296 122 L 314 156 L 266 174 L 246 138 L 268 104 Z',
-    pinX: 56,
-    pinY: 25,
-  },
-  {
-    id: 'beni-mellal',
-    shortName: 'Béni Mellal-Khénifra',
-    d: 'M 296 122 L 336 114 L 352 162 L 322 192 L 284 182 L 314 156 Z',
-    pinX: 65,
-    pinY: 30,
-  },
-  {
-    id: 'marrakech',
-    shortName: 'Marrakech-Safi',
-    d: 'M 246 138 L 266 174 L 284 182 L 292 222 L 236 228 L 216 184 Z',
-    pinX: 52,
-    pinY: 36,
-  },
-  {
-    id: 'draa',
-    shortName: 'Drâa-Tafilalet',
-    d: 'M 352 162 L 410 170 L 424 226 L 358 266 L 292 254 L 292 222 L 322 192 Z',
-    pinX: 72,
-    pinY: 40,
-  },
-  {
-    id: 'souss',
-    shortName: 'Souss-Massa',
-    d: 'M 236 228 L 292 222 L 292 254 L 284 294 L 216 286 L 210 250 Z',
-    pinX: 51,
-    pinY: 49,
-  },
-  {
-    id: 'guelmim',
-    shortName: 'Guelmim-Oued Noun',
-    d: 'M 216 286 L 284 294 L 274 338 L 194 342 L 178 308 Z',
-    pinX: 46,
-    pinY: 59,
-  },
-  {
-    id: 'laayoune',
-    shortName: 'Laâyoune-Sakia El Hamra',
-    d: 'M 178 308 L 194 342 L 246 342 L 222 412 L 116 414 L 136 352 Z',
-    pinX: 36,
-    pinY: 69,
-  },
-  {
-    id: 'dakhla',
-    shortName: 'Dakhla-Oued Ed-Dahab',
-    d: 'M 116 414 L 222 412 L 196 488 L 116 520 L 42 522 L 72 454 Z',
-    pinX: 26,
-    pinY: 86,
-  },
+interface RegionPin {
+  id: string
+  shortName: string
+  x: number
+  y: number
+}
+
+// Natural Earth Morocco coordinates (calibrated to world-map-paths.json 504 + 732)
+const MOROCCO_PINS: RegionPin[] = [
+  { id: 'tanger', shortName: 'Tanger-Tétouan', x: 388.8, y: 116.8 },
+  { id: 'oriental', shortName: 'Oriental', x: 394.8, y: 119.8 },
+  { id: 'fes', shortName: 'Fès-Meknès', x: 390.2, y: 120.5 },
+  { id: 'rabat', shortName: 'Rabat-Salé', x: 386.6, y: 120.5 },
+  { id: 'casablanca', shortName: 'Casablanca', x: 384.6, y: 122.4 },
+  { id: 'beni-mellal', shortName: 'Béni Mellal', x: 387.5, y: 124.8 },
+  { id: 'marrakech', shortName: 'Marrakech-Safi', x: 383.6, y: 126.4 },
+  { id: 'draa', shortName: 'Drâa-Tafilalet', x: 389.6, y: 127.0 },
+  { id: 'souss', shortName: 'Souss-Massa', x: 381.4, y: 129.8 },
+  { id: 'guelmim', shortName: 'Guelmim', x: 379.0, y: 133.2 },
+  { id: 'laayoune', shortName: 'Laâyoune', x: 374.6, y: 138.0 },
+  { id: 'dakhla', shortName: 'Dakhla', x: 369.6, y: 145.6 },
 ]
+
+// Exact Natural Earth silhouette of the Kingdom of Morocco (504 + 732 combined seamlessly)
+const MOROCCO_PATHS = (worldCountries as WorldGeoEntry[]).filter(
+  (g) => g.id === '504' || g.id === '732'
+)
 
 export function MoroccoRegionsMap({
   regions,
@@ -128,24 +63,30 @@ export function MoroccoRegionsMap({
 
   const activeRegion = useMemo(() => {
     if (hoveredId) {
-      const geo = MOROCCO_GEO.find((g) => g.id === hoveredId)
+      const pin = MOROCCO_PINS.find((g) => g.id === hoveredId)
       const stat = byId.get(hoveredId)
-      if (geo) return { id: geo.id, name: stat?.regionName || geo.shortName, count: stat?.count ?? 0 }
+      if (pin) return { id: pin.id, name: stat?.regionName || pin.shortName, count: stat?.count ?? 0 }
     }
     const top = [...regions].sort((a, b) => b.count - a.count)[0]
     if (!top) return null
     return { id: top.regionId, name: top.regionName, count: top.count }
   }, [hoveredId, byId, regions])
 
+  // Tight viewBox around Natural Earth Morocco (x: 366..398, y: 115.7..150.6)
+  const vbX = 356
+  const vbY = 112.5
+  const vbW = 52
+  const vbH = 41
+
   return (
     <div className="liquid-glass-card rounded-3xl p-5">
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
-          <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
-            Morocco Regional Distribution
+          <h3 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
+            Morocco Regional Map
           </h3>
           <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-            Interactive 12-region plan map of Moroccan scholarship applicants
+            Natural Earth vector map · 12 Moroccan regions
           </p>
         </div>
         {activeRegion && (
@@ -158,112 +99,105 @@ export function MoroccoRegionsMap({
         )}
       </div>
 
-      {/* Interactive Vector Morocco Plan Map */}
-      <div className="relative mt-4 aspect-[10/9] w-full select-none overflow-hidden rounded-2xl border border-slate-200/70 bg-slate-50/70 dark:border-white/10 dark:bg-[#0D1017]">
+      {/* Medium-sized Real Natural Earth Morocco Vector Map (same style as World Map) */}
+      <div className="relative mt-4 h-[250px] w-full select-none overflow-hidden rounded-xl border border-slate-100 bg-slate-50/70 dark:border-white/5 dark:bg-[#0D1017]">
         <svg
-          viewBox="0 0 500 540"
+          viewBox={`${vbX} ${vbY} ${vbW} ${vbH}`}
           className="h-full w-full"
+          preserveAspectRatio="xMidYMid meet"
           role="img"
-          aria-label="Morocco 12 regions applicant distribution map"
+          aria-label="Morocco 12 regions applicant map"
         >
-          {MOROCCO_GEO.map((geo) => {
-            const stat = byId.get(geo.id)
-            const count = stat?.count ?? 0
-            const hasData = count > 0
-            const isActive = activeRegion?.id === geo.id
-            const intensity = hasData ? 0.35 + (count / maxCount) * 0.55 : 0
-            return (
+          {/* Undivided official silhouette: both Natural Earth geometries share identical fill with zero seam */}
+          <g>
+            {MOROCCO_PATHS.map((geo) => (
               <path
                 key={geo.id}
                 d={geo.d}
-                onMouseEnter={() => setHoveredId(geo.id)}
-                onClick={() => setHoveredId(geo.id)}
-                style={
-                  hasData
-                    ? {
-                        fill: isActive
-                          ? '#f97316'
-                          : `rgba(249, 115, 22, ${intensity.toFixed(2)})`,
-                      }
-                    : undefined
-                }
-                className={cn(
-                  'cursor-pointer transition-colors duration-150',
-                  hasData
-                    ? 'stroke-white dark:stroke-[#13161E]'
-                    : isActive
-                    ? 'fill-slate-300 stroke-white dark:fill-white/20 dark:stroke-[#0D1017]'
-                    : 'fill-slate-200/90 stroke-white/90 hover:fill-slate-300/90 dark:fill-white/[0.08] dark:stroke-[#0D1017] dark:hover:fill-white/[0.15]'
-                )}
-                strokeWidth={isActive ? 1.8 : 1.1}
+                className="fill-orange-500/20 stroke-orange-500/20 dark:fill-orange-400/20 dark:stroke-orange-400/20"
+                strokeWidth={0.25}
+                strokeLinejoin="round"
               />
+            ))}
+          </g>
+
+          {/* Interactive Regional Heat Nodes */}
+          {MOROCCO_PINS.map((pin) => {
+            const count = byId.get(pin.id)?.count ?? 0
+            const isActive = activeRegion?.id === pin.id
+            const radius = count > 0 ? 1.05 + (count / maxCount) * 0.95 : 0.65
+            return (
+              <g
+                key={pin.id}
+                onMouseEnter={() => setHoveredId(pin.id)}
+                onClick={() => setHoveredId(pin.id)}
+                className="cursor-pointer"
+              >
+                {(count > 0 || isActive) && (
+                  <circle
+                    cx={pin.x}
+                    cy={pin.y}
+                    r={radius * 1.9}
+                    className={
+                      count > 0
+                        ? 'fill-brand-orange/25 transition-all'
+                        : 'fill-slate-400/20 transition-all'
+                    }
+                  />
+                )}
+                <circle
+                  cx={pin.x}
+                  cy={pin.y}
+                  r={isActive ? radius * 1.2 : radius}
+                  className={cn(
+                    'stroke-white transition-all dark:stroke-[#13161E]',
+                    count > 0
+                      ? 'fill-brand-orange'
+                      : isActive
+                      ? 'fill-slate-700 dark:fill-white'
+                      : 'fill-slate-400/80 dark:fill-slate-500'
+                  )}
+                  strokeWidth={0.35}
+                />
+              </g>
             )
           })}
         </svg>
 
-        {/* Active Region Pins */}
-        {MOROCCO_GEO.filter((g) => (byId.get(g.id)?.count ?? 0) > 0).map((geo) => {
-          const count = byId.get(geo.id)?.count ?? 0
-          const isActive = activeRegion?.id === geo.id
-          return (
-            <button
-              key={geo.id}
-              type="button"
-              onMouseEnter={() => setHoveredId(geo.id)}
-              onClick={() => setHoveredId(geo.id)}
-              style={{ left: `${geo.pinX}%`, top: `${geo.pinY}%` }}
-              className={cn(
-                'absolute -translate-x-1/2 -translate-y-1/2 cursor-pointer transition-transform duration-150',
-                isActive ? 'z-20 scale-110' : 'z-10 hover:z-20 hover:scale-105'
-              )}
-              aria-label={`${geo.shortName}: ${count} applicants`}
-            >
-              <span
-                className={cn(
-                  'inline-flex h-6 min-w-[24px] items-center justify-center rounded-full border-2 border-white bg-brand-orange px-1.5 font-mono text-[10px] font-bold text-white shadow-md dark:border-slate-900',
-                  isActive && 'ring-2 ring-brand-orange/60'
-                )}
-              >
-                {count}
-              </span>
-            </button>
-          )
-        })}
-
         {totalApplicants === 0 && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 text-center text-[11px] text-slate-400">
-            Hover any Moroccan region · Applicant counts appear automatically as submissions arrive
+          <div className="pointer-events-none absolute inset-x-0 bottom-2.5 text-center text-[11px] text-slate-400">
+            Hover any city dot or region below to inspect distribution
           </div>
         )}
       </div>
 
-      {/* Interactive 12-Region Strip */}
-      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px]">
-        {MOROCCO_GEO.map((geo) => {
-          const count = byId.get(geo.id)?.count ?? 0
-          const isActive = activeRegion?.id === geo.id
+      {/* Compact Region Strip (matching TopCountriesMap) */}
+      <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-[11px]">
+        {MOROCCO_PINS.map((pin) => {
+          const count = byId.get(pin.id)?.count ?? 0
+          const isActive = activeRegion?.id === pin.id
           return (
             <button
-              key={geo.id}
+              key={pin.id}
               type="button"
-              onMouseEnter={() => setHoveredId(geo.id)}
-              onClick={() => setHoveredId(geo.id)}
+              onMouseEnter={() => setHoveredId(pin.id)}
+              onClick={() => setHoveredId(pin.id)}
               className={cn(
                 'inline-flex items-center gap-1 transition-opacity',
                 isActive
                   ? 'font-semibold text-slate-900 opacity-100 dark:text-white'
                   : count > 0
                   ? 'text-slate-700 opacity-90 hover:opacity-100 dark:text-slate-200'
-                  : 'text-slate-400 opacity-70 hover:opacity-100 dark:text-slate-500'
+                  : 'text-slate-400 opacity-75 hover:opacity-100 dark:text-slate-500'
               )}
             >
               <span
                 className={cn(
-                  'h-2 w-2 rounded-full',
-                  count > 0 ? 'bg-brand-orange' : 'bg-slate-300 dark:bg-white/15'
+                  'h-1.5 w-1.5 rounded-full',
+                  count > 0 ? 'bg-brand-orange' : 'bg-slate-300 dark:bg-white/20'
                 )}
               />
-              <span>{geo.shortName}</span>
+              <span>{pin.shortName}</span>
               <span className="font-mono tabular-nums text-slate-400">{count}</span>
             </button>
           )
