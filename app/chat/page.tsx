@@ -4,7 +4,6 @@ import { useState, useRef, useEffect, useCallback } from 'react'
 import NextImage from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
-import { ChatWavyBackdrop } from '@/components/chat/ChatWavyBackdrop'
 import { cn } from '@/lib/utils'
 import { Markdown } from '@/components/ui/Markdown'
 import { Avatar } from '@/components/ui/Avatar'
@@ -2297,8 +2296,7 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="relative isolate flex h-dvh overflow-hidden bg-transparent text-foreground">
-      <ChatWavyBackdrop />
+    <div className="flex h-dvh overflow-hidden bg-transparent text-foreground">
       {/* ---- SIDEBAR (static column on desktop, slide-in drawer on mobile) ---- */}
       <AnimatePresence>
         {isMobile && sidebarOpen && (
