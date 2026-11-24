@@ -25,6 +25,7 @@ interface OpenProgramSummary {
 interface LearnerPayload {
   username: string
   email?: string | null
+  emailRequired?: boolean
   applications: Array<{
     id: string
     referenceCode: string
@@ -207,8 +208,6 @@ export default function MyMentoringPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [updatingBenId, setUpdatingBenId] = useState<string | null>(null)
-  const [emailDraft, setEmailDraft] = useState('')
-  const [savingEmail, setSavingEmail] = useState(false)
 
   const fetchPortal = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true)
@@ -326,30 +325,6 @@ export default function MyMentoringPage() {
     }
   }
 
-  const handleSaveEmail = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const trimmed = emailDraft.trim()
-    if (!trimmed) return
-    setSavingEmail(true)
-    try {
-      const res = await fetch('/api/auth/email', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: trimmed }),
-      })
-      const json = (await res.json().catch(() => ({}))) as { email?: string; error?: string }
-      if (!res.ok || !json.email) {
-        showNotice('err', json.error || 'Could not save email address.')
-        return
-      }
-      setData((prev) => (prev ? { ...prev, email: json.email } : prev))
-      setEmailDraft('')
-      showNotice('ok', `Saved ${json.email} for exam voucher notifications.`)
-    } finally {
-      setSavingEmail(false)
-    }
-  }
-
   const upcomingSessions = useMemo(() => {
     if (!data) return []
     return [...data.sessions].sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt))
@@ -389,6 +364,36 @@ export default function MyMentoringPage() {
             >
               Sign in
             </button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (data.emailRequired || !data.email) {
+    return (
+      <div className="container-page py-16">
+        <div className="mx-auto max-w-lg overflow-hidden rounded-3xl">
+          <div className="border-b border-slate-800/80 bg-brand-navy px-6 py-6 text-white">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-orange px-2.5 py-1 text-[11px] font-semibold text-brand-navy">
+              <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
+              Email Required
+            </span>
+            <h1 className="mt-3 font-heading text-xl font-bold tracking-tight text-white">
+              Add your email to access Voucher Programs
+            </h1>
+            <p className="mt-1.5 text-left text-xs leading-relaxed text-slate-300">
+              Your account (@{data.username}) needs a valid email address before opening My Mentoring &amp; Voucher Programs so we can deliver exam vouchers and status updates.
+            </p>
+          </div>
+          <div className="liquid-glass-sidebar flex flex-col gap-2.5 rounded-b-3xl border-t-0 p-6">
+            <Link
+              href={`/profile/${data.username}`}
+              className="btn-primary inline-flex w-full items-center justify-center gap-2 rounded-full py-2.5 text-sm font-semibold"
+            >
+              <FacetedGlyph kind="mail" onAccent className="h-4 w-4" />
+              Add email in my profile
+            </Link>
           </div>
         </div>
       </div>
@@ -486,39 +491,6 @@ export default function MyMentoringPage() {
             <FacetedGlyph kind="close" className="h-3.5 w-3.5" />
           </button>
         </div>
-      )}
-
-      {/* Missing Email Prompt for Voucher Delivery */}
-      {!data.email && (
-        <form
-          onSubmit={handleSaveEmail}
-          className="liquid-glass-sidebar mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3"
-        >
-          <div className="flex min-w-0 items-center gap-2.5 text-xs">
-            <FacetedGlyph kind="mail" className="h-4 w-4 shrink-0 text-brand-orange" />
-            <span className="text-foreground">
-              Add your email address to receive certification vouchers and status updates.
-            </span>
-          </div>
-          <div className="flex flex-1 flex-wrap items-center justify-end gap-2 sm:flex-initial">
-            <input
-              type="email"
-              required
-              value={emailDraft}
-              onChange={(e) => setEmailDraft(e.target.value)}
-              placeholder="you@example.com"
-              aria-label="Email address for exam vouchers"
-              className="h-8 min-w-[200px] rounded-full border border-border bg-background px-3.5 text-xs text-foreground outline-none focus:border-brand-orange"
-            />
-            <button
-              type="submit"
-              disabled={savingEmail}
-              className="btn-primary h-8 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
-            >
-              {savingEmail ? 'Saving...' : 'Save email'}
-            </button>
-          </div>
-        </form>
       )}
 
       {/* Tabs */}

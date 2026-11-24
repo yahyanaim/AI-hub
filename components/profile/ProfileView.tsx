@@ -314,14 +314,32 @@ export function ProfileView({ username }: { username: string }) {
 
           {isOwn && (
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              <Link
-                href="/my-mentoring"
-                className="liquid-glass-badge group inline-flex items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/12 px-3 py-1 text-xs font-semibold text-orange-700 transition-all hover:border-brand-orange/60 hover:bg-brand-orange/20 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange"
-              >
-                <FacetedGlyph kind="graduation" className="h-3.5 w-3.5" />
-                My Mentoring Programs
-                <FacetedGlyph kind="chevron-right" className="h-3 w-3 opacity-75 transition-transform group-hover:translate-x-0.5" />
-              </Link>
+              {emailLoaded && !accountEmail ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingEmail(true)
+                    setEmailFeedback({
+                      type: 'err',
+                      text: 'Add your email address first to open My Mentoring Programs.',
+                    })
+                  }}
+                  className="liquid-glass-badge group inline-flex items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/12 px-3 py-1 text-xs font-semibold text-orange-700 transition-all hover:border-brand-orange/60 hover:bg-brand-orange/20 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange"
+                >
+                  <FacetedGlyph kind="graduation" className="h-3.5 w-3.5" />
+                  My Mentoring Programs
+                  <FacetedGlyph kind="lock" className="h-3 w-3 opacity-80" />
+                </button>
+              ) : (
+                <Link
+                  href="/my-mentoring"
+                  className="liquid-glass-badge group inline-flex items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/12 px-3 py-1 text-xs font-semibold text-orange-700 transition-all hover:border-brand-orange/60 hover:bg-brand-orange/20 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange"
+                >
+                  <FacetedGlyph kind="graduation" className="h-3.5 w-3.5" />
+                  My Mentoring Programs
+                  <FacetedGlyph kind="chevron-right" className="h-3 w-3 opacity-75 transition-transform group-hover:translate-x-0.5" />
+                </Link>
+              )}
 
               {emailLoaded && accountEmail && !editingEmail && (
                 <span className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs text-foreground">

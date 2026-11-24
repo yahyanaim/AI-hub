@@ -70,6 +70,27 @@ export function isValidEmail(raw: string): boolean {
   return e.length >= 5 && e.length <= 120 && EMAIL_RE.test(e)
 }
 
+export function validateStrongPassword(
+  password: string
+): { ok: true } | { ok: false; error: string } {
+  if (typeof password !== 'string' || password.length < MIN_SIGNUP_PASSWORD_LENGTH || password.length > 128) {
+    return { ok: false, error: `Password must be ${MIN_SIGNUP_PASSWORD_LENGTH}–128 characters.` }
+  }
+  if (!/[A-Z]/.test(password)) {
+    return { ok: false, error: 'Password must include at least one uppercase letter (A–Z).' }
+  }
+  if (!/[a-z]/.test(password)) {
+    return { ok: false, error: 'Password must include at least one lowercase letter (a–z).' }
+  }
+  if (!/[0-9]/.test(password)) {
+    return { ok: false, error: 'Password must include at least one number (0–9).' }
+  }
+  if (!/[^A-Za-z0-9]/.test(password)) {
+    return { ok: false, error: 'Password must include at least one special character (e.g. !@#$%).' }
+  }
+  return { ok: true }
+}
+
 export function validateCredentials(
   rawUsername: string,
   password: string,
@@ -113,6 +134,8 @@ export async function registerUser(
 ): Promise<AuthUserResult> {
   const v = validateCredentials(rawUsername, password, MIN_SIGNUP_PASSWORD_LENGTH)
   if (!v.ok) return { ok: false, status: 400, error: v.error }
+  const strong = validateStrongPassword(password)
+  if (!strong.ok) return { ok: false, status: 400, error: strong.error }
 
   const salt = randomBytes(16).toString('hex')
   const record: StoredUser = {

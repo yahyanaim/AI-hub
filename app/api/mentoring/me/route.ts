@@ -23,7 +23,24 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
   }
 
-  const [applications, beneficiaries, partners, programs, tracks, mentors, allVouchers, allSessions, announcements, accountEmail] =
+  const accountEmail = await getStoredUserEmail(session.username)
+  if (!accountEmail) {
+    return NextResponse.json(
+      {
+        username: session.username,
+        email: null,
+        emailRequired: true,
+        applications: [],
+        beneficiaries: [],
+        sessions: [],
+        announcements: [],
+        openPrograms: [],
+      },
+      { headers: { 'Cache-Control': 'no-store' } }
+    )
+  }
+
+  const [applications, beneficiaries, partners, programs, tracks, mentors, allVouchers, allSessions, announcements] =
     await Promise.all([
       listApplications({ userId: session.username }),
       listBeneficiaries({ userId: session.username }),
@@ -34,7 +51,6 @@ export async function GET(req: NextRequest) {
       listMaskedVouchers(),
       listSessions(),
       listAnnouncements(),
-      getStoredUserEmail(session.username),
     ])
 
   const partnerMap = new Map(partners.map((p) => [p.id, { id: p.id, name: p.name, slug: p.slug, logoUrl: p.logoUrl }]))
@@ -124,6 +140,14 @@ export async function POST(req: NextRequest) {
   const session = await getActiveUserSessionFromRequest(req)
   if (!session) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+  }
+
+  const accountEmail = await getStoredUserEmail(session.username)
+  if (!accountEmail) {
+    return NextResponse.json(
+      { error: 'Please add an email address in your profile first.' },
+      { status: 403 }
+    )
   }
 
   const body = (await req.json().catch(() => ({}))) as {
