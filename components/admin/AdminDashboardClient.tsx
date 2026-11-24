@@ -14,6 +14,11 @@ const AdminNewsletterSection = dynamic(
   () => import('@/components/admin/AdminNewsletterSection').then((m) => m.AdminNewsletterSection),
   { ssr: false, loading: () => <div className="p-8 text-center text-xs text-muted-foreground">Loading Newsletter Studio…</div> }
 )
+
+const AdminMentoringSection = dynamic(
+  () => import('@/components/admin/mentoring/AdminMentoringSection').then((m) => m.AdminMentoringSection),
+  { ssr: false, loading: () => <div className="p-8 text-center text-xs text-muted-foreground">Loading Mentoring &amp; Scholarships…</div> }
+)
 import type {
   AdminDashboardPayload,
   AdminSectionId,
@@ -37,6 +42,7 @@ const NAV_ITEMS: Array<{
   { id: 'cv-quotas', label: 'CV & Portfolios', group: 'Users', subtitle: 'Monthly CV quotas, portfolio statistics (Cloudinary + $5 paid pack / promo), and payment requests.', icon: 'file' },
   { id: 'ai-usage', label: 'AI Usage', group: 'Operations', subtitle: 'AI Chat and Goal Match throughput, success rates, and rejections.', icon: 'cpu' },
   { id: 'content', label: 'Content', group: 'Operations', subtitle: 'Catalog counts across tools, dev tools, courses, offers, and repos.', icon: 'folder' },
+  { id: 'mentoring', label: 'Mentoring', group: 'Operations', subtitle: 'Manage partners, certification scholarship programs, tracks, applications, beneficiaries, mentors, and vouchers.', icon: 'award' },
   { id: 'newsletter', label: 'Newsletter', group: 'Operations', subtitle: 'Build, preview, and export subscriber newsletters featuring new AI tools, dev tools, and editing tools.', icon: 'mail' },
   { id: 'infrastructure', label: 'Infrastructure & Costs', group: 'Operations', subtitle: 'Upstash Redis, Cloudinary storage, AI provider health, and Vercel Pro budget guardrails.', icon: 'server' },
   { id: 'security', label: 'Security', group: 'Security', subtitle: 'Rate limits (429), anti-bot blocks (403), auth failures, and protections.', icon: 'shield-alert' },
@@ -4145,6 +4151,7 @@ export function AdminDashboardClient({
                 )}
 
                 {/* 8b. NEWSLETTER */}
+                {section === 'mentoring' && <AdminMentoringSection />}
                 {section === 'newsletter' && <AdminNewsletterSection />}
 
                 {/* 9. SETTINGS */}

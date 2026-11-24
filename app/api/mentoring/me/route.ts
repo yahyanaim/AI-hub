@@ -1,0 +1,113 @@
+import { NextResponse, type NextRequest } from 'next/server'
+import { isCrossSiteRequest } from '@/lib/server/auth'
+import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
+import {
+  listAnnouncements,
+  listApplications,
+  listBeneficiaries,
+  listMaskedVouchers,
+  listMentors,
+  listPartners,
+  listPrograms,
+  listSessions,
+  listTracks,
+  revealVoucherCodeAuthorized,
+} from '@/lib/server/mentoring/store'
+
+export const dynamic = 'force-dynamic'
+
+export async function GET(req: NextRequest) {
+  const session = await getActiveUserSessionFromRequest(req)
+  if (!session) {
+    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+  }
+
+  const [applications, beneficiaries, partners, programs, tracks, mentors, allVouchers, allSessions, announcements] =
+    await Promise.all([
+      listApplications({ userId: session.username }),
+      listBeneficiaries({ userId: session.username }),
+      listPartners(),
+      listPrograms(),
+      listTracks(),
+      listMentors(),
+      listMaskedVouchers(),
+      listSessions(),
+      listAnnouncements(),
+    ])
+
+  const partnerMap = new Map(partners.map((p) => [p.id, { id: p.id, name: p.name, slug: p.slug, logoUrl: p.logoUrl }]))
+  const programMap = new Map(programs.map((p) => [p.id, { id: p.id, title: p.title, slug: p.slug, durationLabel: p.durationLabel, status: p.status }]))
+  const trackMap = new Map(tracks.map((t) => [t.id, { id: t.id, name: t.name, learningResources: t.learningResources, officialExternalLinks: t.officialExternalLinks, requiredAssignments: t.requiredAssignments }]))
+  const mentorMap = new Map(mentors.map((m) => [m.id, { id: m.id, fullName: m.fullName, headline: m.headline, email: m.email }]))
+
+  const beneficiaryProgramIds = new Set(beneficiaries.map((b) => b.programId))
+  const beneficiaryIds = new Set(beneficiaries.map((b) => b.id))
+
+  const mySessions = allSessions.filter(
+    (s) =>
+      beneficiaryProgramIds.has(s.programId) ||
+      s.attendeeBeneficiaryIds.some((id) => beneficiaryIds.has(id))
+  )
+
+  const myAnnouncements = announcements.filter(
+    (a) =>
+      a.audience === 'all_beneficiaries' ||
+      (a.programId && beneficiaryProgramIds.has(a.programId))
+  )
+
+  const myVouchers = allVouchers.filter((v) => v.beneficiaryId && beneficiaryIds.has(v.beneficiaryId))
+
+  // Strip internal admin notes & evaluation details before returning to learner
+  const safeApplications = applications.map(({ internalNotes: _n, ...rest }) => ({
+    ...rest,
+    partner: partnerMap.get(rest.partnerId) ?? null,
+    program: programMap.get(rest.programId) ?? null,
+    track: trackMap.get(rest.trackId) ?? null,
+  }))
+
+  const safeBeneficiaries = beneficiaries.map((b) => ({
+    ...b,
+    partner: partnerMap.get(b.partnerId) ?? null,
+    program: programMap.get(b.programId) ?? null,
+    track: trackMap.get(b.trackId) ?? null,
+    mentor: b.assignedMentorId ? mentorMap.get(b.assignedMentorId) ?? null : null,
+    voucher: myVouchers.find((v) => v.beneficiaryId === b.id) ?? null,
+  }))
+
+  return NextResponse.json({
+    username: session.username,
+    applications: safeApplications,
+    beneficiaries: safeBeneficiaries,
+    sessions: mySessions,
+    announcements: myAnnouncements,
+  })
+}
+
+export async function POST(req: NextRequest) {
+  if (isCrossSiteRequest(req)) {
+    return NextResponse.json({ error: 'Cross-site request blocked.' }, { status: 403 })
+  }
+  const session = await getActiveUserSessionFromRequest(req)
+  if (!session) {
+    return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
+  }
+
+  const body = (await req.json().catch(() => ({}))) as {
+    action?: string
+    voucherId?: string
+  }
+
+  if (body.action === 'reveal_voucher' && body.voucherId) {
+    const res = await revealVoucherCodeAuthorized({
+      voucherId: body.voucherId,
+      actorId: session.username,
+      actorRole: 'learner',
+    })
+    if (!res.ok) {
+      return NextResponse.json({ error: res.error }, { status: res.status })
+    }
+    return NextResponse.json({ ok: true, code: res.code, voucher: res.voucher })
+  }
+
+  return NextResponse.json({ error: 'Unsupported action.' }, { status: 400 })
+}
