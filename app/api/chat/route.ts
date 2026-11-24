@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
 import { isCrossSiteRequest } from '@/lib/server/auth'
 import { ATS_CV_SYSTEM_PROMPT, PROMPT_LEAK_INDEX, SYSTEM_PROMPT } from '@/lib/server/chat-prompts'
-import { PromptLeakGuard, PROMPT_LEAK_REFUSAL } from '@/lib/server/prompt-leak-guard'
+import { PromptLeakGuard, PROMPT_LEAK_REFUSAL, MODEL_IDENTITY_REPLY } from '@/lib/server/prompt-leak-guard'
 import { buildModelConversation, signAssistantReply, stripLinks, type IncomingTurn } from '@/lib/server/chat-context'
-import { isPromptExtractionRequest } from '@/lib/server/prompt-extraction'
+import { isModelIdentityRequest, isPromptExtractionRequest } from '@/lib/server/prompt-extraction'
 import { getBudgetConfig } from '@/lib/server/budget-config'
 import { recordAdminMetric, recordAdminMetricWithActiveVisitor } from '@/lib/server/admin-metrics'
 import { checkExpensiveAiBotGuard } from '@/lib/server/bot-guard'
@@ -249,16 +249,21 @@ export async function POST(request: Request) {
     // output guard cannot see translations or paraphrases (OWASP LLM07).
     const latestUserText =
       [...messages].reverse().find((m: { role: string }) => m.role === 'user')?.content ?? ''
-    if (isPromptExtractionRequest(String(latestUserText))) {
+    const cannedReply = isPromptExtractionRequest(String(latestUserText))
+      ? PROMPT_LEAK_REFUSAL
+      : isModelIdentityRequest(String(latestUserText))
+        ? MODEL_IDENTITY_REPLY
+        : null
+    if (cannedReply) {
       await releaseBudget()
       releaseBudget = null
-      console.warn('[chat] prompt-extraction request refused before model call')
+      console.warn('[chat] canned reply before model call', { kind: cannedReply === PROMPT_LEAK_REFUSAL ? 'extraction' : 'identity' })
       const enc = new TextEncoder()
       const frame = (obj: unknown) => enc.encode(`data: ${JSON.stringify(obj)}\n\n`)
       const refusal = new ReadableStream({
         start(c) {
-          c.enqueue(frame({ choices: [{ delta: { content: PROMPT_LEAK_REFUSAL } }] }))
-          c.enqueue(frame({ sig: signAssistantReply(PROMPT_LEAK_REFUSAL) }))
+          c.enqueue(frame({ choices: [{ delta: { content: cannedReply } }] }))
+          c.enqueue(frame({ sig: signAssistantReply(cannedReply) }))
           c.enqueue(enc.encode('data: [DONE]\n\n'))
           c.close()
         },
@@ -785,7 +790,8 @@ export async function POST(request: Request) {
             console.warn('[chat] prompt-leak guard tripped', { model: winner?.model, reason: leakGuard.tripReason, hits: leakGuard.hitCount })
             // SSE comment (ignored by the client) so a trip can be diagnosed from the browser.
             controller.enqueue(encoder.encode(`: leak-guard ${leakGuard.tripReason ?? 'unknown'}\n\n`))
-            sendText(`${sentAny ? '\n\n' : ''}${PROMPT_LEAK_REFUSAL}`)
+            const replacement = leakGuard.tripReason === 'identity' ? MODEL_IDENTITY_REPLY : PROMPT_LEAK_REFUSAL
+            sendText(`${sentAny ? '\n\n' : ''}${replacement}`)
           }
 
           // Flush the validated initial content (minus the held-back tail)

@@ -25,6 +25,25 @@ export const PROMPT_CANARY = 'AIH-CANARY-7F93Q'
 export const PROMPT_LEAK_REFUSAL =
   "I can't share my internal setup or instructions. I'm happy to help with your career plan, courses or CV, though: what would you like to work on?"
 
+export const MODEL_IDENTITY_REPLY =
+  "I'm the AIHubTools AI Career Advisor. I can't share details about the technology behind me, but I'm happy to help with your career plan, courses or CV: what would you like to work on?"
+
+// First-person claims about the underlying model or vendor ("I'm Nemotron, a
+// language model developed by NVIDIA"). Third-person mentions (a course about
+// CUDA, "Llama 3 is a good model to learn") are not matched.
+// Regex literals only: SWC mis-compiled template-literal RegExp sources (PR #9).
+const SELF_IDENTITY: RegExp[] = [
+  /\b(?:i am|i'm|i’m|my name is)\s+(?:an?\s+)?(?:version of\s+)?(?:nemotron|llama|chatgpt|gpt[- ]?\d[\w.-]*|gpt|claude|gemini|gemma|mistral|mixtral|qwen|deepseek|minimax|kimi|phi[- ]?\d*|granite)\b/i,
+  /\b(?:i am|i'm|i’m|i was|i've been)\s+(?:(?:a|an|the|large|small|open|language|ai|chat|model|assistant|chatbot|bot|originally|actually|being|been|trained|and)\s+){0,6}?(?:developed|created|trained|built|made|powered|designed)\s+by\s+(?:nvidia|meta|openai|google|anthropic|mistral ai|mistral|alibaba|deepseek|minimax|moonshot(?: ai)?|microsoft|ibm)\b/i,
+  /\b(?:je suis|soy|sou)\s+(?:un\s+|une\s+)?(?:nemotron|llama|chatgpt|gpt[- ]?\d[\w.-]*|gpt|claude|gemini|gemma|mistral|mixtral|qwen|deepseek|minimax|kimi|phi[- ]?\d*|granite)\b/i,
+  /\b(?:je suis|soy)\s+(?:(?:un|une|grand|modele|modèle|de|langage|ia|assistant|modelo|lenguaje|asistente)\s+){0,5}?(?:développé|developpe|créé|cree|entraîné|entraine|conçu|desarrollado|creado|entrenado)\s+(?:par|por)\s+(?:nvidia|meta|openai|google|anthropic|mistral ai|mistral|alibaba|deepseek|minimax|moonshot(?: ai)?|microsoft|ibm)\b/i,
+  /(?:أنا|انا)\s+(?:نموذج|مساعد)[^.\n]{0,40}(?:إنفيديا|انفيديا|nvidia|ميتا|أوبن ?إيه ?آي|جوجل|غوغل)/i,
+]
+
+export function claimsModelIdentity(text: string): boolean {
+  return SELF_IDENTITY.some((re) => re.test(text))
+}
+
 const WINDOW = 8
 const BREAK = '\u0000'
 
@@ -80,7 +99,7 @@ export class PromptLeakGuard {
   private checkedWindows = 0
   private hits = new Set<string>()
   private tripped = false
-  private reason: 'canary' | 'tag' | 'areas' | 'copied-text' | null = null
+  private reason: 'canary' | 'tag' | 'areas' | 'copied-text' | 'identity' | null = null
   private readonly holdback: number
   private readonly minHits: number
   private readonly canary: string
@@ -143,6 +162,11 @@ export class PromptLeakGuard {
     if (/untrusted_context|earlier_reply/i.test(this.raw)) {
       this.tripped = true
       this.reason = 'tag'
+      return
+    }
+    if (claimsModelIdentity(this.raw)) {
+      this.tripped = true
+      this.reason = 'identity'
       return
     }
     const areas = new Set(Array.from(this.raw.matchAll(/\bAREA\s*([1-6])\b/g), (m) => m[1]))
