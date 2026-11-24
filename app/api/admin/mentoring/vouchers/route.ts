@@ -1,9 +1,13 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { requireAdminApi } from '@/lib/server/mentoring/http'
+import { optimizeVoucherAllocation } from '@/lib/server/mentoring/optimizer'
 import {
   assignVoucherToBeneficiary,
   createVoucher,
+  getProgramById,
+  listBeneficiaries,
   listMaskedVouchers,
+  listTracks,
   revealVoucherCodeAuthorized,
   updateVoucherStatus,
 } from '@/lib/server/mentoring/store'
@@ -27,7 +31,7 @@ export async function POST(req: NextRequest) {
   const auth = await requireAdminApi(req, true)
   if (auth.error) return auth.error
   const body = (await req.json().catch(() => null)) as {
-    action?: 'create' | 'assign' | 'reveal'
+    action?: 'create' | 'assign' | 'assign_optimal' | 'reveal'
     programId?: string
     trackId?: string
     certificationName?: string
@@ -40,6 +44,40 @@ export async function POST(req: NextRequest) {
   } | null
 
   if (!body) return NextResponse.json({ error: 'Invalid payload.' }, { status: 400 })
+
+  if (body.action === 'assign_optimal') {
+    if (!body.programId) {
+      return NextResponse.json({ error: 'programId is required.' }, { status: 400 })
+    }
+    const program = await getProgramById(body.programId)
+    if (!program) {
+      return NextResponse.json({ error: 'Program not found.' }, { status: 404 })
+    }
+    const [tracks, beneficiaries, vouchers] = await Promise.all([
+      listTracks({ programId: program.id }),
+      listBeneficiaries({ programId: program.id }),
+      listMaskedVouchers({ programId: program.id }),
+    ])
+    const plan = optimizeVoucherAllocation({ program, tracks, beneficiaries, vouchers })
+    let assignedCount = 0
+    const errors: string[] = []
+    for (const item of plan.assignments) {
+      const res = await assignVoucherToBeneficiary({
+        voucherId: item.voucherId,
+        beneficiaryId: item.beneficiaryId,
+        actorId: auth.admin.sub,
+        overrideEligibility: false,
+      })
+      if (res.ok) assignedCount += 1
+      else errors.push(`${item.beneficiaryName}: ${res.error}`)
+    }
+    return NextResponse.json({
+      ok: true,
+      assignedCount,
+      expectedCertifiedGraduates: plan.summary.expectedCertifiedGraduates,
+      errors,
+    })
+  }
 
   if (body.action === 'assign') {
     if (!body.voucherId || !body.beneficiaryId) {

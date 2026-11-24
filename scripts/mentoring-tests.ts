@@ -511,6 +511,142 @@ async function main() {
     assert.ok(weak.flags.length > 0)
   })
 
+  await run('12. Operations Research Voucher Allocator (TOPSIS + Constrained ILP) selects optimal eligible scholars', async () => {
+    const { optimizeVoucherAllocation } = await import('@/lib/server/mentoring/optimizer')
+    const { listPrograms } = await import('@/lib/server/mentoring/store')
+    const programs = await listPrograms()
+    const prog = programs[0]!
+    const tracks = await listTracks({ programId: prog.id })
+    const t1 = tracks[0]!
+    const t2 = tracks[1] ?? tracks[0]!
+
+    const nowIso = new Date().toISOString()
+    const fakeBeneficiaries = [
+      {
+        id: 'b_top',
+        applicationId: 'a1',
+        partnerId: prog.partnerId,
+        programId: prog.id,
+        trackId: t1.id,
+        userId: 'u_top',
+        fullName: 'Amina El Idrissi',
+        email: 'amina@example.com',
+        country: 'Morocco',
+        status: 'active' as const,
+        enrolledAt: nowIso,
+        updatedAt: nowIso,
+        attendancePct: 95,
+        progressPct: 98,
+        completedAssignments: ['lab1', 'lab2', 'lab3'],
+        assessmentScore: 94,
+        mentorApprovedForVoucher: true,
+        certificationEarned: false,
+      },
+      {
+        id: 'b_mid',
+        applicationId: 'a2',
+        partnerId: prog.partnerId,
+        programId: prog.id,
+        trackId: t1.id,
+        userId: 'u_mid',
+        fullName: 'Youssef Benali',
+        email: 'youssef@example.com',
+        country: 'Morocco',
+        status: 'active' as const,
+        enrolledAt: nowIso,
+        updatedAt: nowIso,
+        attendancePct: 80,
+        progressPct: 82,
+        completedAssignments: ['lab1', 'lab2'],
+        assessmentScore: 76,
+        mentorApprovedForVoucher: true,
+        certificationEarned: false,
+      },
+      {
+        id: 'b_t2',
+        applicationId: 'a3',
+        partnerId: prog.partnerId,
+        programId: prog.id,
+        trackId: t2.id,
+        userId: 'u_t2',
+        fullName: 'Salma Tazi',
+        email: 'salma@example.com',
+        country: 'Morocco',
+        status: 'active' as const,
+        enrolledAt: nowIso,
+        updatedAt: nowIso,
+        attendancePct: 88,
+        progressPct: 90,
+        completedAssignments: ['lab1', 'lab2', 'lab3'],
+        assessmentScore: 86,
+        mentorApprovedForVoucher: true,
+        certificationEarned: false,
+      },
+      {
+        id: 'b_inelig',
+        applicationId: 'a4',
+        partnerId: prog.partnerId,
+        programId: prog.id,
+        trackId: t1.id,
+        userId: 'u_inelig',
+        fullName: 'Ineligible Learner',
+        email: 'low@example.com',
+        country: 'Morocco',
+        status: 'active' as const,
+        enrolledAt: nowIso,
+        updatedAt: nowIso,
+        attendancePct: 20,
+        progressPct: 15,
+        completedAssignments: [],
+        assessmentScore: 30,
+        mentorApprovedForVoucher: false,
+        certificationEarned: false,
+      },
+    ]
+
+    const fakeVouchers = [
+      {
+        id: 'v1',
+        partnerId: prog.partnerId,
+        programId: prog.id,
+        certificationName: 'Cert Voucher',
+        maskedCode: '****-****-1111',
+        codeLast4: '1111',
+        status: 'available' as const,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: 'v2',
+        partnerId: prog.partnerId,
+        programId: prog.id,
+        certificationName: 'Cert Voucher',
+        maskedCode: '****-****-2222',
+        codeLast4: '2222',
+        status: 'available' as const,
+        createdAt: nowIso,
+        updatedAt: nowIso,
+      },
+    ]
+
+    const plan = optimizeVoucherAllocation({
+      program: prog,
+      tracks,
+      beneficiaries: fakeBeneficiaries,
+      vouchers: fakeVouchers,
+    })
+
+    assert.equal(plan.summary.availableVouchers, 2)
+    assert.equal(plan.summary.recommendedCount, 2)
+    assert.equal(plan.summary.eligibleCount, 3)
+    // Must pick Amina (rank #1) and Salma (rank #2 / track fairness) — NEVER Ineligible Learner
+    const assignedIds = plan.assignments.map((a) => a.beneficiaryId)
+    assert.ok(assignedIds.includes('b_top'), 'Top scholar must be allocated a voucher')
+    assert.ok(assignedIds.includes('b_t2'), 'Strong track-2 scholar must be allocated a voucher')
+    assert.equal(assignedIds.includes('b_inelig'), false, 'Ineligible scholar must never be allocated')
+    assert.ok(plan.summary.expectedCertifiedGraduates > 1.5, 'Expected certified graduates should reflect high pass odds')
+  })
+
   console.log(`\nResults: ${passed} passed, ${failed} failed\n`)
   if (failed > 0) process.exit(1)
 }

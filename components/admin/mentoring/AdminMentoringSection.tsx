@@ -1,11 +1,12 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { FacetedGlyph, type FacetedGlyphKind } from '@/components/ui/FacetedGlyph'
 import { DynamicFormBuilder } from '@/components/admin/mentoring/DynamicFormBuilder'
 import { MentoringAnalyticsView } from '@/components/admin/mentoring/MentoringAnalyticsView'
 import { MentoringApplicationForm } from '@/components/mentoring/MentoringApplicationForm'
 import type { SmartEvaluationResult } from '@/lib/server/mentoring/evaluator'
+import { optimizeVoucherAllocation } from '@/lib/server/mentoring/optimizer'
 import {
   NexoraMetricGrid,
   NexoraPager,
@@ -269,6 +270,9 @@ export function AdminMentoringSection() {
   const [revealedCodes, setRevealedCodes] = useState<Record<string, string>>({})
   const [voucherStatusFilter, setVoucherStatusFilter] = useState<string>('all')
   const [voucherSearch, setVoucherSearch] = useState('')
+  const [orProgramId, setOrProgramId] = useState('')
+  const [orPage, setOrPage] = useState(1)
+  const [applyingOrPlan, setApplyingOrPlan] = useState(false)
 
   const [annForm, setAnnForm] = useState({
     title: '',
@@ -318,6 +322,53 @@ export function AdminMentoringSection() {
   const partnerName = (id: string) => partners.find((p) => p.id === id)?.name || id
   const programTitle = (id: string) => programs.find((p) => p.id === id)?.title || id
   const trackName = (id: string) => tracks.find((t) => t.id === id)?.name || id
+
+  const activeOrProgram = useMemo(
+    () => programs.find((p) => p.id === orProgramId) ?? programs[0] ?? null,
+    [programs, orProgramId]
+  )
+
+  const orPlan = useMemo(() => {
+    if (!activeOrProgram) return null
+    return optimizeVoucherAllocation({
+      program: activeOrProgram,
+      tracks,
+      beneficiaries,
+      vouchers,
+    })
+  }, [activeOrProgram, tracks, beneficiaries, vouchers])
+
+  const handleApplyOptimalVouchers = async () => {
+    if (!activeOrProgram || !orPlan || orPlan.assignments.length === 0) return
+    if (
+      !window.confirm(
+        `Assign ${orPlan.assignments.length} voucher(s) using the Operations Research optimal plan (Expected certified graduates: ${orPlan.summary.expectedCertifiedGraduates})?`
+      )
+    ) {
+      return
+    }
+    setApplyingOrPlan(true)
+    try {
+      const res = await fetch('/api/admin/mentoring/vouchers', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'assign_optimal', programId: activeOrProgram.id }),
+      })
+      const d = (await res.json().catch(() => ({}))) as {
+        assignedCount?: number
+        expectedCertifiedGraduates?: number
+        error?: string
+      }
+      if (!res.ok) return flash('err', d.error || 'Optimal voucher assignment failed.')
+      flash(
+        'ok',
+        `Assigned ${d.assignedCount ?? 0} voucher(s) via OR Optimizer (Expected graduates: ${d.expectedCertifiedGraduates ?? 0}).`
+      )
+      await loadAll()
+    } finally {
+      setApplyingOrPlan(false)
+    }
+  }
 
   // ---- Handlers ----
   const handleCreatePartner = async (e: React.FormEvent) => {
@@ -1357,6 +1408,148 @@ export function AdminMentoringSection() {
               },
             ]}
           />
+
+          {/* Operations Research Optimal Voucher Allocator (TOPSIS + Constrained 0-1 ILP) */}
+          {orPlan && (
+            <NexoraPanel
+              title="Operations Research · Optimal Voucher Allocator"
+              hint="MCDA-TOPSIS + Logistic Exam Pass Probability + Constrained Track Fairness Optimization"
+              actions={
+                <>
+                  <select
+                    value={activeOrProgram?.id || ''}
+                    onChange={(e) => {
+                      setOrProgramId(e.target.value)
+                      setOrPage(1)
+                    }}
+                    className="h-8 rounded-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-slate-900"
+                  >
+                    {programs.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={applyingOrPlan || orPlan.assignments.length === 0}
+                    onClick={() => void handleApplyOptimalVouchers()}
+                    className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-45"
+                  >
+                    <FacetedGlyph kind="target" onAccent className="h-3.5 w-3.5" />
+                    {applyingOrPlan
+                      ? 'Allocating...'
+                      : `Apply Optimal Plan (${orPlan.assignments.length})`}
+                  </button>
+                </>
+              }
+            >
+              <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div className="liquid-glass-chip rounded-2xl px-3.5 py-2.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Eligible / Total</p>
+                  <p className="mt-0.5 font-heading text-base font-bold tabular-nums text-slate-900 dark:text-white">
+                    {orPlan.summary.eligibleCount} / {orPlan.summary.totalBeneficiaries}
+                  </p>
+                </div>
+                <div className="liquid-glass-chip rounded-2xl px-3.5 py-2.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Expected Certified</p>
+                  <p className="mt-0.5 font-heading text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {orPlan.summary.expectedCertifiedGraduates}
+                  </p>
+                </div>
+                <div className="liquid-glass-chip rounded-2xl px-3.5 py-2.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Avg Pass Prob</p>
+                  <p className="mt-0.5 font-heading text-base font-bold tabular-nums text-brand-orange">
+                    {orPlan.summary.avgPassProbPct}%
+                  </p>
+                </div>
+                <div className="liquid-glass-chip rounded-2xl px-3.5 py-2.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Tracks Covered</p>
+                  <p className="mt-0.5 font-heading text-base font-bold tabular-nums text-slate-900 dark:text-white">
+                    {orPlan.summary.tracksCovered}
+                  </p>
+                </div>
+              </div>
+
+              {orPlan.rankedCandidates.length === 0 ? (
+                <p className="py-6 text-center text-xs text-slate-500">
+                  No enrolled beneficiaries in this program yet. Accept applications into the cohort to compute optimal voucher rankings.
+                </p>
+              ) : (
+                <>
+                  <NexoraTable
+                    headers={[
+                      { label: 'Rank' },
+                      { label: 'Scholar & Track' },
+                      { label: 'TOPSIS' },
+                      { label: 'Pass Prob' },
+                      { label: 'Expected Val' },
+                      { label: 'OR Decision', align: 'right' },
+                    ]}
+                  >
+                    {paginateSlice(orPlan.rankedCandidates, orPage, 8).map((c) => (
+                      <NexoraTableRow key={c.beneficiaryId}>
+                        <NexoraTableCell>
+                          <span className="font-mono font-bold text-slate-700 dark:text-slate-200">
+                            #{c.orRank}
+                          </span>
+                        </NexoraTableCell>
+                        <NexoraTableCell>
+                          <p className="font-semibold text-slate-900 dark:text-white">{c.fullName}</p>
+                          <p className="text-[11px] text-slate-400">
+                            {c.trackName} · P:{c.progressPct}% · A:{c.attendancePct}% · S:{c.assessmentScore}%
+                          </p>
+                        </NexoraTableCell>
+                        <NexoraTableCell>
+                          <span className="font-mono font-semibold tabular-nums text-slate-800 dark:text-slate-200">
+                            {c.topsisScore}
+                          </span>
+                        </NexoraTableCell>
+                        <NexoraTableCell>
+                          <span className="font-mono font-semibold tabular-nums text-brand-orange">
+                            {c.expectedPassProbPct}%
+                          </span>
+                        </NexoraTableCell>
+                        <NexoraTableCell>
+                          <span className="font-mono font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                            {c.expectedValue}
+                          </span>
+                        </NexoraTableCell>
+                        <NexoraTableCell className="text-right">
+                          {c.recommended ? (
+                            <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                              Allocate · {c.recommendedVoucherMasked}
+                            </span>
+                          ) : c.allocationPhase === 'already_assigned' ? (
+                            <span className="inline-flex rounded-full bg-sky-500/12 px-2.5 py-0.5 text-[11px] font-medium text-sky-700 dark:text-sky-300">
+                              Already Assigned
+                            </span>
+                          ) : c.eligible ? (
+                            <span className="inline-flex rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                              Waitlist (Budget)
+                            </span>
+                          ) : (
+                            <span
+                              className="inline-flex rounded-full bg-rose-500/12 px-2.5 py-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-300"
+                              title={c.ineligibleReasons.join(' · ')}
+                            >
+                              {c.ineligibleReasons[0] || 'Ineligible'}
+                            </span>
+                          )}
+                        </NexoraTableCell>
+                      </NexoraTableRow>
+                    ))}
+                  </NexoraTable>
+                  <NexoraPager
+                    page={orPage}
+                    total={orPlan.rankedCandidates.length}
+                    pageSize={8}
+                    onPageChange={setOrPage}
+                  />
+                </>
+              )}
+            </NexoraPanel>
+          )}
 
           <NexoraPanel
             title="Certification Exam Vouchers"
