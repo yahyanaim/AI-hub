@@ -232,6 +232,9 @@ export function AdminDashboardClient({
   const [showHowItWorks, setShowHowItWorks] = useState(false)
   const [isDark, setIsDark] = useState(false)
   const [quotaFilter, setQuotaFilter] = useState<'all' | 'zero' | 'partial' | 'maxed'>('all')
+  const [gscQueriesPage, setGscQueriesPage] = useState(1)
+  const [gscPagesPage, setGscPagesPage] = useState(1)
+  const [promoPage, setPromoPage] = useState(1)
 
   const navigateSection = useCallback((next: AdminSectionId) => {
     setSection(next)
@@ -2647,7 +2650,9 @@ export function AdminDashboardClient({
                                         </td>
                                       </tr>
                                     ) : (
-                                      gscData.topQueries.map((q) => (
+                                      gscData.topQueries
+                                        .slice((gscQueriesPage - 1) * 10, gscQueriesPage * 10)
+                                        .map((q) => (
                                         <tr key={q.query} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02]">
                                           <td className="max-w-[200px] truncate px-5 py-2.5 font-medium text-slate-800 dark:text-slate-200" title={q.query}>
                                             {q.query}
@@ -2670,6 +2675,12 @@ export function AdminDashboardClient({
                                   </tbody>
                                 </table>
                               </div>
+                              <TablePagination
+                                page={gscQueriesPage}
+                                total={gscData.topQueries.length}
+                                pageSize={10}
+                                onPageChange={setGscQueriesPage}
+                              />
                             </div>
 
                             <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
@@ -2700,7 +2711,9 @@ export function AdminDashboardClient({
                                         </td>
                                       </tr>
                                     ) : (
-                                      gscData.topPages.map((p) => (
+                                      gscData.topPages
+                                        .slice((gscPagesPage - 1) * 10, gscPagesPage * 10)
+                                        .map((p) => (
                                         <tr key={p.url} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02]">
                                           <td className="max-w-[200px] truncate px-5 py-2.5 font-mono text-[11px] font-medium text-slate-800 dark:text-slate-200" title={p.url}>
                                             {p.path}
@@ -2723,6 +2736,12 @@ export function AdminDashboardClient({
                                   </tbody>
                                 </table>
                               </div>
+                              <TablePagination
+                                page={gscPagesPage}
+                                total={gscData.topPages.length}
+                                pageSize={10}
+                                onPageChange={setGscPagesPage}
+                              />
                             </div>
                           </div>
 
@@ -3646,7 +3665,9 @@ export function AdminDashboardClient({
                           {data.portfolioStats.promoCodes.length === 0 ? (
                             <p className="text-xs text-slate-400">No promo codes configured.</p>
                           ) : (
-                            data.portfolioStats.promoCodes.map((p) => {
+                            data.portfolioStats.promoCodes
+                              .slice((promoPage - 1) * 6, promoPage * 6)
+                              .map((p) => {
                               const expired = Date.parse(p.expiresAt) <= Date.now()
                               return (
                                 <div key={p.code} className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/5">
@@ -3674,6 +3695,12 @@ export function AdminDashboardClient({
                             })
                           )}
                         </div>
+                        <TablePagination
+                          page={promoPage}
+                          total={data.portfolioStats.promoCodes.length}
+                          pageSize={6}
+                          onPageChange={setPromoPage}
+                        />
                       </div>
                     </div>
                   </div>

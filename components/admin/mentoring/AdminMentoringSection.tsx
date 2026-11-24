@@ -138,10 +138,96 @@ function statusPillClass(status: string): string {
   }
 }
 
+function PaginationBar({
+  page,
+  total,
+  pageSize,
+  onPageChange,
+}: {
+  page: number
+  total: number
+  pageSize: number
+  onPageChange: (next: number) => void
+}) {
+  const totalPages = Math.max(1, Math.ceil(total / pageSize))
+  if (total <= pageSize) return null
+  const safePage = Math.min(page, totalPages)
+  const start = (safePage - 1) * pageSize + 1
+  const end = Math.min(total, safePage * pageSize)
+  const pages: number[] = []
+  const minP = Math.max(1, safePage - 2)
+  const maxP = Math.min(totalPages, minP + 4)
+  for (let p = Math.max(1, maxP - 4); p <= maxP; p++) pages.push(p)
+
+  return (
+    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
+      <span>
+        Showing <strong className="text-slate-800 dark:text-slate-200">{start}</strong>-
+        <strong className="text-slate-800 dark:text-slate-200">{end}</strong> of{' '}
+        <strong className="text-slate-800 dark:text-slate-200">{total}</strong>
+      </span>
+      <div className="flex items-center gap-1">
+        <button
+          type="button"
+          disabled={safePage <= 1}
+          onClick={() => onPageChange(safePage - 1)}
+          className="rounded-lg border border-slate-200/80 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/10"
+        >
+          Prev
+        </button>
+        {pages.map((p) => (
+          <button
+            key={p}
+            type="button"
+            onClick={() => onPageChange(p)}
+            className={`min-w-[28px] rounded-lg px-2 py-1 font-semibold ${
+              p === safePage
+                ? 'bg-orange-500 text-white'
+                : 'border border-slate-200/80 text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10'
+            }`}
+          >
+            {p}
+          </button>
+        ))}
+        <button
+          type="button"
+          disabled={safePage >= totalPages}
+          onClick={() => onPageChange(safePage + 1)}
+          className="rounded-lg border border-slate-200/80 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/10"
+        >
+          Next
+        </button>
+      </div>
+    </div>
+  )
+}
+
+function paginateSlice<T>(items: T[], page: number, pageSize: number): T[] {
+  const totalPages = Math.max(1, Math.ceil(items.length / pageSize))
+  const safePage = Math.min(Math.max(1, page), totalPages)
+  return items.slice((safePage - 1) * pageSize, safePage * pageSize)
+}
+
 export function AdminMentoringSection() {
   const [tab, setTab] = useState<SubTab>('overview')
   const [loading, setLoading] = useState(true)
   const [banner, setBanner] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [pages, setPages] = useState({
+    overviewPartners: 1,
+    overviewAudit: 1,
+    partners: 1,
+    programs: 1,
+    tracks: 1,
+    applications: 1,
+    beneficiaries: 1,
+    mentors: 1,
+    sessions: 1,
+    vouchers: 1,
+    announcements: 1,
+    analyticsPartners: 1,
+  })
+  const setPage = (key: keyof typeof pages, next: number) =>
+    setPages((prev) => ({ ...prev, [key]: next }))
 
   const [partners, setPartners] = useState<Partner[]>([])
   const [programs, setPrograms] = useState<Program[]>([])
@@ -604,7 +690,7 @@ export function AdminMentoringSection() {
             <div className="liquid-glass-card rounded-3xl p-5">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Partner Pipeline</h3>
               <div className="mt-3 space-y-2">
-                {partners.map((p) => (
+                {paginateSlice(partners, pages.overviewPartners, 5).map((p) => (
                   <div
                     key={p.id}
                     className="flex items-center justify-between rounded-xl border border-slate-200/70 bg-white/60 px-3 py-2 text-xs dark:border-white/10 dark:bg-white/[0.03]"
@@ -624,15 +710,21 @@ export function AdminMentoringSection() {
                   </div>
                 ))}
               </div>
+              <PaginationBar
+                page={pages.overviewPartners}
+                total={partners.length}
+                pageSize={5}
+                onPageChange={(next) => setPage('overviewPartners', next)}
+              />
             </div>
 
             <div className="liquid-glass-card rounded-3xl p-5">
               <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Recent Audit Activity</h3>
-              <div className="mt-3 max-h-60 space-y-2 overflow-y-auto">
+              <div className="mt-3 space-y-2">
                 {auditLogs.length === 0 ? (
                   <p className="text-xs text-slate-500">No mentoring audit entries yet.</p>
                 ) : (
-                  auditLogs.slice(0, 12).map((log) => (
+                  paginateSlice(auditLogs, pages.overviewAudit, 6).map((log) => (
                     <div key={log.id} className="rounded-xl bg-white/50 px-3 py-2 text-xs dark:bg-white/[0.03]">
                       <div className="flex items-center justify-between text-[10px] text-slate-500">
                         <span className="font-mono font-semibold text-orange-600 dark:text-orange-400">
@@ -645,6 +737,12 @@ export function AdminMentoringSection() {
                   ))
                 )}
               </div>
+              <PaginationBar
+                page={pages.overviewAudit}
+                total={auditLogs.length}
+                pageSize={6}
+                onPageChange={(next) => setPage('overviewAudit', next)}
+              />
             </div>
           </div>
         </div>
@@ -709,7 +807,7 @@ export function AdminMentoringSection() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                {partners.map((p) => (
+                {paginateSlice(partners, pages.partners, 8).map((p) => (
                   <tr key={p.id}>
                     <td className="py-3 pr-3">
                       <p className="font-semibold text-slate-900 dark:text-white">{p.name}</p>
@@ -747,6 +845,12 @@ export function AdminMentoringSection() {
                 ))}
               </tbody>
             </table>
+            <PaginationBar
+              page={pages.partners}
+              total={partners.length}
+              pageSize={8}
+              onPageChange={(next) => setPage('partners', next)}
+            />
           </div>
         </div>
       )}
@@ -826,7 +930,7 @@ export function AdminMentoringSection() {
           )}
 
           <div className="space-y-3">
-            {programs.map((prog) => (
+            {paginateSlice(programs, pages.programs, 5).map((prog) => (
               <div key={prog.id} className="liquid-glass-card rounded-3xl p-5">
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
@@ -891,6 +995,12 @@ export function AdminMentoringSection() {
                 </div>
               </div>
             ))}
+            <PaginationBar
+              page={pages.programs}
+              total={programs.length}
+              pageSize={5}
+              onPageChange={(next) => setPage('programs', next)}
+            />
           </div>
         </div>
       )}
@@ -948,7 +1058,7 @@ export function AdminMentoringSection() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                {tracks.map((tr) => (
+                {paginateSlice(tracks, pages.tracks, 8).map((tr) => (
                   <tr key={tr.id}>
                     <td className="py-3 font-semibold text-slate-900 dark:text-white">{tr.name}</td>
                     <td className="py-3 text-slate-600 dark:text-slate-300">{programTitle(tr.programId)}</td>
@@ -963,6 +1073,12 @@ export function AdminMentoringSection() {
                 ))}
               </tbody>
             </table>
+            <PaginationBar
+              page={pages.tracks}
+              total={tracks.length}
+              pageSize={8}
+              onPageChange={(next) => setPage('tracks', next)}
+            />
           </div>
         </div>
       )}
@@ -1056,6 +1172,7 @@ export function AdminMentoringSection() {
             {filteredApps.length === 0 ? (
               <p className="py-8 text-center text-xs text-slate-500">No applications found.</p>
             ) : (
+              <>
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200/70 text-[11px] uppercase text-slate-500 dark:border-white/10">
@@ -1067,7 +1184,7 @@ export function AdminMentoringSection() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {filteredApps.map((a) => (
+                  {paginateSlice(filteredApps, pages.applications, 10).map((a) => (
                     <tr key={a.id}>
                       <td className="py-3 pr-3">
                         <p className="font-semibold text-slate-900 dark:text-white">{a.applicantName}</p>
@@ -1116,6 +1233,13 @@ export function AdminMentoringSection() {
                   ))}
                 </tbody>
               </table>
+              <PaginationBar
+                page={pages.applications}
+                total={filteredApps.length}
+                pageSize={10}
+                onPageChange={(next) => setPage('applications', next)}
+              />
+              </>
             )}
           </div>
         </div>
@@ -1129,6 +1253,7 @@ export function AdminMentoringSection() {
               No beneficiaries enrolled yet. Accept an application to enroll a beneficiary with atomic seat checks.
             </p>
           ) : (
+            <>
             <table className="w-full text-left text-xs">
               <thead>
                 <tr className="border-b border-slate-200/70 text-[11px] uppercase text-slate-500 dark:border-white/10">
@@ -1140,7 +1265,7 @@ export function AdminMentoringSection() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                {beneficiaries.map((b) => (
+                {paginateSlice(beneficiaries, pages.beneficiaries, 10).map((b) => (
                   <tr key={b.id}>
                     <td className="py-3 pr-3">
                       <p className="font-semibold text-slate-900 dark:text-white">{b.fullName}</p>
@@ -1198,6 +1323,13 @@ export function AdminMentoringSection() {
                 ))}
               </tbody>
             </table>
+            <PaginationBar
+              page={pages.beneficiaries}
+              total={beneficiaries.length}
+              pageSize={10}
+              onPageChange={(next) => setPage('beneficiaries', next)}
+            />
+            </>
           )}
         </div>
       )}
@@ -1248,7 +1380,7 @@ export function AdminMentoringSection() {
             </button>
 
             <div className="space-y-2 pt-3">
-              {mentors.map((m) => (
+              {paginateSlice(mentors, pages.mentors, 6).map((m) => (
                 <div key={m.id} className="rounded-xl border border-slate-200/70 p-3 text-xs dark:border-white/10">
                   <p className="font-semibold text-slate-900 dark:text-white">{m.fullName}</p>
                   <p className="text-[11px] text-slate-500">
@@ -1256,6 +1388,12 @@ export function AdminMentoringSection() {
                   </p>
                 </div>
               ))}
+              <PaginationBar
+                page={pages.mentors}
+                total={mentors.length}
+                pageSize={6}
+                onPageChange={(next) => setPage('mentors', next)}
+              />
             </div>
           </form>
 
@@ -1309,7 +1447,7 @@ export function AdminMentoringSection() {
             </button>
 
             <div className="space-y-2 pt-3">
-              {sessions.map((s) => (
+              {paginateSlice(sessions, pages.sessions, 6).map((s) => (
                 <div key={s.id} className="rounded-xl border border-slate-200/70 p-3 text-xs dark:border-white/10">
                   <p className="font-semibold text-slate-900 dark:text-white">{s.title}</p>
                   <p className="text-[11px] text-slate-500">
@@ -1317,6 +1455,12 @@ export function AdminMentoringSection() {
                   </p>
                 </div>
               ))}
+              <PaginationBar
+                page={pages.sessions}
+                total={sessions.length}
+                pageSize={6}
+                onPageChange={(next) => setPage('sessions', next)}
+              />
             </div>
           </form>
         </div>
@@ -1372,6 +1516,7 @@ export function AdminMentoringSection() {
             {vouchers.length === 0 ? (
               <p className="py-8 text-center text-xs text-slate-500">No vouchers stored yet.</p>
             ) : (
+              <>
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-slate-200/70 text-[11px] uppercase text-slate-500 dark:border-white/10">
@@ -1383,7 +1528,7 @@ export function AdminMentoringSection() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {vouchers.map((v) => (
+                  {paginateSlice(vouchers, pages.vouchers, 10).map((v) => (
                     <tr key={v.id}>
                       <td className="py-3 font-semibold text-slate-900 dark:text-white">
                         {v.certificationName}
@@ -1438,6 +1583,13 @@ export function AdminMentoringSection() {
                   ))}
                 </tbody>
               </table>
+              <PaginationBar
+                page={pages.vouchers}
+                total={vouchers.length}
+                pageSize={10}
+                onPageChange={(next) => setPage('vouchers', next)}
+              />
+              </>
             )}
           </div>
         </div>
@@ -1486,7 +1638,7 @@ export function AdminMentoringSection() {
           </form>
 
           <div className="space-y-2">
-            {announcements.map((a) => (
+            {paginateSlice(announcements, pages.announcements, 6).map((a) => (
               <div key={a.id} className="liquid-glass-card rounded-2xl p-4">
                 <div className="flex items-center justify-between text-[11px] text-slate-500">
                   <span className="font-semibold text-slate-900 dark:text-white">{a.title}</span>
@@ -1495,6 +1647,12 @@ export function AdminMentoringSection() {
                 <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">{a.body}</p>
               </div>
             ))}
+            <PaginationBar
+              page={pages.announcements}
+              total={announcements.length}
+              pageSize={6}
+              onPageChange={(next) => setPage('announcements', next)}
+            />
           </div>
         </div>
       )}
@@ -1519,7 +1677,7 @@ export function AdminMentoringSection() {
               Partner Impact Summary
             </h3>
             <div className="space-y-2 text-xs">
-              {analytics.byPartner.map((bp) => (
+              {paginateSlice(analytics.byPartner, pages.analyticsPartners, 8).map((bp) => (
                 <div
                   key={bp.partnerId}
                   className="flex items-center justify-between rounded-xl border border-slate-200/70 px-3 py-2 dark:border-white/10"
@@ -1531,6 +1689,12 @@ export function AdminMentoringSection() {
                 </div>
               ))}
             </div>
+            <PaginationBar
+              page={pages.analyticsPartners}
+              total={analytics.byPartner.length}
+              pageSize={8}
+              onPageChange={(next) => setPage('analyticsPartners', next)}
+            />
           </div>
         </div>
       )}
