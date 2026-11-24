@@ -160,18 +160,18 @@ function PaginationBar({
   for (let p = Math.max(1, maxP - 4); p <= maxP; p++) pages.push(p)
 
   return (
-    <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200/70 pt-3 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 px-6 py-3.5 text-xs text-slate-500 dark:border-white/10 dark:text-slate-400">
       <span>
-        Showing <strong className="text-slate-800 dark:text-slate-200">{start}</strong>-
+        Showing <strong className="text-slate-800 dark:text-slate-200">{start}</strong>–
         <strong className="text-slate-800 dark:text-slate-200">{end}</strong> of{' '}
         <strong className="text-slate-800 dark:text-slate-200">{total}</strong>
       </span>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center gap-1.5">
         <button
           type="button"
           disabled={safePage <= 1}
           onClick={() => onPageChange(safePage - 1)}
-          className="rounded-lg border border-slate-200/80 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/10"
+          className="inline-flex h-8 items-center rounded-full border border-slate-200 px-3 font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
         >
           Prev
         </button>
@@ -180,10 +180,10 @@ function PaginationBar({
             key={p}
             type="button"
             onClick={() => onPageChange(p)}
-            className={`min-w-[28px] rounded-lg px-2 py-1 font-semibold ${
+            className={`inline-flex h-8 min-w-[32px] items-center justify-center rounded-full px-2.5 font-semibold transition-colors ${
               p === safePage
-                ? 'bg-orange-500 text-white'
-                : 'border border-slate-200/80 text-slate-600 hover:bg-slate-100 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/10'
+                ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                : 'border border-slate-200 text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5'
             }`}
           >
             {p}
@@ -193,11 +193,59 @@ function PaginationBar({
           type="button"
           disabled={safePage >= totalPages}
           onClick={() => onPageChange(safePage + 1)}
-          className="rounded-lg border border-slate-200/80 px-2.5 py-1 font-medium text-slate-700 hover:bg-slate-100 disabled:opacity-40 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/10"
+          className="inline-flex h-8 items-center rounded-full border border-slate-200 px-3 font-medium text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-40 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
         >
           Next
         </button>
       </div>
+    </div>
+  )
+}
+
+function NexoraStatCard({
+  label,
+  value,
+  sub,
+  icon: Icon,
+  tone = 'default',
+}: {
+  label: string
+  value: string
+  sub: string
+  icon: React.ComponentType<{ className?: string }>
+  tone?: 'default' | 'orange' | 'emerald' | 'sky'
+}) {
+  const valTone =
+    tone === 'orange'
+      ? 'text-brand-orange'
+      : tone === 'emerald'
+      ? 'text-emerald-600 dark:text-emerald-400'
+      : tone === 'sky'
+      ? 'text-sky-600 dark:text-sky-400'
+      : 'text-slate-900 dark:text-white'
+  const iconTone =
+    tone === 'orange'
+      ? 'bg-brand-orange/10 text-brand-orange'
+      : tone === 'emerald'
+      ? 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'
+      : tone === 'sky'
+      ? 'bg-sky-500/10 text-sky-600 dark:text-sky-400'
+      : 'bg-slate-100 text-slate-600 dark:bg-white/10 dark:text-slate-300'
+
+  return (
+    <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-medium text-slate-500 dark:text-slate-400">{label}</p>
+          <p className={`mt-2 font-heading text-2xl font-bold tracking-tight tabular-nums sm:text-[28px] ${valTone}`}>
+            {value}
+          </p>
+        </div>
+        <span className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${iconTone}`}>
+          <Icon className="h-4 w-4" />
+        </span>
+      </div>
+      <p className="mt-2.5 truncate text-[11px] text-slate-400 dark:text-slate-500">{sub}</p>
     </div>
   )
 }
@@ -315,6 +363,8 @@ export function AdminMentoringSection() {
   })
   const [assignMap, setAssignMap] = useState<Record<string, string>>({})
   const [revealedCodes, setRevealedCodes] = useState<Record<string, string>>({})
+  const [voucherStatusFilter, setVoucherStatusFilter] = useState<string>('all')
+  const [voucherSearch, setVoucherSearch] = useState('')
 
   const [annForm, setAnnForm] = useState({
     title: '',
@@ -612,27 +662,47 @@ export function AdminMentoringSection() {
     return true
   })
 
+  const filteredVouchers = vouchers.filter((v) => {
+    if (voucherStatusFilter !== 'all' && v.status !== voucherStatusFilter) return false
+    if (voucherSearch.trim()) {
+      const q = voucherSearch.toLowerCase()
+      return (
+        v.certificationName.toLowerCase().includes(q) ||
+        v.maskedCode.toLowerCase().includes(q) ||
+        programTitle(v.programId).toLowerCase().includes(q)
+      )
+    }
+    return true
+  })
+
   return (
-    <div className="space-y-5">
-      {/* Sub-navigation bar */}
-      <div className="liquid-glass-card rounded-3xl p-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 pb-2">
-          <div className="flex items-center gap-2">
-            <ShieldCheck className="h-4 w-4 text-orange-500" />
-            <span className="text-xs font-semibold text-slate-800 dark:text-slate-100">
-              AIHubTools Mentoring &amp; Certification Scholarships (2NCODE SARL)
+    <div className="space-y-6">
+      {/* Nexora-style Sub-Navigation Bar */}
+      <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3 dark:border-white/10">
+          <div className="flex items-center gap-2.5">
+            <span className="inline-flex h-8 w-8 items-center justify-center rounded-xl bg-brand-orange/10 text-brand-orange">
+              <ShieldCheck className="h-4 w-4" />
             </span>
+            <div>
+              <h3 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
+                Mentoring &amp; Certification Scholarships
+              </h3>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                2NCODE SARL international partner programs, tracks, evaluations, and encrypted exam vouchers
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={() => void loadAll()}
-            className="inline-flex items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/70 px-3 py-1 text-xs font-medium text-slate-700 hover:bg-white dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+            className="inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
           >
             <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
             Refresh
           </button>
         </div>
-        <div className="flex flex-wrap gap-1.5">
+        <div className="mt-3 flex flex-wrap gap-1.5">
           {SUB_TABS.map((t) => {
             const Icon = t.icon
             const active = tab === t.id
@@ -641,10 +711,10 @@ export function AdminMentoringSection() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-medium transition-colors ${
                   active
-                    ? 'bg-orange-500 text-white shadow-sm'
-                    : 'bg-white/60 text-slate-600 hover:bg-white dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/10'
+                    ? 'bg-slate-900 text-white shadow-sm dark:bg-white dark:text-slate-900'
+                    : 'bg-slate-100/80 text-slate-600 hover:bg-slate-200/70 dark:bg-white/[0.04] dark:text-slate-300 dark:hover:bg-white/10'
                 }`}
               >
                 <Icon className="h-3.5 w-3.5" />
@@ -669,21 +739,36 @@ export function AdminMentoringSection() {
 
       {/* 1. OVERVIEW */}
       {tab === 'overview' && analytics && (
-        <div className="space-y-4">
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              { label: 'Partners (Active)', val: `${analytics.totals.partners} (${analytics.totals.activePartners} active)` },
-              { label: 'Programs (Open)', val: `${analytics.totals.programs} (${analytics.totals.openPrograms} open)` },
-              { label: 'Applications', val: `${analytics.totals.applications} (${analytics.rates.acceptanceRatePct}% accepted)` },
-              { label: 'Beneficiaries / Certified', val: `${analytics.totals.beneficiaries} / ${analytics.totals.certifiedBeneficiaries}` },
-            ].map((kpi) => (
-              <div key={kpi.label} className="liquid-glass-card rounded-2xl p-4">
-                <p className="text-[11px] font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-                  {kpi.label}
-                </p>
-                <p className="mt-1.5 text-xl font-bold text-slate-900 dark:text-white">{kpi.val}</p>
-              </div>
-            ))}
+        <div className="space-y-6">
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <NexoraStatCard
+              label="Partners"
+              value={String(analytics.totals.partners)}
+              sub={`${analytics.totals.activePartners} approved or active`}
+              icon={Building2}
+              tone="default"
+            />
+            <NexoraStatCard
+              label="Programs"
+              value={String(analytics.totals.programs)}
+              sub={`${analytics.totals.openPrograms} open for applications`}
+              icon={GraduationCap}
+              tone="orange"
+            />
+            <NexoraStatCard
+              label="Applications"
+              value={String(analytics.totals.applications)}
+              sub={`${analytics.rates.acceptanceRatePct}% acceptance rate`}
+              icon={FileText}
+              tone="sky"
+            />
+            <NexoraStatCard
+              label="Beneficiaries"
+              value={String(analytics.totals.beneficiaries)}
+              sub={`${analytics.totals.certifiedBeneficiaries} certified · ${analytics.totals.vouchersAssigned} vouchers`}
+              icon={Award}
+              tone="emerald"
+            />
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
@@ -1466,129 +1551,268 @@ export function AdminMentoringSection() {
         </div>
       )}
 
-      {/* 8. CERTIFICATIONS & VOUCHERS */}
+      {/* 8. CERTIFICATIONS & VOUCHERS (Nexora Layout) */}
       {tab === 'vouchers' && (
-        <div className="space-y-4">
-          <form onSubmit={handleCreateVoucher} className="liquid-glass-card grid gap-3 rounded-3xl p-5 md:grid-cols-4">
-            <div className="md:col-span-4">
-              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
-                Add Encrypted Certification Voucher (AES-256-GCM)
-              </h3>
-              <p className="text-xs text-slate-500">
-                Voucher codes are encrypted at rest and masked by default. Every reveal is audit-logged.
-              </p>
+        <div className="space-y-6">
+          {/* Nexora KPI Row */}
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <NexoraStatCard
+              label="Total Vouchers"
+              value={String(vouchers.length)}
+              sub="Encrypted with AES-256-GCM"
+              icon={KeyRound}
+              tone="default"
+            />
+            <NexoraStatCard
+              label="Available Pool"
+              value={String(vouchers.filter((v) => v.status === 'available').length)}
+              sub="Ready for eligible learners"
+              icon={CheckCircle2}
+              tone="orange"
+            />
+            <NexoraStatCard
+              label="Assigned / Delivered"
+              value={String(
+                vouchers.filter((v) => v.status === 'assigned' || v.status === 'delivered').length
+              )}
+              sub="Released to beneficiaries"
+              icon={Award}
+              tone="sky"
+            />
+            <NexoraStatCard
+              label="Redeemed / Used"
+              value={String(vouchers.filter((v) => v.status === 'used').length)}
+              sub="Completed exam redemptions"
+              icon={ShieldCheck}
+              tone="emerald"
+            />
+          </div>
+
+          {/* Nexora Add Voucher Card */}
+          <form
+            onSubmit={handleCreateVoucher}
+            className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 px-6 py-4 dark:border-white/10">
+              <div>
+                <h3 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
+                  Add Certification Exam Voucher
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Codes are encrypted at rest and masked by default. Every reveal is recorded in the audit log.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <ShieldCheck className="h-3.5 w-3.5" /> AES-256-GCM Protected
+              </span>
             </div>
-            <select
-              value={voucherForm.programId || programs[0]?.id || ''}
-              onChange={(e) => setVoucherForm({ ...voucherForm, programId: e.target.value })}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-white/10 dark:bg-slate-900"
-            >
-              {programs.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.title}
-                </option>
-              ))}
-            </select>
-            <input
-              required
-              placeholder="Certification Name (e.g., CCNA 200-301)"
-              value={voucherForm.certificationName}
-              onChange={(e) => setVoucherForm({ ...voucherForm, certificationName: e.target.value })}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-white/10 dark:bg-slate-900"
-            />
-            <input
-              required
-              type="password"
-              placeholder="Voucher Code (stored encrypted)"
-              value={voucherForm.code}
-              onChange={(e) => setVoucherForm({ ...voucherForm, code: e.target.value })}
-              className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs dark:border-white/10 dark:bg-slate-900"
-            />
-            <button
-              type="submit"
-              className="rounded-xl bg-orange-500 px-4 py-2 text-xs font-semibold text-white hover:bg-orange-600"
-            >
-              Store Encrypted Voucher
-            </button>
+            <div className="grid gap-4 p-6 sm:grid-cols-2 lg:grid-cols-4">
+              <label className="space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Program
+                </span>
+                <select
+                  value={voucherForm.programId || programs[0]?.id || ''}
+                  onChange={(e) => setVoucherForm({ ...voucherForm, programId: e.target.value })}
+                  className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs text-slate-900 focus:border-brand-orange focus:bg-white focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
+                >
+                  {programs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Certification Name
+                </span>
+                <input
+                  required
+                  placeholder="e.g., CCNA 200-301 / AZ-900"
+                  value={voucherForm.certificationName}
+                  onChange={(e) => setVoucherForm({ ...voucherForm, certificationName: e.target.value })}
+                  className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs text-slate-900 focus:border-brand-orange focus:bg-white focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
+                />
+              </label>
+              <label className="space-y-1.5">
+                <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+                  Voucher Code
+                </span>
+                <input
+                  required
+                  type="password"
+                  placeholder="Enter secret exam voucher code"
+                  value={voucherForm.code}
+                  onChange={(e) => setVoucherForm({ ...voucherForm, code: e.target.value })}
+                  className="h-9 w-full rounded-xl border border-slate-200 bg-slate-50/70 px-3 text-xs text-slate-900 focus:border-brand-orange focus:bg-white focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
+                />
+              </label>
+              <div className="flex items-end">
+                <button
+                  type="submit"
+                  className="inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full bg-slate-900 px-4 text-xs font-semibold text-white transition-colors hover:bg-brand-orange dark:bg-white dark:text-slate-900 dark:hover:bg-brand-orange dark:hover:text-white"
+                >
+                  <Plus className="h-3.5 w-3.5" /> Store Encrypted Voucher
+                </button>
+              </div>
+            </div>
           </form>
 
-          <div className="liquid-glass-card overflow-x-auto rounded-3xl p-5">
-            {vouchers.length === 0 ? (
-              <p className="py-8 text-center text-xs text-slate-500">No vouchers stored yet.</p>
+          {/* Nexora Voucher Inventory Table Card */}
+          <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-white/10">
+              <div>
+                <h3 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
+                  Voucher Inventory &amp; Assignment
+                </h3>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Assign single-use vouchers to eligible beneficiaries who meet program criteria
+                </p>
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  placeholder="Search certification or code..."
+                  value={voucherSearch}
+                  onChange={(e) => {
+                    setVoucherSearch(e.target.value)
+                    setPage('vouchers', 1)
+                  }}
+                  className="h-8 w-52 rounded-full border border-slate-200 bg-slate-50/70 px-3.5 text-xs text-slate-800 focus:border-brand-orange focus:bg-white focus:outline-none dark:border-white/10 dark:bg-white/5 dark:text-white"
+                />
+                <div className="flex items-center gap-1 rounded-full bg-slate-100/80 p-0.5 dark:bg-white/5">
+                  {(['all', 'available', 'delivered', 'used', 'revoked'] as const).map((st) => (
+                    <button
+                      key={st}
+                      type="button"
+                      onClick={() => {
+                        setVoucherStatusFilter(st)
+                        setPage('vouchers', 1)
+                      }}
+                      className={`rounded-full px-2.5 py-1 text-[11px] font-medium capitalize transition-colors ${
+                        voucherStatusFilter === st
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white'
+                      }`}
+                    >
+                      {st}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            {filteredVouchers.length === 0 ? (
+              <div className="px-6 py-10 text-center text-xs text-slate-400">
+                No vouchers match the current filter.
+              </div>
             ) : (
               <>
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="border-b border-slate-200/70 text-[11px] uppercase text-slate-500 dark:border-white/10">
-                    <th className="py-2">Certification</th>
-                    <th className="py-2">Code (Masked)</th>
-                    <th className="py-2">Status</th>
-                    <th className="py-2">Assign to Beneficiary</th>
-                    <th className="py-2">Reveal</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-200/50 dark:divide-white/5">
-                  {paginateSlice(vouchers, pages.vouchers, 10).map((v) => (
-                    <tr key={v.id}>
-                      <td className="py-3 font-semibold text-slate-900 dark:text-white">
-                        {v.certificationName}
-                      </td>
-                      <td className="py-3 font-mono">{revealedCodes[v.id] || v.maskedCode}</td>
-                      <td className="py-3">
-                        <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold ${statusPillClass(v.status)}`}>
-                          {v.status}
-                        </span>
-                      </td>
-                      <td className="py-3">
-                        {v.status === 'available' ? (
-                          <div className="flex items-center gap-1.5">
-                            <select
-                              value={assignMap[v.id] || ''}
-                              onChange={(e) => setAssignMap({ ...assignMap, [v.id]: e.target.value })}
-                              className="rounded-lg border border-slate-200 bg-white px-2 py-1 text-xs dark:border-white/10 dark:bg-slate-900"
-                            >
-                              <option value="">Select beneficiary</option>
-                              {beneficiaries
-                                .filter((b) => b.programId === v.programId && !b.voucherId)
-                                .map((b) => (
-                                  <option key={b.id} value={b.id}>
-                                    {b.fullName}
-                                  </option>
-                                ))}
-                            </select>
-                            <button
-                              type="button"
-                              onClick={() => void handleAssignVoucher(v.id)}
-                              className="rounded-lg bg-emerald-600 px-2.5 py-1 text-[11px] font-semibold text-white"
-                            >
-                              Assign
-                            </button>
-                          </div>
-                        ) : (
-                          <span className="text-[11px] text-slate-500">
-                            {beneficiaries.find((b) => b.id === v.beneficiaryId)?.fullName || 'Assigned'}
-                          </span>
-                        )}
-                      </td>
-                      <td className="py-3">
-                        <button
-                          type="button"
-                          onClick={() => void handleRevealVoucher(v.id)}
-                          className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] dark:border-white/10"
-                        >
-                          <Eye className="h-3 w-3" /> Reveal
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              <PaginationBar
-                page={pages.vouchers}
-                total={vouchers.length}
-                pageSize={10}
-                onPageChange={(next) => setPage('vouchers', next)}
-              />
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left text-xs">
+                    <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wide text-slate-500 dark:border-white/10 dark:bg-white/[0.02] dark:text-slate-400">
+                      <tr>
+                        <th className="px-5 py-2.5">Certification &amp; Program</th>
+                        <th className="px-4 py-2.5">Code (Masked)</th>
+                        <th className="px-4 py-2.5">Status</th>
+                        <th className="px-4 py-2.5">Beneficiary Assignment</th>
+                        <th className="px-5 py-2.5 text-right">Audit Reveal</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-white/5">
+                      {paginateSlice(filteredVouchers, pages.vouchers, 10).map((v) => {
+                        const isRevealed = Boolean(revealedCodes[v.id])
+                        return (
+                          <tr key={v.id} className="hover:bg-slate-50/70 dark:hover:bg-white/[0.02]">
+                            <td className="px-5 py-3">
+                              <p className="font-semibold text-slate-900 dark:text-white">
+                                {v.certificationName}
+                              </p>
+                              <p className="text-[11px] text-slate-400">{programTitle(v.programId)}</p>
+                            </td>
+                            <td className="px-4 py-3">
+                              <span className="inline-flex items-center rounded-lg border border-slate-200/80 bg-slate-50 px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-800 dark:border-white/10 dark:bg-white/5 dark:text-slate-200">
+                                {revealedCodes[v.id] || v.maskedCode}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              <span
+                                className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-semibold capitalize ${statusPillClass(
+                                  v.status
+                                )}`}
+                              >
+                                {v.status}
+                              </span>
+                            </td>
+                            <td className="px-4 py-3">
+                              {v.status === 'available' ? (
+                                <div className="flex items-center gap-1.5">
+                                  <select
+                                    value={assignMap[v.id] || ''}
+                                    onChange={(e) => setAssignMap({ ...assignMap, [v.id]: e.target.value })}
+                                    className="h-8 rounded-full border border-slate-200 bg-white px-3 text-xs text-slate-700 dark:border-white/10 dark:bg-slate-900 dark:text-slate-200"
+                                  >
+                                    <option value="">Select beneficiary...</option>
+                                    {beneficiaries
+                                      .filter((b) => b.programId === v.programId && !b.voucherId)
+                                      .map((b) => (
+                                        <option key={b.id} value={b.id}>
+                                          {b.fullName}
+                                        </option>
+                                      ))}
+                                  </select>
+                                  <button
+                                    type="button"
+                                    onClick={() => void handleAssignVoucher(v.id)}
+                                    className="h-8 rounded-full bg-emerald-600 px-3 text-[11px] font-semibold text-white transition-colors hover:bg-emerald-700"
+                                  >
+                                    Assign
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="text-xs font-medium text-slate-600 dark:text-slate-300">
+                                  {beneficiaries.find((b) => b.id === v.beneficiaryId)?.fullName || 'Assigned'}
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-5 py-3 text-right">
+                              {isRevealed ? (
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRevealedCodes((prev) => {
+                                      const copy = { ...prev }
+                                      delete copy[v.id]
+                                      return copy
+                                    })
+                                  }
+                                  className="inline-flex h-7 items-center gap-1 rounded-full border border-slate-200 px-3 text-[11px] font-medium text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:text-slate-300 dark:hover:bg-white/5"
+                                >
+                                  Hide
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  onClick={() => void handleRevealVoucher(v.id)}
+                                  className="inline-flex h-7 items-center gap-1 rounded-full border border-slate-200 px-3 text-[11px] font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200 dark:hover:bg-white/5"
+                                >
+                                  <Eye className="h-3 w-3" /> Reveal
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        )
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+                <PaginationBar
+                  page={pages.vouchers}
+                  total={filteredVouchers.length}
+                  pageSize={10}
+                  onPageChange={(next) => setPage('vouchers', next)}
+                />
               </>
             )}
           </div>
