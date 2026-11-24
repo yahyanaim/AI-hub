@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { isCrossSiteRequest } from '@/lib/server/auth'
+import { checkRateLimit } from '@/lib/server/rate-limit'
 import { getStoredUserEmail } from '@/lib/server/user-auth'
 import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
 import {
@@ -40,18 +41,23 @@ export async function GET(req: NextRequest) {
     )
   }
 
-  const [applications, beneficiaries, partners, programs, tracks, mentors, allVouchers, allSessions, announcements] =
-    await Promise.all([
-      listApplications({ userId: session.username }),
-      listBeneficiaries({ userId: session.username }),
-      listPartners(),
-      listPrograms(),
-      listTracks(),
-      listMentors(),
-      listMaskedVouchers(),
-      listSessions(),
-      listAnnouncements(),
-    ])
+  const [applications, beneficiaries, partners, programs, tracks] = await Promise.all([
+    listApplications({ userId: session.username }),
+    listBeneficiaries({ userId: session.username }),
+    listPartners(),
+    listPrograms(),
+    listTracks(),
+  ])
+
+  const [mentors, allVouchers, allSessions, announcements] =
+    beneficiaries.length > 0
+      ? await Promise.all([
+          listMentors(),
+          listMaskedVouchers(),
+          listSessions(),
+          listAnnouncements(),
+        ])
+      : [[], [], [], []]
 
   const partnerMap = new Map(partners.map((p) => [p.id, { id: p.id, name: p.name, slug: p.slug, logoUrl: p.logoUrl }]))
   const programMap = new Map(programs.map((p) => [p.id, { id: p.id, title: p.title, slug: p.slug, durationLabel: p.durationLabel, status: p.status }]))
@@ -147,6 +153,14 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       { error: 'Please add an email address in your profile first.' },
       { status: 403 }
+    )
+  }
+
+  const limited = await checkRateLimit('mentoring:reveal', session.username, 15, 15 * 60)
+  if (limited) {
+    return NextResponse.json(
+      { error: 'Too many voucher reveal requests. Please wait a few minutes.' },
+      { status: 429 }
     )
   }
 

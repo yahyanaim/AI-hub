@@ -19,12 +19,12 @@ export async function GET(req: NextRequest) {
     listPrograms({ partnerId }),
     listFormTemplates(),
   ])
-  const formVersions: Record<string, unknown> = {}
-  for (const p of programs) {
-    if (p.activeFormVersionId) {
-      formVersions[p.id] = await getFormVersionById(p.activeFormVersionId)
-    }
-  }
+  const formVersionEntries = await Promise.all(
+    programs
+      .filter((p) => Boolean(p.activeFormVersionId))
+      .map(async (p) => [p.id, await getFormVersionById(p.activeFormVersionId!)] as const)
+  )
+  const formVersions: Record<string, unknown> = Object.fromEntries(formVersionEntries)
   return NextResponse.json({ programs, formVersions, templates })
 }
 

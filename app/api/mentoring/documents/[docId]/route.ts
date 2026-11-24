@@ -35,11 +35,15 @@ export async function GET(
     return NextResponse.json({ error: 'Unable to retrieve document content.' }, { status: 500 })
   }
 
+  const safeFilename = (doc.originalFilename || 'document')
+    .replace(/[^a-zA-Z0-9._-]/g, '_')
+    .slice(0, 120)
+
   return new NextResponse(new Uint8Array(buf), {
     status: 200,
     headers: {
       'Content-Type': doc.mimeType,
-      'Content-Disposition': `attachment; filename="${doc.originalFilename}"`,
+      'Content-Disposition': `attachment; filename="${safeFilename}"`,
       'Cache-Control': 'private, no-store',
       'X-Content-Type-Options': 'nosniff',
     },

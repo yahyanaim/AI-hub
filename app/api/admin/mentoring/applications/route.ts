@@ -4,9 +4,9 @@ import {
   getApplicationById,
   getProgramById,
   getTrackById,
+  listAllEvaluations,
   listApplications,
   listBeneficiaries,
-  listEvaluationsByApplication,
   listPrograms,
   listTracks,
   scoreApplication,
@@ -73,14 +73,24 @@ export async function GET(req: NextRequest) {
     })
   }
 
-  const [programs, tracks] = await Promise.all([listPrograms(), listTracks()])
+  const [programs, tracks, allEvaluations] = await Promise.all([
+    listPrograms(),
+    listTracks(),
+    listAllEvaluations(),
+  ])
   const progMap = new Map(programs.map((p) => [p.id, p]))
   const trackMap = new Map(tracks.map((t) => [t.id, t]))
+  const evalsByAppId = new Map<string, unknown[]>()
+  for (const ev of allEvaluations) {
+    const arr = evalsByAppId.get(ev.applicationId)
+    if (arr) arr.push(ev)
+    else evalsByAppId.set(ev.applicationId, [ev])
+  }
 
   const evaluationsByApp: Record<string, unknown[]> = {}
   const smartByApp: Record<string, SmartEvaluationResult> = {}
   for (const app of applications.slice(0, 100)) {
-    evaluationsByApp[app.id] = await listEvaluationsByApplication(app.id)
+    evaluationsByApp[app.id] = evalsByAppId.get(app.id) ?? []
     const prog = progMap.get(app.programId)
     if (prog) {
       smartByApp[app.id] = evaluateApplicationSmart(app, prog, trackMap.get(app.trackId) ?? null)
@@ -216,7 +226,7 @@ export async function POST(req: NextRequest) {
 
     const appliedIds: string[] = []
     const errors: Array<{ applicationId: string; error: string }> = []
-    for (const appId of plan.selectedApplicationIds) {
+    for (const appId of plan.selectedApplicationIds.slice(0, 50)) {
       const cand = plan.rankedApplicants.find((c) => c.applicationId === appId)
       const r = await updateApplicationStatus({
         applicationId: appId,

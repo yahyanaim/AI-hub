@@ -335,14 +335,14 @@ export function AdminMentoringSection() {
   )
 
   const orPlan = useMemo(() => {
-    if (!activeOrProgram) return null
+    if (tab !== 'vouchers' || !activeOrProgram) return null
     return optimizeVoucherAllocation({
       program: activeOrProgram,
       tracks,
       beneficiaries,
       vouchers,
     })
-  }, [activeOrProgram, tracks, beneficiaries, vouchers])
+  }, [tab, activeOrProgram, tracks, beneficiaries, vouchers])
 
   const handleApplyOptimalVouchers = async () => {
     if (!activeOrProgram || !orPlan || orPlan.assignments.length === 0) return
@@ -382,14 +382,14 @@ export function AdminMentoringSection() {
   )
 
   const orAppPlan = useMemo(() => {
-    if (!activeOrAppProgram) return null
+    if (tab !== 'applications' || !activeOrAppProgram) return null
     return optimizeApplicantSelection({
       program: activeOrAppProgram,
       tracks,
       applications,
       beneficiaries,
     })
-  }, [activeOrAppProgram, tracks, applications, beneficiaries])
+  }, [tab, activeOrAppProgram, tracks, applications, beneficiaries])
 
   const handleApplyOptimalApplicants = async (targetStatus: 'shortlisted' | 'accepted') => {
     if (!activeOrAppProgram || !orAppPlan || orAppPlan.selectedApplicationIds.length === 0) return

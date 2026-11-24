@@ -61,7 +61,7 @@ export async function POST(req: NextRequest) {
     const plan = optimizeVoucherAllocation({ program, tracks, beneficiaries, vouchers })
     let assignedCount = 0
     const errors: string[] = []
-    for (const item of plan.assignments) {
+    for (const item of plan.assignments.slice(0, 50)) {
       const res = await assignVoucherToBeneficiary({
         voucherId: item.voucherId,
         beneficiaryId: item.beneficiaryId,

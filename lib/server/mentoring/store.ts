@@ -1269,10 +1269,14 @@ export async function getApplicationById(id: string): Promise<Application | null
 // ============================================================
 // Manual Reviewer Evaluation & Weighted Ranking (No AI Auto-Reject)
 // ============================================================
+export async function listAllEvaluations(): Promise<CandidateEvaluation[]> {
+  return hGetAll(K.evaluations, mem.evaluations)
+}
+
 export async function listEvaluationsByApplication(
   applicationId: string
 ): Promise<CandidateEvaluation[]> {
-  const all = await hGetAll(K.evaluations, mem.evaluations)
+  const all = await listAllEvaluations()
   return all.filter((e) => e.applicationId === applicationId)
 }
 
