@@ -27,7 +27,7 @@ export function OfferCard({ offer, className, lang }: { offer: Offer; className?
   return (
     <article
       className={cn(
-        'liquid-glass-card group relative flex cursor-pointer flex-col rounded-2xl p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40',
+        'liquid-glass-card group relative flex h-full cursor-pointer flex-col rounded-2xl p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40',
         className
       )}
     >
@@ -43,29 +43,29 @@ export function OfferCard({ offer, className, lang }: { offer: Offer; className?
         <OfferLogo offer={offer} size={56} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <h3 className="truncate font-heading text-base font-bold text-foreground transition-colors group-hover:text-brand-orange">
-              <HoverTranslate en={offer.name} ar={offer.nameAr} className="font-heading" />
+            <h3 className="min-w-0 flex-1 truncate font-heading text-base font-bold text-foreground transition-colors group-hover:text-brand-orange">
+              <HoverTranslate en={offer.name} ar={offer.nameAr} className="truncate font-heading" />
             </h3>
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground line-clamp-1">
-            <HoverTranslate en={offer.tagline} ar={offer.taglineAr} />
+          <p className="mt-0.5 h-8 overflow-hidden text-xs leading-4 text-muted-foreground">
+            <HoverTranslate en={offer.tagline} ar={offer.taglineAr} className="line-clamp-2" />
           </p>
-          <div className="mt-1 flex items-center gap-3 text-xs text-muted-foreground">
-            <span className="flex items-center gap-1">
+          <div className="mt-1.5 flex h-5 items-center gap-2 overflow-hidden whitespace-nowrap text-xs text-muted-foreground">
+            <span className="flex shrink-0 items-center gap-1">
               <FacetedGlyph kind="checklist" className="h-3.5 w-3.5" />
               {offer.steps.length} steps
               {offer.pages ? ` · ${offer.pages} pages` : ''}
               {hasAr && <span className="text-[10px] opacity-60">· مرّر للترجمة</span>}
             </span>
             {paid && (
-              <span className="rounded bg-green-600/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-green-700 dark:text-green-400">
+              <span className="shrink-0 rounded bg-green-600/10 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-green-700 dark:text-green-400">
                 Guide • {GUIDE_PRICE_LABEL(offer)}
               </span>
             )}
-            {rating && <span className="font-medium text-amber-600">{rating}</span>}
+            {rating && <span className="shrink-0 font-medium text-amber-600">{rating}</span>}
             {offer.featured && (
               <span className={cn(
-                'rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider',
+                'shrink-0 rounded px-1.5 py-0.5 text-[10px] font-medium uppercase tracking-wider',
                 'bg-brand-orange/10 text-brand-orange'
               )}
                 title="Featured: hand-picked by the AI Hunt team as a top offer"
@@ -78,14 +78,14 @@ export function OfferCard({ offer, className, lang }: { offer: Offer; className?
         </div>
       </div>
 
-      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+      <div className="mb-3 flex h-[26px] flex-nowrap items-center gap-1.5 overflow-hidden">
         <CategoryBadge kind="offer" category={offer.category} />
         {offer.pricing && <PricingBadge pricing={offer.pricing} />}
         <OfferUrgencyBadge endsAt={offer.endsAt} />
         <OfferDateBadge endsAt={offer.endsAt} />
       </div>
 
-      <p className="mb-4 line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-muted-foreground">
+      <p className="mb-4 h-[2.85rem] overflow-hidden text-sm leading-relaxed text-muted-foreground">
         <HoverTranslate en={offer.description} ar={offer.descriptionAr} className="line-clamp-2" />
       </p>
 

@@ -18,7 +18,7 @@ export function CourseCard({ course, className }: { course: Course; className?: 
   return (
     <article
       className={cn(
-        'liquid-glass-card group relative flex flex-col rounded-2xl p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40',
+        'liquid-glass-card group relative flex h-full flex-col rounded-2xl p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40',
         isSelected && '!border-brand-orange/60 ring-2 ring-brand-orange/25',
         className
       )}
@@ -45,10 +45,10 @@ export function CourseCard({ course, className }: { course: Course; className?: 
               {course.name}
             </h3>
           </div>
-          <p className="mt-0.5 text-xs text-muted-foreground line-clamp-1">
+          <p className="mt-0.5 h-8 overflow-hidden line-clamp-2 text-xs leading-4 text-muted-foreground">
             {course.tagline}
           </p>
-          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          <div className="mt-1.5 flex h-5 items-center gap-2 overflow-hidden whitespace-nowrap text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <FacetedGlyph kind="clock" className="h-3.5 w-3.5" />
               {course.duration}
@@ -69,11 +69,11 @@ export function CourseCard({ course, className }: { course: Course; className?: 
         </div>
       </div>
 
-      <p className="mb-3 line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-muted-foreground">
+      <p className="mb-3 h-[2.85rem] overflow-hidden line-clamp-2 text-sm leading-relaxed text-muted-foreground">
         {course.description}
       </p>
 
-      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+      <div className="mb-3 flex h-[26px] flex-nowrap items-center gap-1.5 overflow-hidden">
         <CategoryBadge kind="course" category={course.category} />
         <PricingBadge pricing={course.pricing} />
         {isCourseraFreeWithRecoded(course.url) && <RecodedBadge />}
@@ -86,7 +86,7 @@ export function CourseCard({ course, className }: { course: Course; className?: 
         )}
       </div>
 
-      <div className="relative z-20 mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
+      <div className="relative z-20 mt-auto flex flex-nowrap items-center justify-between gap-2 border-t border-border/50 pt-3">
         <div className="flex min-w-0 items-center gap-2">
           {submitter && (
             <>

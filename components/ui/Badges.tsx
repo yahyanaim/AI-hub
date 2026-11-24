@@ -35,7 +35,7 @@ export function CategoryBadge({
             ? OFFER_CATEGORY_LABELS[category as OfferCategory]
             : REPO_CATEGORY_LABELS[category as EditToolCategory]
   return (
-    <span className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-brand-orange/35 bg-brand-orange/15 px-2.5 py-0.5 text-[11px] font-medium text-orange-700 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange', className)}>
+    <span className={cn('liquid-glass-badge inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border-brand-orange/35 bg-brand-orange/15 px-2.5 py-0.5 text-[11px] font-medium text-orange-700 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange', className)}>
       {label}
     </span>
   )
@@ -56,7 +56,7 @@ export function PricingBadge({
   className?: string
 }) {
   return (
-    <span className={cn('liquid-glass-badge inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium', pricingStyles[pricing], className)}>
+    <span className={cn('liquid-glass-badge inline-flex shrink-0 whitespace-nowrap items-center rounded-full px-2.5 py-0.5 text-[11px] font-medium', pricingStyles[pricing], className)}>
       {PRICING_LABELS[pricing]}
     </span>
   )
@@ -71,7 +71,7 @@ export function isCourseraFreeWithRecoded(url: string): boolean {
 export function RecodedBadge({ className }: { className?: string }) {
   return (
     <span
-      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-blue-500/35 bg-blue-500/15 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 dark:border-blue-400/35 dark:bg-blue-500/20 dark:text-blue-300', className)}
+      className={cn('liquid-glass-badge inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border-blue-500/35 bg-blue-500/15 px-2.5 py-0.5 text-[11px] font-medium text-blue-700 dark:border-blue-400/35 dark:bg-blue-500/20 dark:text-blue-300', className)}
       title="Free with ReCoded"
     >
       <FacetedGlyph kind="graduation" className="h-3 w-3" />
@@ -92,7 +92,7 @@ export function isDatacampFreeWithPlan(url: string): boolean {
 export function DatacampBadge({ className }: { className?: string }) {
   return (
     <span
-      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-teal-500/35 bg-teal-500/15 px-2.5 py-0.5 text-[11px] font-medium text-teal-700 dark:border-teal-400/35 dark:bg-teal-500/20 dark:text-teal-300', className)}
+      className={cn('liquid-glass-badge inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border-teal-500/35 bg-teal-500/15 px-2.5 py-0.5 text-[11px] font-medium text-teal-700 dark:border-teal-400/35 dark:bg-teal-500/20 dark:text-teal-300', className)}
       title="Free with DataCamp"
     >
       <FacetedGlyph kind="graduation" className="h-3 w-3" />
@@ -137,7 +137,7 @@ export function OfferUrgencyBadge({
   if (!endsAt) {
     return (
       <span
-        className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-300', className)}
+        className={cn('liquid-glass-badge inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-medium text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-300', className)}
         title="This offer is ongoing"
       >
         <FacetedGlyph kind="infinity" className="h-3 w-3" />
@@ -151,7 +151,7 @@ export function OfferUrgencyBadge({
   if (urgency === 'ended') {
     return (
       <span
-        className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-red-500/35 bg-red-500/15 px-2.5 py-0.5 text-[11px] font-medium text-red-700 dark:border-red-400/35 dark:bg-red-500/20 dark:text-red-300', className)}
+        className={cn('liquid-glass-badge inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border-red-500/35 bg-red-500/15 px-2.5 py-0.5 text-[11px] font-medium text-red-700 dark:border-red-400/35 dark:bg-red-500/20 dark:text-red-300', className)}
         title="This offer has ended"
       >
         <FacetedGlyph kind="calendar" className="h-3 w-3" />
@@ -169,7 +169,7 @@ export function OfferUrgencyBadge({
   const label = calendarDays <= 0 ? 'Ends today' : calendarDays === 1 ? 'Ends tomorrow' : `Ends in ${calendarDays} days`
   return (
     <span
-      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-400/35 dark:bg-amber-500/20 dark:text-amber-300', className)}
+      className={cn('liquid-glass-badge inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border-amber-500/35 bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:border-amber-400/35 dark:bg-amber-500/20 dark:text-amber-300', className)}
       title={label}
     >
       <FacetedGlyph kind="clock" className="h-3 w-3" />
@@ -192,7 +192,7 @@ export function OfferDateBadge({ endsAt, className }: { endsAt?: string; classNa
   const label = `Until ${d.toLocaleDateString('en', { month: 'short', day: 'numeric' })}${d.getFullYear() !== new Date().getFullYear() ? ` ${d.getFullYear()}` : ''}`
   return (
     <span
-      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-white/70 bg-white/55 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/15 dark:bg-white/10', className)}
+      className={cn('liquid-glass-badge inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border-white/70 bg-white/55 px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground dark:border-white/15 dark:bg-white/10', className)}
       title={`Offer valid until ${d.toLocaleDateString('en', { month: 'long', day: 'numeric', year: 'numeric' })}`}
     >
       <FacetedGlyph kind="calendar" className="h-3 w-3" />
@@ -205,7 +205,7 @@ export function OfferDateBadge({ endsAt, className }: { endsAt?: string; classNa
 export function HotBadge({ className }: { className?: string }) {
   return (
     <span
-      className={cn('liquid-glass-badge inline-flex items-center gap-1 rounded-full border-red-500/40 bg-red-500/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-red-600 dark:border-red-400/35 dark:bg-red-500/25 dark:text-red-300', className)}
+      className={cn('liquid-glass-badge inline-flex shrink-0 whitespace-nowrap items-center gap-1 rounded-full border-red-500/40 bg-red-500/20 px-2.5 py-0.5 text-[11px] font-bold uppercase tracking-wider text-red-600 dark:border-red-400/35 dark:bg-red-500/25 dark:text-red-300', className)}
       title="Hot offer - ending soon"
     >
       <FacetedGlyph kind="flame" className="h-3 w-3" />

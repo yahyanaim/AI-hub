@@ -18868,7 +18868,7 @@ export const SEED_OFFERS: Offer[] = [
     id: 'o349',
     slug: 'microsoft-datacenter-academy-bootcamp-2027',
     name: 'Microsoft Datacenter Academy - Free 12-Week Bootcamp 2027',
-    tagline: 'Free online training in Cloud, Networking, IT Infrastructure & Security, led by Microsoft employees.',
+    tagline: 'Free 12-week online training in Cloud, Networking & Security led by Microsoft',
     description:
       'Microsoft offers a free 12-week virtual bootcamp (5 hours/week) covering Cloud Basics, Networking, Datacenter Infrastructure, Cooling & Power, Security, AI Infrastructure, and Live Labs. Includes CV clinics, LinkedIn tips, and interview preparation. Open to applicants across Europe, the Middle East, and Africa (EMEA). No prior experience required. Application Deadline: December 18, 2026. Start Date: January 11, 2027.',
     nameAr: 'أكاديمية مراكز بيانات مايكروسوفت - معسكر تدريبي مجاني لمدة 12 أسبوعاً 2027',

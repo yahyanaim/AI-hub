@@ -27,7 +27,7 @@ export function DevToolCard({
   return (
     <article
       className={cn(
-        'liquid-glass-card group relative flex flex-col rounded-2xl p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40',
+        'liquid-glass-card group relative flex h-full flex-col rounded-2xl p-5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/40',
         className
       )}
     >
@@ -86,12 +86,12 @@ export function DevToolCard({
       </div>
 
       {/* ===== Description ===== */}
-      <p className="mb-3 line-clamp-2 min-h-[2.5rem] text-sm leading-relaxed text-muted-foreground">
+      <p className="mb-3 h-[2.85rem] overflow-hidden line-clamp-2 text-sm leading-relaxed text-muted-foreground">
         {devtool.tagline}
       </p>
 
       {/* ===== Badges ===== */}
-      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+      <div className="mb-3 flex h-[26px] flex-nowrap items-center gap-1.5 overflow-hidden">
         <CategoryBadge kind="devtool" category={devtool.category} />
         <PricingBadge pricing={devtool.pricing} />
       </div>

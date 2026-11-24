@@ -17,32 +17,44 @@ export function HoverTranslate({
   dirOnHover?: boolean
 }) {
   const [tapped, setTapped] = useState(false)
-  if (!ar || ar === en) return <Tag className={className}>{en}</Tag>
+  if (!ar || ar === en) {
+    const needsBlock = Tag === 'span' && /\b(?:line-clamp-\d+|truncate)\b/.test(className || '')
+    return <Tag className={cn(needsBlock && 'block w-full', className)}>{en}</Tag>
+  }
   const showAr = tapped // tap toggles for mobile
+
+  const clampMatch = className?.match(/\b(?:line-clamp-\d+|truncate)\b/g)
+  const innerClamp = clampMatch ? clampMatch.join(' ') : ''
+  const outerClass = className
+    ? className.replace(/\b(?:line-clamp-\d+|truncate)\b/g, '').trim()
+    : ''
 
   return (
     <Tag
-      className={cn('group/hover relative inline-block cursor-pointer select-none', className)}
+      className={cn('group/hover relative block w-full cursor-pointer select-none', outerClass)}
       onClick={() => setTapped((v) => !v)}
       onTouchStart={() => setTapped((v) => !v)}
       title={ar}
     >
-      <span className={cn('block transition-opacity duration-200', showAr ? 'opacity-0' : 'group-hover/hover:opacity-0')}>
+      <span
+        className={cn(
+          'block transition-opacity duration-200',
+          innerClamp,
+          showAr ? 'opacity-0' : 'group-hover/hover:opacity-0'
+        )}
+      >
         {en}
       </span>
       <span
         dir={dirOnHover ? 'rtl' : undefined}
         lang="ar"
         className={cn(
-          'pointer-events-none absolute inset-0 block text-right leading-relaxed opacity-0 transition-opacity duration-200',
+          'pointer-events-none absolute inset-0 block text-right opacity-0 transition-opacity duration-200',
+          innerClamp,
           showAr ? 'opacity-100' : 'group-hover/hover:opacity-100'
         )}
       >
         {ar}
-      </span>
-      {/* reserve layout height - invisible duplicate for sizing when ar longer */}
-      <span className="invisible block h-0 overflow-hidden" aria-hidden>
-        {ar.length > en.length ? ar : en}
       </span>
     </Tag>
   )
