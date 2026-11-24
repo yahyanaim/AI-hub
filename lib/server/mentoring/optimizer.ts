@@ -1,9 +1,11 @@
 import type {
+  Application,
   Beneficiary,
   LearningTrack,
   MaskedVoucher,
   Program,
 } from '@/types/mentoring'
+import { evaluateApplicationSmart } from '@/lib/server/mentoring/evaluator'
 
 export type AllocationPhase =
   | 'track_dedicated'
@@ -365,6 +367,360 @@ export function optimizeVoucherAllocation(input: {
       avgPassProbPct,
       avgTopsisScore,
       tracksCovered: assignedByTrack.size,
+    },
+  }
+}
+
+/* ============================================================================
+ * STAGE 1: OPERATIONS RESEARCH OPTIMAL FORMULAIRE APPLICANT SELECTOR
+ * ============================================================================
+ * Applies MCDA-TOPSIS + Logistic Completion Probability + Constrained 0-1
+ * Track-Capacity Allocation directly on Application Form (Formulaire) answers.
+ */
+
+export type ApplicantORPhase =
+  | 'fairness_quota'
+  | 'max_utility'
+  | 'waitlist'
+  | 'ineligible'
+  | 'already_decided'
+
+export interface ORApplicantEvaluation {
+  applicationId: string
+  referenceCode: string
+  applicantName: string
+  applicantEmail: string
+  country: string
+  trackId: string
+  trackName: string
+  currentStatus: Application['status']
+  tier: 'A' | 'B' | 'C'
+  /** Multi-criteria TOPSIS closeness score from formulaire factors (0..100) */
+  topsisScore: number
+  /** Manual reviewer score if scored (0..100), otherwise null */
+  manualScorePct: number | null
+  /** Blended utility score (0..100) */
+  blendedScore: number
+  /** Logistic expected cohort completion & readiness probability (0..100%) */
+  completionProbPct: number
+  /** Expected Value = blendedScore * (completionProbPct / 100) */
+  expectedValue: number
+  eligible: boolean
+  ineligibleReasons: string[]
+  recommended: boolean
+  allocationPhase: ApplicantORPhase
+  rank: number
+  strengths: string[]
+  flags: string[]
+}
+
+export interface ORApplicantSelectionPlan {
+  programId: string
+  programTitle: string
+  rankedApplicants: ORApplicantEvaluation[]
+  selectedApplicationIds: string[]
+  summary: {
+    totalApplications: number
+    pendingCount: number
+    eligibleCount: number
+    remainingSeats: number
+    recommendedCount: number
+    expectedCompletions: number
+    avgCompletionProbPct: number
+    avgTopsisScore: number
+    tracksCovered: number
+  }
+}
+
+const APPLICANT_TOPSIS_WEIGHTS = {
+  motivation: 0.30,
+  readiness: 0.30,
+  commitment: 0.25,
+  impact: 0.15,
+} as const
+
+/**
+ * Logistic completion probability model from formulaire factor scores (0..100).
+ * Weights commitment (40%), readiness (35%), and motivation (25%).
+ */
+export function estimateCohortCompletionProbability(
+  commitmentPct: number,
+  readinessPct: number,
+  motivationPct: number
+): number {
+  const composite = 0.40 * commitmentPct + 0.35 * readinessPct + 0.25 * motivationPct
+  const z = 0.075 * (composite - 58)
+  const prob = 1 / (1 + Math.exp(-z))
+  return Math.max(0.05, Math.min(0.98, prob))
+}
+
+function computeApplicantTopsisScores(
+  rows: Array<{ id: string; vec: [number, number, number, number] }>
+): Map<string, number> {
+  const result = new Map<string, number>()
+  if (rows.length === 0) return result
+
+  const weights = [
+    APPLICANT_TOPSIS_WEIGHTS.motivation,
+    APPLICANT_TOPSIS_WEIGHTS.readiness,
+    APPLICANT_TOPSIS_WEIGHTS.commitment,
+    APPLICANT_TOPSIS_WEIGHTS.impact,
+  ]
+  const m = weights.length
+
+  const norms = new Array<number>(m).fill(1)
+  for (let j = 0; j < m; j++) {
+    let sumSq = 100 * 100
+    for (const r of rows) {
+      const val = r.vec[j] ?? 0
+      sumSq += val * val
+    }
+    norms[j] = Math.sqrt(sumSq) || 1
+  }
+
+  const idealBest = weights.map((w, j) => (w * 100) / (norms[j] ?? 1))
+
+  for (const r of rows) {
+    let dPlusSq = 0
+    let dMinusSq = 0
+    for (let j = 0; j < m; j++) {
+      const w = weights[j] ?? 0
+      const x = r.vec[j] ?? 0
+      const norm = norms[j] ?? 1
+      const vij = (w * x) / norm
+      dPlusSq += (vij - (idealBest[j] ?? 0)) ** 2
+      dMinusSq += vij * vij
+    }
+    const dPlus = Math.sqrt(dPlusSq)
+    const dMinus = Math.sqrt(dMinusSq)
+    const closeness = dPlus + dMinus > 0 ? dMinus / (dPlus + dMinus) : 0
+    result.set(r.id, Math.round(closeness * 1000) / 10)
+  }
+
+  return result
+}
+
+const PENDING_APP_STATUSES = new Set<Application['status']>([
+  'submitted',
+  'under_review',
+  'shortlisted',
+  'waitlisted',
+])
+
+/**
+ * Operations Research Optimal Formulaire Applicant Selector (Stage 1):
+ * Ranks and selects the optimal subset of applicants directly from their
+ * formulaire answers, respecting per-track seat caps, total program capacity,
+ * track fairness quotas, and regional diversity tie-breaking.
+ */
+export function optimizeApplicantSelection(input: {
+  program: Program
+  tracks: LearningTrack[]
+  applications: Application[]
+  beneficiaries: Beneficiary[]
+}): ORApplicantSelectionPlan {
+  const { program, tracks, applications, beneficiaries } = input
+  const programTracks = tracks.filter((t) => t.programId === program.id)
+  const trackMap = new Map(programTracks.map((t) => [t.id, t]))
+
+  const programApps = applications.filter((a) => a.programId === program.id)
+  const programBens = beneficiaries.filter(
+    (b) => b.programId === program.id && b.status !== 'dropped'
+  )
+
+  const enrolledEmails = new Set(programBens.map((b) => b.email.trim().toLowerCase()))
+  const enrolledUserIds = new Set(
+    programBens.map((b) => b.userId?.trim().toLowerCase()).filter(Boolean) as string[]
+  )
+
+  // Compute remaining seats per track and overall
+  const acceptedByTrack = new Map<string, number>()
+  let totalAccepted = 0
+  for (const a of programApps) {
+    if (a.status === 'accepted') {
+      totalAccepted++
+      acceptedByTrack.set(a.trackId, (acceptedByTrack.get(a.trackId) ?? 0) + 1)
+    }
+  }
+  const remainingTrackSeats = new Map<string, number>()
+  for (const t of programTracks) {
+    const used = acceptedByTrack.get(t.id) ?? 0
+    remainingTrackSeats.set(t.id, Math.max(0, t.availableSeats - used))
+  }
+  const remainingProgramSeats = Math.max(0, program.totalSeats - totalAccepted)
+
+  // Evaluate smart formulaire factors for every application in this program
+  const smartMap = new Map<string, ReturnType<typeof evaluateApplicationSmart>>()
+  const topsisInput: Array<{ id: string; vec: [number, number, number, number] }> = []
+  for (const app of programApps) {
+    const track = trackMap.get(app.trackId) ?? null
+    const smart = evaluateApplicationSmart(app, program, track)
+    smartMap.set(app.id, smart)
+    topsisInput.push({
+      id: app.id,
+      vec: [
+        Math.max(0, Math.min(100, smart.factorBreakdown.motivation * 10)),
+        Math.max(0, Math.min(100, smart.factorBreakdown.readiness * 10)),
+        Math.max(0, Math.min(100, smart.factorBreakdown.commitment * 10)),
+        Math.max(0, Math.min(100, smart.factorBreakdown.impact * 10)),
+      ],
+    })
+  }
+
+  const topsisMap = computeApplicantTopsisScores(topsisInput)
+
+  const evaluated: ORApplicantEvaluation[] = programApps.map((app) => {
+    const track = trackMap.get(app.trackId) ?? null
+    const smart = smartMap.get(app.id)!
+    const topsisScore = topsisMap.get(app.id) ?? 0
+    const manualScorePct =
+      typeof app.averageWeightedScore === 'number' && app.evaluationCount > 0
+        ? Math.round(app.averageWeightedScore * 10) / 10
+        : null
+    const blendedScore =
+      manualScorePct !== null
+        ? Math.round((0.6 * topsisScore + 0.4 * manualScorePct) * 10) / 10
+        : topsisScore
+
+    const completionProb = estimateCohortCompletionProbability(
+      smart.factorBreakdown.commitment * 10,
+      smart.factorBreakdown.readiness * 10,
+      smart.factorBreakdown.motivation * 10
+    )
+    const completionProbPct = Math.round(completionProb * 1000) / 10
+    const expectedValue = Math.round(blendedScore * completionProb * 10) / 10
+
+    const reasons: string[] = []
+    const isPending = PENDING_APP_STATUSES.has(app.status)
+    if (!isPending) reasons.push(`Status is already ${app.status}`)
+    if (!track) reasons.push('Track not found in program')
+    else if ((remainingTrackSeats.get(track.id) ?? 0) <= 0 && isPending) {
+      reasons.push(`Track "${track.name}" has 0 seats left`)
+    }
+    if (!app.applicantEmail?.trim()) reasons.push('Missing applicant email')
+    if (
+      isPending &&
+      (enrolledEmails.has(app.applicantEmail.trim().toLowerCase()) ||
+        (app.userId && enrolledUserIds.has(app.userId.trim().toLowerCase())))
+    ) {
+      reasons.push('Already enrolled in this program')
+    }
+
+    const eligible = reasons.length === 0
+    return {
+      applicationId: app.id,
+      referenceCode: app.referenceCode,
+      applicantName: app.applicantName,
+      applicantEmail: app.applicantEmail,
+      country: app.applicantCountry || 'Unknown',
+      trackId: app.trackId,
+      trackName: track?.name ?? 'Unknown Track',
+      currentStatus: app.status,
+      tier: smart.tier,
+      topsisScore,
+      manualScorePct,
+      blendedScore,
+      completionProbPct,
+      expectedValue,
+      eligible,
+      ineligibleReasons: reasons,
+      recommended: false,
+      allocationPhase: !isPending ? 'already_decided' : eligible ? 'waitlist' : 'ineligible',
+      rank: 0,
+      strengths: smart.strengths,
+      flags: smart.flags,
+    }
+  })
+
+  // Sort: eligible first by expectedValue desc, then topsisScore desc
+  evaluated.sort((a, b) => {
+    if (a.eligible !== b.eligible) return a.eligible ? -1 : 1
+    if (b.expectedValue !== a.expectedValue) return b.expectedValue - a.expectedValue
+    return b.topsisScore - a.topsisScore
+  })
+  evaluated.forEach((c, idx) => {
+    c.rank = idx + 1
+  })
+
+  const selectedIds: string[] = []
+  const selectedSet = new Set<string>()
+  const selectedByTrack = new Map<string, number>()
+  const selectedByCountry = new Map<string, number>()
+  let seatsLeft = remainingProgramSeats
+
+  const commitSelection = (
+    cand: ORApplicantEvaluation,
+    phase: 'fairness_quota' | 'max_utility'
+  ) => {
+    selectedSet.add(cand.applicationId)
+    selectedIds.push(cand.applicationId)
+    cand.recommended = true
+    cand.allocationPhase = phase
+    seatsLeft--
+    selectedByTrack.set(cand.trackId, (selectedByTrack.get(cand.trackId) ?? 0) + 1)
+    remainingTrackSeats.set(cand.trackId, Math.max(0, (remainingTrackSeats.get(cand.trackId) ?? 0) - 1))
+    const cKey = (cand.country || 'unknown').toLowerCase()
+    selectedByCountry.set(cKey, (selectedByCountry.get(cKey) ?? 0) + 1)
+  }
+
+  // Phase 1: Track Fairness Quota (at least 1 seat per track that has open seats & eligible applicants)
+  const tracksWithEligible = new Set(evaluated.filter((c) => c.eligible).map((c) => c.trackId))
+  for (const trackId of tracksWithEligible) {
+    if (seatsLeft <= 0) break
+    if ((remainingTrackSeats.get(trackId) ?? 0) <= 0) continue
+    const bestInTrack = evaluated.find(
+      (c) => c.eligible && !selectedSet.has(c.applicationId) && c.trackId === trackId
+    )
+    if (bestInTrack) commitSelection(bestInTrack, 'fairness_quota')
+  }
+
+  // Phase 2: Constrained Global Maximization + bounded regional diversity tie-breaker (<= 2.0 pts)
+  while (seatsLeft > 0) {
+    let bestCand: ORApplicantEvaluation | null = null
+    let bestObjective = -Infinity
+    for (const c of evaluated) {
+      if (!c.eligible || selectedSet.has(c.applicationId)) continue
+      if ((remainingTrackSeats.get(c.trackId) ?? 0) <= 0) continue
+      const cKey = (c.country || 'unknown').toLowerCase()
+      const diversityBonus = 2.0 / (1 + (selectedByCountry.get(cKey) ?? 0))
+      const objective = c.expectedValue + diversityBonus
+      if (objective > bestObjective) {
+        bestObjective = objective
+        bestCand = c
+      }
+    }
+    if (!bestCand) break
+    commitSelection(bestCand, 'max_utility')
+  }
+
+  const chosen = evaluated.filter((c) => c.recommended)
+  const expectedCompletions =
+    Math.round(chosen.reduce((sum, c) => sum + c.completionProbPct / 100, 0) * 100) / 100
+  const avgCompletionProbPct =
+    chosen.length > 0
+      ? Math.round((chosen.reduce((sum, c) => sum + c.completionProbPct, 0) / chosen.length) * 10) /
+        10
+      : 0
+  const avgTopsisScore =
+    chosen.length > 0
+      ? Math.round((chosen.reduce((sum, c) => sum + c.topsisScore, 0) / chosen.length) * 10) / 10
+      : 0
+
+  return {
+    programId: program.id,
+    programTitle: program.title,
+    rankedApplicants: evaluated,
+    selectedApplicationIds: selectedIds,
+    summary: {
+      totalApplications: programApps.length,
+      pendingCount: programApps.filter((a) => PENDING_APP_STATUSES.has(a.status)).length,
+      eligibleCount: evaluated.filter((c) => c.eligible).length,
+      remainingSeats: remainingProgramSeats,
+      recommendedCount: selectedIds.length,
+      expectedCompletions,
+      avgCompletionProbPct,
+      avgTopsisScore,
+      tracksCovered: selectedByTrack.size,
     },
   }
 }

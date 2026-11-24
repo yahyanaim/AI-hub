@@ -6,7 +6,10 @@ import { DynamicFormBuilder } from '@/components/admin/mentoring/DynamicFormBuil
 import { MentoringAnalyticsView } from '@/components/admin/mentoring/MentoringAnalyticsView'
 import { MentoringApplicationForm } from '@/components/mentoring/MentoringApplicationForm'
 import type { SmartEvaluationResult } from '@/lib/server/mentoring/evaluator'
-import { optimizeVoucherAllocation } from '@/lib/server/mentoring/optimizer'
+import {
+  optimizeApplicantSelection,
+  optimizeVoucherAllocation,
+} from '@/lib/server/mentoring/optimizer'
 import {
   NexoraMetricGrid,
   NexoraPager,
@@ -273,6 +276,9 @@ export function AdminMentoringSection() {
   const [orProgramId, setOrProgramId] = useState('')
   const [orPage, setOrPage] = useState(1)
   const [applyingOrPlan, setApplyingOrPlan] = useState(false)
+  const [orAppProgramId, setOrAppProgramId] = useState('')
+  const [orAppPage, setOrAppPage] = useState(1)
+  const [applyingOrApps, setApplyingOrApps] = useState(false)
 
   const [annForm, setAnnForm] = useState({
     title: '',
@@ -367,6 +373,58 @@ export function AdminMentoringSection() {
       await loadAll()
     } finally {
       setApplyingOrPlan(false)
+    }
+  }
+
+  const activeOrAppProgram = useMemo(
+    () => programs.find((p) => p.id === orAppProgramId) ?? programs[0] ?? null,
+    [programs, orAppProgramId]
+  )
+
+  const orAppPlan = useMemo(() => {
+    if (!activeOrAppProgram) return null
+    return optimizeApplicantSelection({
+      program: activeOrAppProgram,
+      tracks,
+      applications,
+      beneficiaries,
+    })
+  }, [activeOrAppProgram, tracks, applications, beneficiaries])
+
+  const handleApplyOptimalApplicants = async (targetStatus: 'shortlisted' | 'accepted') => {
+    if (!activeOrAppProgram || !orAppPlan || orAppPlan.selectedApplicationIds.length === 0) return
+    const verb = targetStatus === 'accepted' ? 'Accept & enroll' : 'Shortlist'
+    if (
+      !window.confirm(
+        `${verb} ${orAppPlan.selectedApplicationIds.length} applicant(s) using the Operations Research Formulaire Optimizer (Expected completions: ${orAppPlan.summary.expectedCompletions})?`
+      )
+    ) {
+      return
+    }
+    setApplyingOrApps(true)
+    try {
+      const res = await fetch('/api/admin/mentoring/applications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'select_optimal',
+          programId: activeOrAppProgram.id,
+          targetStatus,
+        }),
+      })
+      const d = (await res.json().catch(() => ({}))) as {
+        selectedCount?: number
+        expectedCompletions?: number
+        error?: string
+      }
+      if (!res.ok) return flash('err', d.error || 'Optimal applicant selection failed.')
+      flash(
+        'ok',
+        `${targetStatus === 'accepted' ? 'Accepted' : 'Shortlisted'} ${d.selectedCount ?? 0} applicant(s) via OR Formulaire Optimizer (Expected completions: ${d.expectedCompletions ?? 0}).`
+      )
+      await loadAll()
+    } finally {
+      setApplyingOrApps(false)
     }
   }
 
@@ -1060,8 +1118,160 @@ export function AdminMentoringSection() {
 
       {/* 5. APPLICATIONS */}
       {tab === 'applications' && (
-        <NexoraPanel
-          title="Applications & Candidate Evaluation"
+        <div className="space-y-4">
+          {orAppPlan && (
+            <NexoraPanel
+              title="Operations Research · Optimal Formulaire Selector"
+              hint="Stage 1: MCDA-TOPSIS + Logistic Success Probability + Track Seat Capacity Optimization directly from Formulaire answers"
+              actions={
+                <>
+                  <select
+                    value={activeOrAppProgram?.id || ''}
+                    onChange={(e) => {
+                      setOrAppProgramId(e.target.value)
+                      setOrAppPage(1)
+                    }}
+                    className="h-8 rounded-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-slate-900"
+                  >
+                    {programs.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.title}
+                      </option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    disabled={applyingOrApps || orAppPlan.selectedApplicationIds.length === 0}
+                    onClick={() => void handleApplyOptimalApplicants('shortlisted')}
+                    className={OUTLINE_BTN}
+                  >
+                    <FacetedGlyph kind="target" className="h-3.5 w-3.5" />
+                    {applyingOrApps
+                      ? 'Working...'
+                      : `Shortlist Optimal (${orAppPlan.selectedApplicationIds.length})`}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={applyingOrApps || orAppPlan.selectedApplicationIds.length === 0}
+                    onClick={() => void handleApplyOptimalApplicants('accepted')}
+                    className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-45"
+                  >
+                    <FacetedGlyph kind="check-circle" onAccent className="h-3.5 w-3.5" />
+                    {applyingOrApps
+                      ? 'Applying...'
+                      : `Accept Optimal (${orAppPlan.selectedApplicationIds.length})`}
+                  </button>
+                </>
+              }
+            >
+              <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+                <div className="liquid-glass-chip rounded-2xl px-3.5 py-2.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Eligible / Pending</p>
+                  <p className="mt-0.5 font-heading text-base font-bold tabular-nums text-slate-900 dark:text-white">
+                    {orAppPlan.summary.eligibleCount} / {orAppPlan.summary.pendingCount}
+                  </p>
+                </div>
+                <div className="liquid-glass-chip rounded-2xl px-3.5 py-2.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Open Seats</p>
+                  <p className="mt-0.5 font-heading text-base font-bold tabular-nums text-brand-orange">
+                    {orAppPlan.summary.remainingSeats}
+                  </p>
+                </div>
+                <div className="liquid-glass-chip rounded-2xl px-3.5 py-2.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Expected Completions</p>
+                  <p className="mt-0.5 font-heading text-base font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                    {orAppPlan.summary.expectedCompletions}
+                  </p>
+                </div>
+                <div className="liquid-glass-chip rounded-2xl px-3.5 py-2.5">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">Tracks Covered</p>
+                  <p className="mt-0.5 font-heading text-base font-bold tabular-nums text-slate-900 dark:text-white">
+                    {orAppPlan.summary.tracksCovered}
+                  </p>
+                </div>
+              </div>
+
+              {orAppPlan.rankedApplicants.length === 0 ? (
+                <p className="py-6 text-center text-xs text-slate-400">
+                  No applications submitted for this program yet.
+                </p>
+              ) : (
+                <>
+                  <NexoraTable
+                    headers={[
+                      { label: 'Rank' },
+                      { label: 'Applicant & Track' },
+                      { label: 'TOPSIS', align: 'right' },
+                      { label: 'Success Prob', align: 'right' },
+                      { label: 'Expected Val', align: 'right' },
+                      { label: 'OR Decision' },
+                    ]}
+                  >
+                    {orAppPlan.rankedApplicants
+                      .slice((orAppPage - 1) * 8, orAppPage * 8)
+                      .map((c) => (
+                        <NexoraTableRow key={c.applicationId}>
+                          <NexoraTableCell className="font-mono text-xs font-bold text-slate-500">
+                            #{c.rank}
+                          </NexoraTableCell>
+                          <NexoraTableCell>
+                            <div className="font-medium text-slate-900 dark:text-white">
+                              {c.applicantName}
+                              <span className="ml-1.5 rounded bg-slate-100 px-1.5 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                                Tier {c.tier}
+                              </span>
+                            </div>
+                            <div className="text-[11px] text-slate-500">
+                              {c.trackName} · {c.country} · {c.referenceCode}
+                            </div>
+                          </NexoraTableCell>
+                          <NexoraTableCell className="text-right font-mono text-xs font-semibold">
+                            {c.topsisScore.toFixed(1)}
+                          </NexoraTableCell>
+                          <NexoraTableCell className="text-right font-mono text-xs">
+                            {c.completionProbPct.toFixed(1)}%
+                          </NexoraTableCell>
+                          <NexoraTableCell className="text-right font-mono text-xs font-bold text-brand-orange">
+                            {c.expectedValue.toFixed(1)}
+                          </NexoraTableCell>
+                          <NexoraTableCell>
+                            {c.recommended ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                                Select ({c.allocationPhase === 'fairness_quota' ? 'Track Fairness' : 'Max Utility'})
+                              </span>
+                            ) : c.allocationPhase === 'already_decided' ? (
+                              <span className="inline-flex items-center rounded-full bg-slate-500/15 px-2.5 py-0.5 text-[11px] font-medium capitalize text-slate-600 dark:text-slate-300">
+                                {c.currentStatus.replace(/_/g, ' ')}
+                              </span>
+                            ) : c.eligible ? (
+                              <span className="inline-flex items-center rounded-full bg-amber-500/15 px-2.5 py-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                                Waitlist
+                              </span>
+                            ) : (
+                              <span
+                                className="inline-flex items-center rounded-full bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-300"
+                                title={c.ineligibleReasons.join(' · ')}
+                              >
+                                Ineligible
+                              </span>
+                            )}
+                          </NexoraTableCell>
+                        </NexoraTableRow>
+                      ))}
+                  </NexoraTable>
+                  <NexoraPager
+                    page={orAppPage}
+                    total={orAppPlan.rankedApplicants.length}
+                    pageSize={8}
+                    onPageChange={setOrAppPage}
+                  />
+                </>
+              )}
+            </NexoraPanel>
+          )}
+
+          <NexoraPanel
+            title="Applications & Candidate Evaluation"
           hint="Human-reviewed weighted scoring with atomic capacity enforcement on acceptance"
           actions={
             <>
@@ -1205,6 +1415,7 @@ export function AdminMentoringSection() {
             </>
           )}
         </NexoraPanel>
+        </div>
       )}
 
       {/* 6. BENEFICIARIES */}

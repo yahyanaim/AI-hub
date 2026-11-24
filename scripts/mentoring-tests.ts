@@ -647,6 +647,144 @@ async function main() {
     assert.ok(plan.summary.expectedCertifiedGraduates > 1.5, 'Expected certified graduates should reflect high pass odds')
   })
 
+  await run('13. Stage 1 Operations Research Formulaire Selector (TOPSIS + Track Seat Capacity) selects optimal applicants', async () => {
+    const { optimizeApplicantSelection } = await import('@/lib/server/mentoring/optimizer')
+    const { listPrograms } = await import('@/lib/server/mentoring/store')
+    const allPrograms = await listPrograms()
+    const allTracks = await listTracks()
+    const baseProg = allPrograms.find(
+      (p) => allTracks.filter((t) => t.programId === p.id).length >= 2
+    )
+    assert.ok(baseProg, 'Program with at least 2 tracks should exist')
+    const baseTracks = allTracks.filter((t) => t.programId === baseProg.id)
+    assert.ok(baseTracks.length >= 2, 'Program should have at least 2 tracks')
+
+    // Scarcity test: 2 total seats across 2 tracks (each cap 2), 4 pending formulaire applicants
+    const scarceProg = { ...baseProg, totalSeats: 2 }
+    const t1 = { ...baseTracks[0]!, availableSeats: 2 }
+    const t2 = { ...baseTracks[1]!, availableSeats: 2 }
+    const nowIso = new Date().toISOString()
+
+    const fakeApps: import('@/types/mentoring').Application[] = [
+      {
+        id: 'app_strong_t1',
+        referenceCode: 'AIH-OR-001',
+        partnerId: scarceProg.partnerId,
+        programId: scarceProg.id,
+        trackId: t1.id,
+        formVersionId: 'fv_1',
+        applicantName: 'Nadia Bennis',
+        applicantEmail: 'nadia@example.com',
+        applicantCountry: 'Morocco',
+        status: 'submitted' as const,
+        answers: {
+          skill_level: t1.skillLevel === 'all_levels' ? 'intermediate' : t1.skillLevel,
+          weekly_hours: 14,
+          linkedin_url: 'https://linkedin.com/in/nadia',
+          institution: 'ENSIAS',
+          motivation:
+            'I am passionate about cybersecurity, network engineering, Linux automation, Python scripting, and earning my Cisco CCNA certification to build a strong engineering career in Morocco and support my local developer community through practical labs and projects.',
+        },
+        documentIds: ['doc_cv_1'],
+        evaluationCount: 0,
+        consentAccepted: true,
+        consentAcceptedAt: nowIso,
+        statusHistory: [],
+        submittedAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: 'app_weak_t1',
+        referenceCode: 'AIH-OR-002',
+        partnerId: scarceProg.partnerId,
+        programId: scarceProg.id,
+        trackId: t1.id,
+        formVersionId: 'fv_1',
+        applicantName: 'Weak Applicant',
+        applicantEmail: 'weak@example.com',
+        applicantCountry: 'Morocco',
+        status: 'submitted' as const,
+        answers: {
+          skill_level: 'beginner',
+          weekly_hours: 1,
+          motivation: 'want free voucher please',
+        },
+        documentIds: [],
+        evaluationCount: 0,
+        consentAccepted: true,
+        consentAcceptedAt: nowIso,
+        statusHistory: [],
+        submittedAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: 'app_strong_t2',
+        referenceCode: 'AIH-OR-003',
+        partnerId: scarceProg.partnerId,
+        programId: scarceProg.id,
+        trackId: t2.id,
+        formVersionId: 'fv_1',
+        applicantName: 'Omar Alaoui',
+        applicantEmail: 'omar@example.com',
+        applicantCountry: 'Tunisia',
+        status: 'submitted' as const,
+        answers: {
+          skill_level: t2.skillLevel === 'all_levels' ? 'intermediate' : t2.skillLevel,
+          weekly_hours: 12,
+          linkedin_url: 'https://linkedin.com/in/omar',
+          institution: 'INSAT',
+          motivation:
+            'I want to deepen my cloud, networking, and security skills with hands-on labs and structured mentorship to pass the official certification exam and mentor junior students in my university engineering club.',
+        },
+        documentIds: ['doc_cv_2'],
+        evaluationCount: 0,
+        consentAccepted: true,
+        consentAcceptedAt: nowIso,
+        statusHistory: [],
+        submittedAt: nowIso,
+        updatedAt: nowIso,
+      },
+      {
+        id: 'app_rejected',
+        referenceCode: 'AIH-OR-004',
+        partnerId: scarceProg.partnerId,
+        programId: scarceProg.id,
+        trackId: t1.id,
+        formVersionId: 'fv_1',
+        applicantName: 'Already Rejected',
+        applicantEmail: 'rej@example.com',
+        applicantCountry: 'Morocco',
+        status: 'rejected' as const,
+        answers: {
+          weekly_hours: 15,
+          motivation: 'Strong motivation text for networking and cybersecurity certification labs.',
+        },
+        documentIds: ['doc_cv_3'],
+        evaluationCount: 0,
+        consentAccepted: true,
+        consentAcceptedAt: nowIso,
+        statusHistory: [],
+        submittedAt: nowIso,
+        updatedAt: nowIso,
+      },
+    ]
+
+    const plan = optimizeApplicantSelection({
+      program: scarceProg,
+      tracks: [t1, t2],
+      applications: fakeApps,
+      beneficiaries: [],
+    })
+
+    assert.equal(plan.summary.remainingSeats, 2)
+    assert.equal(plan.summary.recommendedCount, 2)
+    assert.equal(plan.summary.tracksCovered, 2, 'Track fairness quota must cover both tracks')
+    assert.ok(plan.selectedApplicationIds.includes('app_strong_t1'), 'Top T1 applicant must be selected')
+    assert.ok(plan.selectedApplicationIds.includes('app_strong_t2'), 'Top T2 applicant must be selected')
+    assert.equal(plan.selectedApplicationIds.includes('app_weak_t1'), false, 'Weak applicant must be waitlisted')
+    assert.equal(plan.selectedApplicationIds.includes('app_rejected'), false, 'Rejected applicant must never be selected')
+  })
+
   console.log(`\nResults: ${passed} passed, ${failed} failed\n`)
   if (failed > 0) process.exit(1)
 }

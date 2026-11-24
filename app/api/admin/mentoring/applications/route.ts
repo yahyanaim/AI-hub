@@ -5,6 +5,7 @@ import {
   getProgramById,
   getTrackById,
   listApplications,
+  listBeneficiaries,
   listEvaluationsByApplication,
   listPrograms,
   listTracks,
@@ -12,6 +13,7 @@ import {
   updateApplicationStatus,
 } from '@/lib/server/mentoring/store'
 import { evaluateApplicationSmart, type SmartEvaluationResult } from '@/lib/server/mentoring/evaluator'
+import { optimizeApplicantSelection } from '@/lib/server/mentoring/optimizer'
 import { sanitizeCsvCell } from '@/lib/server/mentoring/validation'
 import type { ApplicationStatus } from '@/types/mentoring'
 
@@ -93,7 +95,14 @@ export async function POST(req: NextRequest) {
   if (auth.error) return auth.error
 
   const body = (await req.json().catch(() => null)) as {
-    action?: 'evaluate' | 'bulk_status' | 'smart_evaluate' | 'apply_smart_unscored'
+    action?:
+      | 'evaluate'
+      | 'bulk_status'
+      | 'smart_evaluate'
+      | 'apply_smart_unscored'
+      | 'select_optimal'
+    programId?: string
+    targetStatus?: 'shortlisted' | 'accepted'
     applicationId?: string
     applicationIds?: string[]
     scores?: Record<string, number>
@@ -172,6 +181,66 @@ export async function POST(req: NextRequest) {
       results.push(r.ok ? { id, ok: true } : { id, ok: false, error: r.error })
     }
     return NextResponse.json({ ok: true, results })
+  }
+
+  if (body.action === 'select_optimal') {
+    if (!body.programId) {
+      return NextResponse.json({ error: 'programId is required.' }, { status: 400 })
+    }
+    const targetStatus: 'shortlisted' | 'accepted' =
+      body.targetStatus === 'accepted' ? 'accepted' : 'shortlisted'
+
+    const [program, tracks, applications, beneficiaries] = await Promise.all([
+      getProgramById(body.programId),
+      listTracks({ programId: body.programId }),
+      listApplications({ programId: body.programId }),
+      listBeneficiaries({ programId: body.programId }),
+    ])
+    if (!program) {
+      return NextResponse.json({ error: 'Program not found.' }, { status: 404 })
+    }
+
+    const plan = optimizeApplicantSelection({
+      program,
+      tracks,
+      applications,
+      beneficiaries,
+    })
+
+    if (plan.selectedApplicationIds.length === 0) {
+      return NextResponse.json(
+        { error: 'No eligible pending applicants or open seats available for this program.' },
+        { status: 409 }
+      )
+    }
+
+    const appliedIds: string[] = []
+    const errors: Array<{ applicationId: string; error: string }> = []
+    for (const appId of plan.selectedApplicationIds) {
+      const cand = plan.rankedApplicants.find((c) => c.applicationId === appId)
+      const r = await updateApplicationStatus({
+        applicationId: appId,
+        newStatus: targetStatus,
+        actorId: auth.admin.sub,
+        note: cand
+          ? `OR Formulaire Optimizer (${cand.allocationPhase}) · TOPSIS ${cand.topsisScore} · Success Prob ${cand.completionProbPct}%`
+          : 'OR Formulaire Optimizer selection',
+      })
+      if (r.ok) {
+        appliedIds.push(appId)
+      } else {
+        errors.push({ applicationId: appId, error: r.error })
+      }
+    }
+
+    return NextResponse.json({
+      ok: true,
+      targetStatus,
+      selectedCount: appliedIds.length,
+      expectedCompletions: plan.summary.expectedCompletions,
+      tracksCovered: plan.summary.tracksCovered,
+      errors,
+    })
   }
 
   return NextResponse.json({ error: 'Unsupported action.' }, { status: 400 })
