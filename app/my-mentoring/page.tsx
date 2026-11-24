@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
-import { FacetedGlyph, type FacetedGlyphKind } from '@/components/ui/FacetedGlyph'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
@@ -73,16 +73,11 @@ interface MentorPayload {
   sessions: Array<{ id: string; title: string; scheduledAt: string; meetingUrl?: string }>
 }
 
-type PortalTab = 'overview' | 'cohorts' | 'applications' | 'sessions' | 'mentor'
+type MainTab = 'enrolled' | 'applications' | 'mentor'
 
-const PIPELINE_STEPS = [
-  { key: 'submitted', label: 'Submitted' },
-  { key: 'under_review', label: 'Under Review' },
-  { key: 'shortlisted', label: 'Shortlisted' },
-  { key: 'accepted', label: 'Accepted' },
-] as const
+const STAGES = ['Submitted', 'Review', 'Shortlisted', 'Accepted'] as const
 
-function pipelineStageIndex(status: string): number {
+function stageIndex(status: string): number {
   switch (status) {
     case 'submitted':
       return 0
@@ -98,72 +93,49 @@ function pipelineStageIndex(status: string): number {
   }
 }
 
-function applicationStatusCopy(status: string): { badgeClass: string; note: string } {
+function statusDotClass(status: string): string {
   switch (status) {
     case 'accepted':
-      return {
-        badgeClass: 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300',
-        note: 'Congratulations! Your seat is confirmed. Track your learning milestones in Active Cohorts.',
-      }
+    case 'active':
+    case 'enrolled':
+    case 'completed':
+    case 'certified':
+    case 'delivered':
+    case 'used':
+      return 'bg-emerald-500'
     case 'shortlisted':
-      return {
-        badgeClass: 'border-violet-500/35 bg-violet-500/15 text-violet-700 dark:text-violet-300',
-        note: 'Your profile has been shortlisted by the selection committee. Watch Announcements for final confirmation.',
-      }
-    case 'waitlisted':
-      return {
-        badgeClass: 'border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300',
-        note: 'You are on the priority waitlist and will be notified immediately if a seat opens up.',
-      }
     case 'under_review':
-      return {
-        badgeClass: 'border-sky-500/35 bg-sky-500/15 text-sky-700 dark:text-sky-300',
-        note: 'Our review committee is evaluating your application against program readiness criteria.',
-      }
+    case 'assigned':
+      return 'bg-brand-orange'
+    case 'waitlisted':
+    case 'submitted':
+      return 'bg-amber-500'
     case 'rejected':
-      return {
-        badgeClass: 'border-rose-500/35 bg-rose-500/15 text-rose-700 dark:text-rose-300',
-        note: 'This cohort filled up. You are welcome to apply to upcoming tracks and free courses on AIHubTools.',
-      }
+    case 'withdrawn':
+    case 'dropped':
+      return 'bg-rose-500'
     default:
-      return {
-        badgeClass: 'border-brand-orange/35 bg-brand-orange/15 text-orange-700 dark:text-brand-orange',
-        note: 'Application received and queued for review. No additional action is needed right now.',
-      }
+      return 'bg-slate-400'
   }
 }
 
-function ProgressBar({
-  label,
-  value,
-  tone = 'orange',
-}: {
-  label: string
-  value: number
-  tone?: 'orange' | 'sky' | 'emerald'
-}) {
-  const pct = Math.max(0, Math.min(100, Math.round(value)))
-  const barCls =
-    tone === 'emerald'
-      ? 'from-emerald-400 to-emerald-600'
-      : tone === 'sky'
-        ? 'from-sky-400 to-blue-600'
-        : 'from-brand-orange to-amber-500'
-
+function StatusTag({ status }: { status: string }) {
   return (
-    <div className="liquid-glass-chip rounded-2xl p-3">
-      <div className="flex items-center justify-between text-xs">
-        <span className="font-medium text-muted-foreground">{label}</span>
-        <span className="font-heading font-bold tabular-nums text-foreground">{pct}%</span>
-      </div>
-      <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-slate-900/10 dark:bg-white/10">
-        <div
-          className={`h-full rounded-full bg-gradient-to-r transition-all duration-500 ${barCls}`}
-          style={{ width: `${pct}%` }}
-        />
-      </div>
-    </div>
+    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-border/70 bg-background/60 px-2.5 py-0.5 text-[11px] font-medium capitalize text-foreground">
+      <span className={cn('h-1.5 w-1.5 rounded-full', statusDotClass(status))} />
+      {status.replace(/_/g, ' ')}
+    </span>
   )
+}
+
+function formatShortDate(iso: string): string {
+  const t = Date.parse(iso)
+  if (Number.isNaN(t)) return ''
+  return new Date(t).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })
 }
 
 export default function MyMentoringPage() {
@@ -173,11 +145,11 @@ export default function MyMentoringPage() {
   const [authRequired, setAuthRequired] = useState(false)
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
-  const [activeTab, setActiveTab] = useState<PortalTab>('overview')
+  const [activeTab, setActiveTab] = useState<MainTab>('enrolled')
   const [revealed, setRevealed] = useState<Record<string, string>>({})
   const [revealingId, setRevealingId] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
-  const [actionMsg, setActionMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [updatingBenId, setUpdatingBenId] = useState<string | null>(null)
 
   const fetchPortal = useCallback(async (isRefresh = false) => {
@@ -195,11 +167,22 @@ export default function MyMentoringPage() {
         return
       }
       setAuthRequired(false)
-      if (meRes.ok) setData((await meRes.json()) as LearnerPayload)
-      if (mentorRes.ok) setMentorData((await mentorRes.json()) as MentorPayload)
-      else setMentorData(null)
+      let nextData: LearnerPayload | null = null
+      if (meRes.ok) {
+        nextData = (await meRes.json()) as LearnerPayload
+        setData(nextData)
+      }
+      if (mentorRes.ok) {
+        setMentorData((await mentorRes.json()) as MentorPayload)
+      } else {
+        setMentorData(null)
+      }
+      // On initial load, default to Applications if user has applications but no cohort yet.
+      if (!isRefresh && nextData && nextData.beneficiaries.length === 0 && nextData.applications.length > 0) {
+        setActiveTab('applications')
+      }
     } catch {
-      setActionMsg({ type: 'err', text: 'Could not reach the mentoring portal. Please try again.' })
+      setNotice({ type: 'err', text: 'Unable to load mentoring data. Please try again.' })
     } finally {
       setLoading(false)
       setRefreshing(false)
@@ -210,18 +193,18 @@ export default function MyMentoringPage() {
     void fetchPortal(false)
   }, [fetchPortal, currentUser?.username])
 
-  const flashMsg = (type: 'ok' | 'err', text: string) => {
-    setActionMsg({ type, text })
-    setTimeout(() => setActionMsg((cur) => (cur?.text === text ? null : cur)), 4500)
+  const showNotice = (type: 'ok' | 'err', text: string) => {
+    setNotice({ type, text })
+    setTimeout(() => setNotice((cur) => (cur?.text === text ? null : cur)), 4000)
   }
 
-  const copyText = async (id: string, text: string) => {
+  const copyText = async (id: string, value: string) => {
     try {
-      await navigator.clipboard.writeText(text)
+      await navigator.clipboard.writeText(value)
       setCopiedId(id)
-      setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1800)
+      setTimeout(() => setCopiedId((cur) => (cur === id ? null : cur)), 1600)
     } catch {
-      flashMsg('err', 'Clipboard access is blocked by your browser.')
+      showNotice('err', 'Could not copy to clipboard.')
     }
   }
 
@@ -236,9 +219,9 @@ export default function MyMentoringPage() {
       const json = (await res.json()) as { code?: string; error?: string }
       if (res.ok && json.code) {
         setRevealed((prev) => ({ ...prev, [voucherId]: json.code! }))
-        flashMsg('ok', 'Certification voucher unlocked. Keep this code private.')
+        showNotice('ok', 'Voucher code revealed.')
       } else {
-        flashMsg('err', json.error || 'Unable to reveal voucher right now.')
+        showNotice('err', json.error || 'Could not reveal voucher code.')
       }
     } finally {
       setRevealingId(null)
@@ -261,7 +244,7 @@ export default function MyMentoringPage() {
       })
       if (!res.ok) {
         const j = (await res.json().catch(() => ({}))) as { error?: string }
-        flashMsg('err', j.error || 'Could not update beneficiary status.')
+        showNotice('err', j.error || 'Failed to update scholar status.')
         return
       }
       setMentorData((prev) =>
@@ -274,11 +257,11 @@ export default function MyMentoringPage() {
             }
           : prev
       )
-      flashMsg(
+      showNotice(
         'ok',
         nextApproved
           ? `Approved ${ben.fullName} for certification voucher.`
-          : `Moved ${ben.fullName} back to In Progress.`
+          : `Removed voucher approval for ${ben.fullName}.`
       )
     } finally {
       setUpdatingBenId(null)
@@ -287,9 +270,7 @@ export default function MyMentoringPage() {
 
   const upcomingSessions = useMemo(() => {
     if (!data) return []
-    return [...data.sessions].sort(
-      (a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt)
-    )
+    return [...data.sessions].sort((a, b) => Date.parse(a.scheduledAt) - Date.parse(b.scheduledAt))
   }, [data])
 
   const voucherCount = useMemo(
@@ -297,755 +278,587 @@ export default function MyMentoringPage() {
     [data]
   )
 
-  const nextAction = useMemo(() => {
-    if (!data) return null
-    const unclaimedVoucher = data.beneficiaries.find(
-      (b) => b.voucher && !revealed[b.voucher.id] && b.voucher.status !== 'used'
-    )
-    if (unclaimedVoucher?.voucher) {
-      return {
-        tone: 'emerald' as const,
-        icon: 'key' as FacetedGlyphKind,
-        title: `Certification voucher ready: ${unclaimedVoucher.voucher.certificationName}`,
-        subtitle: `Assigned under ${unclaimedVoucher.program?.title || 'your cohort'}. Reveal and copy your code when ready to schedule your exam.`,
-        ctaLabel: 'Open Voucher',
-        onClick: () => setActiveTab('cohorts'),
-      }
-    }
-    const nextSess = upcomingSessions.find((s) => Date.parse(s.scheduledAt) >= Date.now() - 3600_000)
-    if (nextSess) {
-      return {
-        tone: 'orange' as const,
-        icon: 'calendar' as FacetedGlyphKind,
-        title: `Upcoming session: ${nextSess.title}`,
-        subtitle: `Scheduled for ${new Date(nextSess.scheduledAt).toLocaleString()}. Join on time to maintain your cohort attendance.`,
-        ctaLabel: nextSess.meetingUrl ? 'View Session Link' : 'View Schedule',
-        onClick: () => setActiveTab('sessions'),
-      }
-    }
-    const pendingApp = data.applications.find(
-      (a) => a.status === 'submitted' || a.status === 'under_review' || a.status === 'shortlisted'
-    )
-    if (pendingApp) {
-      return {
-        tone: 'sky' as const,
-        icon: 'file' as FacetedGlyphKind,
-        title: `Application ${pendingApp.referenceCode} is ${pendingApp.status.replace(/_/g, ' ')}`,
-        subtitle: `${pendingApp.program?.title || 'Scholarship Program'} (${pendingApp.track?.name || 'Track'}). Track live status milestones below.`,
-        ctaLabel: 'Track Status',
-        onClick: () => setActiveTab('applications'),
-      }
-    }
-    return null
-  }, [data, revealed, upcomingSessions])
-
   if (loading) {
     return (
-      <main className="container-page max-w-6xl space-y-6 py-10">
-        <div className="liquid-glass-sidebar h-40 animate-pulse rounded-3xl" />
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          {[0, 1, 2, 3].map((i) => (
-            <div key={i} className="liquid-glass-card h-28 animate-pulse rounded-2xl" />
-          ))}
+      <main className="mx-auto max-w-6xl px-4 py-10 sm:px-6">
+        <div className="h-7 w-44 animate-pulse rounded-lg bg-foreground/10" />
+        <div className="mt-2 h-4 w-72 animate-pulse rounded bg-foreground/5" />
+        <div className="mt-8 grid gap-6 lg:grid-cols-12">
+          <div className="liquid-glass-card h-72 animate-pulse rounded-2xl lg:col-span-8" />
+          <div className="liquid-glass-card h-72 animate-pulse rounded-2xl lg:col-span-4" />
         </div>
-        <div className="liquid-glass-card h-64 animate-pulse rounded-3xl" />
       </main>
     )
   }
 
   if (authRequired || !data) {
     return (
-      <main className="container-page max-w-4xl py-12">
-        <section className="liquid-glass-sidebar relative overflow-hidden rounded-3xl p-8 sm:p-10">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-brand-orange/20 blur-3xl"
-          />
-          <div className="relative mx-auto max-w-2xl text-center">
-            <span className="liquid-glass-badge inline-flex items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/15 px-3.5 py-1 text-xs font-semibold text-orange-700 dark:text-brand-orange">
-              <FacetedGlyph kind="graduation" className="h-3.5 w-3.5" />
-              AIHubTools Mentoring &amp; Scholarships
-            </span>
-            <h1 className="mt-4 font-heading text-3xl font-extrabold tracking-tight text-foreground sm:text-4xl">
-              Your Scholarship &amp; Mentoring Hub
-            </h1>
-            <p className="mx-auto mt-3 max-w-xl text-center text-sm leading-relaxed text-muted-foreground sm:text-base">
-              Sign in with your AIHubTools account to track scholarship applications in real time,
-              follow mentored cohort milestones, join live sessions, and unlock encrypted certification vouchers.
-            </p>
-
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-              <button
-                type="button"
-                onClick={() => setAuthModalOpen(true)}
-                className="btn-primary inline-flex items-center gap-2 rounded-full px-7 py-3 text-sm font-semibold"
-              >
-                <FacetedGlyph kind="user" onAccent className="h-4 w-4" />
-                Sign In to Continue
-              </button>
-              <Link
-                href="/courses"
-                className="liquid-glass-btn-accent inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold"
-              >
-                <FacetedGlyph kind="book" className="h-4 w-4" />
-                Explore Free Courses
-              </Link>
-            </div>
+      <main className="mx-auto max-w-md px-4 py-20 sm:px-6">
+        <div className="liquid-glass-card rounded-2xl p-7 text-center">
+          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-border/70 bg-background/70 text-brand-orange">
+            <FacetedGlyph kind="graduation" className="h-5 w-5" />
           </div>
-
-          <div className="relative mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-            {[
-              {
-                icon: 'file' as FacetedGlyphKind,
-                title: 'Live Status Tracker',
-                desc: 'Follow every stage from Submitted to Accepted with clear updates.',
-              },
-              {
-                icon: 'trending' as FacetedGlyphKind,
-                title: 'Cohort Progress',
-                desc: 'Monitor learning milestones, attendance, and assessment scores.',
-              },
-              {
-                icon: 'calendar' as FacetedGlyphKind,
-                title: 'Mentor Sessions',
-                desc: 'Access scheduled group and 1-on-1 mentoring calls in one place.',
-              },
-              {
-                icon: 'key' as FacetedGlyphKind,
-                title: 'Voucher Vault',
-                desc: 'Securely reveal and copy your official certification exam vouchers.',
-              },
-            ].map((item) => (
-              <div key={item.title} className="liquid-glass-card rounded-2xl p-4 text-left">
-                <span className="liquid-glass-badge inline-flex h-9 w-9 items-center justify-center rounded-xl border-brand-orange/30 bg-brand-orange/12 text-brand-orange">
-                  <FacetedGlyph kind={item.icon} className="h-4 w-4" />
-                </span>
-                <h2 className="mt-3 font-heading text-sm font-bold text-foreground">{item.title}</h2>
-                <p className="mt-1 text-left text-xs leading-relaxed text-muted-foreground">{item.desc}</p>
-              </div>
-            ))}
+          <h1 className="mt-4 font-heading text-xl font-bold tracking-tight text-foreground">
+            Sign in to Mentoring
+          </h1>
+          <p className="mt-2 text-center text-sm leading-relaxed text-muted-foreground">
+            Access your scholarship applications, enrolled cohorts, mentoring sessions, and exam vouchers.
+          </p>
+          <div className="mt-6 flex flex-col gap-2.5">
+            <button
+              type="button"
+              onClick={() => setAuthModalOpen(true)}
+              className="btn-primary w-full rounded-full py-2.5 text-sm font-semibold"
+            >
+              Sign in
+            </button>
+            <Link
+              href="/courses"
+              className="liquid-glass-btn w-full rounded-full py-2.5 text-xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              Browse courses
+            </Link>
           </div>
-        </section>
+        </div>
       </main>
     )
   }
 
-  const tabs: Array<{ id: PortalTab; label: string; icon: FacetedGlyphKind; count?: number }> = [
-    { id: 'overview', label: 'Overview', icon: 'dashboard' },
-    { id: 'cohorts', label: 'Cohorts & Vouchers', icon: 'award', count: data.beneficiaries.length },
-    { id: 'applications', label: 'Applications', icon: 'file', count: data.applications.length },
-    {
-      id: 'sessions',
-      label: 'Sessions & Updates',
-      icon: 'calendar',
-      count: upcomingSessions.length + data.announcements.length,
-    },
+  const tabs: Array<{ id: MainTab; label: string; count: number }> = [
+    { id: 'enrolled', label: 'Programs', count: data.beneficiaries.length },
+    { id: 'applications', label: 'Applications', count: data.applications.length },
     ...(mentorData
-      ? [
-          {
-            id: 'mentor' as PortalTab,
-            label: 'Mentor Workspace',
-            icon: 'users' as FacetedGlyphKind,
-            count: mentorData.beneficiaries.length,
-          },
-        ]
+      ? [{ id: 'mentor' as MainTab, label: 'Mentor', count: mentorData.beneficiaries.length }]
       : []),
   ]
 
-  const roleBadge = mentorData
-    ? 'Assigned Mentor'
-    : data.beneficiaries.length > 0
-      ? 'Active Scholar'
-      : 'Candidate Portal'
-
   return (
-    <main className="container-page max-w-6xl space-y-6 py-8 sm:py-10">
-      {/* Hero Liquid Glass Header */}
-      <section className="liquid-glass-sidebar relative overflow-hidden rounded-3xl p-6 sm:p-8">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 -top-16 h-56 w-56 rounded-full bg-brand-orange/20 blur-3xl"
-        />
-        <div className="relative flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
-          <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="liquid-glass-badge inline-flex items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/15 px-3 py-1 text-[11px] font-semibold text-orange-700 dark:text-brand-orange">
-                <FacetedGlyph kind="graduation" className="h-3.5 w-3.5" />
-                {roleBadge}
-              </span>
-              <span className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[11px] font-medium text-muted-foreground">
-                @{data.username}
-              </span>
-            </div>
-            <h1 className="mt-3 font-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-3xl">
-              My Mentoring Programs
-            </h1>
-            <p className="mt-1.5 max-w-2xl text-left text-sm text-muted-foreground">
-              Track your scholarship applications, cohort learning milestones, mentor sessions,
-              and certification vouchers in one Liquid Glass workspace.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
+    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+      {/* Minimal Editorial Header */}
+      <header className="flex flex-col gap-4 border-b border-border/60 pb-6 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <Link
               href={`/profile/${data.username}`}
-              className="liquid-glass-btn inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+              className="transition-colors hover:text-foreground"
             >
-              <FacetedGlyph kind="user" className="h-3.5 w-3.5" />
-              Profile
+              @{data.username}
             </Link>
-            <Link
-              href="/courses"
-              className="liquid-glass-btn-accent inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
-            >
-              <FacetedGlyph kind="book" className="h-3.5 w-3.5" />
-              Browse Courses
-            </Link>
-            <button
-              type="button"
-              onClick={() => void fetchPortal(true)}
-              disabled={refreshing}
-              className="liquid-glass-btn inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold disabled:opacity-60"
-            >
-              <FacetedGlyph
-                kind="refresh"
-                className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')}
-              />
-              {refreshing ? 'Syncing' : 'Refresh'}
-            </button>
-          </div>
+            <span>/</span>
+            <span className="text-foreground">Mentoring</span>
+          </nav>
+          <h1 className="mt-1.5 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            My Mentoring Programs
+          </h1>
         </div>
-      </section>
 
-      {/* Inline Feedback Toast */}
-      {actionMsg && (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void fetchPortal(true)}
+            disabled={refreshing}
+            className="liquid-glass-btn inline-flex h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-medium disabled:opacity-50"
+          >
+            <FacetedGlyph
+              kind="refresh"
+              className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')}
+            />
+            {refreshing ? 'Refreshing' : 'Refresh'}
+          </button>
+          <Link
+            href="/courses"
+            className="liquid-glass-btn inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold text-foreground"
+          >
+            Browse courses
+            <FacetedGlyph kind="chevron-right" className="h-3 w-3 opacity-60" />
+          </Link>
+        </div>
+      </header>
+
+      {/* Subtle Toast Notice */}
+      {notice && (
         <div
           role="status"
-          className={cn(
-            'liquid-glass-card flex items-center justify-between gap-3 rounded-2xl px-4 py-3 text-xs font-medium',
-            actionMsg.type === 'ok'
-              ? 'border-emerald-500/35 text-emerald-700 dark:text-emerald-300'
-              : 'border-rose-500/35 text-rose-700 dark:text-rose-300'
-          )}
+          className="liquid-glass-card mt-5 flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-xs"
         >
-          <span className="flex items-center gap-2">
-            <FacetedGlyph
-              kind={actionMsg.type === 'ok' ? 'check-circle' : 'alert'}
-              className="h-4 w-4 shrink-0"
+          <span className="flex items-center gap-2 text-foreground">
+            <span
+              className={cn(
+                'h-2 w-2 rounded-full',
+                notice.type === 'ok' ? 'bg-emerald-500' : 'bg-rose-500'
+              )}
             />
-            {actionMsg.text}
+            {notice.text}
           </span>
           <button
             type="button"
-            onClick={() => setActionMsg(null)}
-            className="text-xs opacity-70 hover:opacity-100"
-            aria-label="Dismiss message"
+            onClick={() => setNotice(null)}
+            className="text-muted-foreground hover:text-foreground"
+            aria-label="Dismiss"
           >
             <FacetedGlyph kind="close" className="h-3.5 w-3.5" />
           </button>
         </div>
       )}
 
-      {/* 4-Card Bento KPI Strip */}
-      <section aria-label="Mentoring summary metrics" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        {[
-          {
-            key: 'cohorts',
-            label: 'Active Cohorts',
-            value: data.beneficiaries.length,
-            sub: data.beneficiaries.some((b) => b.certificationEarned)
-              ? 'Certification achieved'
-              : 'Enrolled scholarships',
-            icon: 'award' as FacetedGlyphKind,
-            accent: 'text-brand-orange',
-          },
-          {
-            key: 'apps',
-            label: 'Applications',
-            value: data.applications.length,
-            sub: `${data.applications.filter((a) => a.status === 'accepted').length} accepted`,
-            icon: 'file' as FacetedGlyphKind,
-            accent: 'text-sky-600 dark:text-sky-400',
-          },
-          {
-            key: 'sessions',
-            label: 'Mentor Sessions',
-            value: upcomingSessions.length,
-            sub: upcomingSessions.length > 0 ? 'Scheduled calls' : 'None scheduled yet',
-            icon: 'calendar' as FacetedGlyphKind,
-            accent: 'text-violet-600 dark:text-violet-400',
-          },
-          {
-            key: 'vouchers',
-            label: 'Exam Vouchers',
-            value: voucherCount,
-            sub: voucherCount > 0 ? 'Encrypted vault ready' : 'Unlocks on eligibility',
-            icon: 'key' as FacetedGlyphKind,
-            accent: 'text-emerald-600 dark:text-emerald-400',
-          },
-        ].map((kpi) => (
-          <div key={kpi.key} className="liquid-glass-card flex flex-col justify-between rounded-2xl p-4 sm:p-5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-medium text-muted-foreground">{kpi.label}</p>
-              <span className="liquid-glass-badge inline-flex h-8 w-8 items-center justify-center rounded-xl border-brand-orange/25 bg-brand-orange/10 text-brand-orange">
-                <FacetedGlyph kind={kpi.icon} className="h-4 w-4" />
-              </span>
-            </div>
-            <p className={cn('mt-2 font-heading text-2xl font-bold tabular-nums sm:text-3xl', kpi.accent)}>
-              {kpi.value}
-            </p>
-            <p className="mt-1 truncate text-left text-[11px] text-muted-foreground">{kpi.sub}</p>
-          </div>
-        ))}
-      </section>
-
-      {/* What's Next Action-First Priority Bar */}
-      {nextAction && (
-        <section
-          aria-label="Next recommended action"
-          className={cn(
-            'liquid-glass-card flex flex-col gap-3 rounded-2xl p-4 sm:flex-row sm:items-center sm:justify-between sm:px-5',
-            nextAction.tone === 'emerald' && 'border-emerald-500/35',
-            nextAction.tone === 'orange' && 'border-brand-orange/35',
-            nextAction.tone === 'sky' && 'border-sky-500/35'
-          )}
-        >
-          <div className="flex items-start gap-3">
-            <span className="liquid-glass-badge mt-0.5 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-brand-orange/30 bg-brand-orange/12 text-brand-orange">
-              <FacetedGlyph kind={nextAction.icon} className="h-5 w-5" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-orange">
-                Up Next
-              </p>
-              <h2 className="font-heading text-sm font-bold text-foreground">{nextAction.title}</h2>
-              <p className="mt-0.5 text-left text-xs text-muted-foreground">{nextAction.subtitle}</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={nextAction.onClick}
-            className="liquid-glass-btn-accent inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold"
-          >
-            {nextAction.ctaLabel}
-            <FacetedGlyph kind="chevron-right" className="h-3.5 w-3.5" />
-          </button>
-        </section>
-      )}
-
-      {/* Single-Line Liquid Glass Tab Bar */}
-      <nav
-        aria-label="Mentoring portal sections"
-        className="liquid-glass-nav flex flex-nowrap items-center gap-1 overflow-x-auto rounded-full p-1.5"
-      >
-        {tabs.map((t) => {
-          const active = activeTab === t.id
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setActiveTab(t.id)}
-              className={cn(
-                'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 py-2 text-xs font-semibold transition-all',
-                active
-                  ? 'bg-brand-orange text-white shadow-sm shadow-brand-orange/30'
-                  : 'text-muted-foreground hover:bg-white/50 hover:text-foreground dark:hover:bg-white/10'
-              )}
+      {/* Main 2-Column Workspace */}
+      <div className="mt-7 grid items-start gap-6 lg:grid-cols-12">
+        {/* Primary Column */}
+        <div className="min-w-0 space-y-5 lg:col-span-8">
+          {/* Quiet Segmented Tab Switcher */}
+          <div className="flex items-center justify-between gap-3">
+            <div
+              role="tablist"
+              aria-label="Mentoring views"
+              className="liquid-glass-nav inline-flex items-center gap-1 rounded-full p-1"
             >
-              <FacetedGlyph kind={t.icon} onAccent={active} className="h-3.5 w-3.5" />
-              <span>{t.label}</span>
-              {typeof t.count === 'number' && (
-                <span
-                  className={cn(
-                    'rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums',
-                    active ? 'bg-white/20 text-white' : 'bg-slate-900/8 text-foreground dark:bg-white/10'
-                  )}
-                >
-                  {t.count}
-                </span>
-              )}
-            </button>
-          )
-        })}
-      </nav>
-
-      {/* TAB: COHORTS & VOUCHERS (also shown in Overview) */}
-      {(activeTab === 'overview' || activeTab === 'cohorts') && (
-        <section className="liquid-glass-sidebar rounded-3xl p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="flex items-center gap-2 font-heading text-lg font-bold text-foreground">
-                <FacetedGlyph kind="award" className="h-5 w-5 text-brand-orange" />
-                Active Scholarship Enrollments
-              </h2>
-              <p className="mt-0.5 text-left text-xs text-muted-foreground">
-                Your cohort milestones, assigned mentor, learning vault, and certification exam pass.
-              </p>
-            </div>
-          </div>
-
-          {data.beneficiaries.length === 0 ? (
-            <div className="liquid-glass-card mt-5 flex flex-col items-center rounded-2xl p-8 text-center">
-              <span className="liquid-glass-badge inline-flex h-12 w-12 items-center justify-center rounded-2xl border-brand-orange/30 bg-brand-orange/12 text-brand-orange">
-                <FacetedGlyph kind="graduation" className="h-6 w-6" />
-              </span>
-              <h3 className="mt-3 font-heading text-base font-bold text-foreground">
-                No Active Cohort Enrollment Yet
-              </h3>
-              <p className="mt-1.5 max-w-md text-center text-xs leading-relaxed text-muted-foreground">
-                Once your scholarship application is accepted, your cohort dashboard, assigned
-                mentor, study roadmap, and certification voucher vault will unlock automatically here.
-              </p>
-              <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-                <Link
-                  href="/courses"
-                  className="btn-primary inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-semibold"
-                >
-                  <FacetedGlyph kind="book" onAccent className="h-3.5 w-3.5" />
-                  Explore Courses &amp; Tracks
-                </Link>
-                <Link
-                  href="/offers"
-                  className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-5 py-2 text-xs font-semibold"
-                >
-                  <FacetedGlyph kind="sparkles" className="h-3.5 w-3.5" />
-                  View Tech Offers
-                </Link>
-              </div>
-            </div>
-          ) : (
-            <div className="mt-5 space-y-5">
-              {data.beneficiaries.map((b) => {
-                const resources = [
-                  ...(b.track?.learningResources ?? []),
-                  ...(b.track?.officialExternalLinks ?? []),
-                ]
-                const voucherCode = b.voucher ? revealed[b.voucher.id] : undefined
-
+              {tabs.map((tab) => {
+                const selected = activeTab === tab.id
                 return (
-                  <article key={b.id} className="liquid-glass-card rounded-3xl p-5 sm:p-6">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="liquid-glass-badge inline-flex items-center gap-1 rounded-full border-brand-orange/35 bg-brand-orange/12 px-2.5 py-0.5 text-[11px] font-semibold text-orange-700 dark:text-brand-orange">
-                            {b.partner?.name || 'Official Partner'}
-                          </span>
-                          {b.track?.name && (
-                            <span className="liquid-glass-chip rounded-full px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                              {b.track.name}
-                            </span>
-                          )}
-                          {b.certificationEarned && (
-                            <span className="liquid-glass-badge inline-flex items-center gap-1 rounded-full border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-                              <FacetedGlyph kind="check-circle" className="h-3 w-3" />
-                              Certified
-                            </span>
-                          )}
-                        </div>
-                        <h3 className="mt-2 font-heading text-lg font-bold text-foreground">
-                          {b.program?.title || 'Scholarship Cohort'}
-                        </h3>
-                      </div>
-
-                      <span className="liquid-glass-badge rounded-full border-emerald-500/35 bg-emerald-500/15 px-3 py-1 text-xs font-semibold capitalize text-emerald-700 dark:text-emerald-300">
-                        {b.status.replace(/_/g, ' ')}
-                      </span>
-                    </div>
-
-                    {/* Visual Progress Metrics */}
-                    <div className="mt-4 grid gap-3 sm:grid-cols-3">
-                      <ProgressBar label="Course Progress" value={b.progressPct} tone="orange" />
-                      <ProgressBar label="Session Attendance" value={b.attendancePct} tone="sky" />
-                      <ProgressBar label="Assessment Score" value={b.assessmentScore} tone="emerald" />
-                    </div>
-
-                    {/* Mentor + Learning Vault Bento Row */}
-                    <div className="mt-4 grid gap-3 lg:grid-cols-2">
-                      {b.mentor && (
-                        <div className="liquid-glass-chip flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <span className="liquid-glass-badge inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl border-brand-orange/30 bg-brand-orange/15 text-brand-orange">
-                              <FacetedGlyph kind="user" className="h-5 w-5" />
-                            </span>
-                            <div className="min-w-0">
-                              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                                Assigned Mentor
-                              </p>
-                              <p className="truncate text-sm font-bold text-foreground">
-                                {b.mentor.fullName}
-                              </p>
-                              <p className="truncate text-xs text-muted-foreground">
-                                {b.mentor.headline}
-                              </p>
-                            </div>
-                          </div>
-                          {b.mentor.email && (
-                            <a
-                              href={`mailto:${b.mentor.email}`}
-                              className="liquid-glass-btn inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold"
-                            >
-                              <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
-                              Email
-                            </a>
-                          )}
-                        </div>
-                      )}
-
-                      {resources.length > 0 && (
-                        <div className="liquid-glass-chip rounded-2xl p-4">
-                          <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                            <FacetedGlyph kind="book" className="h-3.5 w-3.5 text-brand-orange" />
-                            Track Resource Vault
-                          </p>
-                          <div className="mt-2.5 flex flex-wrap gap-2">
-                            {resources.slice(0, 6).map((res, idx) => (
-                              <a
-                                key={`${res.url}-${idx}`}
-                                href={res.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium"
-                              >
-                                <span className="max-w-[180px] truncate">{res.title}</span>
-                                <FacetedGlyph kind="external" className="h-3 w-3 shrink-0" />
-                              </a>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-
-                    {/* Apple-Wallet-Style Certification Voucher Pass */}
-                    {b.voucher && (
-                      <div className="relative mt-4 overflow-hidden rounded-2xl border border-emerald-500/35 bg-gradient-to-br from-emerald-500/15 via-white/70 to-brand-orange/10 p-4 shadow-sm backdrop-blur-xl dark:from-emerald-500/20 dark:via-slate-900/75 dark:to-brand-orange/15">
-                        <div className="flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex items-center gap-3">
-                            <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-500/20 text-emerald-700 dark:text-emerald-300">
-                              <FacetedGlyph kind="key" className="h-5 w-5" />
-                            </span>
-                            <div>
-                              <p className="text-[10px] font-bold uppercase tracking-widest text-emerald-700 dark:text-emerald-300">
-                                Official Certification Exam Pass
-                              </p>
-                              <p className="font-heading text-sm font-bold text-foreground">
-                                {b.voucher.certificationName}
-                              </p>
-                            </div>
-                          </div>
-                          <span className="liquid-glass-badge rounded-full border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-emerald-700 dark:text-emerald-300">
-                            {b.voucher.status}
-                          </span>
-                        </div>
-
-                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/70 bg-white/80 px-3.5 py-2.5 dark:border-white/10 dark:bg-slate-950/60">
-                          <code className="font-mono text-sm font-bold tracking-wider text-foreground">
-                            {voucherCode || b.voucher.maskedCode}
-                          </code>
-                          <div className="flex items-center gap-2">
-                            {voucherCode ? (
-                              <button
-                                type="button"
-                                onClick={() => void copyText(`v-${b.voucher!.id}`, voucherCode)}
-                                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700"
-                              >
-                                <FacetedGlyph
-                                  kind={copiedId === `v-${b.voucher.id}` ? 'check' : 'copy'}
-                                  onAccent
-                                  className="h-3.5 w-3.5"
-                                />
-                                {copiedId === `v-${b.voucher.id}` ? 'Copied!' : 'Copy Code'}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={revealingId === b.voucher.id}
-                                onClick={() => void revealVoucher(b.voucher!.id)}
-                                className="inline-flex h-8 items-center gap-1.5 rounded-full bg-emerald-600 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 disabled:opacity-60"
-                              >
-                                <FacetedGlyph kind="eye" onAccent className="h-3.5 w-3.5" />
-                                {revealingId === b.voucher.id ? 'Unlocking...' : 'Reveal Voucher Code'}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      </div>
+                  <button
+                    key={tab.id}
+                    role="tab"
+                    type="button"
+                    aria-selected={selected}
+                    onClick={() => setActiveTab(tab.id)}
+                    className={cn(
+                      'inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold transition-all',
+                      selected
+                        ? 'bg-foreground text-background shadow-sm'
+                        : 'text-muted-foreground hover:text-foreground'
                     )}
-                  </article>
+                  >
+                    <span>{tab.label}</span>
+                    <span
+                      className={cn(
+                        'font-mono text-[11px] tabular-nums',
+                        selected ? 'opacity-75' : 'opacity-60'
+                      )}
+                    >
+                      {tab.count}
+                    </span>
+                  </button>
                 )
               })}
             </div>
-          )}
-        </section>
-      )}
-
-      {/* TAB: APPLICATIONS (Anxiety-Reducing Pipeline Tracker) */}
-      {(activeTab === 'overview' || activeTab === 'applications') && (
-        <section className="liquid-glass-sidebar rounded-3xl p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h2 className="flex items-center gap-2 font-heading text-lg font-bold text-foreground">
-                <FacetedGlyph kind="file" className="h-5 w-5 text-brand-orange" />
-                My Scholarship Applications
-              </h2>
-              <p className="mt-0.5 text-left text-xs text-muted-foreground">
-                Live milestone tracking for every scholarship application you have submitted.
-              </p>
-            </div>
           </div>
 
-          {data.applications.length === 0 ? (
-            <div className="liquid-glass-card mt-4 rounded-2xl p-6 text-center">
-              <p className="text-center text-xs text-muted-foreground">
-                You have not submitted any scholarship applications yet. Explore partner tracks on the Courses hub to apply when cohorts open.
-              </p>
-            </div>
-          ) : (
-            <div className="mt-4 space-y-4">
-              {data.applications.map((app) => {
-                const stageIdx = pipelineStageIndex(app.status)
-                const isClosedNegative = app.status === 'rejected' || app.status === 'withdrawn'
-                const meta = applicationStatusCopy(app.status)
-                return (
-                  <article key={app.id} className="liquid-glass-card rounded-2xl p-5">
-                    <div className="flex flex-wrap items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2">
-                          {app.partner?.name && (
-                            <span className="text-xs font-semibold text-brand-orange">
-                              {app.partner.name}
-                            </span>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => void copyText(`ref-${app.id}`, app.referenceCode)}
-                            className="liquid-glass-chip inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground"
-                            title="Copy reference code"
-                          >
-                            {app.referenceCode}
-                            <FacetedGlyph
-                              kind={copiedId === `ref-${app.id}` ? 'check' : 'copy'}
-                              className="h-3 w-3"
-                            />
-                          </button>
-                          <span className="text-[11px] text-muted-foreground">
-                            Submitted {new Date(app.submittedAt).toLocaleDateString()}
-                          </span>
+          {/* VIEW 1: ENROLLED PROGRAMS */}
+          {activeTab === 'enrolled' && (
+            <>
+              {data.beneficiaries.length === 0 ? (
+                <div className="liquid-glass-card rounded-2xl px-6 py-12 text-center">
+                  <p className="font-heading text-sm font-semibold text-foreground">
+                    No active enrollments
+                  </p>
+                  <p className="mx-auto mt-1.5 max-w-sm text-center text-xs leading-relaxed text-muted-foreground">
+                    When you are accepted into a scholarship cohort, your progress, mentor details,
+                    resources, and exam vouchers will appear here.
+                  </p>
+                  <div className="mt-5 flex items-center justify-center gap-2.5">
+                    {data.applications.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('applications')}
+                        className="btn-primary rounded-full px-5 py-2 text-xs font-semibold"
+                      >
+                        View applications ({data.applications.length})
+                      </button>
+                    ) : (
+                      <Link
+                        href="/courses"
+                        className="btn-primary rounded-full px-5 py-2 text-xs font-semibold"
+                      >
+                        Explore courses
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {data.beneficiaries.map((b) => {
+                    const resources = [
+                      ...(b.track?.learningResources ?? []),
+                      ...(b.track?.officialExternalLinks ?? []),
+                    ]
+                    const voucherCode = b.voucher ? revealed[b.voucher.id] : undefined
+
+                    return (
+                      <article key={b.id} className="liquid-glass-card overflow-hidden rounded-2xl">
+                        {/* Cohort Header */}
+                        <div className="flex flex-wrap items-start justify-between gap-3 px-6 py-5">
+                          <div className="min-w-0">
+                            <p className="text-left text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                              {b.partner?.name || 'Partner Program'}
+                              {b.track?.name ? ` · ${b.track.name}` : ''}
+                            </p>
+                            <h2 className="mt-1 font-heading text-lg font-bold tracking-tight text-foreground">
+                              {b.program?.title || 'Scholarship Cohort'}
+                            </h2>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            {b.certificationEarned && <StatusTag status="certified" />}
+                            <StatusTag status={b.status} />
+                          </div>
                         </div>
-                        <h3 className="mt-1.5 font-heading text-base font-bold text-foreground">
-                          {app.program?.title || 'Scholarship Program'}
-                          {app.track?.name ? ` · ${app.track.name}` : ''}
-                        </h3>
-                      </div>
 
-                      <div className="flex items-center gap-2">
-                        <span
-                          className={cn(
-                            'liquid-glass-badge rounded-full px-3 py-1 text-xs font-semibold capitalize',
-                            meta.badgeClass
-                          )}
-                        >
-                          {app.status.replace(/_/g, ' ')}
-                        </span>
-                        {app.partner?.slug && app.program?.slug && (
-                          <Link
-                            href={`/mentoring/${app.partner.slug}/${app.program.slug}`}
-                            className="liquid-glass-btn inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold"
-                          >
-                            View
-                            <FacetedGlyph kind="external" className="h-3 w-3" />
-                          </Link>
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Visual 4-Stage Progress Pipeline */}
-                    {!isClosedNegative && (
-                      <div className="mt-4">
-                        <div className="grid grid-cols-4 gap-2">
-                          {PIPELINE_STEPS.map((step, idx) => {
-                            const done = idx <= stageIdx
-                            const current = idx === stageIdx
+                        {/* Clean Metric Strip with Hairline Dividers */}
+                        <div className="grid grid-cols-3 divide-x divide-border/60 border-t border-border/60">
+                          {[
+                            { label: 'Course progress', value: b.progressPct },
+                            { label: 'Attendance', value: b.attendancePct },
+                            { label: 'Assessment', value: b.assessmentScore },
+                          ].map((metric) => {
+                            const pct = Math.max(0, Math.min(100, Math.round(metric.value)))
                             return (
-                              <div key={step.key} className="space-y-1.5">
-                                <div
-                                  className={cn(
-                                    'h-1.5 w-full rounded-full transition-all',
-                                    done
-                                      ? 'bg-gradient-to-r from-brand-orange to-amber-500 shadow-[0_0_10px_rgba(255,107,0,0.35)]'
-                                      : 'bg-slate-900/10 dark:bg-white/10'
-                                  )}
-                                />
-                                <p
-                                  className={cn(
-                                    'truncate text-left text-[11px] font-medium',
-                                    current
-                                      ? 'font-bold text-brand-orange'
-                                      : done
-                                        ? 'text-foreground'
-                                        : 'text-muted-foreground'
-                                  )}
-                                >
-                                  {step.label}
+                              <div key={metric.label} className="px-5 py-4">
+                                <p className="text-left text-[11px] text-muted-foreground">
+                                  {metric.label}
                                 </p>
+                                <p className="mt-1 font-heading text-lg font-bold tabular-nums text-foreground">
+                                  {pct}%
+                                </p>
+                                <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-foreground/10">
+                                  <div
+                                    className="h-full rounded-full bg-brand-orange transition-all duration-300"
+                                    style={{ width: `${pct}%` }}
+                                  />
+                                </div>
                               </div>
                             )
                           })}
                         </div>
-                      </div>
-                    )}
 
-                    <p className="mt-3 text-left text-xs leading-relaxed text-muted-foreground">
-                      {meta.note}
-                    </p>
-                  </article>
-                )
-              })}
+                        {/* Assigned Mentor Row */}
+                        {b.mentor && (
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 px-6 py-4">
+                            <div className="min-w-0">
+                              <p className="text-left text-[11px] font-medium text-muted-foreground">
+                                Assigned mentor
+                              </p>
+                              <p className="mt-0.5 text-left text-sm font-semibold text-foreground">
+                                {b.mentor.fullName}
+                                <span className="font-normal text-muted-foreground">
+                                  {' '}· {b.mentor.headline}
+                                </span>
+                              </p>
+                            </div>
+                            {b.mentor.email && (
+                              <a
+                                href={`mailto:${b.mentor.email}`}
+                                className="liquid-glass-btn inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-medium"
+                              >
+                                <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
+                                Contact
+                              </a>
+                            )}
+                          </div>
+                        )}
+
+                        {/* Track Resources Row */}
+                        {resources.length > 0 && (
+                          <div className="border-t border-border/60 px-6 py-4">
+                            <p className="text-left text-[11px] font-medium text-muted-foreground">
+                              Learning resources
+                            </p>
+                            <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
+                              {resources.slice(0, 6).map((res, idx) => (
+                                <a
+                                  key={`${res.url}-${idx}`}
+                                  href={res.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="inline-flex items-center gap-1 text-xs font-medium text-foreground underline-offset-4 hover:text-brand-orange hover:underline"
+                                >
+                                  <span>{res.title}</span>
+                                  <FacetedGlyph kind="external" className="h-3 w-3 opacity-60" />
+                                </a>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* Exam Voucher Row (Stripe-style clean credential row) */}
+                        {b.voucher && (
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 bg-foreground/[0.02] px-6 py-4 dark:bg-white/[0.02]">
+                            <div className="min-w-0">
+                              <p className="text-left text-[11px] font-medium text-muted-foreground">
+                                Exam voucher · {b.voucher.certificationName}
+                              </p>
+                              <code className="mt-1 block font-mono text-sm font-semibold tracking-wide text-foreground">
+                                {voucherCode || b.voucher.maskedCode}
+                              </code>
+                            </div>
+                            <div className="flex items-center gap-2">
+                              {voucherCode ? (
+                                <button
+                                  type="button"
+                                  onClick={() => void copyText(`v-${b.voucher!.id}`, voucherCode)}
+                                  className="liquid-glass-btn inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
+                                >
+                                  <FacetedGlyph
+                                    kind={copiedId === `v-${b.voucher.id}` ? 'check' : 'copy'}
+                                    className="h-3.5 w-3.5"
+                                  />
+                                  {copiedId === `v-${b.voucher.id}` ? 'Copied' : 'Copy'}
+                                </button>
+                              ) : (
+                                <button
+                                  type="button"
+                                  disabled={revealingId === b.voucher.id}
+                                  onClick={() => void revealVoucher(b.voucher!.id)}
+                                  className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold disabled:opacity-50"
+                                >
+                                  <FacetedGlyph kind="eye" onAccent className="h-3.5 w-3.5" />
+                                  {revealingId === b.voucher.id ? 'Unlocking...' : 'Reveal code'}
+                                </button>
+                              )}
+                            </div>
+                          </div>
+                        )}
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* VIEW 2: APPLICATIONS */}
+          {activeTab === 'applications' && (
+            <>
+              {data.applications.length === 0 ? (
+                <div className="liquid-glass-card rounded-2xl px-6 py-12 text-center">
+                  <p className="font-heading text-sm font-semibold text-foreground">
+                    No applications yet
+                  </p>
+                  <p className="mx-auto mt-1.5 max-w-sm text-center text-xs leading-relaxed text-muted-foreground">
+                    Applications you submit to partner mentoring programs will be tracked here.
+                  </p>
+                  <div className="mt-5">
+                    <Link
+                      href="/courses"
+                      className="btn-primary inline-flex rounded-full px-5 py-2 text-xs font-semibold"
+                    >
+                      Explore courses
+                    </Link>
+                  </div>
+                </div>
+              ) : (
+                <div className="liquid-glass-card divide-y divide-border/60 overflow-hidden rounded-2xl">
+                  {data.applications.map((app) => {
+                    const idx = stageIndex(app.status)
+                    const closedNegative = app.status === 'rejected' || app.status === 'withdrawn'
+                    return (
+                      <article key={app.id} className="px-6 py-5">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                              {app.partner?.name && (
+                                <span className="font-medium text-foreground">{app.partner.name}</span>
+                              )}
+                              <span>·</span>
+                              <button
+                                type="button"
+                                onClick={() => void copyText(`ref-${app.id}`, app.referenceCode)}
+                                className="inline-flex items-center gap-1 font-mono text-[11px] text-muted-foreground transition-colors hover:text-foreground"
+                                title="Copy reference code"
+                              >
+                                {app.referenceCode}
+                                <FacetedGlyph
+                                  kind={copiedId === `ref-${app.id}` ? 'check' : 'copy'}
+                                  className="h-3 w-3"
+                                />
+                              </button>
+                              <span>·</span>
+                              <span>{formatShortDate(app.submittedAt)}</span>
+                            </div>
+                            <h2 className="mt-1 font-heading text-base font-semibold text-foreground">
+                              {app.program?.title || 'Scholarship Program'}
+                              {app.track?.name ? (
+                                <span className="font-normal text-muted-foreground">
+                                  {' '}· {app.track.name}
+                                </span>
+                              ) : null}
+                            </h2>
+                          </div>
+
+                          <div className="flex items-center gap-2.5">
+                            <StatusTag status={app.status} />
+                            {app.partner?.slug && app.program?.slug && (
+                              <Link
+                                href={`/mentoring/${app.partner.slug}/${app.program.slug}`}
+                                className="text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
+                              >
+                                Details
+                              </Link>
+                            )}
+                          </div>
+                        </div>
+
+                        {/* Minimal Step Indicator */}
+                        {!closedNegative && (
+                          <div className="mt-4 flex items-center gap-2">
+                            {STAGES.map((label, sIdx) => {
+                              const complete = sIdx <= idx
+                              const current = sIdx === idx
+                              return (
+                                <div key={label} className="flex flex-1 items-center gap-2">
+                                  <div className="min-w-0 flex-1">
+                                    <div
+                                      className={cn(
+                                        'h-1 w-full rounded-full',
+                                        complete ? 'bg-brand-orange' : 'bg-foreground/10'
+                                      )}
+                                    />
+                                    <p
+                                      className={cn(
+                                        'mt-1.5 truncate text-left text-[11px]',
+                                        current
+                                          ? 'font-semibold text-foreground'
+                                          : complete
+                                            ? 'text-muted-foreground'
+                                            : 'text-muted-foreground/60'
+                                      )}
+                                    >
+                                      {label}
+                                    </p>
+                                  </div>
+                                </div>
+                              )
+                            })}
+                          </div>
+                        )}
+                      </article>
+                    )
+                  })}
+                </div>
+              )}
+            </>
+          )}
+
+          {/* VIEW 3: MENTOR WORKSPACE (Strictly Scoped) */}
+          {activeTab === 'mentor' && mentorData && (
+            <div className="liquid-glass-card overflow-hidden rounded-2xl">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-6 py-4">
+                <div>
+                  <h2 className="font-heading text-sm font-bold text-foreground">
+                    Assigned Scholars
+                  </h2>
+                  <p className="mt-0.5 text-left text-xs text-muted-foreground">
+                    {mentorData.mentor.fullName} · {mentorData.mentor.headline}
+                  </p>
+                </div>
+                <span className="font-mono text-xs text-muted-foreground">
+                  {mentorData.beneficiaries.length} scholars
+                </span>
+              </div>
+
+              {mentorData.beneficiaries.length === 0 ? (
+                <p className="px-6 py-10 text-center text-xs text-muted-foreground">
+                  No scholars assigned to your cohorts yet.
+                </p>
+              ) : (
+                <div className="divide-y divide-border/60">
+                  {mentorData.beneficiaries.map((b) => (
+                    <div
+                      key={b.id}
+                      className="flex flex-wrap items-center justify-between gap-4 px-6 py-4"
+                    >
+                      <div className="min-w-0">
+                        <p className="truncate text-left text-sm font-semibold text-foreground">
+                          {b.fullName}
+                        </p>
+                        <p className="mt-0.5 truncate text-left text-xs text-muted-foreground">
+                          {b.email} · Progress {b.progressPct}% · Attendance {b.attendancePct}% · Score {b.assessmentScore}%
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2.5">
+                        <StatusTag status={b.mentorApprovedForVoucher ? 'certified' : 'under_review'} />
+                        <button
+                          type="button"
+                          disabled={updatingBenId === b.id}
+                          onClick={() =>
+                            void handleMentorToggleApprove(b, !b.mentorApprovedForVoucher)
+                          }
+                          className="liquid-glass-btn inline-flex h-8 items-center rounded-full px-3.5 text-xs font-semibold disabled:opacity-50"
+                        >
+                          {updatingBenId === b.id
+                            ? 'Saving...'
+                            : b.mentorApprovedForVoucher
+                              ? 'Revoke'
+                              : 'Approve voucher'}
+                        </button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           )}
-        </section>
-      )}
+        </div>
 
-      {/* TAB: SESSIONS & ANNOUNCEMENTS */}
-      {(activeTab === 'overview' || activeTab === 'sessions') && (
-        <div className="grid gap-5 md:grid-cols-2">
-          <section className="liquid-glass-sidebar rounded-3xl p-5 sm:p-6">
-            <h2 className="flex items-center gap-2 font-heading text-base font-bold text-foreground">
-              <FacetedGlyph kind="calendar" className="h-4 w-4 text-brand-orange" />
-              Upcoming Mentoring Sessions
-            </h2>
+        {/* Right Sidebar: Quiet Overview, Schedule & Announcements */}
+        <aside className="space-y-5 lg:col-span-4">
+          {/* Compact Summary Table */}
+          <section className="liquid-glass-card overflow-hidden rounded-2xl">
+            <div className="border-b border-border/60 px-5 py-3.5">
+              <h2 className="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Overview
+              </h2>
+            </div>
+            <dl className="divide-y divide-border/50 text-xs">
+              {[
+                { label: 'Active programs', value: data.beneficiaries.length },
+                { label: 'Applications', value: data.applications.length },
+                { label: 'Upcoming sessions', value: upcomingSessions.length },
+                { label: 'Exam vouchers', value: voucherCount },
+              ].map((row) => (
+                <div key={row.label} className="flex items-center justify-between px-5 py-3">
+                  <dt className="text-muted-foreground">{row.label}</dt>
+                  <dd className="font-mono text-sm font-semibold tabular-nums text-foreground">
+                    {row.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </section>
+
+          {/* Upcoming Sessions */}
+          <section className="liquid-glass-card overflow-hidden rounded-2xl">
+            <div className="flex items-center justify-between border-b border-border/60 px-5 py-3.5">
+              <h2 className="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Upcoming Sessions
+              </h2>
+              <FacetedGlyph kind="calendar" className="h-3.5 w-3.5 text-muted-foreground" />
+            </div>
             {upcomingSessions.length === 0 ? (
-              <p className="mt-3 text-left text-xs text-muted-foreground">
-                No mentoring sessions scheduled yet. Your mentor will post upcoming calls here.
+              <p className="px-5 py-6 text-left text-xs text-muted-foreground">
+                No sessions scheduled.
               </p>
             ) : (
-              <div className="mt-4 space-y-3">
+              <div className="divide-y divide-border/50">
                 {upcomingSessions.map((s) => {
                   const dt = new Date(s.scheduledAt)
                   return (
-                    <div
-                      key={s.id}
-                      className="liquid-glass-card flex items-start justify-between gap-3 rounded-2xl p-4"
-                    >
+                    <div key={s.id} className="flex items-start justify-between gap-3 px-5 py-3.5">
                       <div className="flex min-w-0 items-start gap-3">
-                        <div className="liquid-glass-badge flex w-12 shrink-0 flex-col items-center justify-center rounded-xl border-brand-orange/30 bg-brand-orange/12 py-1.5 text-center">
-                          <span className="text-[10px] font-bold uppercase text-brand-orange">
-                            {dt.toLocaleDateString('en', { month: 'short' })}
-                          </span>
-                          <span className="font-heading text-base font-extrabold leading-tight text-foreground">
+                        <div className="w-10 shrink-0 text-center">
+                          <p className="text-center text-[10px] font-semibold uppercase text-brand-orange">
+                            {dt.toLocaleDateString('en-US', { month: 'short' })}
+                          </p>
+                          <p className="text-center font-heading text-base font-bold leading-tight text-foreground">
                             {dt.getDate()}
-                          </span>
+                          </p>
                         </div>
                         <div className="min-w-0">
-                          <p className="truncate text-sm font-bold text-foreground">{s.title}</p>
-                          <p className="mt-0.5 text-left text-xs text-muted-foreground">
-                            {dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                            {s.durationMinutes ? ` · ${s.durationMinutes} min` : ''}
+                          <p className="truncate text-left text-xs font-semibold text-foreground">
+                            {s.title}
                           </p>
-                          {s.description && (
-                            <p className="mt-1 line-clamp-2 text-left text-xs text-muted-foreground">
-                              {s.description}
-                            </p>
-                          )}
+                          <p className="mt-0.5 text-left text-[11px] text-muted-foreground">
+                            {dt.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                            {s.durationMinutes ? ` · ${s.durationMinutes}m` : ''}
+                          </p>
                         </div>
                       </div>
                       {s.meetingUrl && (
@@ -1053,10 +866,9 @@ export default function MyMentoringPage() {
                           href={s.meetingUrl}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="liquid-glass-btn-accent inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold"
+                          className="shrink-0 text-xs font-semibold text-brand-orange hover:underline"
                         >
                           Join
-                          <FacetedGlyph kind="external" className="h-3 w-3" />
                         </a>
                       )}
                     </div>
@@ -1066,26 +878,29 @@ export default function MyMentoringPage() {
             )}
           </section>
 
-          <section className="liquid-glass-sidebar rounded-3xl p-5 sm:p-6">
-            <h2 className="flex items-center gap-2 font-heading text-base font-bold text-foreground">
-              <FacetedGlyph kind="megaphone" className="h-4 w-4 text-brand-orange" />
-              Cohort Announcements
-            </h2>
+          {/* Announcements */}
+          <section className="liquid-glass-card overflow-hidden rounded-2xl">
+            <div className="flex items-center justify-between border-b border-border/60 px-5 py-3.5">
+              <h2 className="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Updates
+              </h2>
+              <FacetedGlyph kind="megaphone" className="h-3.5 w-3.5 text-muted-foreground" />
+            </div>
             {data.announcements.length === 0 ? (
-              <p className="mt-3 text-left text-xs text-muted-foreground">
-                No announcements yet. Important cohort updates and deadlines will appear here.
+              <p className="px-5 py-6 text-left text-xs text-muted-foreground">
+                No announcements yet.
               </p>
             ) : (
-              <div className="mt-4 space-y-3">
+              <div className="divide-y divide-border/50">
                 {data.announcements.map((ann) => (
-                  <article key={ann.id} className="liquid-glass-card rounded-2xl p-4">
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="text-sm font-bold text-foreground">{ann.title}</h3>
-                      <span className="shrink-0 text-[11px] text-muted-foreground">
-                        {new Date(ann.createdAt).toLocaleDateString()}
+                  <article key={ann.id} className="px-5 py-3.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <h3 className="text-xs font-semibold text-foreground">{ann.title}</h3>
+                      <span className="shrink-0 text-[10px] text-muted-foreground">
+                        {formatShortDate(ann.createdAt)}
                       </span>
                     </div>
-                    <p className="mt-1.5 text-left text-xs leading-relaxed text-muted-foreground">
+                    <p className="mt-1 text-left text-xs leading-relaxed text-muted-foreground">
                       {ann.body}
                     </p>
                   </article>
@@ -1093,95 +908,8 @@ export default function MyMentoringPage() {
               </div>
             )}
           </section>
-        </div>
-      )}
-
-      {/* TAB: MENTOR WORKSPACE (Strictly Scoped to Assigned Mentors) */}
-      {mentorData && (activeTab === 'overview' || activeTab === 'mentor') && (
-        <section className="liquid-glass-sidebar rounded-3xl border border-brand-orange/30 p-5 sm:p-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <span className="liquid-glass-badge inline-flex items-center gap-1 rounded-full border-brand-orange/35 bg-brand-orange/15 px-2.5 py-0.5 text-[11px] font-semibold text-orange-700 dark:text-brand-orange">
-                <FacetedGlyph kind="shield-check" className="h-3 w-3" />
-                Mentor Scoped Workspace
-              </span>
-              <h2 className="mt-2 flex items-center gap-2 font-heading text-lg font-bold text-foreground">
-                <FacetedGlyph kind="users" className="h-5 w-5 text-brand-orange" />
-                {mentorData.mentor.fullName}
-              </h2>
-              <p className="mt-0.5 text-left text-xs text-muted-foreground">
-                {mentorData.mentor.headline} · Scoped strictly to your assigned cohorts and scholars.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              {mentorData.programs.map((p) => (
-                <span key={p.id} className="liquid-glass-chip rounded-full px-3 py-1 text-xs font-medium text-foreground">
-                  {p.title}
-                </span>
-              ))}
-            </div>
-          </div>
-
-          <div className="mt-5 grid gap-3 md:grid-cols-2">
-            {mentorData.beneficiaries.map((b) => (
-              <div
-                key={b.id}
-                className="liquid-glass-card flex flex-col justify-between gap-3 rounded-2xl p-4"
-              >
-                <div className="flex items-start justify-between gap-2">
-                  <div className="min-w-0">
-                    <p className="truncate text-sm font-bold text-foreground">{b.fullName}</p>
-                    <p className="truncate text-xs text-muted-foreground">{b.email}</p>
-                  </div>
-                  <span
-                    className={cn(
-                      'liquid-glass-badge shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                      b.mentorApprovedForVoucher
-                        ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                        : 'border-amber-500/35 bg-amber-500/15 text-amber-700 dark:text-amber-300'
-                    )}
-                  >
-                    {b.mentorApprovedForVoucher ? 'Voucher Approved' : 'In Progress'}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-3 gap-2 text-center text-xs">
-                  <div className="liquid-glass-chip rounded-xl p-2">
-                    <p className="text-[10px] text-muted-foreground">Progress</p>
-                    <p className="font-heading font-bold text-foreground">{b.progressPct}%</p>
-                  </div>
-                  <div className="liquid-glass-chip rounded-xl p-2">
-                    <p className="text-[10px] text-muted-foreground">Attendance</p>
-                    <p className="font-heading font-bold text-foreground">{b.attendancePct}%</p>
-                  </div>
-                  <div className="liquid-glass-chip rounded-xl p-2">
-                    <p className="text-[10px] text-muted-foreground">Score</p>
-                    <p className="font-heading font-bold text-foreground">{b.assessmentScore}%</p>
-                  </div>
-                </div>
-
-                <div className="flex items-center justify-end">
-                  <button
-                    type="button"
-                    disabled={updatingBenId === b.id}
-                    onClick={() =>
-                      void handleMentorToggleApprove(b, !b.mentorApprovedForVoucher)
-                    }
-                    className="liquid-glass-btn-accent inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold disabled:opacity-50"
-                  >
-                    <FacetedGlyph kind="check-circle" className="h-3.5 w-3.5" />
-                    {updatingBenId === b.id
-                      ? 'Saving...'
-                      : b.mentorApprovedForVoucher
-                        ? 'Revoke Voucher Approval'
-                        : 'Approve for Voucher'}
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </section>
-      )}
+        </aside>
+      </div>
     </main>
   )
 }
