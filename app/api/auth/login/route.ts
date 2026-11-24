@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminFromRequest, isCrossSiteRequest } from '@/lib/server/auth'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
-import { authenticateUser, normalizeUsername, registerUser } from '@/lib/server/user-auth'
+import { authenticateUser, isValidEmail, normalizeUsername, registerUser } from '@/lib/server/user-auth'
 import { attachUserCookie, UserSessionSecretError } from '@/lib/server/user-session'
 import {
   attachVisitorCookie,
@@ -19,14 +19,15 @@ export async function POST(req: NextRequest) {
   if (isCrossSiteRequest(req)) {
     return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE_HEADERS })
   }
-  let body: { username?: unknown; password?: unknown; mode?: unknown } | null = null
+  let body: { username?: unknown; email?: unknown; password?: unknown; mode?: unknown } | null = null
   try {
-    body = (await req.json()) as { username?: unknown; password?: unknown; mode?: unknown }
+    body = (await req.json()) as { username?: unknown; email?: unknown; password?: unknown; mode?: unknown }
   } catch {
     return NextResponse.json({ error: 'Invalid request body.' }, { status: 400, headers: NO_STORE_HEADERS })
   }
 
   const username = typeof body?.username === 'string' ? body.username : ''
+  const email = typeof body?.email === 'string' ? body.email.trim() : ''
   const password = typeof body?.password === 'string' ? body.password : ''
   const mode = body?.mode === 'signup' ? 'signup' : 'login'
 
@@ -52,6 +53,12 @@ export async function POST(req: NextRequest) {
   }
 
   if (mode === 'signup') {
+    if (!isValidEmail(email)) {
+      return NextResponse.json(
+        { error: 'Please enter a valid email address.' },
+        { status: 400, headers: NO_STORE_HEADERS }
+      )
+    }
     if (await checkRateLimit('usersignup', ip, MAX_SIGNUPS_PER_IP_PER_DAY, 60 * 60 * 24)) {
       return NextResponse.json(
         { error: 'Too many accounts created from this network. Please sign in to your existing account.' },
@@ -68,7 +75,7 @@ export async function POST(req: NextRequest) {
 
   const result =
     mode === 'signup'
-      ? await registerUser(username, password, physicalDeviceHash, { bypassDeviceLimit })
+      ? await registerUser(username, password, physicalDeviceHash, { bypassDeviceLimit, email })
       : await authenticateUser(username, password)
 
   if (!result.ok) {

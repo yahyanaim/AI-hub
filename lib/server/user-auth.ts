@@ -143,15 +143,24 @@ export async function registerUser(
   rawUsername: string,
   password: string,
   deviceHash?: string,
-  options?: { bypassDeviceLimit?: boolean }
+  options?: { bypassDeviceLimit?: boolean; email?: string }
 ): Promise<AuthUserResult> {
   const v = validateCredentials(rawUsername, password, MIN_SIGNUP_PASSWORD_LENGTH)
   if (!v.ok) return { ok: false, status: 400, error: v.error }
   const strong = validateStrongPassword(password)
   if (!strong.ok) return { ok: false, status: 400, error: strong.error }
 
+  let initialEmail: string | undefined
+  if (typeof options?.email === 'string' && options.email.trim()) {
+    if (!isValidEmail(options.email)) {
+      return { ok: false, status: 400, error: 'Please enter a valid email address.' }
+    }
+    initialEmail = normalizeEmail(options.email)
+  } else if (isValidEmail(rawUsername)) {
+    initialEmail = normalizeEmail(rawUsername)
+  }
+
   const salt = randomBytes(16).toString('hex')
-  const initialEmail = isValidEmail(rawUsername) ? normalizeEmail(rawUsername) : undefined
   const record: StoredUser = {
     username: v.username,
     displayName: v.displayName,

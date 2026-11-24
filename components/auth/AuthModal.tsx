@@ -10,11 +10,13 @@ export function AuthModal() {
   const { authModalOpen, setAuthModalOpen, signIn, resolvePendingAction } = useApp()
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [username, setUsername] = useState('')
+  const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [nameError, setNameError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
+  const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())
   const pwdChecks = {
     length: password.length >= 8,
     upper: /[A-Z]/.test(password),
@@ -28,6 +30,7 @@ export function AuthModal() {
   useEffect(() => {
     if (authModalOpen) {
       setUsername('')
+      setEmail('')
       setPassword('')
       setShowPassword(false)
       setNameError(null)
@@ -62,6 +65,16 @@ export function AuthModal() {
       setNameError('Use at least 2 letters, numbers or underscores.')
       return
     }
+    if (mode === 'signup') {
+      if (name.includes('@')) {
+        setNameError('Enter a username (not an email) — it will be your @profile handle.')
+        return
+      }
+      if (!isEmailValid) {
+        setNameError('Enter a valid email address.')
+        return
+      }
+    }
     const minPwdLen = mode === 'signup' ? 8 : 6
     if (password.length < minPwdLen) {
       setNameError(`Password must be at least ${minPwdLen} characters.`)
@@ -79,7 +92,12 @@ export function AuthModal() {
       const res = await fetch('/api/auth/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: name.trim(), password, mode }),
+        body: JSON.stringify({
+          username: name.trim(),
+          ...(mode === 'signup' ? { email: email.trim() } : {}),
+          password,
+          mode,
+        }),
       })
       const data = (await res.json().catch(() => ({}))) as {
         user?: { username: string; displayName?: string }
@@ -175,12 +193,28 @@ export function AuthModal() {
               id="auth-username"
               value={username}
               onChange={(e) => { setUsername(e.target.value); setNameError(null) }}
-              placeholder="your-username"
+              placeholder={mode === 'signup' ? 'Username (your @profile handle)' : 'Username'}
               maxLength={32}
               autoComplete="username"
               className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-input"
               autoFocus
             />
+            {mode === 'signup' && (
+              <>
+                <label htmlFor="auth-email" className="sr-only">Email</label>
+                <input
+                  id="auth-email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => { setEmail(e.target.value); setNameError(null) }}
+                  placeholder="Email address (you@example.com)"
+                  maxLength={120}
+                  autoComplete="email"
+                  required
+                  className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-input"
+                />
+              </>
+            )}
             <label htmlFor="auth-password" className="sr-only">Password</label>
             <div className="relative">
               <input
@@ -260,7 +294,7 @@ export function AuthModal() {
               type="submit"
               disabled={
                 !username.trim() ||
-                (mode === 'signup' ? !isStrongPassword : password.length < 6) ||
+                (mode === 'signup' ? !isEmailValid || !isStrongPassword : password.length < 6) ||
                 submitting
               }
               className="btn-primary w-full"
