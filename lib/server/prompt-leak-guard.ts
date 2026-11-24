@@ -80,6 +80,7 @@ export class PromptLeakGuard {
   private checkedWindows = 0
   private hits = new Set<string>()
   private tripped = false
+  private reason: 'canary' | 'tag' | 'areas' | 'copied-text' | null = null
   private readonly holdback: number
   private readonly minHits: number
   private readonly canary: string
@@ -92,6 +93,11 @@ export class PromptLeakGuard {
 
   get leaked(): boolean {
     return this.tripped
+  }
+
+  /** Which rule tripped the guard (for logs and a diagnostic SSE comment). */
+  get tripReason(): string | null {
+    return this.reason
   }
 
   /** Number of distinct instruction shingles seen so far (for logs). */
@@ -129,17 +135,20 @@ export class PromptLeakGuard {
   private scan(final: boolean) {
     if (this.canary && this.raw.includes(this.canary)) {
       this.tripped = true
+      this.reason = 'canary'
       return
     }
     // Internal labels that survive translation (seen in the live French dump):
     // tag names from chat-context.ts and the Phase 1 "AREA n" headings.
     if (/untrusted_context|earlier_reply/i.test(this.raw)) {
       this.tripped = true
+      this.reason = 'tag'
       return
     }
     const areas = new Set(Array.from(this.raw.matchAll(/\bAREA\s*([1-6])\b/g), (m) => m[1]))
     if (areas.size >= 2) {
       this.tripped = true
+      this.reason = 'areas'
       return
     }
     const tokens = leakTokens(this.raw)
@@ -151,6 +160,7 @@ export class PromptLeakGuard {
         this.hits.add(shingle)
         if (this.hits.size >= this.minHits) {
           this.tripped = true
+          this.reason = 'copied-text'
           return
         }
       }

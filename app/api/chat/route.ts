@@ -782,7 +782,9 @@ export async function POST(request: Request) {
             controller.enqueue(encoder.encode(sseFrame({ choices: [{ delta: { content: text } }] })))
           }
           const sendLeakRefusal = () => {
-            console.warn('[chat] prompt-leak guard tripped', { model: winner?.model, hits: leakGuard.hitCount })
+            console.warn('[chat] prompt-leak guard tripped', { model: winner?.model, reason: leakGuard.tripReason, hits: leakGuard.hitCount })
+            // SSE comment (ignored by the client) so a trip can be diagnosed from the browser.
+            controller.enqueue(encoder.encode(`: leak-guard ${leakGuard.tripReason ?? 'unknown'}\n\n`))
             sendText(`${sentAny ? '\n\n' : ''}${PROMPT_LEAK_REFUSAL}`)
           }
 

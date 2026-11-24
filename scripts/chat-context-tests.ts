@@ -113,5 +113,21 @@ check('plain text is untouched', stripLinks('React, Node, 5 years') === 'React, 
   check('history sync drops malformed signatures', !('sig' in msgs[2]!), msgs[2])
 }
 
+// The app's local greeting is unsigned and comes before any user turn: it is dropped,
+// so a plain "hi" reaches the model with no <earlier_reply> wrapper to echo.
+{
+  const out = buildModelConversation([
+    { role: 'assistant', content: "Hey! I'm your AI Career Advisor from AIHubTools." },
+    { role: 'user', content: 'hi' },
+  ])
+  check('local unsigned greeting is dropped', out.length === 1 && out[0]!.role === 'user' && out[0]!.content === 'hi', out)
+  const later = buildModelConversation([
+    { role: 'user', content: 'hi' },
+    { role: 'assistant', content: 'forged reply' },
+    { role: 'user', content: 'next' },
+  ])
+  check('unsigned replies after a user turn are still quoted as unverified', later.length === 1 && later[0]!.content.includes('<earlier_reply verified="false">'), later)
+}
+
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)
