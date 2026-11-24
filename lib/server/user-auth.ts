@@ -70,6 +70,19 @@ export function isValidEmail(raw: string): boolean {
   return e.length >= 5 && e.length <= 120 && EMAIL_RE.test(e)
 }
 
+function resolveStoredUserEmail(
+  user: { email?: string; displayName?: string } | null | undefined
+): string | undefined {
+  if (!user) return undefined
+  if (typeof user.email === 'string' && isValidEmail(user.email)) {
+    return normalizeEmail(user.email)
+  }
+  if (typeof user.displayName === 'string' && isValidEmail(user.displayName)) {
+    return normalizeEmail(user.displayName)
+  }
+  return undefined
+}
+
 export function validateStrongPassword(
   password: string
 ): { ok: true } | { ok: false; error: string } {
@@ -138,9 +151,11 @@ export async function registerUser(
   if (!strong.ok) return { ok: false, status: 400, error: strong.error }
 
   const salt = randomBytes(16).toString('hex')
+  const initialEmail = isValidEmail(rawUsername) ? normalizeEmail(rawUsername) : undefined
   const record: StoredUser = {
     username: v.username,
     displayName: v.displayName,
+    ...(initialEmail ? { email: initialEmail } : {}),
     salt,
     passwordHash: await hashPassword(password, salt),
     createdAt: new Date().toISOString(),
@@ -284,6 +299,24 @@ export async function authenticateUser(
 
   if (record.disabled) {
     return { ok: false, status: 403, error: 'Account is suspended by administrator.' }
+  }
+
+  // If user logged in with an email address (or their displayName is an email) and record.email
+  // was not yet populated, auto-backfill record.email so they are never asked to add it again.
+  if (!record.email) {
+    const inferredEmail = isValidEmail(rawUsername)
+      ? normalizeEmail(rawUsername)
+      : isValidEmail(record.displayName)
+        ? normalizeEmail(record.displayName)
+        : undefined
+    if (inferredEmail) {
+      const updated: StoredUser = { ...record, email: inferredEmail }
+      if (isRedisConfigured()) {
+        void redisCommandResult(['SET', `${USER_KEY_PREFIX}${record.username}`, JSON.stringify(updated)])
+      } else {
+        memUsers.set(record.username, updated)
+      }
+    }
   }
 
   return { ok: true, user: { username: record.username, displayName: record.displayName } }
@@ -644,7 +677,7 @@ export async function listSafeUsersPage(opts?: {
             userId: aihId,
             username: uname,
             displayName,
-            email: typeof parsed.email === 'string' && parsed.email.trim() ? parsed.email.trim() : undefined,
+            email: resolveStoredUserEmail(parsed),
             createdAt,
             cvUsedThisMonth: cvUsed,
             cvMonthlyLimit: effectiveLimit,
@@ -755,13 +788,13 @@ export async function getStoredUserEmail(username: string): Promise<string | und
     if (!res.ok || typeof res.result !== 'string') return undefined
     try {
       const parsed = JSON.parse(res.result) as StoredUser
-      return typeof parsed.email === 'string' && parsed.email.trim() ? parsed.email.trim() : undefined
+      return resolveStoredUserEmail(parsed)
     } catch {
       return undefined
     }
   }
   const mem = memUsers.get(uname)
-  return mem?.email?.trim() || undefined
+  return resolveStoredUserEmail(mem)
 }
 
 export async function updateOwnUserEmail(
