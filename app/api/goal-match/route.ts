@@ -21,6 +21,11 @@ import { runProviderRoundtrip, parseProviderOutput, type ProviderResult } from '
 import { PROVIDER_ATTEMPT_MS, SERVER_TOTAL_MS } from '@/lib/goal-timeouts'
 import type { Tool, DevTool, Repo } from '@/types'
 
+export const dynamic = 'force-dynamic'
+// Vercel defaults to 10s/15s without maxDuration, which kills 20-30s NVIDIA
+// model responses with 504 before SERVER_TOTAL_MS (80s) or budget.release().
+export const maxDuration = 120
+
 const API_URL = 'https://integrate.api.nvidia.com/v1/chat/completions'
 const API_KEY = process.env.NVIDIA_API_KEY ?? ''
 // openai/gpt-oss-20b is still LISTED but its inference endpoint hangs
@@ -28,15 +33,9 @@ const API_KEY = process.env.NVIDIA_API_KEY ?? ''
 // answer; 20b and deepseek-v4.1-flash stall with no response and no
 // error). Migrated to the measured-fast successors on the same key/
 // endpoint: 95s-budget live draw on the real 30-candidate payload —
-// nemotron-3.5-lightning 21.4s valid JSON, minimax-m3.1-flash 26.4s.
+// nemotron-3.5-lightning 21.4s valid JSON, minimax-m3.1-flash 26.4s,
+// plus mistral-large-4-1t-a52b (live-verified on this account in /api/chat).
 const DEFAULT_MODEL = 'nvidia/nemotron-3.5-lightning-30b-a3b'
-// Measured (Oct 2026, production payload for the reported false-empty
-// query): glm-5.3-flash never delivered inside ANY budget (45s, 60s,
-// 90s; >60s even with thinking-disabled request variants), while the
-// primary resolves at 15-55s. A sibling that only ever hits the attempt
-// deadline actively wastes the user's wait on abstentions and partial
-// failures (park/until-deadline semantics), so the fan-out stays single
-// — replace only with a model measured FASTER on the actual payload.
 const FALLBACK_MODELS: string[] = ['minimaxai/minimax-m3.1-flash']
 
 // Candidates are prefiltered and RANKED locally so the prompt stays small
@@ -222,7 +221,7 @@ export async function POST(req: Request) {
   const local = matchToolsByGoal(goal, freeOnly, CANDIDATE_COUNT)
   const retrievalMs = Date.now() - retrievalMs0
   if (!local.length) {
-    return NextResponse.json({ matches: [], noCandidates: true, abstained: false, meta })
+    return jsonWithCookie({ matches: [], noCandidates: true, abstained: false, meta })
   }
   const byId = new Map(local.map((m) => [m.item.id, m]))
   const catalog = local.map((m) => candidateLine(m.kind, m.item)).join('\n')
@@ -449,7 +448,10 @@ export async function POST(req: Request) {
         if (outcome.kind === 'ok') {
           const matches = buildMatches(outcome.picks)
           logGoalMatch('goal-match-after-retry', { elapsedMs: Date.now() - started, picked: matches.length, dropped: outcome.dropped })
-          return NextResponse.json({ matches, abstained: false, meta })
+          if (cacheKey && matches.length > 0) {
+            void redisCommand(['set', cacheKey, JSON.stringify({ matches }), 'EX', String(cfg.goalCacheTtlSeconds)])
+          }
+          return jsonWithCookie({ matches, abstained: false, meta })
         }
         // Valid [] again → abstention stands (with or without explicit
         // deadline); invalid output does NOT override a valid verdict.
@@ -467,11 +469,11 @@ export async function POST(req: Request) {
           errName: second.errName,
         })
       }
-      return NextResponse.json({ matches: [], abstained: true, meta: { ...meta, retryTrail } })
+      return jsonWithCookie({ matches: [], abstained: true, meta: { ...meta, retryTrail } })
     } else {
       logGoalMatch('abstention-retry-skipped', { elapsedMs: elapsed })
     }
-    return NextResponse.json({ matches: [], abstained: true, meta })
+    return jsonWithCookie({ matches: [], abstained: true, meta })
   }
 
   // ---- State 3: AI returned validated non-empty matches ----------------

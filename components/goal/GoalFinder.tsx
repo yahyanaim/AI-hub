@@ -46,6 +46,7 @@ export function GoalFinder() {
   // Distinct result states — never collapsed into one another.
   const [retrievalEmpty, setRetrievalEmpty] = useState(false)
   const [aiFailed, setAiFailed] = useState(false)
+  const [aiErrorDetail, setAiErrorDetail] = useState<string | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null)
   // Monotonic run id: only the newest run may write result state, so a
   // cancelled in-flight response can never overwrite a newer search.
@@ -86,6 +87,7 @@ export function GoalFinder() {
     setAbstained(false)
     setRetrievalEmpty(false)
     setAiFailed(false)
+    setAiErrorDetail(null)
     if (timer.current) clearTimeout(timer.current)
     // Cancel any in-flight fetch from an older run BEFORE starting the
     // new one — its response (if it ever arrives) is stale by definition
@@ -140,6 +142,11 @@ export function GoalFinder() {
             setAbstained(data.matches.length === 0)
             setSearching(false)
             return
+          }
+        } else {
+          const errData = (await res.json().catch(() => null)) as { error?: string } | null
+          if (!stale() && errData?.error && (res.status === 429 || res.status === 400 || res.status === 403)) {
+            setAiErrorDetail(errData.error)
           }
         }
       } catch {
@@ -370,7 +377,8 @@ export function GoalFinder() {
             <div className="mt-3">
               <p className="text-sm text-muted-foreground">
                 {aiFailed
-                  ? 'We could not verify any catalogue listing against your full goal right now. This is a temporary service issue, not proof that no tool exists.'
+                  ? aiErrorDetail ||
+                    'We could not verify any catalogue listing against your full goal right now. This is a temporary service issue, not proof that no tool exists.'
                   : retrievalEmpty
                     ? 'Nothing in the catalogue is close to those words yet. Try broader terms or one of the suggestions above.'
                     : abstained

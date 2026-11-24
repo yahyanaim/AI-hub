@@ -25,10 +25,13 @@ const MAX_RESULTS = 6
 const MAX_REASON_CHARS = 160
 
 export function parseModelOutput(text: string, validIds: Set<string>): ParsedOutput {
-  // No regex recovery of malformed output: JSON.parse only.
+  // Strip closed reasoning blocks (<think>...</think>) emitted by reasoning
+  // models (e.g. nemotron / minimax) and markdown code fences before JSON.parse.
+  // No regex recovery of malformed JSON: JSON.parse only.
   let parsed: unknown
   try {
-    const clean = text.replace(/```json|```/g, '').trim()
+    const withoutThink = text.replace(/<think>[\s\S]*?<\/think>/gi, '')
+    const clean = withoutThink.replace(/```json|```/g, '').trim()
     parsed = JSON.parse(clean)
   } catch {
     return { kind: 'invalid', reason: 'not JSON' }
