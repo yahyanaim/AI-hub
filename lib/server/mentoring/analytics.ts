@@ -11,6 +11,33 @@ import {
   listTracks,
 } from '@/lib/server/mentoring/store'
 
+const MOROCCO_REGIONS: Array<{ id: string; name: string; keywords: string[] }> = [
+  { id: 'tanger', name: 'Tanger-Tétouan-Al Hoceïma', keywords: ['tanger', 'tangier', 'tetouan', 'tétouan', 'hoceima', 'larache', 'chefchaouen', 'fnideq', 'martil'] },
+  { id: 'oriental', name: 'Oriental', keywords: ['oujda', 'nador', 'berkane', 'taourirt', 'guercif', 'jerada', 'figuig', 'driouch'] },
+  { id: 'fes', name: 'Fès-Meknès', keywords: ['fes', 'fès', 'fez', 'meknes', 'meknès', 'taza', 'ifrane', 'sefrou', 'taounate', 'boulemane'] },
+  { id: 'rabat', name: 'Rabat-Salé-Kénitra', keywords: ['rabat', 'sale', 'salé', 'kenitra', 'kénitra', 'temara', 'témara', 'skhirat', 'khemisset', 'sidi kacem', 'sidi slimane'] },
+  { id: 'beni-mellal', name: 'Béni Mellal-Khénifra', keywords: ['beni mellal', 'béni mellal', 'khouribga', 'khenifra', 'khénifra', 'azilal', 'fquih ben salah'] },
+  { id: 'casablanca', name: 'Casablanca-Settat', keywords: ['casablanca', 'casa', 'mohammedia', 'el jadida', 'settat', 'berrechid', 'benslimane', 'nouaceur', 'mediouna', 'sidi bennour'] },
+  { id: 'marrakech', name: 'Marrakech-Safi', keywords: ['marrakech', 'marrakesh', 'safi', 'essaouira', 'el kelaa', 'youssoufia', 'chichaoua', 'benguerir', 'rehamna'] },
+  { id: 'draa', name: 'Drâa-Tafilalet', keywords: ['errachidia', 'ouarzazate', 'zagora', 'tinghir', 'midelt', 'tafilalet', 'draa'] },
+  { id: 'souss', name: 'Souss-Massa', keywords: ['agadir', 'inezgane', 'ait melloul', 'taroudant', 'tiznit', 'tata', 'chtouka', 'souss'] },
+  { id: 'guelmim', name: 'Guelmim-Oued Noun', keywords: ['guelmim', 'tan-tan', 'tantan', 'sidi ifni', 'assa', 'zag'] },
+  { id: 'laayoune', name: 'Laâyoune-Sakia El Hamra', keywords: ['laayoune', 'laâyoune', 'boujdour', 'smara', 'es-smara', 'tarfaya'] },
+  { id: 'dakhla', name: 'Dakhla-Oued Ed-Dahab', keywords: ['dakhla', 'aousserd', 'oued ed-dahab', 'lagouira'] },
+]
+
+function detectMoroccoRegion(city: string, country: string): string | null {
+  const cLower = country.trim().toLowerCase()
+  const cityLower = city.trim().toLowerCase()
+  for (const reg of MOROCCO_REGIONS) {
+    if (reg.keywords.some((kw) => cityLower.includes(kw))) return reg.id
+  }
+  if (cLower.includes('morocco') || cLower.includes('maroc')) {
+    return 'casablanca'
+  }
+  return null
+}
+
 export async function getMentoringAnalytics(filters?: {
   partnerId?: string
   programId?: string
@@ -73,11 +100,17 @@ export async function getMentoringAnalytics(filters?: {
     withdrawn: 0,
   }
   const countryMap = new Map<string, number>()
+  const regionMap = new Map<string, number>()
 
   for (const app of apps) {
     byStatus[app.status] = (byStatus[app.status] ?? 0) + 1
     const c = app.applicantCountry || 'Unknown'
     countryMap.set(c, (countryMap.get(c) ?? 0) + 1)
+    const cityStr = String(app.answers?.city ?? '')
+    const regId = detectMoroccoRegion(cityStr, c)
+    if (regId) {
+      regionMap.set(regId, (regionMap.get(regId) ?? 0) + 1)
+    }
   }
 
   const completedBeneficiaries = beneficiaries.filter(
@@ -160,6 +193,11 @@ export async function getMentoringAnalytics(filters?: {
       .map(([country, count]) => ({ country, count }))
       .sort((a, b) => b.count - a.count)
       .slice(0, 15),
+    byMoroccoRegion: MOROCCO_REGIONS.map((r) => ({
+      regionId: r.id,
+      regionName: r.name,
+      count: regionMap.get(r.id) ?? 0,
+    })),
     byPartner,
     byTrack,
   }

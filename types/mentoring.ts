@@ -516,6 +516,7 @@ export interface MentoringAnalyticsSummary {
   }
   byStatus: Record<ApplicationStatus, number>
   byCountry: Array<{ country: string; count: number }>
+  byMoroccoRegion: Array<{ regionId: string; regionName: string; count: number }>
   byPartner: Array<{
     partnerId: string
     partnerName: string

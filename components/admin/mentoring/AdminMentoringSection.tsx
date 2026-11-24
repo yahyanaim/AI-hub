@@ -1,31 +1,10 @@
 'use client'
 
 import { useCallback, useEffect, useState } from 'react'
-import {
-  Award,
-  BarChart3,
-  BookOpen,
-  Building2,
-  Calendar,
-  CheckCircle2,
-  Download,
-  Eye,
-  EyeOff,
-  FileText,
-  GraduationCap,
-  KeyRound,
-  LayoutDashboard,
-  Megaphone,
-  Plus,
-  RefreshCw,
-  Search,
-  Settings,
-  ShieldCheck,
-  Sparkles,
-  Users,
-} from 'lucide-react'
+import { FacetedGlyph, type FacetedGlyphKind } from '@/components/ui/FacetedGlyph'
 import { DynamicFormBuilder } from '@/components/admin/mentoring/DynamicFormBuilder'
 import { MentoringAnalyticsView } from '@/components/admin/mentoring/MentoringAnalyticsView'
+import { MentoringApplicationForm } from '@/components/mentoring/MentoringApplicationForm'
 import type { SmartEvaluationResult } from '@/lib/server/mentoring/evaluator'
 import {
   NexoraMetricGrid,
@@ -83,18 +62,18 @@ type SheetKind =
   | 'voucher'
   | 'announcement'
 
-const SUB_TABS: Array<{ id: SubTab; label: string; icon: React.ComponentType<{ className?: string }> }> = [
-  { id: 'overview', label: 'Overview', icon: LayoutDashboard },
-  { id: 'partners', label: 'Partners', icon: Building2 },
-  { id: 'programs', label: 'Programs', icon: GraduationCap },
-  { id: 'tracks', label: 'Tracks', icon: BookOpen },
-  { id: 'applications', label: 'Applications', icon: FileText },
-  { id: 'beneficiaries', label: 'Beneficiaries', icon: Users },
-  { id: 'mentors', label: 'Mentors', icon: Award },
-  { id: 'vouchers', label: 'Vouchers', icon: KeyRound },
-  { id: 'announcements', label: 'Announcements', icon: Megaphone },
-  { id: 'analytics', label: 'Analytics', icon: BarChart3 },
-  { id: 'settings', label: 'Settings', icon: Settings },
+const SUB_TABS: Array<{ id: SubTab; label: string; icon: FacetedGlyphKind }> = [
+  { id: 'overview', label: 'Overview', icon: 'dashboard' },
+  { id: 'partners', label: 'Partners', icon: 'folder' },
+  { id: 'programs', label: 'Programs', icon: 'graduation' },
+  { id: 'tracks', label: 'Tracks', icon: 'book' },
+  { id: 'applications', label: 'Applications', icon: 'file' },
+  { id: 'beneficiaries', label: 'Beneficiaries', icon: 'users' },
+  { id: 'mentors', label: 'Mentors', icon: 'award' },
+  { id: 'vouchers', label: 'Vouchers', icon: 'key' },
+  { id: 'announcements', label: 'Announcements', icon: 'megaphone' },
+  { id: 'analytics', label: 'Analytics', icon: 'bar-chart' },
+  { id: 'settings', label: 'Settings', icon: 'settings' },
 ]
 
 const PARTNER_STATUSES: PartnershipStatus[] = [
@@ -245,6 +224,7 @@ export function AdminMentoringSection() {
 
   const [editingFormProgramId, setEditingFormProgramId] = useState<string | null>(null)
   const [editingFormFields, setEditingFormFields] = useState<FormField[]>([])
+  const [previewFormProgramId, setPreviewFormProgramId] = useState<string | null>(null)
 
   const [trackForm, setTrackForm] = useState({
     programId: '',
@@ -305,33 +285,25 @@ export function AdminMentoringSection() {
   const loadAll = useCallback(async () => {
     setLoading(true)
     try {
-      const [pRes, prRes, trRes, aRes, bRes, mRes, vRes, annRes, anRes, sRes] = await Promise.all([
-        fetch('/api/admin/mentoring/partners', { cache: 'no-store' }).then((r) => r.json()),
-        fetch('/api/admin/mentoring/programs', { cache: 'no-store' }).then((r) => r.json()),
-        fetch('/api/admin/mentoring/tracks', { cache: 'no-store' }).then((r) => r.json()),
-        fetch('/api/admin/mentoring/applications', { cache: 'no-store' }).then((r) => r.json()),
-        fetch('/api/admin/mentoring/beneficiaries', { cache: 'no-store' }).then((r) => r.json()),
-        fetch('/api/admin/mentoring/mentors', { cache: 'no-store' }).then((r) => r.json()),
-        fetch('/api/admin/mentoring/vouchers', { cache: 'no-store' }).then((r) => r.json()),
-        fetch('/api/admin/mentoring/announcements', { cache: 'no-store' }).then((r) => r.json()),
-        fetch('/api/admin/mentoring/analytics', { cache: 'no-store' }).then((r) => r.json()),
-        fetch('/api/admin/mentoring/settings', { cache: 'no-store' }).then((r) => r.json()),
-      ])
-      setPartners(pRes.partners || [])
-      setPrograms(prRes.programs || [])
-      setFormVersions(prRes.formVersions || {})
-      setTemplates(prRes.templates || [])
-      setTracks(trRes.tracks || [])
-      setApplications(aRes.applications || [])
-      setSmartByApp(aRes.smartByApp || {})
-      setBeneficiaries(bRes.beneficiaries || [])
-      setMentors(mRes.mentors || [])
-      setSessions(mRes.sessions || [])
-      setVouchers(vRes.vouchers || [])
-      setAnnouncements(annRes.announcements || [])
-      setAnalytics(anRes.analytics || null)
-      setAuditLogs(anRes.auditLogs || [])
-      setSettings(sRes.settings || null)
+      // Single batched low-cost bootstrap call (1 serverless invocation instead of 10)
+      const res = await fetch('/api/admin/mentoring/bootstrap', { cache: 'no-store' })
+      if (!res.ok) throw new Error('Bootstrap failed')
+      const d = await res.json()
+      setPartners(d.partners || [])
+      setPrograms(d.programs || [])
+      setFormVersions(d.formVersions || {})
+      setTemplates(d.templates || [])
+      setTracks(d.tracks || [])
+      setApplications(d.applications || [])
+      setSmartByApp(d.smartByApp || {})
+      setBeneficiaries(d.beneficiaries || [])
+      setMentors(d.mentors || [])
+      setSessions(d.sessions || [])
+      setVouchers(d.vouchers || [])
+      setAnnouncements(d.announcements || [])
+      setAnalytics(d.analytics || null)
+      setAuditLogs(d.auditLogs || [])
+      setSettings(d.settings || null)
     } catch {
       flash('err', 'Failed to load mentoring data.')
     } finally {
@@ -645,7 +617,6 @@ export function AdminMentoringSection() {
       <div className="liquid-glass-card flex flex-wrap items-center justify-between gap-3 rounded-3xl px-4 py-3">
         <div className="flex flex-wrap items-center gap-1.5">
           {SUB_TABS.map((t) => {
-            const Icon = t.icon
             const active = tab === t.id
             return (
               <button
@@ -658,14 +629,14 @@ export function AdminMentoringSection() {
                     : 'liquid-glass-btn'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <FacetedGlyph kind={t.icon} onAccent={active} className="h-3.5 w-3.5" />
                 {t.label}
               </button>
             )
           })}
         </div>
         <button type="button" onClick={() => void loadAll()} className={OUTLINE_BTN}>
-          <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
+          <FacetedGlyph kind="refresh" className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
           Refresh
         </button>
       </div>
@@ -692,7 +663,7 @@ export function AdminMentoringSection() {
                 title: 'Partners',
                 value: analytics.totals.partners,
                 badge: { label: `${analytics.totals.activePartners} active`, className: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' },
-                footer: { icon: Building2, text: '2NCODE SARL educational alliances' },
+                footer: { icon: 'folder', text: '2NCODE SARL educational alliances' },
               },
               {
                 key: 'programs',
@@ -700,14 +671,14 @@ export function AdminMentoringSection() {
                 value: analytics.totals.programs,
                 valueClassName: 'text-brand-orange',
                 badge: { label: `${analytics.totals.openPrograms} open` },
-                footer: { icon: GraduationCap, text: `${analytics.totals.tracks} learning tracks configured` },
+                footer: { icon: 'graduation', text: `${analytics.totals.tracks} learning tracks configured` },
               },
               {
                 key: 'applications',
                 title: 'Applications',
                 value: analytics.totals.applications,
                 badge: { label: `${analytics.rates.acceptanceRatePct}% accepted`, className: 'bg-sky-500/12 text-sky-700 dark:text-sky-300' },
-                footer: { icon: FileText, text: `${analytics.totals.shortlisted} shortlisted for review` },
+                footer: { icon: 'file', text: `${analytics.totals.shortlisted} shortlisted for review` },
               },
               {
                 key: 'beneficiaries',
@@ -715,7 +686,7 @@ export function AdminMentoringSection() {
                 value: analytics.totals.beneficiaries,
                 valueClassName: 'text-emerald-600 dark:text-emerald-400',
                 badge: { label: `${analytics.totals.certifiedBeneficiaries} certified`, className: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' },
-                footer: { icon: KeyRound, text: `${analytics.totals.vouchersAssigned}/${analytics.totals.vouchersTotal} vouchers assigned` },
+                footer: { icon: 'key', text: `${analytics.totals.vouchersAssigned}/${analytics.totals.vouchersTotal} vouchers assigned` },
               },
             ]}
           />
@@ -726,7 +697,7 @@ export function AdminMentoringSection() {
               hint="Only approved or active partners can be published publicly"
               actions={
                 <button type="button" onClick={() => setSheet('partner')} className={OUTLINE_BTN}>
-                  <Plus className="h-3.5 w-3.5" /> Add Partner
+                  <FacetedGlyph kind="plus" className="h-3.5 w-3.5" /> Add Partner
                 </button>
               }
             >
@@ -796,7 +767,7 @@ export function AdminMentoringSection() {
           hint="Manage international technology partners without modifying code"
           actions={
             <button type="button" onClick={() => setSheet('partner')} className={PRIMARY_BTN}>
-              <Plus className="h-3.5 w-3.5" /> New Partner
+              <FacetedGlyph kind="plus" className="h-3.5 w-3.5" /> New Partner
             </button>
           }
         >
@@ -883,7 +854,7 @@ export function AdminMentoringSection() {
             hint="Configure capacity, deadlines, voucher coverage, and dynamic application forms"
             actions={
               <button type="button" onClick={() => setSheet('program')} className={PRIMARY_BTN}>
-                <Plus className="h-3.5 w-3.5" /> New Program
+                <FacetedGlyph kind="plus" className="h-3.5 w-3.5" /> New Program
               </button>
             }
           >
@@ -951,16 +922,25 @@ export function AdminMentoringSection() {
                     </button>
                   </NexoraTableCell>
                   <NexoraTableCell className="text-right">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingFormProgramId(prog.id)
-                        setEditingFormFields(formVersions[prog.id]?.fields || templates[0]?.fields || [])
-                      }}
-                      className={OUTLINE_BTN}
-                    >
-                      Edit Form
-                    </button>
+                    <div className="inline-flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPreviewFormProgramId(prog.id)}
+                        className={OUTLINE_BTN}
+                      >
+                        <FacetedGlyph kind="eye" className="h-3.5 w-3.5" /> Preview Form
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setEditingFormProgramId(prog.id)
+                          setEditingFormFields(formVersions[prog.id]?.fields || templates[0]?.fields || [])
+                        }}
+                        className={OUTLINE_BTN}
+                      >
+                        <FacetedGlyph kind="sliders" className="h-3.5 w-3.5" /> Edit Form
+                      </button>
+                    </div>
                   </NexoraTableCell>
                 </NexoraTableRow>
               ))}
@@ -982,7 +962,7 @@ export function AdminMentoringSection() {
           hint="Specialized certification pathways and seat quotas per program"
           actions={
             <button type="button" onClick={() => setSheet('track')} className={PRIMARY_BTN}>
-              <Plus className="h-3.5 w-3.5" /> Add Track
+              <FacetedGlyph kind="plus" className="h-3.5 w-3.5" /> Add Track
             </button>
           }
         >
@@ -1030,7 +1010,7 @@ export function AdminMentoringSection() {
           actions={
             <>
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                <FacetedGlyph kind="search" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                 <input
                   placeholder="Search applicant..."
                   value={appSearch}
@@ -1062,10 +1042,10 @@ export function AdminMentoringSection() {
                 className={PRIMARY_BTN}
                 title="Computes deterministic multi-factor rubric pre-scores for unscored applications (human reviewer always makes final decision)"
               >
-                <Sparkles className="h-3.5 w-3.5" /> Smart Pre-Score Unscored
+                <FacetedGlyph kind="sparkles" className="h-3.5 w-3.5" /> Smart Pre-Score Unscored
               </button>
               <a href="/api/admin/mentoring/applications?format=csv" className={OUTLINE_BTN}>
-                <Download className="h-3.5 w-3.5" /> CSV
+                <FacetedGlyph kind="download" className="h-3.5 w-3.5" /> CSV
               </a>
             </>
           }
@@ -1268,7 +1248,7 @@ export function AdminMentoringSection() {
             hint="Scoped access linked to AIHubTools accounts"
             actions={
               <button type="button" onClick={() => setSheet('mentor')} className={PRIMARY_BTN}>
-                <Plus className="h-3.5 w-3.5" /> Add Mentor
+                <FacetedGlyph kind="plus" className="h-3.5 w-3.5" /> Add Mentor
               </button>
             }
           >
@@ -1304,7 +1284,7 @@ export function AdminMentoringSection() {
             hint="Upcoming and completed cohort sessions"
             actions={
               <button type="button" onClick={() => setSheet('session')} className={OUTLINE_BTN}>
-                <Calendar className="h-3.5 w-3.5" /> Schedule Session
+                <FacetedGlyph kind="calendar" className="h-3.5 w-3.5" /> Schedule Session
               </button>
             }
           >
@@ -1347,28 +1327,28 @@ export function AdminMentoringSection() {
                 title: 'Total Vouchers',
                 value: vouchers.length,
                 badge: { label: 'AES-256-GCM', className: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' },
-                footer: { icon: KeyRound, text: 'Encrypted at rest · audit logged' },
+                footer: { icon: 'key', text: 'Encrypted at rest · audit logged' },
               },
               {
                 key: 'available',
                 title: 'Available Pool',
                 value: vouchers.filter((v) => v.status === 'available').length,
                 valueClassName: 'text-brand-orange',
-                footer: { icon: CheckCircle2, text: 'Ready for eligible beneficiaries' },
+                footer: { icon: 'check-circle', text: 'Ready for eligible beneficiaries' },
               },
               {
                 key: 'delivered',
                 title: 'Assigned & Delivered',
                 value: vouchers.filter((v) => v.status === 'assigned' || v.status === 'delivered').length,
                 valueClassName: 'text-sky-600 dark:text-sky-400',
-                footer: { icon: Award, text: 'Released to learner portal' },
+                footer: { icon: 'award', text: 'Released to learner portal' },
               },
               {
                 key: 'used',
                 title: 'Redeemed / Used',
                 value: vouchers.filter((v) => v.status === 'used').length,
                 valueClassName: 'text-emerald-600 dark:text-emerald-400',
-                footer: { icon: ShieldCheck, text: 'Exam voucher redemptions' },
+                footer: { icon: 'shield-check', text: 'Exam voucher redemptions' },
               },
             ]}
           />
@@ -1379,7 +1359,7 @@ export function AdminMentoringSection() {
             actions={
               <>
                 <div className="relative">
-                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                  <FacetedGlyph kind="search" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
                     placeholder="Search voucher..."
@@ -1411,14 +1391,14 @@ export function AdminMentoringSection() {
                   ))}
                 </div>
                 <button type="button" onClick={() => setSheet('voucher')} className={PRIMARY_BTN}>
-                  <Plus className="h-3.5 w-3.5" /> Add Voucher
+                  <FacetedGlyph kind="plus" className="h-3.5 w-3.5" /> Add Voucher
                 </button>
               </>
             }
           >
             {filteredVouchers.length === 0 ? (
               <div className="py-12 text-center">
-                <KeyRound className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" />
+                <FacetedGlyph kind="key" className="mx-auto h-8 w-8 text-slate-300 dark:text-slate-600" />
                 <p className="mt-2 text-xs font-medium text-slate-500">
                   No vouchers found for this filter.
                 </p>
@@ -1427,7 +1407,7 @@ export function AdminMentoringSection() {
                   onClick={() => setSheet('voucher')}
                   className="mt-3 inline-flex h-8 items-center gap-1.5 rounded-full border border-slate-200 px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:text-slate-200"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Store First Encrypted Voucher
+                  <FacetedGlyph kind="plus" className="h-3.5 w-3.5" /> Store First Encrypted Voucher
                 </button>
               </div>
             ) : (
@@ -1509,7 +1489,7 @@ export function AdminMentoringSection() {
                               }
                               className={OUTLINE_BTN}
                             >
-                              <EyeOff className="h-3.5 w-3.5" /> Hide
+                              <FacetedGlyph kind="eye-off" className="h-3.5 w-3.5" /> Hide
                             </button>
                           ) : (
                             <button
@@ -1517,7 +1497,7 @@ export function AdminMentoringSection() {
                               onClick={() => void handleRevealVoucher(v.id)}
                               className={OUTLINE_BTN}
                             >
-                              <Eye className="h-3.5 w-3.5" /> Reveal
+                              <FacetedGlyph kind="eye" className="h-3.5 w-3.5" /> Reveal
                             </button>
                           )}
                         </NexoraTableCell>
@@ -1544,7 +1524,7 @@ export function AdminMentoringSection() {
           hint="Broadcast updates to all beneficiaries or a specific scholarship cohort"
           actions={
             <button type="button" onClick={() => setSheet('announcement')} className={PRIMARY_BTN}>
-              <Plus className="h-3.5 w-3.5" /> New Announcement
+              <FacetedGlyph kind="plus" className="h-3.5 w-3.5" /> New Announcement
             </button>
           }
         >
@@ -1627,7 +1607,7 @@ export function AdminMentoringSection() {
               />
             </label>
             <span className="inline-flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="h-3.5 w-3.5" /> Audit-logged automatically
+              <FacetedGlyph kind="check-circle" className="h-3.5 w-3.5" /> Audit-logged automatically
             </span>
           </div>
         </NexoraPanel>
@@ -2031,6 +2011,32 @@ export function AdminMentoringSection() {
       </NexoraSheet>
 
       <NexoraSheet
+        open={Boolean(previewFormProgramId)}
+        onClose={() => setPreviewFormProgramId(null)}
+        title="Microsoft-Forms Application Preview"
+        description="Live preview of what applicants see on the public program page"
+        icon="file"
+        maxWidthClass="max-w-3xl"
+      >
+        {previewFormProgramId && (() => {
+          const prog = programs.find((p) => p.id === previewFormProgramId)
+          if (!prog) return null
+          const progTracks = tracks
+            .filter((t) => t.programId === prog.id)
+            .map(({ deletedAt: _d, allocatedVouchers: _v, ...rest }) => rest)
+          return (
+            <MentoringApplicationForm
+              programId={prog.id}
+              programTitle={prog.title}
+              tracks={progTracks}
+              formVersion={formVersions[prog.id] ?? undefined}
+              isOpen={true}
+            />
+          )
+        })()}
+      </NexoraSheet>
+
+      <NexoraSheet
         open={Boolean(scoringApp)}
         onClose={() => setScoringApp(null)}
         title={scoringApp ? `Evaluate ${scoringApp.applicantName}` : 'Evaluate Candidate'}
@@ -2042,7 +2048,7 @@ export function AdminMentoringSection() {
               <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 text-xs dark:border-white/10 dark:bg-white/[0.03]">
                 <div className="flex items-center justify-between gap-2">
                   <span className="inline-flex items-center gap-1.5 font-semibold text-slate-900 dark:text-white">
-                    <Sparkles className="h-3.5 w-3.5 text-brand-orange" />
+                    <FacetedGlyph kind="sparkles" className="h-3.5 w-3.5 text-brand-orange" />
                     {smartByApp[scoringApp.id]!.tierLabel}
                   </span>
                   <span className="font-mono font-bold text-brand-orange">

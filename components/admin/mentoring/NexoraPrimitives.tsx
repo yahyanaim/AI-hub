@@ -1,7 +1,7 @@
 'use client'
 
 import React from 'react'
-import { X } from 'lucide-react'
+import { FacetedGlyph, type FacetedGlyphKind } from '@/components/ui/FacetedGlyph'
 
 export interface NexoraMetricItem {
   key: string
@@ -13,14 +13,13 @@ export interface NexoraMetricItem {
     className?: string
   }
   footer?: {
-    icon?: React.ComponentType<{ className?: string }>
+    icon?: FacetedGlyphKind
     text: string
   }
 }
 
 /**
- * Liquid Glass + Nexora MetricCardGrid:
- * muted label, soft glass pill badge, large tabular figure, icon footer.
+ * Liquid Glass + Nexora MetricCardGrid using AIHubTools FacetedGlyph vector art icons.
  */
 export function NexoraMetricGrid({
   cards,
@@ -31,53 +30,49 @@ export function NexoraMetricGrid({
 }) {
   return (
     <div className={`grid w-full gap-3 sm:gap-4 ${columnsClassName}`}>
-      {cards.map((card) => {
-        const FooterIcon = card.footer?.icon
-        return (
-          <div
-            key={card.key}
-            className="liquid-glass-card flex flex-col justify-between rounded-2xl"
-          >
-            <div className="p-4 pb-2 sm:p-5 sm:pb-2">
-              <div className="flex items-center justify-between gap-2">
-                <p className="text-[13px] font-medium leading-snug text-slate-500 dark:text-slate-400">
-                  {card.title}
-                </p>
-                {card.badge && (
-                  <span
-                    className={`liquid-glass-badge hidden shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium sm:inline-flex ${
-                      card.badge.className ||
-                      'bg-slate-100/80 text-slate-600 dark:bg-white/10 dark:text-slate-300'
-                    }`}
-                  >
-                    {card.badge.label}
-                  </span>
-                )}
-              </div>
-              <p
-                className={`pt-1 font-heading text-2xl font-semibold tracking-tight tabular-nums sm:text-[28px] sm:leading-9 ${
-                  card.valueClassName || 'text-slate-900 dark:text-white'
-                }`}
-              >
-                {card.value}
+      {cards.map((card) => (
+        <div
+          key={card.key}
+          className="liquid-glass-card flex flex-col justify-between rounded-2xl"
+        >
+          <div className="p-4 pb-2 sm:p-5 sm:pb-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[13px] font-medium leading-snug text-slate-500 dark:text-slate-400">
+                {card.title}
               </p>
+              {card.badge && (
+                <span
+                  className={`liquid-glass-badge hidden shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium sm:inline-flex ${
+                    card.badge.className ||
+                    'bg-slate-100/80 text-slate-600 dark:bg-white/10 dark:text-slate-300'
+                  }`}
+                >
+                  {card.badge.label}
+                </span>
+              )}
             </div>
-            {card.footer && (
-              <div className="mt-auto flex items-center gap-1.5 px-4 pb-4 pt-1 text-xs text-slate-500 sm:px-5 sm:pb-4 dark:text-slate-400">
-                {FooterIcon && <FooterIcon className="h-3.5 w-3.5 shrink-0 opacity-75" />}
-                <span className="truncate">{card.footer.text}</span>
-              </div>
-            )}
+            <p
+              className={`pt-1 font-heading text-2xl font-semibold tracking-tight tabular-nums sm:text-[28px] sm:leading-9 ${
+                card.valueClassName || 'text-slate-900 dark:text-white'
+              }`}
+            >
+              {card.value}
+            </p>
           </div>
-        )
-      })}
+          {card.footer && (
+            <div className="mt-auto flex items-center gap-1.5 px-4 pb-4 pt-1 text-xs text-slate-500 sm:px-5 sm:pb-4 dark:text-slate-400">
+              {card.footer.icon && (
+                <FacetedGlyph kind={card.footer.icon} className="h-3.5 w-3.5 shrink-0 opacity-80" />
+              )}
+              <span className="truncate">{card.footer.text}</span>
+            </div>
+          )}
+        </div>
+      ))}
     </div>
   )
 }
 
-/**
- * Liquid Glass + Nexora Panel container.
- */
 export function NexoraPanel({
   title,
   hint,
@@ -105,9 +100,6 @@ export function NexoraPanel({
   )
 }
 
-/**
- * Nexora floating-row Table with Liquid Glass row surfaces.
- */
 export function NexoraTable({
   headers,
   children,
@@ -159,20 +151,25 @@ export function NexoraTableCell({
 }
 
 /**
- * Floating Right-Side Detail Drawer matching the exact Users tab drawer in AdminDashboardClient.tsx:
- * fixed right-4 top-4, rounded-2xl, max-h-[calc(100vh-2rem)], p-5, bg-black/30 backdrop, square close button.
+ * Exact Floating Right-Side Detail Modal matching the Users Data Table drawer
+ * in AdminDashboardClient.tsx (fixed right-4 top-4, max-w-[380px], rounded-2xl, p-5,
+ * bg-black/30 backdrop, FacetedGlyph close button).
  */
 export function NexoraSheet({
   open,
   onClose,
   title,
   description,
+  icon = 'sparkles',
+  maxWidthClass = 'max-w-[380px]',
   children,
 }: {
   open: boolean
   onClose: () => void
   title: string
   description?: string
+  icon?: FacetedGlyphKind
+  maxWidthClass?: string
   children: React.ReactNode
 }) {
   if (!open) return null
@@ -181,26 +178,33 @@ export function NexoraSheet({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className="fixed inset-0 bg-black/30 backdrop-blur-[1px] transition-opacity duration-200 ease-out"
+        className="fixed inset-0 bg-black/30 transition-opacity duration-200 ease-out"
       />
-      <aside className="fixed right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] max-w-[420px] flex-col justify-between overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xl transition-[transform,opacity] duration-200 ease-out dark:border-white/10 dark:bg-[#13161E]">
+      <aside
+        className={`fixed right-4 top-4 z-10 flex max-h-[calc(100vh-2rem)] w-[calc(100%-2rem)] ${maxWidthClass} flex-col justify-between overflow-y-auto rounded-2xl border border-slate-200/80 bg-white p-5 shadow-2xl transition-[transform,opacity] duration-200 ease-out dark:border-white/10 dark:bg-[#13161E]`}
+      >
         <div>
           <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-white/10">
-            <div className="min-w-0">
-              <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
-                {title}
-              </h3>
-              {description && (
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p>
-              )}
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="liquid-glass-badge inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-orange/10 text-brand-orange">
+                <FacetedGlyph kind={icon} className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <h3 className="truncate font-heading text-base font-semibold text-slate-900 dark:text-white">
+                  {title}
+                </h3>
+                {description && (
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p>
+                )}
+              </div>
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close panel"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
+              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
             >
-              <X className="h-4 w-4" />
+              <FacetedGlyph kind="close" className="h-4 w-4" />
             </button>
           </div>
           <div className="mt-5">{children}</div>
@@ -210,9 +214,6 @@ export function NexoraSheet({
   )
 }
 
-/**
- * Liquid Glass Pagination Bar used consistently on every table and list.
- */
 export function NexoraPager({
   page,
   total,
@@ -246,9 +247,9 @@ export function NexoraPager({
           type="button"
           disabled={safePage <= 1}
           onClick={() => onPageChange(safePage - 1)}
-          className="liquid-glass-btn inline-flex h-8 items-center rounded-full px-3 text-xs font-medium disabled:opacity-40"
+          className="liquid-glass-btn inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium disabled:opacity-40"
         >
-          Prev
+          <FacetedGlyph kind="chevron-left" className="h-3 w-3" /> Prev
         </button>
         {pages.map((p) => (
           <button
@@ -268,9 +269,9 @@ export function NexoraPager({
           type="button"
           disabled={safePage >= totalPages}
           onClick={() => onPageChange(safePage + 1)}
-          className="liquid-glass-btn inline-flex h-8 items-center rounded-full px-3 text-xs font-medium disabled:opacity-40"
+          className="liquid-glass-btn inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-medium disabled:opacity-40"
         >
-          Next
+          Next <FacetedGlyph kind="chevron-right" className="h-3 w-3" />
         </button>
       </div>
     </div>

@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
-import { Award, CheckCircle2, Download, KeyRound, TrendingUp, Users } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { HorizontalBreakdown } from '@/components/admin/AdminCharts'
+import { MoroccoRegionsMap } from '@/components/admin/mentoring/MoroccoRegionsMap'
 import {
   NexoraMetricGrid,
   NexoraPager,
@@ -110,7 +111,7 @@ export function MentoringAnalyticsView({
           onClick={handleExportReport}
           className="liquid-glass-btn inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
         >
-          <Download className="h-3.5 w-3.5" /> Export Anonymized Impact Report
+          <FacetedGlyph kind="download" className="h-3.5 w-3.5" /> Export Anonymized Impact Report
         </button>
       </div>
 
@@ -123,33 +124,33 @@ export function MentoringAnalyticsView({
             title: 'Acceptance Rate',
             value: `${analytics.rates.acceptanceRatePct}%`,
             valueClassName: 'text-brand-orange',
-            footer: { icon: TrendingUp, text: `${analytics.totals.accepted} of ${analytics.totals.applications} apps` },
+            footer: { icon: 'trending', text: `${analytics.totals.accepted} of ${analytics.totals.applications} apps` },
           },
           {
             key: 'comp',
             title: 'Completion Rate',
             value: `${analytics.rates.completionRatePct}%`,
             valueClassName: 'text-sky-600 dark:text-sky-400',
-            footer: { icon: CheckCircle2, text: `${analytics.totals.beneficiaries} active beneficiaries` },
+            footer: { icon: 'check-circle', text: `${analytics.totals.beneficiaries} active beneficiaries` },
           },
           {
             key: 'cert',
             title: 'Certification Rate',
             value: `${analytics.rates.certificationRatePct}%`,
             valueClassName: 'text-emerald-600 dark:text-emerald-400',
-            footer: { icon: Award, text: `${analytics.totals.certifiedBeneficiaries} certified learners` },
+            footer: { icon: 'award', text: `${analytics.totals.certifiedBeneficiaries} certified learners` },
           },
           {
             key: 'vch',
             title: 'Voucher Utilization',
             value: `${analytics.rates.voucherUtilizationRatePct}%`,
-            footer: { icon: KeyRound, text: `${analytics.totals.vouchersUsed}/${analytics.totals.vouchersAssigned} redeemed` },
+            footer: { icon: 'key', text: `${analytics.totals.vouchersUsed}/${analytics.totals.vouchersAssigned} redeemed` },
           },
           {
             key: 'att',
             title: 'Avg Attendance',
             value: `${analytics.rates.attendanceAvgPct}%`,
-            footer: { icon: Users, text: `${analytics.totals.sessions} mentoring sessions` },
+            footer: { icon: 'users', text: `${analytics.totals.sessions} mentoring sessions` },
           },
         ]}
       />
@@ -202,9 +203,13 @@ export function MentoringAnalyticsView({
         </div>
       </div>
 
-      {/* Track Seat Fill-Rate + Geographic Reach */}
+      {/* Morocco Plan Map + Track Seat Fill-Rate */}
       <div className="grid gap-6 lg:grid-cols-12">
-        <div className="lg:col-span-7">
+        <div className="lg:col-span-6">
+          <MoroccoRegionsMap regions={analytics.byMoroccoRegion || []} />
+        </div>
+
+        <div className="space-y-6 lg:col-span-6">
           <NexoraPanel
             title="Learning Track Seat Fill-Rate & Demand"
             hint="Capacity utilization and application demand ratio per track"
@@ -214,7 +219,7 @@ export function MentoringAnalyticsView({
             ) : (
               <>
                 <div className="space-y-3">
-                  {paginate(analytics.byTrack, trackPage, 5).map((tr) => {
+                  {paginate(analytics.byTrack, trackPage, 4).map((tr) => {
                     const fillPct =
                       tr.availableSeats > 0
                         ? Math.min(100, Math.round((tr.beneficiaries / tr.availableSeats) * 100))
@@ -254,18 +259,16 @@ export function MentoringAnalyticsView({
                 <NexoraPager
                   page={trackPage}
                   total={analytics.byTrack.length}
-                  pageSize={5}
+                  pageSize={4}
                   onPageChange={setTrackPage}
                 />
               </>
             )}
           </NexoraPanel>
-        </div>
 
-        <div className="lg:col-span-5">
           <HorizontalBreakdown
-            title="Geographic Reach"
-            subtitle="Anonymized applicant distribution by country"
+            title="Global Country Breakdown"
+            subtitle="Anonymized applicant distribution across countries"
             variant="segmented"
             items={
               analytics.byCountry.length > 0
