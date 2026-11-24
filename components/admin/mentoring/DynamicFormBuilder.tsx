@@ -1,7 +1,7 @@
 'use client'
 
 import { useState } from 'react'
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import type { FormField, FormFieldType } from '@/types/mentoring'
 
 const FIELD_TYPES: Array<{ value: FormFieldType; label: string }> = [
@@ -104,7 +104,7 @@ export function DynamicFormBuilder({
           onClick={addField}
           className="inline-flex items-center gap-1 rounded-xl bg-orange-500 px-3 py-1.5 text-xs font-semibold text-white hover:bg-orange-600"
         >
-          <Plus className="h-3.5 w-3.5" /> Add Field
+          <FacetedGlyph kind="plus" onAccent className="h-3.5 w-3.5" /> Add Field
         </button>
       </div>
 
@@ -145,7 +145,7 @@ export function DynamicFormBuilder({
                   className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-white/10"
                   title="Move up"
                 >
-                  <ArrowUp className="h-3.5 w-3.5" />
+                  <FacetedGlyph kind="arrow-up" className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
@@ -154,7 +154,7 @@ export function DynamicFormBuilder({
                   className="rounded-lg p-1 text-slate-500 hover:bg-slate-100 disabled:opacity-30 dark:hover:bg-white/10"
                   title="Move down"
                 >
-                  <ArrowDown className="h-3.5 w-3.5" />
+                  <FacetedGlyph kind="arrow-down" className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
@@ -162,7 +162,7 @@ export function DynamicFormBuilder({
                   className="rounded-lg p-1 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-500/10"
                   title="Remove field"
                 >
-                  <Trash2 className="h-3.5 w-3.5" />
+                  <FacetedGlyph kind="trash" className="h-3.5 w-3.5" />
                 </button>
               </div>
             </div>

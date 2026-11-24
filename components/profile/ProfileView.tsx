@@ -225,14 +225,6 @@ export function ProfileView({ username }: { username: string }) {
               size={88}
               className="rounded-full shadow-lg ring-4 ring-white/85 dark:ring-slate-900/80"
             />
-            {isOwn && (
-              <Link
-                href="/my-mentoring"
-                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold"
-              >
-                My Mentoring Programs
-              </Link>
-            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -260,6 +252,19 @@ export function ProfileView({ username }: { username: string }) {
               </span>
             )}
           </p>
+
+          {isOwn && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-2">
+              <Link
+                href="/my-mentoring"
+                className="liquid-glass-badge group inline-flex items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/12 px-3 py-1 text-xs font-semibold text-orange-700 transition-all hover:border-brand-orange/60 hover:bg-brand-orange/20 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange"
+              >
+                <FacetedGlyph kind="graduation" className="h-3.5 w-3.5" />
+                My Mentoring Programs
+                <FacetedGlyph kind="chevron-right" className="h-3 w-3 opacity-75 transition-transform group-hover:translate-x-0.5" />
+              </Link>
+            </div>
+          )}
 
           {user.bio && (
             <p className="mt-2 max-w-lg text-sm text-foreground">{user.bio}</p>

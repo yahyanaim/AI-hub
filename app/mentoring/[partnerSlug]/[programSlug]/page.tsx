@@ -7,6 +7,7 @@ import { breadcrumbJsonLd } from '@/lib/seo'
 import { listPublicProgramsByPartnerSlug } from '@/lib/server/mentoring/store'
 import { isProgramOpenForApplications } from '@/lib/server/mentoring/validation'
 import { MentoringApplicationForm } from '@/components/mentoring/MentoringApplicationForm'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 
 export const dynamic = 'force-dynamic'
 
@@ -65,7 +66,7 @@ export default async function ProgramDetailPage({
   }
 
   return (
-    <main className="mx-auto max-w-5xl space-y-8 px-4 py-10 sm:px-6">
+    <main className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-6 sm:py-10">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
@@ -83,48 +84,170 @@ export default async function ProgramDetailPage({
         }}
       />
 
-      <div className="text-xs text-slate-500">
-        <Link href="/" className="hover:underline">
+      <nav aria-label="Breadcrumb" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <Link href="/" className="liquid-glass-chip rounded-full px-3 py-1 transition-colors hover:text-foreground">
           Home
-        </Link>{' '}
-        /{' '}
-        <Link href={`/mentoring/${partner.slug}`} className="hover:underline">
+        </Link>
+        <span>/</span>
+        <Link
+          href={`/mentoring/${partner.slug}`}
+          className="liquid-glass-chip rounded-full px-3 py-1 transition-colors hover:text-foreground"
+        >
           {partner.name}
-        </Link>{' '}
-        / <span className="text-slate-800 dark:text-slate-200">{program.title}</span>
-      </div>
+        </Link>
+        <span>/</span>
+        <span className="liquid-glass-badge truncate rounded-full border-brand-orange/30 bg-brand-orange/12 px-3 py-1 font-semibold text-orange-700 dark:text-brand-orange">
+          {program.title}
+        </span>
+      </nav>
 
-      <header className="liquid-glass-card rounded-3xl p-6 sm:p-8">
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <span className="font-semibold text-orange-600 dark:text-orange-400">{partner.name}</span>
-          <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold capitalize text-emerald-700 dark:text-emerald-300">
-            {program.status.replace(/_/g, ' ')}
-          </span>
-          <span className="text-slate-500">{program.durationLabel}</span>
-          {program.confirmedSeats && program.totalSeats > 0 && (
-            <span className="text-slate-500">· {program.totalSeats} seats</span>
+      {/* Spatial Liquid Glass Program Hero */}
+      <header className="liquid-glass-sidebar relative overflow-hidden rounded-3xl p-6 sm:p-8">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -right-14 -top-14 h-60 w-60 rounded-full bg-brand-orange/20 blur-3xl"
+        />
+
+        <div className="relative">
+          <div className="flex flex-wrap items-center gap-2 text-xs">
+            <span className="liquid-glass-badge inline-flex items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/15 px-3 py-1 font-semibold text-orange-700 dark:text-brand-orange">
+              <FacetedGlyph kind="graduation" className="h-3.5 w-3.5" />
+              {partner.name}
+            </span>
+            <span className="liquid-glass-badge rounded-full border-emerald-500/35 bg-emerald-500/15 px-3 py-1 text-[11px] font-semibold capitalize text-emerald-700 dark:text-emerald-300">
+              {program.status.replace(/_/g, ' ')}
+            </span>
+            {program.voucherConfirmed && program.voucherCoverageLabel && (
+              <span className="liquid-glass-badge inline-flex items-center gap-1 rounded-full border-sky-500/35 bg-sky-500/15 px-3 py-1 text-[11px] font-semibold text-sky-700 dark:text-sky-300">
+                <FacetedGlyph kind="award" className="h-3 w-3" />
+                {program.voucherCoverageLabel}
+              </span>
+            )}
+          </div>
+
+          <h1 className="mt-3 font-heading text-2xl font-extrabold tracking-tight text-foreground sm:text-4xl">
+            {program.title}
+          </h1>
+          <p className="mt-3 max-w-3xl text-left text-sm leading-relaxed text-muted-foreground sm:text-base">
+            {program.description}
+          </p>
+
+          {/* Focal Fact Cards */}
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="liquid-glass-card rounded-2xl p-3.5">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                <FacetedGlyph kind="clock" className="h-3.5 w-3.5 text-brand-orange" />
+                Duration
+              </p>
+              <p className="mt-1 font-heading text-sm font-bold text-foreground">
+                {program.durationLabel}
+              </p>
+            </div>
+            <div className="liquid-glass-card rounded-2xl p-3.5">
+              <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                <FacetedGlyph kind="book" className="h-3.5 w-3.5 text-brand-orange" />
+                Tracks
+              </p>
+              <p className="mt-1 font-heading text-sm font-bold text-foreground">
+                {tracks.length} {tracks.length === 1 ? 'Track' : 'Tracks'}
+              </p>
+            </div>
+            {program.confirmedSeats && program.totalSeats > 0 && (
+              <div className="liquid-glass-card rounded-2xl p-3.5">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                  <FacetedGlyph kind="users" className="h-3.5 w-3.5 text-brand-orange" />
+                  Capacity
+                </p>
+                <p className="mt-1 font-heading text-sm font-bold text-foreground">
+                  {program.totalSeats} Seats
+                </p>
+              </div>
+            )}
+            {program.applicationDeadline && (
+              <div className="liquid-glass-card rounded-2xl p-3.5">
+                <p className="flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+                  <FacetedGlyph kind="calendar" className="h-3.5 w-3.5 text-brand-orange" />
+                  Deadline
+                </p>
+                <p className="mt-1 font-heading text-sm font-bold text-foreground">
+                  {new Date(program.applicationDeadline).toLocaleDateString()}
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Benefits & Eligibility Split */}
+          {(program.benefits.length > 0 || program.eligibilityRequirements.length > 0) && (
+            <div className="mt-6 grid gap-4 md:grid-cols-2">
+              {program.benefits.length > 0 && (
+                <div className="liquid-glass-chip rounded-2xl p-4">
+                  <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-brand-orange">
+                    <FacetedGlyph kind="sparkles" className="h-3.5 w-3.5" />
+                    What You Receive
+                  </h2>
+                  <ul className="mt-2.5 space-y-2 text-xs text-foreground/90">
+                    {program.benefits.map((b, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <FacetedGlyph
+                          kind="check-circle"
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-orange"
+                        />
+                        <span>{b}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+
+              {program.eligibilityRequirements.length > 0 && (
+                <div className="liquid-glass-chip rounded-2xl p-4">
+                  <h2 className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
+                    <FacetedGlyph kind="shield-check" className="h-3.5 w-3.5" />
+                    Eligibility Criteria
+                  </h2>
+                  <ul className="mt-2.5 space-y-2 text-xs text-foreground/90">
+                    {program.eligibilityRequirements.map((req, i) => (
+                      <li key={i} className="flex items-start gap-2">
+                        <FacetedGlyph
+                          kind="check-circle"
+                          className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500"
+                        />
+                        <span>{req}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </div>
           )}
         </div>
-        <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white sm:text-3xl">
-          {program.title}
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-slate-600 dark:text-slate-300">
-          {program.description}
-        </p>
-
-        {program.benefits.length > 0 && (
-          <div className="mt-5">
-            <h2 className="text-xs font-semibold uppercase tracking-wide text-slate-500">
-              Program Benefits
-            </h2>
-            <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-slate-700 dark:text-slate-200">
-              {program.benefits.map((b, i) => (
-                <li key={i}>{b}</li>
-              ))}
-            </ul>
-          </div>
-        )}
       </header>
+
+      {/* Tracks Preview Grid */}
+      {tracks.length > 0 && (
+        <section aria-label="Learning tracks" className="liquid-glass-sidebar rounded-3xl p-5 sm:p-6">
+          <h2 className="flex items-center gap-2 font-heading text-base font-bold text-foreground">
+            <FacetedGlyph kind="book" className="h-4 w-4 text-brand-orange" />
+            Choose Your Track in the Application Below
+          </h2>
+          <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {tracks.map((tr) => (
+              <div key={tr.id} className="liquid-glass-card rounded-2xl p-4">
+                <div className="flex items-center justify-between gap-2 text-[11px]">
+                  <span className="liquid-glass-badge rounded-full border-brand-orange/30 bg-brand-orange/12 px-2.5 py-0.5 font-semibold capitalize text-orange-700 dark:text-brand-orange">
+                    {tr.skillLevel}
+                  </span>
+                  <span className="text-muted-foreground">{tr.durationLabel}</span>
+                </div>
+                <h3 className="mt-2 font-heading text-sm font-bold text-foreground">{tr.name}</h3>
+                <p className="mt-1 line-clamp-3 text-left text-xs leading-relaxed text-muted-foreground">
+                  {tr.description}
+                </p>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
 
       <MentoringApplicationForm
         programId={program.id}

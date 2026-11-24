@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { requireAdminApi } from '@/lib/server/mentoring/http'
-import { getMentoringAnalytics } from '@/lib/server/mentoring/analytics'
+import { computeMentoringAnalytics } from '@/lib/server/mentoring/analytics'
 import { evaluateApplicationSmart, type SmartEvaluationResult } from '@/lib/server/mentoring/evaluator'
 import {
   getFormVersionById,
@@ -22,7 +22,8 @@ export const dynamic = 'force-dynamic'
 
 /**
  * Low-cost single-request bootstrap for Admin -> Mentoring.
- * Replaces 10 separate serverless invocations with 1 batched call.
+ * Replaces 10+ separate serverless invocations with 1 batched call and computes
+ * analytics in-memory from the fetched slices (avoiding duplicate Redis reads).
  */
 export async function GET(req: NextRequest) {
   const auth = await requireAdminApi(req)
@@ -39,7 +40,6 @@ export async function GET(req: NextRequest) {
     sessions,
     vouchers,
     announcements,
-    analytics,
     auditLogs,
     settings,
   ] = await Promise.all([
@@ -53,17 +53,27 @@ export async function GET(req: NextRequest) {
     listSessions(),
     listMaskedVouchers(),
     listAnnouncements(),
-    getMentoringAnalytics(),
     listMentoringAuditLogs(40),
     getMentoringSettings(),
   ])
 
-  const formVersions: Record<string, unknown> = {}
-  for (const p of programs) {
-    if (p.activeFormVersionId) {
-      formVersions[p.id] = await getFormVersionById(p.activeFormVersionId)
-    }
-  }
+  const formVersionEntries = await Promise.all(
+    programs
+      .filter((p) => Boolean(p.activeFormVersionId))
+      .map(async (p) => [p.id, await getFormVersionById(p.activeFormVersionId!)] as const)
+  )
+  const formVersions: Record<string, unknown> = Object.fromEntries(formVersionEntries)
+
+  const analytics = computeMentoringAnalytics({
+    partners,
+    programs,
+    tracks,
+    applications,
+    beneficiaries,
+    mentors,
+    sessions,
+    vouchers,
+  })
 
   const progMap = new Map(programs.map((p) => [p.id, p]))
   const trackMap = new Map(tracks.map((t) => [t.id, t]))
@@ -75,21 +85,24 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  return NextResponse.json({
-    partners,
-    programs,
-    formVersions,
-    templates,
-    tracks,
-    applications,
-    smartByApp,
-    beneficiaries,
-    mentors,
-    sessions,
-    vouchers,
-    announcements,
-    analytics,
-    auditLogs,
-    settings,
-  })
+  return NextResponse.json(
+    {
+      partners,
+      programs,
+      formVersions,
+      templates,
+      tracks,
+      applications,
+      smartByApp,
+      beneficiaries,
+      mentors,
+      sessions,
+      vouchers,
+      announcements,
+      analytics,
+      auditLogs,
+      settings,
+    },
+    { headers: { 'Cache-Control': 'no-store' } }
+  )
 }

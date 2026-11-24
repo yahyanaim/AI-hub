@@ -1,5 +1,16 @@
 import 'server-only'
-import type { ApplicationStatus, MentoringAnalyticsSummary } from '@/types/mentoring'
+import type {
+  Application,
+  ApplicationStatus,
+  Beneficiary,
+  LearningTrack,
+  MaskedVoucher,
+  Mentor,
+  MentoringAnalyticsSummary,
+  MentoringSession,
+  Partner,
+  Program,
+} from '@/types/mentoring'
 import {
   listApplications,
   listBeneficiaries,
@@ -38,57 +49,95 @@ function detectMoroccoRegion(city: string, country: string): string | null {
   return null
 }
 
-export async function getMentoringAnalytics(filters?: {
+export interface MentoringAnalyticsDataset {
+  partners: Partner[]
+  programs: Program[]
+  tracks: LearningTrack[]
+  applications: Application[]
+  beneficiaries: Beneficiary[]
+  mentors: Mentor[]
+  sessions: MentoringSession[]
+  vouchers: MaskedVoucher[]
+}
+
+export interface MentoringAnalyticsFilters {
   partnerId?: string
   programId?: string
   trackId?: string
   country?: string
   fromDate?: string
   toDate?: string
-}): Promise<MentoringAnalyticsSummary> {
-  const [partners, allPrograms, allTracks, allApps, allBeneficiaries, mentors, allSessions, allVouchers] =
-    await Promise.all([
-      listPartners(),
-      listPrograms({ partnerId: filters?.partnerId }),
-      listTracks({ partnerId: filters?.partnerId, programId: filters?.programId }),
-      listApplications({
-        partnerId: filters?.partnerId,
-        programId: filters?.programId,
-        trackId: filters?.trackId,
-        country: filters?.country,
-      }),
-      listBeneficiaries({
-        partnerId: filters?.partnerId,
-        programId: filters?.programId,
-        trackId: filters?.trackId,
-      }),
-      listMentors(),
-      listSessions({ programId: filters?.programId, trackId: filters?.trackId }),
-      listMaskedVouchers({ partnerId: filters?.partnerId, programId: filters?.programId }),
-    ])
+}
+
+/**
+ * Pure analytics computation that can reuse already-loaded bootstrap datasets
+ * (avoiding duplicate Redis reads) or be invoked via getMentoringAnalytics().
+ */
+export function computeMentoringAnalytics(
+  dataset: MentoringAnalyticsDataset,
+  filters?: MentoringAnalyticsFilters
+): MentoringAnalyticsSummary {
+  const {
+    partners,
+    programs: allPrograms,
+    tracks: allTracksRaw,
+    applications: allAppsRaw,
+    beneficiaries: allBeneficiariesRaw,
+    mentors,
+    sessions: allSessionsRaw,
+    vouchers: allVouchersRaw,
+  } = dataset
 
   const filteredPartners = filters?.partnerId
     ? partners.filter((p) => p.id === filters.partnerId)
     : partners
 
-  const programs = filters?.programId
-    ? allPrograms.filter((p) => p.id === filters.programId)
-    : allPrograms
+  const programs = allPrograms.filter((p) => {
+    if (filters?.partnerId && p.partnerId !== filters.partnerId) return false
+    if (filters?.programId && p.id !== filters.programId) return false
+    return true
+  })
+
+  const allTracks = allTracksRaw.filter((t) => {
+    if (filters?.partnerId && t.partnerId !== filters.partnerId) return false
+    if (filters?.programId && t.programId !== filters.programId) return false
+    return true
+  })
+
+  const allSessions = allSessionsRaw.filter((s) => {
+    if (filters?.programId && s.programId !== filters.programId) return false
+    if (filters?.trackId && s.trackId !== filters.trackId) return false
+    return true
+  })
+
+  const allVouchers = allVouchersRaw.filter((v) => {
+    if (filters?.partnerId && v.partnerId !== filters.partnerId) return false
+    if (filters?.programId && v.programId !== filters.programId) return false
+    return true
+  })
 
   const fromMs = filters?.fromDate ? Date.parse(filters.fromDate) : NaN
   const toMs = filters?.toDate ? Date.parse(filters.toDate) : NaN
-  const apps = allApps.filter((a) => {
+  const countryLower = filters?.country?.trim().toLowerCase()
+
+  const apps = allAppsRaw.filter((a) => {
+    if (filters?.partnerId && a.partnerId !== filters.partnerId) return false
+    if (filters?.programId && a.programId !== filters.programId) return false
+    if (filters?.trackId && a.trackId !== filters.trackId) return false
+    if (countryLower && a.applicantCountry.toLowerCase() !== countryLower) return false
     const t = Date.parse(a.submittedAt)
     if (!Number.isNaN(fromMs) && t < fromMs) return false
     if (!Number.isNaN(toMs) && t > toMs) return false
     return true
   })
 
-  const beneficiaries = filters?.country
-    ? allBeneficiaries.filter(
-        (b) => b.country.toLowerCase() === filters.country!.trim().toLowerCase()
-      )
-    : allBeneficiaries
+  const beneficiaries = allBeneficiariesRaw.filter((b) => {
+    if (filters?.partnerId && b.partnerId !== filters.partnerId) return false
+    if (filters?.programId && b.programId !== filters.programId) return false
+    if (filters?.trackId && b.trackId !== filters.trackId) return false
+    if (countryLower && b.country.toLowerCase() !== countryLower) return false
+    return true
+  })
 
   const byStatus: Record<ApplicationStatus, number> = {
     submitted: 0,
@@ -201,4 +250,34 @@ export async function getMentoringAnalytics(filters?: {
     byPartner,
     byTrack,
   }
+}
+
+export async function getMentoringAnalytics(
+  filters?: MentoringAnalyticsFilters
+): Promise<MentoringAnalyticsSummary> {
+  const [partners, programs, tracks, applications, beneficiaries, mentors, sessions, vouchers] =
+    await Promise.all([
+      listPartners(),
+      listPrograms({ partnerId: filters?.partnerId }),
+      listTracks({ partnerId: filters?.partnerId, programId: filters?.programId }),
+      listApplications({
+        partnerId: filters?.partnerId,
+        programId: filters?.programId,
+        trackId: filters?.trackId,
+        country: filters?.country,
+      }),
+      listBeneficiaries({
+        partnerId: filters?.partnerId,
+        programId: filters?.programId,
+        trackId: filters?.trackId,
+      }),
+      listMentors(),
+      listSessions({ programId: filters?.programId, trackId: filters?.trackId }),
+      listMaskedVouchers({ partnerId: filters?.partnerId, programId: filters?.programId }),
+    ])
+
+  return computeMentoringAnalytics(
+    { partners, programs, tracks, applications, beneficiaries, mentors, sessions, vouchers },
+    filters
+  )
 }

@@ -182,6 +182,8 @@ export function NexoraSheet({
       setVisible(false)
       return
     }
+    const prevOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
     const raf = requestAnimationFrame(() => setVisible(true))
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose()
@@ -190,6 +192,7 @@ export function NexoraSheet({
     return () => {
       cancelAnimationFrame(raf)
       window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = prevOverflow
     }
   }, [open, onClose])
 

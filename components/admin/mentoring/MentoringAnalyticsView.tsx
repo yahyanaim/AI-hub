@@ -76,6 +76,8 @@ export function MentoringAnalyticsView({
               const v = e.target.value
               setPartnerFilter(v)
               setProgramFilter('')
+              setTrackPage(1)
+              setPartnerPage(1)
               onFilterChange({ partnerId: v || undefined })
             }}
             className="h-8 rounded-full border border-slate-200/80 bg-white/80 px-3 text-xs dark:border-white/10 dark:bg-slate-900"
@@ -92,6 +94,8 @@ export function MentoringAnalyticsView({
             onChange={(e) => {
               const v = e.target.value
               setProgramFilter(v)
+              setTrackPage(1)
+              setPartnerPage(1)
               onFilterChange({ partnerId: partnerFilter || undefined, programId: v || undefined })
             }}
             className="h-8 rounded-full border border-slate-200/80 bg-white/80 px-3 text-xs dark:border-white/10 dark:bg-slate-900"
