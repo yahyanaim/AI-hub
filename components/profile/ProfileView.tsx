@@ -218,13 +218,21 @@ export function ProfileView({ username }: { username: string }) {
 
         {/* Twitter-style header: overlapping avatar + identity */}
         <div className="px-5 pb-4 md:px-7">
-          <div className="relative -mt-10 mb-3 flex items-end sm:-mt-12">
+          <div className="relative -mt-10 mb-3 flex items-end justify-between gap-3 sm:-mt-12">
             <Avatar
               name={user.displayName}
               src={user.avatarUrl}
               size={88}
               className="rounded-full shadow-lg ring-4 ring-white/85 dark:ring-slate-900/80"
             />
+            {isOwn && (
+              <Link
+                href="/my-mentoring"
+                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-semibold"
+              >
+                My Mentoring Programs
+              </Link>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">

@@ -4,6 +4,7 @@ import { redirect, notFound } from 'next/navigation'
 import { SEED_COURSES } from '@/lib/seed/courses'
 import { COURSE_CATEGORY_LABELS } from '@/types'
 import { CoursesView } from '@/components/listing/CoursesView'
+import { PartnerMentoringSection } from '@/components/mentoring/PartnerMentoringSection'
 import { safeJsonLd } from '@/lib/json-ld'
 import { coursesFirstPage } from '@/lib/listing-static'
 import { breadcrumbJsonLd } from '@/lib/seo'
@@ -103,6 +104,7 @@ export default function CourseCategoryPage({ params }: { params: { category: str
               : `Follow ${count} curated ${label.toLowerCase()} courses and learning paths, from beginner fundamentals to advanced practice.`,
         }}
       />
+      <PartnerMentoringSection partnerSlug={category} />
     </>
   )
 }

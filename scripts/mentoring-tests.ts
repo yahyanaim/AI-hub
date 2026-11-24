@@ -1,0 +1,483 @@
+import assert from 'node:assert/strict'
+import {
+  __resetMentoringMemoryStoreForTests,
+  assignVoucherToBeneficiary,
+  createMentor,
+  createPartner,
+  createProgram,
+  createTrack,
+  createVoucher,
+  getMentorByUserId,
+  listApplications,
+  listBeneficiaries,
+  listMaskedVouchers,
+  listPartners,
+  listPublicProgramsByPartnerSlug,
+  listTracks,
+  revealVoucherCodeAuthorized,
+  scoreApplication,
+  submitApplication,
+  updateApplicationStatus,
+  updateBeneficiary,
+  updatePartner,
+  updateProgram,
+} from '@/lib/server/mentoring/store'
+import {
+  decryptSensitiveString,
+  encryptSensitiveString,
+  signDocumentDownloadToken,
+  verifyDocumentDownloadToken,
+} from '@/lib/server/mentoring/crypto'
+import {
+  sanitizeCsvCell,
+  validateDynamicAnswers,
+  validateEvaluationCriteria,
+  verifyFileMagicBytes,
+} from '@/lib/server/mentoring/validation'
+import { getMentoringAnalytics } from '@/lib/server/mentoring/analytics'
+import { storePrivateMentoringDocument } from '@/lib/server/mentoring/documents'
+import type { FormField } from '@/types/mentoring'
+
+let passed = 0
+let failed = 0
+
+async function run(name: string, fn: () => Promise<void> | void) {
+  try {
+    await fn()
+    passed++
+    console.log(`  PASS  ${name}`)
+  } catch (err) {
+    failed++
+    console.error(`  FAIL  ${name}`)
+    console.error(err)
+  }
+}
+
+async function main() {
+  console.log('\nRunning AIHubTools Mentoring & Certification Scholarship Tests...\n')
+
+  await run('1. Seed includes unpublished Cisco 200-learner draft with 4 tracks (80/60/40/20)', async () => {
+    __resetMentoringMemoryStoreForTests()
+    const partners = await listPartners()
+    const cisco = partners.find((p) => p.slug === 'cisco')
+    assert.ok(cisco, 'Cisco seed partner should exist')
+    assert.equal(cisco.status, 'prospect')
+    assert.equal(cisco.isPublic, false)
+
+    const tracks = await listTracks({ partnerId: cisco.id })
+    assert.equal(tracks.length, 4)
+    const totalSeats = tracks.reduce((s, t) => s + t.availableSeats, 0)
+    assert.equal(totalSeats, 200, 'Cisco example tracks must sum to 200 seats')
+    assert.deepEqual(
+      tracks.map((t) => [t.name, t.availableSeats]).sort((a, b) => Number(b[1]) - Number(a[1])),
+      [
+        ['CCNA Networking', 80],
+        ['CCST Cybersecurity', 60],
+        ['CCST Networking', 40],
+        ['Cisco Network Automation', 20],
+      ]
+    )
+  })
+
+  await run('2. Unpublished / prospect partner is NEVER exposed on public endpoints', async () => {
+    const pub = await listPublicProgramsByPartnerSlug('cisco')
+    assert.equal(pub.partner, null)
+    assert.equal(pub.programs.length, 0)
+
+    // Even attempting to mark a contacted partner public must fail closed
+    const created = await createPartner(
+      {
+        name: 'Oracle Draft',
+        logoUrl: '/logos/oracle.png',
+        description: 'Contacted only',
+        officialWebsite: 'https://oracle.com',
+        country: 'Global',
+        partnershipType: 'certification_vouchers',
+        status: 'contacted',
+        availableCertifications: [],
+        isPublic: true,
+        internalNotes: 'SECRET INTERNAL NOTE',
+      },
+      'admin'
+    )
+    assert.ok(created.ok)
+    assert.equal(created.partner.isPublic, false, 'Contacted partner cannot be public')
+    const pubOracle = await listPublicProgramsByPartnerSlug('oracle-draft')
+    assert.equal(pubOracle.partner, null)
+  })
+
+  await run('3. Partner CRUD, approval, publishing, program & track creation (Microsoft)', async () => {
+    const pRes = await createPartner(
+      {
+        name: 'Microsoft',
+        logoUrl: '/logos/microsoft.png',
+        description: 'Official Microsoft Cloud & AI Scholarship Partner',
+        officialWebsite: 'https://learn.microsoft.com',
+        country: 'Morocco',
+        partnershipType: 'scholarship',
+        status: 'active',
+        availableCertifications: ['AZ-900', 'AI-900'],
+        isPublic: true,
+        internalNotes: 'CONFIDENTIAL CONTRACT TERMS',
+      },
+      'admin'
+    )
+    assert.ok(pRes.ok)
+
+    const progRes = await createProgram(
+      {
+        partnerId: pRes.partner.id,
+        title: 'Microsoft Morocco Cloud Scholarship',
+        description: 'Sponsored Azure and AI mentoring cohort.',
+        totalSeats: 2,
+        confirmedSeats: true,
+        voucherConfirmed: true,
+        voucherCoverageLabel: '100% Exam Voucher',
+        status: 'open',
+        isPublic: true,
+        applicationDeadline: new Date(Date.now() + 86_400_000 * 10).toISOString(),
+      },
+      'admin'
+    )
+    assert.ok(progRes.ok)
+
+    const tRes = await createTrack(
+      {
+        programId: progRes.program.id,
+        name: 'Azure Fundamentals',
+        description: 'AZ-900 track',
+        availableSeats: 2,
+        status: 'active',
+      },
+      'admin'
+    )
+    assert.ok(tRes.ok)
+
+    const pub = await listPublicProgramsByPartnerSlug('microsoft')
+    assert.ok(pub.partner)
+    assert.equal(pub.programs.length, 1)
+    assert.equal('internalNotes' in pub.partner, false, 'Internal notes must never leak publicly')
+  })
+
+  await run('4. Dynamic form validation + conditional visibility enforcement', () => {
+    const fields: FormField[] = [
+      { id: '1', key: 'is_student', type: 'checkbox', label: 'Are you a student?', order: 1 },
+      {
+        id: '2',
+        key: 'university',
+        type: 'short_text',
+        label: 'University Name',
+        required: true,
+        order: 2,
+        condition: { fieldKey: 'is_student', operator: 'is_checked' },
+      },
+    ]
+    const nonStudent = validateDynamicAnswers(fields, { is_student: false })
+    assert.equal(nonStudent.ok, true, 'Hidden conditional field should not be required')
+
+    const studentMissingUni = validateDynamicAnswers(fields, { is_student: true })
+    assert.equal(studentMissingUni.ok, false, 'Visible conditional required field must fail when empty')
+    assert.ok(studentMissingUni.errors.university)
+  })
+
+  await run('5. Evaluation criteria weight validation (must sum to 100%)', () => {
+    const bad = validateEvaluationCriteria([
+      { id: 'c1', name: 'A', weight: 60, maxScore: 10 },
+      { id: 'c2', name: 'B', weight: 30, maxScore: 10 },
+    ])
+    assert.equal(bad.ok, false)
+
+    const good = validateEvaluationCriteria([
+      { id: 'c1', name: 'A', weight: 60, maxScore: 10 },
+      { id: 'c2', name: 'B', weight: 40, maxScore: 10 },
+    ])
+    assert.equal(good.ok, true)
+  })
+
+  await run('6. Application submission, duplicate prevention, and concurrent race protection', async () => {
+    const pub = await listPublicProgramsByPartnerSlug('microsoft')
+    const prog = pub.programs[0]!.program
+    const track = pub.programs[0]!.tracks[0]!
+
+    const validAnswers = (email: string, name: string) => ({
+      full_name: name,
+      email,
+      phone: '+212600000001',
+      country: 'Morocco',
+      city: 'Rabat',
+      current_status: 'student',
+      skill_level: 'beginner',
+      weekly_hours: 10,
+      motivation:
+        'I am deeply motivated to learn cloud architecture and earn my Microsoft Azure certification to contribute to Morocco digital transformation.',
+      data_consent: true,
+    })
+
+    // Concurrent duplicate submission race with identical email
+    const [r1, r2] = await Promise.all([
+      submitApplication({
+        programId: prog.id,
+        trackId: track.id,
+        answers: validAnswers('amina@example.com', 'Amina El Idrissi'),
+        userId: 'amina_dev',
+      }),
+      submitApplication({
+        programId: prog.id,
+        trackId: track.id,
+        answers: validAnswers('amina@example.com', 'Amina El Idrissi'),
+        userId: 'amina_dev',
+      }),
+    ])
+    const successes = [r1, r2].filter((r) => r.ok)
+    const conflicts = [r1, r2].filter((r) => !r.ok && r.status === 409)
+    assert.equal(successes.length, 1, 'Exactly one concurrent submission should succeed')
+    assert.equal(conflicts.length, 1, 'Second concurrent duplicate should return 409')
+
+    // Submit 2 more distinct applicants for capacity testing
+    const r3 = await submitApplication({
+      programId: prog.id,
+      trackId: track.id,
+      answers: validAnswers('karim@example.com', 'Karim Tazi'),
+      userId: 'karim_dev',
+    })
+    assert.ok(r3.ok)
+    const r4 = await submitApplication({
+      programId: prog.id,
+      trackId: track.id,
+      answers: validAnswers('salma@example.com', 'Salma Bennani'),
+      userId: 'salma_dev',
+    })
+    assert.ok(r4.ok)
+  })
+
+  await run('7. Application deadline enforcement (expired program rejected server-side)', async () => {
+    const pub = await listPublicProgramsByPartnerSlug('microsoft')
+    const pId = pub.partner!.id
+    const expired = await createProgram(
+      {
+        partnerId: pId,
+        title: 'Closed Past Program',
+        description: 'Already expired',
+        totalSeats: 10,
+        status: 'open',
+        isPublic: true,
+        applicationDeadline: '2020-01-01T00:00:00.000Z',
+      },
+      'admin'
+    )
+    assert.ok(expired.ok)
+    const t = await createTrack({ programId: expired.program.id, name: 'Track 1', status: 'active' }, 'admin')
+    assert.ok(t.ok)
+    const res = await submitApplication({
+      programId: expired.program.id,
+      trackId: t.track.id,
+      answers: {
+        full_name: 'Late Applicant',
+        email: 'late@example.com',
+        phone: '+212600000099',
+        country: 'Morocco',
+        city: 'Fes',
+        current_status: 'student',
+        skill_level: 'beginner',
+        weekly_hours: 8,
+        motivation:
+          'This is a long enough motivation text to pass field validation but should fail deadline validation.',
+        data_consent: true,
+      },
+    })
+    assert.equal(res.ok, false)
+    if (!res.ok) assert.match(res.error, /deadline/i)
+  })
+
+  await run('8. Weighted manual scoring & atomic seat capacity enforcement on selection', async () => {
+    const pub = await listPublicProgramsByPartnerSlug('microsoft')
+    const prog = pub.programs.find((b) => b.program.slug === 'microsoft-morocco-cloud-scholarship')!.program
+    const apps = await listApplications({ programId: prog.id })
+    assert.equal(apps.length, 3)
+
+    // Score first candidate
+    const scoreRes = await scoreApplication({
+      applicationId: apps[0]!.id,
+      reviewerId: 'yahia-naim',
+      reviewerName: 'Yahia Naim',
+      scores: {
+        crit_motivation: 9,
+        crit_readiness: 8,
+        crit_commitment: 10,
+        crit_impact: 8,
+      },
+      notes: 'Strong candidate',
+    })
+    assert.ok(scoreRes.ok)
+    assert.equal(scoreRes.evaluation.weightedScore, 88)
+
+    // Program has totalSeats = 2. Accept 1st and 2nd -> ok; 3rd must fail with 409 capacity error!
+    const a1 = await updateApplicationStatus({
+      applicationId: apps[0]!.id,
+      newStatus: 'accepted',
+      actorId: 'yahia-naim',
+    })
+    assert.ok(a1.ok && a1.beneficiary)
+
+    const a2 = await updateApplicationStatus({
+      applicationId: apps[1]!.id,
+      newStatus: 'accepted',
+      actorId: 'yahia-naim',
+    })
+    assert.ok(a2.ok && a2.beneficiary)
+
+    const a3 = await updateApplicationStatus({
+      applicationId: apps[2]!.id,
+      newStatus: 'accepted',
+      actorId: 'yahia-naim',
+    })
+    assert.equal(a3.ok, false, '3rd acceptance must be blocked by 2-seat atomic capacity limit')
+    if (!a3.ok) assert.equal(a3.status, 409)
+  })
+
+  await run('9. Voucher AES-256-GCM encryption, masking, eligibility rules, single-assignment & RBAC', async () => {
+    const cipher = encryptSensitiveString('CISCO-SECRET-9988-7766')
+    assert.notEqual(cipher, 'CISCO-SECRET-9988-7766')
+    assert.equal(decryptSensitiveString(cipher), 'CISCO-SECRET-9988-7766')
+
+    const pub = await listPublicProgramsByPartnerSlug('microsoft')
+    const prog = pub.programs.find((b) => b.program.slug === 'microsoft-morocco-cloud-scholarship')!.program
+    const bens = await listBeneficiaries({ programId: prog.id })
+    assert.equal(bens.length, 2)
+    const ben1 = bens[0]!
+    const ben2 = bens[1]!
+
+    const vRes = await createVoucher(
+      {
+        programId: prog.id,
+        certificationName: 'AZ-900 Exam Voucher',
+        code: 'MSFT-AZ900-XY12-9876',
+      },
+      'admin'
+    )
+    assert.ok(vRes.ok)
+    assert.equal(vRes.voucher.maskedCode, '****-****-9876')
+
+    // List must NEVER include plaintext
+    const list = await listMaskedVouchers({ programId: prog.id })
+    assert.equal(JSON.stringify(list).includes('MSFT-AZ900-XY12-9876'), false)
+
+    // Eligibility check blocks premature assignment
+    const ineligible = await assignVoucherToBeneficiary({
+      voucherId: vRes.voucher.id,
+      beneficiaryId: ben1.id,
+      actorId: 'admin',
+    })
+    assert.equal(ineligible.ok, false)
+
+    // Update ben1 & ben2 to meet eligibility
+    await updateBeneficiary(
+      ben1.id,
+      { attendancePct: 90, progressPct: 95, assessmentScore: 85, mentorApprovedForVoucher: true },
+      'admin'
+    )
+    await updateBeneficiary(
+      ben2.id,
+      { attendancePct: 90, progressPct: 95, assessmentScore: 85, mentorApprovedForVoucher: true },
+      'admin'
+    )
+
+    // Concurrent assignment of the same voucher to 2 beneficiaries -> exactly 1 succeeds!
+    const [as1, as2] = await Promise.all([
+      assignVoucherToBeneficiary({
+        voucherId: vRes.voucher.id,
+        beneficiaryId: ben1.id,
+        actorId: 'admin',
+      }),
+      assignVoucherToBeneficiary({
+        voucherId: vRes.voucher.id,
+        beneficiaryId: ben2.id,
+        actorId: 'admin',
+      }),
+    ])
+    assert.equal([as1, as2].filter((r) => r.ok).length, 1, 'Voucher can only be assigned once')
+
+    // Authorized reveal for owner succeeds; another learner is rejected (403)
+    const winnerBen = as1.ok ? ben1 : ben2
+    const loserBen = as1.ok ? ben2 : ben1
+    const ownerReveal = await revealVoucherCodeAuthorized({
+      voucherId: vRes.voucher.id,
+      actorId: winnerBen.userId!,
+      actorRole: 'learner',
+    })
+    assert.ok(ownerReveal.ok)
+    assert.equal(ownerReveal.code, 'MSFT-AZ900-XY12-9876')
+
+    const unauthorizedReveal = await revealVoucherCodeAuthorized({
+      voucherId: vRes.voucher.id,
+      actorId: loserBen.userId!,
+      actorRole: 'learner',
+    })
+    assert.equal(unauthorizedReveal.ok, false)
+    if (!unauthorizedReveal.ok) assert.equal(unauthorizedReveal.status, 403)
+  })
+
+  await run('10. Mentor assignment, private document magic-byte/token checks, CSV safety & analytics', async () => {
+    const pub = await listPublicProgramsByPartnerSlug('microsoft')
+    const prog = pub.programs.find((b) => b.program.slug === 'microsoft-morocco-cloud-scholarship')!.program
+    const mRes = await createMentor(
+      {
+        fullName: 'Dr. Omar Mansouri',
+        email: 'omar@mentor.ma',
+        userId: 'omar_mentor',
+        assignedProgramIds: [prog.id],
+      },
+      'admin'
+    )
+    assert.ok(mRes.ok)
+    const found = await getMentorByUserId('omar_mentor')
+    assert.ok(found && found.id === mRes.mentor.id)
+
+    // Magic byte spoof rejection
+    assert.equal(verifyFileMagicBytes(Buffer.from('not a pdf'), 'application/pdf'), false)
+    assert.equal(verifyFileMagicBytes(Buffer.from('%PDF-1.7 sample'), 'application/pdf'), true)
+
+    // Private encrypted document store + signed download token
+    const stored = await storePrivateMentoringDocument({
+      buffer: Buffer.from('%PDF-1.7 test cv'),
+      filename: 'cv.pdf',
+      mimeType: 'application/pdf',
+      programId: prog.id,
+      uploaderEmail: 'amina@example.com',
+      uploaderUserId: 'amina_dev',
+    })
+    assert.ok(stored.ok)
+    const { token } = signDocumentDownloadToken(stored.document.id, 60)
+    assert.equal(verifyDocumentDownloadToken(stored.document.id, token), true)
+    assert.equal(verifyDocumentDownloadToken('other_doc', token), false)
+
+    // CSV formula-injection neutralization
+    assert.equal(sanitizeCsvCell('=CMD("calc")'), `"'=CMD(""calc"")"`)
+
+    // Analytics aggregation
+    const analytics = await getMentoringAnalytics({ partnerId: pub.partner!.id })
+    assert.equal(analytics.totals.applications, 3)
+    assert.equal(analytics.totals.beneficiaries, 2)
+    assert.equal(analytics.totals.vouchersAssigned, 1)
+
+    // Cross-partner isolation: Cisco still has 0 public programs while Microsoft is active
+    const ciscoPub = await listPublicProgramsByPartnerSlug('cisco')
+    assert.equal(ciscoPub.programs.length, 0)
+
+    // Ensure updatePartner to suspended automatically hides partner publicly
+    const susp = await updatePartner(pub.partner!.id, { status: 'suspended' }, 'admin')
+    assert.ok(susp.ok)
+    assert.equal(susp.partner.isPublic, false)
+    const afterSuspend = await listPublicProgramsByPartnerSlug('microsoft')
+    assert.equal(afterSuspend.partner, null)
+
+    // Restore updateProgram check
+    const progPatch = await updateProgram(prog.id, { status: 'completed' }, 'admin')
+    assert.ok(progPatch.ok)
+  })
+
+  console.log(`\nResults: ${passed} passed, ${failed} failed\n`)
+  if (failed > 0) process.exit(1)
+}
+
+void main()
