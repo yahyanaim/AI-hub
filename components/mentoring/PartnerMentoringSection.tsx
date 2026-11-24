@@ -99,7 +99,7 @@ export function PartnerMentoringSection({
           {bundles.map(({ partner, program, tracks }) => {
             const isOpen = program.status === 'open'
             return (
-              <article key={program.id} className="liquid-glass-card rounded-3xl p-5 sm:p-6">
+              <article key={program.id} className="liquid-glass-sidebar rounded-3xl p-5 sm:p-6">
                 <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
                   <div className="max-w-3xl">
                     <div className="flex flex-wrap items-center gap-2 text-xs">

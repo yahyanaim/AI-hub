@@ -83,7 +83,7 @@ export function NexoraPanel({
   children: React.ReactNode
 }) {
   return (
-    <section className="liquid-glass-card rounded-3xl p-4 md:p-5">
+    <section className="liquid-glass-sidebar rounded-3xl p-4 md:p-5">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-heading text-base font-semibold text-slate-900 dark:text-white">

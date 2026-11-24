@@ -68,7 +68,7 @@ export function MentoringAnalyticsView({
   return (
     <div className="space-y-6">
       {/* Filter & Export Strip */}
-      <div className="liquid-glass-card flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
+      <div className="liquid-glass-sidebar flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
           <select
             value={partnerFilter}

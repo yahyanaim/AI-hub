@@ -332,17 +332,17 @@ export default function MyMentoringPage() {
 
   if (loading) {
     return (
-      <main className="container-page max-w-5xl py-8">
+      <div className="container-page py-8">
         <div className="h-36 animate-pulse rounded-2xl bg-brand-navy/90" />
-        <div className="liquid-glass-card mt-6 h-56 animate-pulse rounded-2xl" />
-      </main>
+        <div className="liquid-glass-sidebar mt-6 h-56 animate-pulse rounded-2xl" />
+      </div>
     )
   }
 
   if (authRequired || !data) {
     return (
-      <main className="container-page max-w-lg py-16">
-        <div className="liquid-glass-card overflow-hidden rounded-3xl">
+      <div className="container-page py-16">
+        <div className="mx-auto max-w-lg overflow-hidden rounded-3xl">
           <div className="border-b border-slate-800/80 bg-brand-navy px-6 py-6 text-white">
             <span className="inline-flex items-center rounded-md bg-brand-orange px-2.5 py-1 text-[11px] font-semibold text-brand-navy">
               Voucher Programs
@@ -354,7 +354,7 @@ export default function MyMentoringPage() {
               Sign in to view your certification voucher applications, active cohorts, and assigned exam vouchers.
             </p>
           </div>
-          <div className="p-6">
+          <div className="liquid-glass-sidebar rounded-b-3xl border-t-0 p-6">
             <button
               type="button"
               onClick={() => setAuthModalOpen(true)}
@@ -364,7 +364,7 @@ export default function MyMentoringPage() {
             </button>
           </div>
         </div>
-      </main>
+      </div>
     )
   }
 
@@ -382,7 +382,7 @@ export default function MyMentoringPage() {
   ]
 
   return (
-    <main className="container-page max-w-5xl py-8">
+    <div className="container-page py-8">
       {/* AIHubTools Navy Header Banner */}
       <section
         aria-label="My Mentoring and Voucher Programs"
@@ -439,7 +439,7 @@ export default function MyMentoringPage() {
       {notice && (
         <div
           role="status"
-          className="liquid-glass-card mb-5 flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-xs"
+          className="liquid-glass-sidebar mb-5 flex items-center justify-between gap-3 rounded-xl px-4 py-2.5 text-xs"
         >
           <span className="flex items-center gap-2 font-medium text-foreground">
             <span
@@ -498,7 +498,7 @@ export default function MyMentoringPage() {
           {activeTab === 'programs' && (
             <>
               {data.beneficiaries.length === 0 ? (
-                <div className="liquid-glass-card flex flex-col items-center rounded-2xl px-6 py-12 text-center">
+                <div className="liquid-glass-sidebar flex flex-col items-center rounded-2xl px-6 py-12 text-center">
                   <span className="liquid-glass-badge inline-flex h-11 w-11 items-center justify-center rounded-2xl border-brand-orange/30 bg-brand-orange/12 text-brand-orange">
                     <FacetedGlyph kind="key" className="h-5 w-5" />
                   </span>
@@ -542,7 +542,7 @@ export default function MyMentoringPage() {
                   const voucherCode = b.voucher ? revealed[b.voucher.id] : undefined
 
                   return (
-                    <article key={b.id} className="liquid-glass-card overflow-hidden rounded-2xl">
+                    <article key={b.id} className="liquid-glass-sidebar overflow-hidden rounded-2xl">
                       {/* Program Header */}
                       <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-5">
                         <div className="flex min-w-0 items-center gap-4">
@@ -685,7 +685,7 @@ export default function MyMentoringPage() {
           {activeTab === 'applications' && (
             <>
               {data.applications.length === 0 ? (
-                <div className="liquid-glass-card rounded-2xl px-6 py-12 text-center">
+                <div className="liquid-glass-sidebar rounded-2xl px-6 py-12 text-center">
                   <p className="font-heading text-sm font-bold text-foreground">
                     No applications yet
                   </p>
@@ -694,7 +694,7 @@ export default function MyMentoringPage() {
                   </p>
                 </div>
               ) : (
-                <div className="liquid-glass-card divide-y divide-border/60 overflow-hidden rounded-2xl">
+                <div className="liquid-glass-sidebar divide-y divide-border/60 overflow-hidden rounded-2xl">
                   {data.applications.map((app) => {
                     const idx = stageIndex(app.status)
                     const closedNegative = app.status === 'rejected' || app.status === 'withdrawn'
@@ -831,7 +831,7 @@ export default function MyMentoringPage() {
 
           {/* TAB 4: MENTOR WORKSPACE */}
           {activeTab === 'mentor' && mentorData && (
-            <div className="liquid-glass-card overflow-hidden rounded-2xl">
+            <div className="liquid-glass-sidebar overflow-hidden rounded-2xl">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-6 py-4">
                 <div>
                   <h2 className="font-heading text-sm font-bold text-foreground">
@@ -893,7 +893,7 @@ export default function MyMentoringPage() {
         {hasSidebarContent && (
           <aside className="space-y-4 lg:sticky lg:top-24 lg:col-span-4">
             {upcomingSessions.length > 0 && (
-              <section className="liquid-glass-card overflow-hidden rounded-2xl">
+              <section className="liquid-glass-sidebar overflow-hidden rounded-2xl">
                 <div className="flex items-center justify-between border-b border-border/60 px-5 py-3.5">
                   <h2 className="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Upcoming Sessions
@@ -942,7 +942,7 @@ export default function MyMentoringPage() {
             )}
 
             {data.announcements.length > 0 && (
-              <section className="liquid-glass-card overflow-hidden rounded-2xl">
+              <section className="liquid-glass-sidebar overflow-hidden rounded-2xl">
                 <div className="flex items-center justify-between border-b border-border/60 px-5 py-3.5">
                   <h2 className="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                     Program Updates
@@ -969,6 +969,6 @@ export default function MyMentoringPage() {
           </aside>
         )}
       </div>
-    </main>
+    </div>
   )
 }

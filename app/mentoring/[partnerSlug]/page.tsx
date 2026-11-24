@@ -49,7 +49,7 @@ export default async function PartnerMentoringPage({
   const openCount = programs.filter((b) => b.program.status === 'open').length
 
   return (
-    <main className="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+    <div className="container-page py-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{
@@ -119,6 +119,6 @@ export default async function PartnerMentoringPage({
       <div className="-mx-4 sm:-mx-6">
         <PartnerMentoringSection partnerSlug={partner.slug} initialBundles={programs} />
       </div>
-    </main>
+    </div>
   )
 }

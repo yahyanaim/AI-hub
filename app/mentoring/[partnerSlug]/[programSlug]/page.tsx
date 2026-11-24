@@ -66,7 +66,7 @@ export default async function ProgramDetailPage({
   }
 
   return (
-    <main className="mx-auto max-w-5xl space-y-7 px-4 py-8 sm:px-6 sm:py-10">
+    <div className="container-page space-y-7 py-8">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
@@ -256,6 +256,6 @@ export default async function ProgramDetailPage({
         formVersion={formVersion}
         isOpen={openCheck.open}
       />
-    </main>
+    </div>
   )
 }
