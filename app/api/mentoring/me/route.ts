@@ -74,13 +74,44 @@ export async function GET(req: NextRequest) {
     voucher: myVouchers.find((v) => v.beneficiaryId === b.id) ?? null,
   }))
 
-  return NextResponse.json({
-    username: session.username,
-    applications: safeApplications,
-    beneficiaries: safeBeneficiaries,
-    sessions: mySessions,
-    announcements: myAnnouncements,
-  })
+  // Strictly published & approved public programs only (never leaks draft/unpublished partners)
+  const publicPartnerIds = new Set(
+    partners
+      .filter((p) => p.isPublic && (p.status === 'approved' || p.status === 'active'))
+      .map((p) => p.id)
+  )
+  const openPrograms = programs
+    .filter(
+      (pr) =>
+        pr.isPublic &&
+        publicPartnerIds.has(pr.partnerId) &&
+        (pr.status === 'open' || pr.status === 'upcoming')
+    )
+    .map((pr) => ({
+      id: pr.id,
+      slug: pr.slug,
+      title: pr.title,
+      description: pr.description,
+      status: pr.status,
+      durationLabel: pr.durationLabel,
+      totalSeats: pr.confirmedSeats ? pr.totalSeats : 0,
+      applicationDeadline: pr.applicationDeadline,
+      voucherCoverageLabel: pr.voucherConfirmed ? pr.voucherCoverageLabel : undefined,
+      partner: partnerMap.get(pr.partnerId) ?? null,
+      trackCount: tracks.filter((t) => t.programId === pr.id).length,
+    }))
+
+  return NextResponse.json(
+    {
+      username: session.username,
+      applications: safeApplications,
+      beneficiaries: safeBeneficiaries,
+      sessions: mySessions,
+      announcements: myAnnouncements,
+      openPrograms,
+    },
+    { headers: { 'Cache-Control': 'no-store' } }
+  )
 }
 
 export async function POST(req: NextRequest) {
