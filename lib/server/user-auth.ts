@@ -59,6 +59,17 @@ export function normalizeUsername(raw: string): string {
   return raw.trim().toLowerCase().replace(/[^a-z0-9_]/g, '')
 }
 
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
+
+export function normalizeEmail(raw: string): string {
+  return raw.trim().toLowerCase().slice(0, 120)
+}
+
+export function isValidEmail(raw: string): boolean {
+  const e = normalizeEmail(raw)
+  return e.length >= 5 && e.length <= 120 && EMAIL_RE.test(e)
+}
+
 export function validateCredentials(
   rawUsername: string,
   password: string,
@@ -711,6 +722,75 @@ export async function updateUserByAdmin(input: {
     email: updated.email,
     disabled: Boolean(updated.disabled),
   }
+}
+
+export async function getStoredUserEmail(username: string): Promise<string | undefined> {
+  const uname = normalizeUsername(username)
+  if (!uname || uname.length < 2) return undefined
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string>(['GET', `${USER_KEY_PREFIX}${uname}`])
+    if (!res.ok || typeof res.result !== 'string') return undefined
+    try {
+      const parsed = JSON.parse(res.result) as StoredUser
+      return typeof parsed.email === 'string' && parsed.email.trim() ? parsed.email.trim() : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const mem = memUsers.get(uname)
+  return mem?.email?.trim() || undefined
+}
+
+export async function updateOwnUserEmail(
+  username: string,
+  rawEmail: string
+): Promise<{ ok: true; email: string } | { ok: false; error: string }> {
+  const uname = normalizeUsername(username)
+  if (!uname || uname.length < 2) {
+    return { ok: false, error: 'Invalid account.' }
+  }
+  const email = normalizeEmail(rawEmail)
+  if (!isValidEmail(email)) {
+    return { ok: false, error: 'Please enter a valid email address.' }
+  }
+
+  if (isRedisConfigured()) {
+    const key = `${USER_KEY_PREFIX}${uname}`
+    const res = await redisCommandResult<string>(['GET', key])
+    if (!res.ok || typeof res.result !== 'string') {
+      return { ok: false, error: 'Account record not found.' }
+    }
+    try {
+      const parsed = JSON.parse(res.result) as StoredUser
+      if (parsed.disabled) {
+        return { ok: false, error: 'This account is disabled.' }
+      }
+      const updated: StoredUser = { ...parsed, email }
+      const saveRes = await redisCommandResult(['SET', key, JSON.stringify(updated)])
+      if (!saveRes.ok) {
+        return { ok: false, error: 'Failed to save email. Please try again.' }
+      }
+      return { ok: true, email }
+    } catch {
+      return { ok: false, error: 'Corrupted account record.' }
+    }
+  }
+
+  const mem = memUsers.get(uname)
+  if (!mem) {
+    // Dev/in-memory fallback for local preview accounts
+    memUsers.set(uname, {
+      username: uname,
+      displayName: uname,
+      email,
+      salt: '',
+      passwordHash: '',
+      createdAt: new Date().toISOString(),
+    })
+    return { ok: true, email }
+  }
+  memUsers.set(uname, { ...mem, email })
+  return { ok: true, email }
 }
 
 export async function deleteUserByAdmin(

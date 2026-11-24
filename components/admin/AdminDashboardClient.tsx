@@ -2833,13 +2833,14 @@ export function AdminDashboardClient({
 
                         const exportSelectedCsv = () => {
                           const rows = filteredUsers
-                          const header = 'id,username,displayName,createdAt,cvUsedThisMonth,cvMonthlyLimit,portfoliosCreated,portfolioCredits\n'
+                          const header = 'id,username,displayName,email,createdAt,cvUsedThisMonth,cvMonthlyLimit,portfoliosCreated,portfolioCredits\n'
                           const body = rows
                             .map((r) =>
                               [
                                 r.userId || `AIH-${r.username.slice(0, 6).toUpperCase()}`,
                                 r.username,
                                 r.displayName,
+                                r.email || '',
                                 r.createdAt,
                                 r.cvUsedThisMonth,
                                 r.cvMonthlyLimit,
@@ -2880,7 +2881,7 @@ export function AdminDashboardClient({
                                       setUsersQuery(e.target.value)
                                       setUsersPage(1)
                                     }}
-                                    placeholder="Search ID, username or name…"
+                                    placeholder="Search ID, username, email or name…"
                                     className="w-full rounded-full border border-slate-200 bg-slate-50/70 py-2 pl-9 pr-3.5 text-xs outline-none transition-colors focus:border-brand-orange focus:bg-white dark:border-white/10 dark:bg-white/5 dark:focus:bg-[#0B0D12]"
                                   />
                                 </div>
@@ -2904,6 +2905,7 @@ export function AdminDashboardClient({
                                         ACCOUNT <FacetedGlyph kind={userSort.field === 'name' ? (userSort.dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} className={cn('h-3 w-3', userSort.field !== 'name' && 'opacity-50')} />
                                       </button>
                                     </th>
+                                    <th className="px-4 py-3.5">EMAIL</th>
                                     <th aria-sort={userSort.field === 'createdAt' ? (userSort.dir === 'asc' ? 'ascending' : 'descending') : 'none'} className="px-4 py-3.5">
                                       <button type="button" onClick={() => toggleSort('createdAt')} className="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200">
                                         REGISTERED <FacetedGlyph kind={userSort.field === 'createdAt' ? (userSort.dir === 'asc' ? 'arrow-up' : 'arrow-down') : 'sort'} className={cn('h-3 w-3', userSort.field !== 'createdAt' && 'opacity-50')} />
@@ -2922,13 +2924,13 @@ export function AdminDashboardClient({
                                 <tbody className="divide-y divide-slate-100 dark:divide-white/5">
                                   {usersLoading ? (
                                     <tr>
-                                      <td colSpan={7} className="px-6 py-10 text-center text-slate-500">
+                                      <td colSpan={8} className="px-6 py-10 text-center text-slate-500">
                                         Loading accounts…
                                       </td>
                                     </tr>
                                   ) : filteredUsers.length === 0 ? (
                                     <tr>
-                                      <td colSpan={7} className="px-6 py-10 text-center text-slate-500">
+                                      <td colSpan={8} className="px-6 py-10 text-center text-slate-500">
                                         No matching accounts found.
                                       </td>
                                     </tr>
@@ -3008,6 +3010,18 @@ export function AdminDashboardClient({
                                                 </p>
                                               </div>
                                             </div>
+                                          </td>
+                                          <td className="px-4 py-3.5">
+                                            {u.email ? (
+                                              <span className="inline-flex max-w-[200px] items-center gap-1.5 truncate text-xs font-medium text-slate-700 dark:text-slate-200" title={u.email}>
+                                                <FacetedGlyph kind="mail" className="h-3.5 w-3.5 shrink-0 text-brand-orange/80" />
+                                                <span className="truncate">{u.email}</span>
+                                              </span>
+                                            ) : (
+                                              <span className="inline-flex items-center rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
+                                                Missing
+                                              </span>
+                                            )}
                                           </td>
                                           <td className="px-4 py-3.5 text-slate-600 tabular-nums dark:text-slate-300">
                                             <p className="font-medium">{u.createdAt ? u.createdAt.slice(0, 10) : '-'}</p>

@@ -163,8 +163,67 @@ export function ProfileView({ username }: { username: string }) {
   } = useApp()
 
   const [tab, setTab] = useState<Tab>('submitted')
+  const [accountEmail, setAccountEmail] = useState<string | null>(null)
+  const [emailLoaded, setEmailLoaded] = useState(false)
+  const [editingEmail, setEditingEmail] = useState(false)
+  const [emailInput, setEmailInput] = useState('')
+  const [savingEmail, setSavingEmail] = useState(false)
+  const [emailFeedback, setEmailFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
 
   const user = getUserByUsername(username)
+  const isOwnAccount = Boolean(user && currentUser?.id === user.id)
+
+  useEffect(() => {
+    if (!isOwnAccount) return
+    let active = true
+    fetch('/api/auth/email', { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { email?: string | null } | null) => {
+        if (!active) return
+        const found = typeof d?.email === 'string' && d.email.trim() ? d.email.trim() : null
+        setAccountEmail(found)
+        setEmailInput(found ?? '')
+        setEmailLoaded(true)
+      })
+      .catch(() => {
+        if (active) setEmailLoaded(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [isOwnAccount])
+
+  const handleSaveEmail = async (e: React.FormEvent) => {
+    e.preventDefault()
+    const trimmed = emailInput.trim()
+    if (!trimmed) {
+      setEmailFeedback({ type: 'err', text: 'Please enter a valid email address.' })
+      return
+    }
+    setSavingEmail(true)
+    setEmailFeedback(null)
+    try {
+      const res = await fetch('/api/auth/email', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: trimmed }),
+      })
+      const json = (await res.json().catch(() => ({}))) as { email?: string; error?: string }
+      if (!res.ok || !json.email) {
+        setEmailFeedback({ type: 'err', text: json.error || 'Could not save email.' })
+        return
+      }
+      setAccountEmail(json.email)
+      setEmailInput(json.email)
+      setEditingEmail(false)
+      setEmailFeedback({ type: 'ok', text: 'Email saved for voucher notifications.' })
+      setTimeout(() => setEmailFeedback(null), 3500)
+    } catch {
+      setEmailFeedback({ type: 'err', text: 'Network error. Please try again.' })
+    } finally {
+      setSavingEmail(false)
+    }
+  }
 
   if (!user) {
     return (
@@ -263,7 +322,87 @@ export function ProfileView({ username }: { username: string }) {
                 My Mentoring Programs
                 <FacetedGlyph kind="chevron-right" className="h-3 w-3 opacity-75 transition-transform group-hover:translate-x-0.5" />
               </Link>
+
+              {emailLoaded && accountEmail && !editingEmail && (
+                <span className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs text-foreground">
+                  <FacetedGlyph kind="mail" className="h-3.5 w-3.5 text-brand-orange" />
+                  <span>{accountEmail}</span>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setEmailInput(accountEmail)
+                      setEditingEmail(true)
+                      setEmailFeedback(null)
+                    }}
+                    className="ml-1 text-[11px] font-semibold text-brand-orange hover:underline"
+                  >
+                    Edit
+                  </button>
+                </span>
+              )}
+
+              {emailLoaded && !accountEmail && !editingEmail && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setEditingEmail(true)
+                    setEmailFeedback(null)
+                  }}
+                  className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
+                >
+                  <FacetedGlyph kind="mail" className="h-3.5 w-3.5 text-brand-orange" />
+                  Add email for vouchers
+                </button>
+              )}
             </div>
+          )}
+
+          {isOwn && editingEmail && (
+            <form
+              onSubmit={handleSaveEmail}
+              className="mt-3 flex max-w-lg flex-wrap items-center gap-2 rounded-2xl border border-border/70 bg-background/60 p-2.5 backdrop-blur-md"
+            >
+              <input
+                type="email"
+                required
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
+                placeholder="you@example.com (for exam vouchers)"
+                aria-label="Email address for certification vouchers"
+                className="h-8 min-w-[200px] flex-1 rounded-full border border-border bg-background px-3.5 text-xs text-foreground outline-none focus:border-brand-orange"
+              />
+              <button
+                type="submit"
+                disabled={savingEmail}
+                className="btn-primary h-8 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
+              >
+                {savingEmail ? 'Saving...' : 'Save email'}
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditingEmail(false)
+                  setEmailInput(accountEmail ?? '')
+                  setEmailFeedback(null)
+                }}
+                className="liquid-glass-btn h-8 rounded-full px-3 text-xs font-medium"
+              >
+                Cancel
+              </button>
+            </form>
+          )}
+
+          {isOwn && emailFeedback && (
+            <p
+              className={cn(
+                'mt-1.5 text-left text-xs font-medium',
+                emailFeedback.type === 'ok'
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : 'text-rose-600 dark:text-rose-400'
+              )}
+            >
+              {emailFeedback.text}
+            </p>
           )}
 
           {user.bio && (

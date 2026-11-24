@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { isCrossSiteRequest } from '@/lib/server/auth'
+import { getStoredUserEmail } from '@/lib/server/user-auth'
 import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
 import {
   listAnnouncements,
@@ -22,7 +23,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
   }
 
-  const [applications, beneficiaries, partners, programs, tracks, mentors, allVouchers, allSessions, announcements] =
+  const [applications, beneficiaries, partners, programs, tracks, mentors, allVouchers, allSessions, announcements, accountEmail] =
     await Promise.all([
       listApplications({ userId: session.username }),
       listBeneficiaries({ userId: session.username }),
@@ -33,6 +34,7 @@ export async function GET(req: NextRequest) {
       listMaskedVouchers(),
       listSessions(),
       listAnnouncements(),
+      getStoredUserEmail(session.username),
     ])
 
   const partnerMap = new Map(partners.map((p) => [p.id, { id: p.id, name: p.name, slug: p.slug, logoUrl: p.logoUrl }]))
@@ -104,6 +106,7 @@ export async function GET(req: NextRequest) {
   return NextResponse.json(
     {
       username: session.username,
+      email: accountEmail ?? null,
       applications: safeApplications,
       beneficiaries: safeBeneficiaries,
       sessions: mySessions,
