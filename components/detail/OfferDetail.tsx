@@ -10,6 +10,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import {
   CategoryBadge,
   PricingBadge,
+  Tag,
   OfferUrgencyBadge,
   OfferDateBadge,
 } from '@/components/ui/Badges'
@@ -19,6 +20,14 @@ import { HoverTranslate } from '@/components/ui/HoverTranslate'
 import { OFFER_CATEGORY_LABELS, PRICING_LABELS, type Offer } from '@/types'
 import { isPaidGuide, GUIDES_ENABLED } from '@/lib/guides'
 import { cn } from '@/lib/utils'
+
+const TAG_COLORS = ['orange', 'blue', 'purple', 'green', 'amber', 'cyan', 'pink', 'violet'] as const
+
+function tagColor(tag: string) {
+  let hash = 0
+  for (let i = 0; i < tag.length; i++) hash = tag.charCodeAt(i) + ((hash << 5) - hash)
+  return TAG_COLORS[Math.abs(hash) % TAG_COLORS.length]
+}
 
 const OFFER_OVERFLOW_ART: Record<string, { light: string; dark: string; alt: string }> = {
   learning: {
@@ -378,18 +387,15 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
                 </div>
 
                 {offer.tags.length > 0 && (
-                  <div className="mt-6 border-t border-border pt-5">
+                  <div className="mt-6 border-t border-white/55 pt-5 dark:border-white/10">
                     <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                       Topics &amp; perks included
                     </h3>
                     <div className="mt-3 flex flex-wrap gap-2">
                       {offer.tags.map((tag) => (
-                        <span
-                          key={tag}
-                          className="rounded-lg bg-muted/85 px-3 py-1.5 text-xs font-medium text-foreground/85 dark:bg-white/[0.07]"
-                        >
+                        <Tag key={tag} color={tagColor(tag)}>
                           {tag}
-                        </span>
+                        </Tag>
                       ))}
                     </div>
                   </div>
