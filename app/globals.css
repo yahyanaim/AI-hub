@@ -1242,134 +1242,135 @@ body {
     inset 1px 0 0 rgba(255, 255, 255, 0.22);
 }
 
-/* Chat Wavy Liquid Glass Backdrop & Floating Bubbles */
-@keyframes chatWaveSlide {
+/* Full-Viewport Fluid Liquid Glass Wave Backdrop for /chat */
+@keyframes chatLiquidFlowA {
   0% {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(-6%, -4%, 0) rotate(0deg) scale(1.06);
+  }
+  33% {
+    transform: translate3d(5%, 4%, 0) rotate(4deg) scale(1.12);
+  }
+  66% {
+    transform: translate3d(-4%, 6%, 0) rotate(-3deg) scale(1.04);
   }
   100% {
-    transform: translate3d(-50%, 0, 0);
+    transform: translate3d(-6%, -4%, 0) rotate(0deg) scale(1.06);
   }
 }
 
-@keyframes chatWaveSlideReverse {
+@keyframes chatLiquidFlowB {
   0% {
-    transform: translate3d(-50%, 0, 0);
+    transform: translate3d(6%, 5%, 0) rotate(0deg) scale(1.08);
+  }
+  40% {
+    transform: translate3d(-7%, -3%, 0) rotate(-5deg) scale(1.14);
+  }
+  75% {
+    transform: translate3d(4%, -5%, 0) rotate(3deg) scale(1.05);
   }
   100% {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(6%, 5%, 0) rotate(0deg) scale(1.08);
   }
 }
 
-@keyframes chatBubbleFloat {
+@keyframes chatLiquidFlowC {
   0% {
-    transform: translate3d(0, 24px, 0) scale(0.92);
-    opacity: 0;
-  }
-  15% {
-    opacity: 0.78;
+    transform: translate3d(0%, 6%, 0) skewX(-4deg) scale(1.05);
   }
   50% {
-    transform: translate3d(18px, -38vh, 0) scale(1.04);
-    opacity: 0.65;
-  }
-  85% {
-    opacity: 0.35;
+    transform: translate3d(-5%, -6%, 0) skewX(5deg) scale(1.12);
   }
   100% {
-    transform: translate3d(-14px, -82vh, 0) scale(0.96);
-    opacity: 0;
+    transform: translate3d(0%, 6%, 0) skewX(-4deg) scale(1.05);
   }
 }
 
-@keyframes chatBlobDrift {
-  0%,
-  100% {
-    transform: translate3d(0, 0, 0) scale(1);
-  }
-  50% {
-    transform: translate3d(26px, -22px, 0) scale(1.08);
-  }
+.chat-liquid-bg {
+  background: linear-gradient(145deg, #fff9f4 0%, #f8fafc 48%, #fff4eb 100%);
 }
 
-.chat-wave-slow {
-  animation: chatWaveSlide 32s linear infinite;
-  will-change: transform;
+.dark .chat-liquid-bg {
+  background: linear-gradient(145deg, #0b101d 0%, #0d1322 50%, #14111d 100%);
 }
 
-.chat-wave-mid {
-  animation: chatWaveSlideReverse 24s linear infinite;
-  will-change: transform;
-}
-
-.chat-wave-fast {
-  animation: chatWaveSlide 17s linear infinite;
-  will-change: transform;
-}
-
-.chat-blob-1 {
-  animation: chatBlobDrift 18s ease-in-out infinite;
-}
-
-.chat-blob-2 {
-  animation: chatBlobDrift 22s ease-in-out infinite reverse;
-}
-
-.chat-blob-3 {
-  animation: chatBlobDrift 26s ease-in-out infinite;
-}
-
-.chat-bubble {
+.chat-liquid-wave {
   position: absolute;
-  bottom: -60px;
-  border-radius: 9999px;
-  background: radial-gradient(
-    circle at 30% 28%,
-    rgba(255, 255, 255, 0.85) 0%,
-    rgba(255, 168, 92, 0.24) 48%,
-    rgba(255, 107, 0, 0.08) 100%
-  );
-  border: 1px solid rgba(255, 255, 255, 0.75);
-  box-shadow:
-    inset 0 2px 6px rgba(255, 255, 255, 0.9),
-    inset 0 -3px 8px rgba(255, 107, 0, 0.16),
-    0 8px 24px -8px rgba(255, 107, 0, 0.22);
-  -webkit-backdrop-filter: blur(8px) saturate(180%);
-  backdrop-filter: blur(8px) saturate(180%);
-  animation: chatBubbleFloat var(--dur, 18s) ease-in-out var(--delay, 0s) infinite;
-  will-change: transform, opacity;
+  inset: -28%;
+  filter: blur(72px) saturate(165%);
+  will-change: transform;
+  opacity: 0.72;
 }
 
-.dark .chat-bubble {
-  background: radial-gradient(
-    circle at 30% 28%,
-    rgba(255, 255, 255, 0.34) 0%,
-    rgba(255, 134, 42, 0.2) 48%,
-    rgba(255, 107, 0, 0.05) 100%
-  );
-  border-color: rgba(255, 255, 255, 0.22);
-  box-shadow:
-    inset 0 1.5px 5px rgba(255, 255, 255, 0.32),
-    inset 0 -3px 8px rgba(255, 107, 0, 0.18),
-    0 10px 26px -8px rgba(0, 0, 0, 0.45);
+.chat-liquid-wave-1 {
+  background:
+    radial-gradient(ellipse 68% 42% at 25% 32%, rgba(255, 107, 0, 0.24) 0%, rgba(255, 107, 0, 0) 70%),
+    radial-gradient(ellipse 60% 38% at 78% 72%, rgba(255, 154, 68, 0.22) 0%, rgba(255, 154, 68, 0) 72%);
+  animation: chatLiquidFlowA 14s ease-in-out infinite;
 }
 
-.chat-bubble-1 { left: 10%; width: 42px; height: 42px; --dur: 19s; --delay: -2s; }
-.chat-bubble-2 { left: 24%; width: 22px; height: 22px; --dur: 15s; --delay: -7s; }
-.chat-bubble-3 { left: 41%; width: 58px; height: 58px; --dur: 25s; --delay: -11s; }
-.chat-bubble-4 { left: 58%; width: 28px; height: 28px; --dur: 17s; --delay: -4s; }
-.chat-bubble-5 { left: 73%; width: 48px; height: 48px; --dur: 22s; --delay: -14s; }
-.chat-bubble-6 { left: 86%; width: 32px; height: 32px; --dur: 20s; --delay: -9s; }
-.chat-bubble-7 { left: 93%; width: 18px; height: 18px; --dur: 14s; --delay: -1s; }
+.chat-liquid-wave-2 {
+  background:
+    radial-gradient(ellipse 72% 40% at 75% 24%, rgba(255, 134, 42, 0.2) 0%, rgba(255, 134, 42, 0) 70%),
+    radial-gradient(ellipse 64% 44% at 22% 78%, rgba(56, 189, 248, 0.14) 0%, rgba(56, 189, 248, 0) 72%);
+  animation: chatLiquidFlowB 18s ease-in-out infinite;
+}
+
+.chat-liquid-wave-3 {
+  background:
+    radial-gradient(ellipse 80% 34% at 50% 52%, rgba(255, 196, 140, 0.26) 0%, rgba(255, 107, 0, 0) 68%),
+    radial-gradient(ellipse 55% 35% at 62% 84%, rgba(255, 107, 0, 0.16) 0%, rgba(255, 107, 0, 0) 70%);
+  animation: chatLiquidFlowC 11s ease-in-out infinite;
+}
+
+.dark .chat-liquid-wave {
+  opacity: 0.65;
+  filter: blur(84px) saturate(180%);
+}
+
+.dark .chat-liquid-wave-1 {
+  background:
+    radial-gradient(ellipse 68% 42% at 25% 32%, rgba(255, 107, 0, 0.26) 0%, rgba(255, 107, 0, 0) 70%),
+    radial-gradient(ellipse 60% 38% at 78% 72%, rgba(249, 115, 22, 0.22) 0%, rgba(249, 115, 22, 0) 72%);
+}
+
+.dark .chat-liquid-wave-2 {
+  background:
+    radial-gradient(ellipse 72% 40% at 75% 24%, rgba(255, 140, 50, 0.2) 0%, rgba(255, 140, 50, 0) 70%),
+    radial-gradient(ellipse 64% 44% at 22% 78%, rgba(56, 189, 248, 0.16) 0%, rgba(56, 189, 248, 0) 72%);
+}
+
+.dark .chat-liquid-wave-3 {
+  background:
+    radial-gradient(ellipse 80% 34% at 50% 52%, rgba(255, 120, 30, 0.18) 0%, rgba(255, 107, 0, 0) 68%),
+    radial-gradient(ellipse 55% 35% at 62% 84%, rgba(99, 102, 241, 0.14) 0%, rgba(99, 102, 241, 0) 70%);
+}
+
+.chat-liquid-glass-veil {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.32) 0%,
+    rgba(255, 255, 255, 0.08) 50%,
+    rgba(255, 255, 255, 0.22) 100%
+  );
+  -webkit-backdrop-filter: blur(24px) saturate(160%);
+  backdrop-filter: blur(24px) saturate(160%);
+}
+
+.dark .chat-liquid-glass-veil {
+  background: linear-gradient(
+    180deg,
+    rgba(11, 16, 29, 0.25) 0%,
+    rgba(11, 16, 29, 0.08) 50%,
+    rgba(11, 16, 29, 0.3) 100%
+  );
+}
 
 @media (prefers-reduced-motion: reduce) {
-  .chat-wave-slow,
-  .chat-wave-mid,
-  .chat-wave-fast,
-  .chat-blob-1,
-  .chat-blob-2,
-  .chat-blob-3,
-  .chat-bubble {
+  .chat-liquid-wave-1,
+  .chat-liquid-wave-2,
+  .chat-liquid-wave-3 {
     animation: none !important;
   }
 }
