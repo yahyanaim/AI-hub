@@ -200,18 +200,18 @@ export function NexoraSheet({
       <div
         aria-hidden="true"
         onClick={onClose}
-        className={`fixed inset-0 bg-black/30 transition-opacity duration-200 ease-out ${
+        className={`fixed inset-0 bg-slate-950/25 backdrop-blur-[3px] transition-opacity duration-200 ease-out ${
           visible ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       />
       <aside
-        className={`fixed bottom-4 right-4 top-4 z-10 flex w-[calc(100%-2rem)] ${maxWidthClass} flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl transition-[transform,opacity] duration-200 ease-out dark:border-white/10 dark:bg-[#13161E] ${
+        className={`liquid-glass-sidebar fixed bottom-4 right-4 top-4 z-10 flex w-[calc(100%-2rem)] ${maxWidthClass} flex-col overflow-hidden rounded-3xl border border-white/65 shadow-[0_24px_64px_rgba(15,23,42,0.18)] transition-[transform,opacity] duration-200 ease-out dark:border-white/15 dark:shadow-[0_24px_64px_rgba(0,0,0,0.55)] ${
           visible ? 'translate-x-0 opacity-100' : 'translate-x-6 opacity-0'
         }`}
       >
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200/80 px-6 py-5 dark:border-white/10">
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/60 bg-gradient-to-b from-white/55 to-transparent px-6 py-5 dark:border-white/10 dark:from-white/[0.05]">
           <div className="flex min-w-0 items-center gap-3">
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-brand-orange/12 text-brand-orange">
+            <span className="liquid-glass-badge inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-brand-orange/15 text-brand-orange">
               <FacetedGlyph kind={icon} className="h-5 w-5" />
             </span>
             <div className="min-w-0">
@@ -219,7 +219,7 @@ export function NexoraSheet({
                 {title}
               </h3>
               {description && (
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{description}</p>
+                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{description}</p>
               )}
             </div>
           </div>
@@ -227,7 +227,7 @@ export function NexoraSheet({
             type="button"
             onClick={onClose}
             aria-label="Close details"
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 text-slate-500 hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
+            className="liquid-glass-btn inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl"
           >
             <FacetedGlyph kind="close" className="h-4 w-4" />
           </button>
