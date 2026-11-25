@@ -3724,38 +3724,36 @@ export default function ChatPage() {
               )}
 
             <form onSubmit={submitCreditReceipt} className="mt-2.5 space-y-2.5">
-              {/* Compact CIH QR bar */}
-              <div className="flex items-center gap-3.5 rounded-xl border border-border bg-muted/30 p-2.5">
-                <div className="shrink-0 overflow-hidden rounded-lg bg-white p-1.5 shadow-sm ring-1 ring-black/5">
+              {/* Centered compact CIH QR block */}
+              <div className="flex flex-col items-center rounded-xl border border-border bg-muted/30 px-3 py-2.5 text-center">
+                <div className="text-[11px] font-semibold uppercase tracking-wide text-foreground">
+                  CIH Bank Account (Scan QR)
+                </div>
+                <div className="my-1.5 overflow-hidden rounded-lg bg-white p-1.5 shadow-sm ring-1 ring-black/5">
                   <NextImage
                     src="/cih-qr.png"
                     alt="CIH Bank Account QR Code"
-                    width={96}
-                    height={96}
-                    className="h-24 w-24 object-contain"
+                    width={112}
+                    height={112}
+                    className="h-28 w-28 object-contain"
                   />
                 </div>
-                <div className="min-w-0 flex-1 text-left">
-                  <div className="text-[11px] font-semibold uppercase tracking-wide text-foreground">
-                    CIH Bank Account (Scan QR)
-                  </div>
-                  <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
-                    {creditModalKind === 'portfolio' && !appliedPromo ? (
-                      <>
-                        Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer $3 (30 MAD).
-                      </>
-                    ) : liveBannerPromo ? (
-                      <>
-                        Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer{' '}
-                        <span className="font-medium text-foreground">{liveBannerPromo.priceLabel}</span>.
-                      </>
-                    ) : (
-                      <>
-                        Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to complete your transfer.
-                      </>
-                    )}
-                  </p>
-                </div>
+                <p className="text-[11px] text-muted-foreground">
+                  {creditModalKind === 'portfolio' && !appliedPromo ? (
+                    <>
+                      Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer $3 (30 MAD).
+                    </>
+                  ) : liveBannerPromo ? (
+                    <>
+                      Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer{' '}
+                      <span className="font-medium text-foreground">{liveBannerPromo.priceLabel}</span>.
+                    </>
+                  ) : (
+                    <>
+                      Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to complete your transfer.
+                    </>
+                  )}
+                </p>
               </div>
 
               {/* Payment Receipt stacked directly under the QR code bar */}
