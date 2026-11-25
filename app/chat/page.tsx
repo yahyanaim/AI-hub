@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, useRef, useEffect, useCallback } from 'react'
+import dynamic from 'next/dynamic'
 import NextImage from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
@@ -10,6 +11,27 @@ import { Avatar } from '@/components/ui/Avatar'
 import { AtsCvPreview, exportAtsPdf, normalizeAtsBody, stripMd, triggerPdfDownload } from '@/lib/chat/ats-cv'
 import { fetchAuthMe, invalidateAuthMeCache } from '@/lib/client/auth-me'
 import { getTurnstileHeaders } from '@/lib/client/turnstile'
+import { RoadmapCalendarArtifact } from '@/components/chat/RoadmapCalendarArtifact'
+import { RoadmapBuilderModal, type RoadmapBuilderDefaults } from '@/components/chat/RoadmapBuilderModal'
+import {
+  computeRoadmapStats,
+  isLikelyRescheduleCommand,
+  type RoadmapCalendar,
+  type SessionStatus,
+} from '@/lib/roadmap/schema'
+import type { ReschedulePreview } from '@/lib/roadmap/rescheduler'
+
+const RoadmapCalendarWorkspace = dynamic(
+  () => import('@/components/chat/RoadmapCalendarWorkspace').then((m) => m.RoadmapCalendarWorkspace),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full items-center justify-center bg-[#0A0A0C] text-xs text-neutral-400">
+        Loading interactive calendar…
+      </div>
+    ),
+  }
+)
 
 // Standalone AI Career Advisor (opened from the widget header logo). Mirrors
 // the ChatGPT layout: collapsible left sidebar with the per-account chat
@@ -68,6 +90,12 @@ type PortfolioMeta = {
 
 const ROADMAP_FENCE = /```roadmap\s*\n([\s\S]*?)(?:```|$)/
 const PORTFOLIO_TOKEN_RE = /\[\[portfolio:([^|\]]+)\|([^|\]]+)\|([^\]]*)\]\]/
+const CALENDAR_TOKEN_RE = /\[\[roadmap-calendar:([^\]]+)\]\]/
+
+function extractCalendarId(content: string): string | null {
+  const m = CALENDAR_TOKEN_RE.exec(content)
+  return m?.[1]?.trim() || null
+}
 
 function extractPortfolioCard(content: string): { id: string; title: string; slug: string } | null {
   const m = PORTFOLIO_TOKEN_RE.exec(content)
@@ -202,6 +230,17 @@ export default function ChatPage() {
   const [portfolios, setPortfolios] = useState<PortfolioMeta[]>([])
   const [portfolioBusy, setPortfolioBusy] = useState(false)
   const [openPortfolio, setOpenPortfolio] = useState<{ meta: PortfolioMeta; html: string } | null>(null)
+  // ---- Interactive Career Roadmap Calendar state --------------------------
+  const [roadmaps, setRoadmaps] = useState<RoadmapCalendar[]>([])
+  const [openRoadmapId, setOpenRoadmapId] = useState<string | null>(null)
+  const [roadmapFullscreen, setRoadmapFullscreen] = useState(false)
+  const [roadmapSaving, setRoadmapSaving] = useState(false)
+  const [roadmapBuilderOpen, setRoadmapBuilderOpen] = useState(false)
+  const [roadmapBuilderDefaults, setRoadmapBuilderDefaults] = useState<RoadmapBuilderDefaults | undefined>(undefined)
+  const [chatReschedulePreview, setChatReschedulePreview] = useState<{
+    roadmapId: string
+    preview: ReschedulePreview
+  } | null>(null)
   const [portfolioViewTab, setPortfolioViewTab] = useState<'preview' | 'code'>('preview')
   const [portfolioCodeDraft, setPortfolioCodeDraft] = useState('')
   const [portfolioCodeSaving, setPortfolioCodeSaving] = useState(false)
@@ -929,6 +968,14 @@ export default function ChatPage() {
           })
           .catch(() => {})
 
+        fetch('/api/roadmaps', { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d: { ok?: boolean; roadmaps?: RoadmapCalendar[] } | null) => {
+            if (!alive || !d?.ok || !Array.isArray(d.roadmaps)) return
+            setRoadmaps(d.roadmaps)
+          })
+          .catch(() => {})
+
         fetch('/api/cv-credit-request', { cache: 'no-store' })
           .then((r) => (r.ok ? r.json() : null))
           .then((d: {
@@ -1039,10 +1086,180 @@ export default function ChatPage() {
     }
   }
 
+  // ---- Interactive Career Roadmap Calendar helpers ------------------------
+  const openRoadmap = roadmaps.find((r) => r.id === openRoadmapId) ?? null
+
+  const openRoadmapPanel = (roadmapId: string) => {
+    setOpenDocId(null)
+    setOpenPortfolio(null)
+    setOpenRoadmapId(roadmapId)
+    if (isMobile) setSidebarOpen(false)
+  }
+
+  const openRoadmapBuilderFromContext = (hintTitle?: string, hintBody?: string) => {
+    const convoText = messages
+      .slice(-8)
+      .map((m) => `${m.role}: ${m.content.slice(0, 320)}`)
+      .join('\n')
+    const inferredGoal =
+      hintTitle?.replace(/—.*$/, '').replace(/roadmap/i, '').trim() ||
+      messages
+        .filter((m) => m.role === 'user')
+        .slice(-1)[0]
+        ?.content.slice(0, 100) ||
+      ''
+    setRoadmapBuilderDefaults({
+      careerObjective: inferredGoal,
+      conversationSummary: hintBody ? `${hintBody.slice(0, 1400)}\n${convoText}` : convoText,
+    })
+    setRoadmapBuilderOpen(true)
+  }
+
+  const handleCalendarGenerated = (roadmap: RoadmapCalendar) => {
+    setRoadmaps((prev) => [roadmap, ...prev.filter((r) => r.id !== roadmap.id)])
+    const stats = computeRoadmapStats(roadmap)
+    const tokenMsg = `I built your personalized **${roadmap.title}** (${roadmap.weeks.length} weeks · ${stats.studySessions} sessions · ${stats.weeklyHoursAvg}h/week) grounded in verified AIHubTools courses.\n\n[[roadmap-calendar:${roadmap.id}]]`
+    const isSeed = activeIdRef.current === 'greet'
+    const sid = isSeed ? `c${Date.now()}` : activeIdRef.current
+    setSessions((prev) => {
+      if (isSeed) {
+        return [
+          {
+            id: sid,
+            title: roadmap.title.slice(0, 48),
+            messages: [
+              { role: 'assistant', content: GREETING },
+              { role: 'user', content: `Create an interactive learning calendar for ${roadmap.careerObjective}` },
+              { role: 'assistant', content: tokenMsg },
+            ],
+            updatedAt: Date.now(),
+          },
+          ...prev.filter((p) => p.id !== 'greet'),
+        ]
+      }
+      return prev.map((s) =>
+        s.id === sid
+          ? {
+              ...s,
+              messages: [...s.messages, { role: 'assistant', content: tokenMsg }],
+              updatedAt: Date.now(),
+            }
+          : s
+      )
+    })
+    if (isSeed) setActiveId(sid)
+    openRoadmapPanel(roadmap.id)
+  }
+
+  const patchRoadmapSession = async (
+    roadmapId: string,
+    sessionId: string,
+    patchData: { status?: SessionStatus; notes?: string }
+  ) => {
+    // Optimistic local update for instant UI responsiveness
+    const nowIso = new Date().toISOString()
+    setRoadmaps((prev) =>
+      prev.map((rm) =>
+        rm.id !== roadmapId
+          ? rm
+          : {
+              ...rm,
+              updatedAt: nowIso,
+              sessions: rm.sessions.map((s) =>
+                s.id !== sessionId
+                  ? s
+                  : {
+                      ...s,
+                      status: patchData.status ?? s.status,
+                      notes: typeof patchData.notes === 'string' ? patchData.notes : s.notes,
+                      completedAt:
+                        patchData.status === 'completed'
+                          ? s.completedAt ?? nowIso
+                          : patchData.status
+                            ? undefined
+                            : s.completedAt,
+                    }
+              ),
+            }
+      )
+    )
+    setRoadmapSaving(true)
+    try {
+      const res = await fetch(`/api/roadmaps/${encodeURIComponent(roadmapId)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ sessionId, ...patchData }),
+      })
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; roadmap?: RoadmapCalendar } | null
+      if (res.ok && json?.roadmap) {
+        setRoadmaps((prev) => prev.map((r) => (r.id === roadmapId ? json.roadmap! : r)))
+      }
+    } finally {
+      setRoadmapSaving(false)
+    }
+  }
+
+  const replaceRoadmap = async (nextRoadmap: RoadmapCalendar) => {
+    setRoadmaps((prev) => prev.map((r) => (r.id === nextRoadmap.id ? nextRoadmap : r)))
+    setRoadmapSaving(true)
+    try {
+      const res = await fetch(`/api/roadmaps/${encodeURIComponent(nextRoadmap.id)}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roadmap: nextRoadmap }),
+      })
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; roadmap?: RoadmapCalendar } | null
+      if (res.ok && json?.roadmap) {
+        setRoadmaps((prev) => prev.map((r) => (r.id === nextRoadmap.id ? json.roadmap! : r)))
+      }
+    } finally {
+      setRoadmapSaving(false)
+    }
+  }
+
+  const deleteSavedRoadmap = async (roadmapId: string) => {
+    setRoadmaps((prev) => prev.filter((r) => r.id !== roadmapId))
+    if (openRoadmapId === roadmapId) {
+      setOpenRoadmapId(null)
+      setRoadmapFullscreen(false)
+    }
+    try {
+      await fetch(`/api/roadmaps/${encodeURIComponent(roadmapId)}`, { method: 'DELETE' })
+    } catch {
+      // ignore network error
+    }
+  }
+
   // ---- Streaming fetch ----------------------------------------------------
   const sendMessage = async (override?: string) => {
     const text = (typeof override === 'string' ? override : input).trim()
     if ((!text && !cvText) || loading || chatLocked) return
+
+    // Deterministic natural-language rescheduling directly from Chat (zero AI API cost!)
+    const targetRoadmapForReschedule = openRoadmap ?? roadmaps[0] ?? null
+    if (!cvText && targetRoadmapForReschedule && isLikelyRescheduleCommand(text)) {
+      const { parseAndPreviewReschedule } = await import('@/lib/roadmap/rescheduler')
+      const preview = parseAndPreviewReschedule(targetRoadmapForReschedule, text)
+      if (preview.matched) {
+        const isSeed = activeIdRef.current === 'greet'
+        const sid = isSeed ? `c${Date.now()}` : activeIdRef.current
+        const replyText = `I prepared a deterministic schedule update for **${targetRoadmapForReschedule.title}** (0 AI tokens used):\n\n- ${preview.summary}\n- Preserved all completed sessions, prerequisites, and personal notes.\n\nReview and apply the change below, or open the calendar panel.`
+        setSessions((prev) => {
+          const nextMsgs: Message[] = [
+            ...messages,
+            { role: 'user', content: text },
+            { role: 'assistant', content: replyText },
+          ]
+          return isSeed
+            ? [{ id: sid, title: text.slice(0, 48), messages: nextMsgs, updatedAt: Date.now() }, ...prev.filter((p) => p.id !== 'greet')]
+            : prev.map((p) => (p.id === sid ? { ...p, messages: nextMsgs, updatedAt: Date.now() } : p))
+        })
+        if (isSeed) setActiveId(sid)
+        setChatReschedulePreview({ roadmapId: targetRoadmapForReschedule.id, preview })
+        setInput('')
+        return
+      }
+    }
 
     const isSeed = activeIdRef.current === 'greet'
     const sid = isSeed ? `c${Date.now()}` : activeIdRef.current
@@ -1949,6 +2166,16 @@ export default function ChatPage() {
       >
         {cvBusy ? <FacetedGlyph kind="spinner" className="h-4 w-4 animate-spin" /> : <FacetedGlyph kind="attachment" className="h-4 w-4" />}
       </button>
+      <button
+        type="button"
+        onClick={() => openRoadmapBuilderFromContext()}
+        disabled={loading || chatLocked}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[#9A78DC]/15 hover:text-[#9A78DC] disabled:opacity-50"
+        aria-label="Build Interactive Career Roadmap Calendar"
+        title="Build Interactive Career Roadmap Calendar"
+      >
+        <FacetedGlyph kind="calendar" className="h-4 w-4" />
+      </button>
       <textarea
         ref={inputRef}
         rows={1}
@@ -2098,6 +2325,7 @@ export default function ChatPage() {
                 <button
                   onClick={() => {
                     setOpenPortfolio(null)
+                    setOpenRoadmapId(null)
                     setOpenDocId(d.id)
                     if (isMobile) setSidebarOpen(false)
                   }}
@@ -2154,6 +2382,48 @@ export default function ChatPage() {
                 </button>
               </div>
             ))}
+          </>
+        )}
+
+        {roadmaps.length > 0 && (
+          <>
+            <div className="px-2.5 pb-1 pt-4 text-xs font-medium text-muted-foreground">Roadmaps</div>
+            {roadmaps.map((rm) => {
+              const rmStats = computeRoadmapStats(rm)
+              return (
+                <div
+                  key={rm.id}
+                  className={cn(
+                    'group relative flex w-full items-center rounded-xl px-2.5 py-2 text-sm text-foreground/90 transition-colors hover:bg-foreground/[0.06]',
+                    openRoadmapId === rm.id && 'bg-foreground/[0.08] font-medium text-foreground'
+                  )}
+                >
+                  <FacetedGlyph kind="calendar" className="mr-2 h-4 w-4 shrink-0 text-[#9A78DC]" />
+                  <button
+                    type="button"
+                    onClick={() => openRoadmapPanel(rm.id)}
+                    className="min-w-0 flex-1 truncate pr-10 text-left"
+                    title={`${rm.title} · ${rmStats.completionPct}% complete`}
+                  >
+                    {rm.title}
+                  </button>
+                  <span className="mr-1 shrink-0 font-mono text-[10px] font-semibold text-[#9A78DC] group-hover:hidden">
+                    {rmStats.completionPct}%
+                  </span>
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      void deleteSavedRoadmap(rm.id)
+                    }}
+                    className="absolute right-1.5 hidden rounded p-1 text-muted-foreground transition-colors hover:bg-foreground/[0.08] hover:text-foreground group-hover:block"
+                    aria-label="Delete roadmap calendar"
+                  >
+                    <FacetedGlyph kind="trash" className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )
+            })}
           </>
         )}
       </nav>
@@ -2424,10 +2694,13 @@ export default function ChatPage() {
                 {messages.map((msg, i) => {
                   const docBody = msg.role === 'assistant' ? extractDocBody(msg.content) : null
                   const portfolioCard = msg.role === 'assistant' ? extractPortfolioCard(msg.content) : null
+                  const calendarId = msg.role === 'assistant' ? extractCalendarId(msg.content) : null
+                  const linkedRoadmap = calendarId ? roadmaps.find((r) => r.id === calendarId) ?? null : null
                   const renderedAssistantText = (() => {
                     let clean = msg.content
                     if (docBody) clean = clean.replace(ROADMAP_FENCE, '')
                     if (portfolioCard) clean = clean.replace(PORTFOLIO_TOKEN_RE, '')
+                    if (calendarId) clean = clean.replace(CALENDAR_TOKEN_RE, '')
                     return clean
                   })()
                   return (
@@ -2442,23 +2715,49 @@ export default function ChatPage() {
                             <>
                               <Markdown className="text-[15px] sm:text-sm">{renderedAssistantText}</Markdown>
                               {docBody && (
-                                <button
-                                  onClick={() => {
-                                    const id = ensureDoc(docBody)
-                                    setOpenPortfolio(null)
-                                    setOpenDocId(id)
-                                    if (isMobile) setSidebarOpen(false)
+                                <div className="mt-3 space-y-2">
+                                  <button
+                                    onClick={() => {
+                                      const id = ensureDoc(docBody)
+                                      setOpenPortfolio(null)
+                                      setOpenRoadmapId(null)
+                                      setOpenDocId(id)
+                                      if (isMobile) setSidebarOpen(false)
+                                    }}
+                                    className="liquid-glass-card flex w-full items-center gap-2.5 rounded-2xl px-3.5 py-3 text-left text-sm"
+                                  >
+                                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-orange/10">
+                                      <FacetedGlyph kind="file" className="h-4 w-4 text-brand-orange" />
+                                    </span>
+                                    <span className="min-w-0 flex-1">
+                                      <span className="block truncate font-medium text-foreground">{docTitleFrom(docBody)}</span>
+                                      <span className="block text-xs text-muted-foreground">Document, view in panel · download as PDF</span>
+                                    </span>
+                                  </button>
+                                  {!/ats|cv|resume/i.test(docTitleFrom(docBody)) && (
+                                    <button
+                                      type="button"
+                                      onClick={() => openRoadmapBuilderFromContext(docTitleFrom(docBody), docBody)}
+                                      className="inline-flex items-center gap-1.5 rounded-full border border-[#9A78DC]/45 bg-[#9A78DC]/10 px-3.5 py-1.5 text-xs font-semibold text-[#7C5AC4] transition-colors hover:bg-[#9A78DC] hover:text-white dark:text-[#C8B5F4] dark:hover:text-white"
+                                    >
+                                      <FacetedGlyph kind="calendar" className="h-3.5 w-3.5" />
+                                      Turn into Interactive Learning Calendar
+                                    </button>
+                                  )}
+                                </div>
+                              )}
+                              {linkedRoadmap && (
+                                <RoadmapCalendarArtifact
+                                  roadmap={linkedRoadmap}
+                                  isActive={openRoadmapId === linkedRoadmap.id}
+                                  onOpen={() => openRoadmapPanel(linkedRoadmap.id)}
+                                  onExportPdf={() => {
+                                    void import('@/lib/roadmap/pdf-export').then(async (m) => {
+                                      const res = await m.generateWeeklyCalendarPdf(linkedRoadmap, 0)
+                                      m.downloadPdfResult(res)
+                                    })
                                   }}
-                                  className="liquid-glass-card mt-3 flex w-full items-center gap-2.5 rounded-2xl px-3.5 py-3 text-left text-sm"
-                                >
-                                  <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-orange/10">
-                                    <FacetedGlyph kind="file" className="h-4 w-4 text-brand-orange" />
-                                  </span>
-                                  <span className="min-w-0 flex-1">
-                                    <span className="block truncate font-medium text-foreground">{docTitleFrom(docBody)}</span>
-                                    <span className="block text-xs text-muted-foreground">Document, view in panel · download as PDF</span>
-                                  </span>
-                                </button>
+                                />
                               )}
                               {portfolioCard && (
                                 <button
@@ -2518,6 +2817,41 @@ export default function ChatPage() {
               style={{ paddingBottom: 'max(0.75rem, env(safe-area-inset-bottom))' }}
             >
               <div className="mx-auto w-full max-w-3xl">
+                {chatReschedulePreview && (
+                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#9A78DC]/45 bg-[#12121A] px-3.5 py-2.5 text-xs text-neutral-100 shadow-lg">
+                    <div className="min-w-0 flex-1">
+                      <p className="font-semibold text-[#D6C7F8]">
+                        Schedule Change Preview
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-neutral-300">
+                        {chatReschedulePreview.preview.summary}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setChatReschedulePreview(null)}
+                        className="rounded-lg px-2.5 py-1 text-[11px] text-neutral-400 hover:text-white"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={roadmapSaving}
+                        onClick={() => {
+                          const pending = chatReschedulePreview
+                          setChatReschedulePreview(null)
+                          void replaceRoadmap(pending.preview.updatedRoadmap).then(() => {
+                            openRoadmapPanel(pending.roadmapId)
+                          })
+                        }}
+                        className="rounded-lg bg-[#9A78DC] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#AA8CE6] disabled:opacity-50"
+                      >
+                        Apply &amp; Open Calendar
+                      </button>
+                    </div>
+                  </div>
+                )}
                 {CvChip}
                 {CvErrorChip}
                 {ComposerPill}
@@ -3038,6 +3372,37 @@ export default function ChatPage() {
             </div>
           </motion.div>
         )}
+
+        {openRoadmap && !openDoc && !openPortfolio && (
+          <motion.div
+            key="roadmap-calendar-panel"
+            initial={{ x: '100%' }}
+            animate={{ x: 0 }}
+            exit={{ x: '100%' }}
+            transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
+            className={cn(
+              'flex flex-col border-l border-white/10 bg-[#0A0A0C]',
+              roadmapFullscreen
+                ? 'fixed inset-0 z-50 w-full'
+                : 'absolute inset-y-0 right-0 z-40 w-full md:relative md:z-auto md:h-full md:shrink-0 md:w-[min(860px,64vw)]'
+            )}
+          >
+            <RoadmapCalendarWorkspace
+              roadmap={openRoadmap}
+              fullscreen={roadmapFullscreen}
+              saving={roadmapSaving}
+              onToggleFullscreen={() => setRoadmapFullscreen((v) => !v)}
+              onClose={() => {
+                setOpenRoadmapId(null)
+                setRoadmapFullscreen(false)
+              }}
+              onPatchSession={(sessionId, patchData) =>
+                patchRoadmapSession(openRoadmap.id, sessionId, patchData)
+              }
+              onReplaceRoadmap={replaceRoadmap}
+            />
+          </motion.div>
+        )}
       </AnimatePresence>
 
       {portfolioApprovedToast && (
@@ -3363,6 +3728,13 @@ export default function ChatPage() {
           </div>
         </div>
       )}
+
+      <RoadmapBuilderModal
+        open={roadmapBuilderOpen}
+        defaults={roadmapBuilderDefaults}
+        onClose={() => setRoadmapBuilderOpen(false)}
+        onGenerated={handleCalendarGenerated}
+      />
     </div>
   )
 }
