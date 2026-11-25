@@ -12,6 +12,11 @@ import {
   type OpenVoucherProgramSummary,
   type VoucherTicketBeneficiary,
 } from '@/components/mentoring/VoucherTicketCard'
+import {
+  VoucherGuideDrawer,
+  type DrawerApplicationRecord,
+  type VoucherDrawerSelection,
+} from '@/components/mentoring/VoucherGuideDrawer'
 import { useApp } from '@/lib/store'
 import { cn } from '@/lib/utils'
 
@@ -19,15 +24,7 @@ interface LearnerPayload {
   username: string
   email?: string | null
   emailRequired?: boolean
-  applications: Array<{
-    id: string
-    referenceCode: string
-    status: string
-    submittedAt: string
-    partner: { id?: string; name: string; slug: string; logoUrl?: string } | null
-    program: { id?: string; title: string; slug: string; durationLabel?: string; status?: string } | null
-    track: { id?: string; name: string } | null
-  }>
+  applications: DrawerApplicationRecord[]
   beneficiaries: VoucherTicketBeneficiary[]
   sessions: Array<{
     id: string
@@ -61,24 +58,8 @@ interface MentorPayload {
   sessions: Array<{ id: string; title: string; scheduledAt: string; meetingUrl?: string }>
 }
 
-type MainTab = 'programs' | 'applications' | 'open' | 'mentor'
+type MainTab = 'programs' | 'open' | 'mentor'
 type VoucherFilter = 'all' | 'ready' | 'progress' | 'redeemed'
-
-function stageIndex(status: string): number {
-  switch (status) {
-    case 'submitted':
-      return 0
-    case 'under_review':
-      return 1
-    case 'shortlisted':
-    case 'waitlisted':
-      return 2
-    case 'accepted':
-      return 3
-    default:
-      return 0
-  }
-}
 
 function statusDotClass(status: string): string {
   switch (status) {
@@ -141,6 +122,7 @@ export default function MyMentoringPage() {
   const [copiedId, setCopiedId] = useState<string | null>(null)
   const [notice, setNotice] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
   const [updatingBenId, setUpdatingBenId] = useState<string | null>(null)
+  const [inspected, setInspected] = useState<VoucherDrawerSelection | null>(null)
 
   const fetchPortal = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true)
@@ -167,9 +149,8 @@ export default function MyMentoringPage() {
       } else {
         setMentorData(null)
       }
-      if (!isRefresh && nextData && nextData.beneficiaries.length === 0) {
-        if (nextData.applications.length > 0) setActiveTab('applications')
-        else if ((nextData.openPrograms?.length ?? 0) > 0) setActiveTab('open')
+      if (!isRefresh && nextData && nextData.beneficiaries.length === 0 && nextData.applications.length === 0) {
+        if ((nextData.openPrograms?.length ?? 0) > 0) setActiveTab('open')
       }
     } catch {
       setNotice({ type: 'err', text: 'Unable to load voucher programs. Please try again.' })
@@ -265,6 +246,24 @@ export default function MyMentoringPage() {
 
   const openPrograms = data?.openPrograms ?? []
 
+  // Map programId -> application so opening a voucher ticket combines its real application timeline
+  const applicationByProgramId = useMemo(() => {
+    const map = new Map<string, DrawerApplicationRecord>()
+    for (const app of data?.applications ?? []) {
+      const pid = app.program?.id
+      if (pid && !map.has(pid)) map.set(pid, app)
+    }
+    return map
+  }, [data?.applications])
+
+  // Applications that do NOT yet have a beneficiary voucher card (so users still track & open them in the sidebar)
+  const standaloneApplications = useMemo(() => {
+    const benProgramIds = new Set(
+      (data?.beneficiaries ?? []).map((b) => b.program?.id).filter((x): x is string => Boolean(x))
+    )
+    return (data?.applications ?? []).filter((app) => !app.program?.id || !benProgramIds.has(app.program.id))
+  }, [data?.applications, data?.beneficiaries])
+
   const voucherCounts = useMemo(() => {
     const bens = data?.beneficiaries ?? []
     let ready = 0
@@ -289,6 +288,13 @@ export default function MyMentoringPage() {
       return !b.voucher && !used
     })
   }, [data?.beneficiaries, voucherFilter])
+
+  const inspectedBeneficiaryVoucherId =
+    inspected?.kind === 'beneficiary'
+      ? inspected.beneficiary.voucher?.id
+      : inspected?.kind === 'application'
+        ? inspected.beneficiary?.voucher?.id
+        : undefined
 
   if (loading) {
     return (
@@ -361,8 +367,11 @@ export default function MyMentoringPage() {
   const hasSidebarContent = upcomingSessions.length > 0 || data.announcements.length > 0
 
   const tabs: Array<{ id: MainTab; label: string; count: number }> = [
-    { id: 'programs', label: 'My Programs & Vouchers', count: data.beneficiaries.length },
-    { id: 'applications', label: 'Applications', count: data.applications.length },
+    {
+      id: 'programs',
+      label: 'Voucher Hub',
+      count: data.beneficiaries.length + standaloneApplications.length,
+    },
     ...(openPrograms.length > 0
       ? [{ id: 'open' as MainTab, label: 'Open Programs', count: openPrograms.length }]
       : []),
@@ -370,6 +379,32 @@ export default function MyMentoringPage() {
       ? [{ id: 'mentor' as MainTab, label: 'Mentor', count: mentorData.beneficiaries.length }]
       : []),
   ]
+
+  const openQuickGuide = () => {
+    const firstBen = data.beneficiaries[0]
+    if (firstBen) {
+      setInspected({
+        kind: 'beneficiary',
+        beneficiary: firstBen,
+        application: firstBen.program?.id ? applicationByProgramId.get(firstBen.program.id) ?? null : null,
+      })
+      return
+    }
+    const firstApp = standaloneApplications[0]
+    if (firstApp) {
+      setInspected({ kind: 'application', application: firstApp })
+      return
+    }
+    const firstOpen = openPrograms[0]
+    if (firstOpen) {
+      setInspected({ kind: 'open_program', program: firstOpen })
+      return
+    }
+    const firstUpcoming = UPCOMING_VOUCHER_TICKETS[0]
+    if (firstUpcoming) {
+      setInspected({ kind: 'upcoming', item: firstUpcoming })
+    }
+  }
 
   return (
     <div className="container-page py-8">
@@ -389,7 +424,7 @@ export default function MyMentoringPage() {
               </span>
             </div>
             <p className="mt-2 text-left text-sm leading-relaxed text-slate-300 md:whitespace-nowrap">
-              Track your certification scholarship applications, cohort progress, and assigned exam vouchers.
+              Click any active voucher ticket to open its full program guide, evaluation rubric, and application timeline.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <Link
@@ -399,6 +434,14 @@ export default function MyMentoringPage() {
                 <FacetedGlyph kind="chevron-left" onAccent className="h-3 w-3" />
                 @{data.username}
               </Link>
+              <button
+                type="button"
+                onClick={openQuickGuide}
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-brand-orange/45 bg-brand-orange/15 px-3.5 text-xs font-semibold text-brand-orange transition-colors hover:bg-brand-orange hover:text-white"
+              >
+                <FacetedGlyph kind="info" onAccent className="h-3.5 w-3.5" />
+                Program &amp; Evaluation Guide
+              </button>
               <button
                 type="button"
                 onClick={() => void fetchPortal(true)}
@@ -451,45 +494,47 @@ export default function MyMentoringPage() {
         </div>
       )}
 
-      {/* Tabs */}
-      <div className="mb-5 flex flex-wrap items-center gap-1.5 border-b border-border/70 pb-3.5">
-        {tabs.map((tab) => {
-          const selected = activeTab === tab.id
-          return (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={cn(
-                'inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold transition-all',
-                selected
-                  ? 'bg-brand-orange text-white shadow-sm'
-                  : 'liquid-glass-chip text-muted-foreground hover:text-foreground'
-              )}
-            >
-              <span>{tab.label}</span>
-              <span
+      {/* Tabs (shown only when multiple workspaces exist, e.g. Open Programs or Mentor) */}
+      {tabs.length > 1 && (
+        <div className="mb-5 flex flex-wrap items-center gap-1.5 border-b border-border/70 pb-3.5">
+          {tabs.map((tab) => {
+            const selected = activeTab === tab.id
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  'font-mono text-[11px] tabular-nums',
-                  selected ? 'text-white/85' : 'text-muted-foreground'
+                  'inline-flex items-center gap-2 rounded-full px-4 py-1.5 text-xs font-semibold transition-all',
+                  selected
+                    ? 'bg-brand-orange text-white shadow-sm'
+                    : 'liquid-glass-chip text-muted-foreground hover:text-foreground'
                 )}
               >
-                {tab.count}
-              </span>
-            </button>
-          )
-        })}
-      </div>
+                <span>{tab.label}</span>
+                <span
+                  className={cn(
+                    'font-mono text-[11px] tabular-nums',
+                    selected ? 'text-white/85' : 'text-muted-foreground'
+                  )}
+                >
+                  {tab.count}
+                </span>
+              </button>
+            )
+          })}
+        </div>
+      )}
 
-      {/* Main Content (2-column ONLY when sessions/announcements exist; single clean column otherwise) */}
+      {/* Main Content */}
       <div className={cn('grid items-start gap-6', hasSidebarContent ? 'lg:grid-cols-12' : 'grid-cols-1')}>
-        <div className={cn('min-w-0 space-y-4', hasSidebarContent && 'lg:col-span-8')}>
-          {/* TAB 1: MY PROGRAMS & VOUCHERS (AIHubTools Brand-Navy + Orange Horizontal Tickets) */}
+        <div className={cn('min-w-0 space-y-6', hasSidebarContent && 'lg:col-span-8')}>
+          {/* TAB 1: VOUCHER HUB (Active Vouchers + Pending Applications + Upcoming Drops) */}
           {activeTab === 'programs' && (
             <div className="space-y-6">
+              {/* Active / Assigned Vouchers */}
               {data.beneficiaries.length > 0 && (
                 <div className="space-y-4">
-                  {/* Status Filter Pills */}
                   {data.beneficiaries.length > 1 && (
                     <div className="flex flex-wrap items-center gap-2">
                       {(
@@ -529,17 +574,92 @@ export default function MyMentoringPage() {
                       !hasSidebarContent && 'xl:grid-cols-3'
                     )}
                   >
-                    {filteredBeneficiaries.map((b) => (
-                      <VoucherTicketCard
-                        key={b.id}
-                        beneficiary={b}
-                        revealedCode={b.voucher ? revealed[b.voucher.id] : undefined}
-                        revealing={Boolean(b.voucher && revealingId === b.voucher.id)}
-                        copied={Boolean(b.voucher && copiedId === `v-${b.voucher.id}`)}
-                        onReveal={(voucherId) => void revealVoucher(voucherId)}
-                        onCopy={(copyKey, value) => void copyText(copyKey, value)}
-                      />
-                    ))}
+                    {filteredBeneficiaries.map((b) => {
+                      const matchingApp = b.program?.id
+                        ? applicationByProgramId.get(b.program.id) ?? null
+                        : null
+                      const isInspected =
+                        inspected?.kind === 'beneficiary' && inspected.beneficiary.id === b.id
+                      return (
+                        <VoucherTicketCard
+                          key={b.id}
+                          beneficiary={b}
+                          revealedCode={b.voucher ? revealed[b.voucher.id] : undefined}
+                          revealing={Boolean(b.voucher && revealingId === b.voucher.id)}
+                          copied={Boolean(b.voucher && copiedId === `v-${b.voucher.id}`)}
+                          isInspected={isInspected}
+                          onInspect={() =>
+                            setInspected({
+                              kind: 'beneficiary',
+                              beneficiary: b,
+                              application: matchingApp,
+                            })
+                          }
+                          onReveal={(voucherId) => void revealVoucher(voucherId)}
+                          onCopy={(copyKey, value) => void copyText(copyKey, value)}
+                        />
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {/* Pending Applications (merged cleanly — click any card to open its full timeline & program guide in the sidebar) */}
+              {standaloneApplications.length > 0 && (
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-heading text-sm font-bold text-foreground">
+                      Submitted Applications
+                    </h2>
+                    <span className="liquid-glass-chip rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold text-brand-orange">
+                      {standaloneApplications.length}
+                    </span>
+                  </div>
+
+                  <div
+                    className={cn(
+                      'grid gap-3 md:grid-cols-2',
+                      !hasSidebarContent && 'xl:grid-cols-3'
+                    )}
+                  >
+                    {standaloneApplications.map((app) => {
+                      const isInspected =
+                        inspected?.kind === 'application' && inspected.application.id === app.id
+                      return (
+                        <button
+                          key={app.id}
+                          type="button"
+                          onClick={() => setInspected({ kind: 'application', application: app })}
+                          className={cn(
+                            'liquid-glass-sidebar group flex flex-col justify-between rounded-2xl p-4 text-left transition-all hover:border-brand-orange/45',
+                            isInspected && 'border-brand-orange/60 ring-2 ring-brand-orange/20'
+                          )}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="truncate font-heading text-sm font-bold text-foreground">
+                                {app.program?.title || 'Voucher Program'}
+                              </p>
+                              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                                {app.partner?.name || 'Partner'}
+                                {app.track?.name ? ` · ${app.track.name}` : ''}
+                              </p>
+                            </div>
+                            <StatusPill status={app.status} />
+                          </div>
+
+                          <div className="mt-3 flex items-center justify-between border-t border-border/60 pt-2.5 text-[11px]">
+                            <span className="font-mono font-semibold text-brand-orange">
+                              {app.referenceCode}
+                            </span>
+                            <span className="inline-flex items-center gap-1 font-semibold text-muted-foreground group-hover:text-foreground">
+                              Timeline &amp; Guide
+                              <FacetedGlyph kind="chevron-right" className="h-3 w-3" />
+                            </span>
+                          </div>
+                        </button>
+                      )
+                    })}
                   </div>
                 </div>
               )}
@@ -573,441 +693,43 @@ export default function MyMentoringPage() {
                   )}
                 >
                   {UPCOMING_VOUCHER_TICKETS.map((item) => (
-                    <UpcomingVoucherTicket key={item.id} item={item} />
+                    <UpcomingVoucherTicket
+                      key={item.id}
+                      item={item}
+                      isInspected={inspected?.kind === 'upcoming' && inspected.item.id === item.id}
+                      onInspect={
+                        item.featured
+                          ? () => setInspected({ kind: 'upcoming', item })
+                          : undefined
+                      }
+                    />
                   ))}
                 </div>
               </div>
             </div>
           )}
 
-          {/* TAB 2: APPLICATIONS (Advanced Executive Liquid Glass Tracker — Horizontal on Web, Vertical on Mobile) */}
-          {activeTab === 'applications' && (
-            <div className="space-y-5">
-              {/* Brand-Navy Executive Application Command Strip */}
-              <div className="relative overflow-hidden rounded-2xl border border-slate-800/80 bg-brand-navy px-5 py-4 text-white shadow-sm dark:border-white/10 sm:px-6">
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-brand-orange/20 blur-3xl"
-                />
-                <div className="relative flex flex-wrap items-center justify-between gap-4">
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-orange/20 ring-1 ring-brand-orange/40">
-                      <FacetedGlyph kind="file" onAccent className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <p className="text-left text-[10px] font-bold uppercase tracking-[0.14em] text-brand-orange">
-                        Scholarship Admissions
-                      </p>
-                      <h2 className="font-heading text-base font-bold text-white">
-                        Application Progress Tracker
-                      </h2>
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                    {[
-                      { label: 'Submitted', value: data.applications.length },
-                      {
-                        label: 'In Review',
-                        value: data.applications.filter(
-                          (a) =>
-                            a.status === 'submitted' ||
-                            a.status === 'under_review' ||
-                            a.status === 'shortlisted' ||
-                            a.status === 'waitlisted'
-                        ).length,
-                      },
-                      {
-                        label: 'Accepted',
-                        value: data.applications.filter((a) => a.status === 'accepted').length,
-                      },
-                    ].map((stat) => (
-                      <div
-                        key={stat.label}
-                        className="rounded-xl border border-white/10 bg-white/[0.06] px-3.5 py-1.5 text-center backdrop-blur-md"
-                      >
-                        <p className="font-heading text-sm font-extrabold tabular-nums text-white">
-                          {stat.value}
-                        </p>
-                        <p className="text-[10px] font-medium text-slate-300">{stat.label}</p>
-                      </div>
-                    ))}
-                    {openPrograms.length > 0 && (
-                      <button
-                        type="button"
-                        onClick={() => setActiveTab('open')}
-                        className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-bold"
-                      >
-                        <FacetedGlyph kind="sparkles" onAccent className="h-3.5 w-3.5" />
-                        Apply Now
-                      </button>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-              {data.applications.length === 0 ? (
-                <div className="liquid-glass-sidebar relative overflow-hidden rounded-3xl p-6 sm:p-7">
-                  <div className="flex flex-wrap items-center justify-between gap-3 pb-5">
-                    <div>
-                      <h3 className="font-heading text-base font-bold text-foreground">
-                        How your scholarship application progresses
-                      </h3>
-                      <p className="mt-0.5 text-left text-xs text-muted-foreground">
-                        Submit your first voucher application to activate live stage tracking below.
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() => setActiveTab(openPrograms.length > 0 ? 'open' : 'programs')}
-                      className="liquid-glass-btn inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
-                    >
-                      <FacetedGlyph kind="key" className="h-3.5 w-3.5" />
-                      {openPrograms.length > 0
-                        ? `Open Programs (${openPrograms.length})`
-                        : 'View Upcoming Vouchers'}
-                    </button>
-                  </div>
-
-                  {/* Responsive Glass Stage Cards Timeline: Horizontal on Web (md+), Vertical on Mobile */}
-                  <ol className="relative space-y-4 pl-2 md:grid md:grid-cols-4 md:gap-4 md:space-y-0 md:pl-0">
-                    {/* Desktop horizontal gradient rail */}
-                    <span
-                      aria-hidden="true"
-                      className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-[15px] hidden h-[2px] bg-gradient-to-r from-brand-orange via-brand-orange/40 to-foreground/15 md:block"
-                    />
-                    {[
-                      {
-                        step: '01',
-                        icon: 'checklist' as const,
-                        title: 'Submit Formulaire',
-                        status: 'Start here',
-                        desc: 'Pick your track, share your goals & get a reference code.',
-                      },
-                      {
-                        step: '02',
-                        icon: 'target' as const,
-                        title: 'OR Evaluation',
-                        status: 'TOPSIS + Human',
-                        desc: 'Scored on motivation, readiness, commitment & track fit.',
-                      },
-                      {
-                        step: '03',
-                        icon: 'graduation' as const,
-                        title: 'Cohort Admission',
-                        status: 'Seat confirmed',
-                        desc: 'Join your track cohort with mentor guidance & labs.',
-                      },
-                      {
-                        step: '04',
-                        icon: 'key' as const,
-                        title: 'Exam Voucher',
-                        status: '100% Exam',
-                        desc: 'Complete milestones to unlock your exam voucher ticket.',
-                      },
-                    ].map((node, i, arr) => {
-                      const isLast = i === arr.length - 1
-                      return (
-                        <li
-                          key={node.step}
-                          className="relative flex gap-3.5 md:flex-col md:items-center md:gap-3"
-                        >
-                          {/* Mobile vertical spine */}
-                          {!isLast && (
-                            <span
-                              aria-hidden="true"
-                              className="absolute left-[15px] top-8 h-[calc(100%+8px)] w-[2px] border-l-2 border-dashed border-brand-orange/35 md:hidden"
-                            />
-                          )}
-
-                          {/* Milestone Node */}
-                          <span
-                            className={cn(
-                              'relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full font-mono text-[11px] font-bold shadow-sm',
-                              i === 0
-                                ? 'bg-brand-orange text-white ring-4 ring-brand-orange/25'
-                                : 'border border-border bg-background text-muted-foreground'
-                            )}
-                          >
-                            {node.step}
-                          </span>
-
-                          {/* Glass Stage Card */}
-                          <div
-                            className={cn(
-                              'liquid-glass-vault flex-1 rounded-2xl p-4 transition-colors md:w-full md:text-center',
-                              i === 0 && 'border-brand-orange/35 bg-brand-orange/[0.04]'
-                            )}
-                          >
-                            <div className="flex items-center justify-between gap-2 md:justify-center">
-                              <FacetedGlyph kind={node.icon} className="h-4 w-4 text-brand-orange" />
-                              <span
-                                className={cn(
-                                  'rounded-full px-2 py-0.5 text-[10px] font-semibold',
-                                  i === 0
-                                    ? 'bg-brand-orange/15 text-brand-orange'
-                                    : 'bg-foreground/[0.06] text-muted-foreground'
-                                )}
-                              >
-                                {node.status}
-                              </span>
-                            </div>
-                            <p className="mt-2 font-heading text-xs font-bold text-foreground sm:text-[13px]">
-                              {node.title}
-                            </p>
-                            <p className="mt-1 text-left text-[11px] leading-relaxed text-muted-foreground md:text-center">
-                              {node.desc}
-                            </p>
-                          </div>
-                        </li>
-                      )
-                    })}
-                  </ol>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {data.applications.map((app) => {
-                    const idx = stageIndex(app.status)
-                    const closedNegative = app.status === 'rejected' || app.status === 'withdrawn'
-                    const timelineStages = [
-                      {
-                        label: 'Submitted',
-                        icon: 'checklist' as const,
-                        meta: formatShortDate(app.submittedAt),
-                        desc: `Ref ${app.referenceCode} logged.`,
-                      },
-                      {
-                        label: 'Under Review',
-                        icon: 'target' as const,
-                        meta: idx > 1 ? 'Done' : idx === 1 ? 'Active' : 'Pending',
-                        desc: 'OR TOPSIS & panel review.',
-                      },
-                      {
-                        label: app.status === 'waitlisted' ? 'Waitlisted' : 'Shortlisted',
-                        icon: 'award' as const,
-                        meta: idx > 2 ? 'Done' : idx === 2 ? 'Current' : 'Next',
-                        desc:
-                          app.status === 'waitlisted'
-                            ? 'Priority seat waitlist.'
-                            : 'Ranked for cohort seat.',
-                      },
-                      {
-                        label: 'Accepted',
-                        icon: 'key' as const,
-                        meta: idx >= 3 ? 'Enrolled' : 'Final',
-                        desc: 'Cohort & voucher unlocked.',
-                      },
-                    ]
-
-                    return (
-                      <article
-                        key={app.id}
-                        className="liquid-glass-sidebar overflow-hidden rounded-3xl"
-                      >
-                        {/* Elevated Card Header Band */}
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 bg-foreground/[0.02] px-5 py-4 dark:bg-white/[0.02] sm:px-6">
-                          <div className="min-w-0">
-                            <div className="flex flex-wrap items-center gap-2 text-xs">
-                              {app.partner?.name && (
-                                <span className="inline-flex items-center rounded-md bg-brand-navy px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-orange">
-                                  {app.partner.name}
-                                </span>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => void copyText(`ref-${app.id}`, app.referenceCode)}
-                                className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold text-foreground transition-colors hover:border-brand-orange/45"
-                                title="Copy reference code"
-                              >
-                                {app.referenceCode}
-                                <FacetedGlyph
-                                  kind={copiedId === `ref-${app.id}` ? 'check' : 'copy'}
-                                  className="h-3 w-3 text-brand-orange"
-                                />
-                              </button>
-                              {app.track?.name && (
-                                <span className="liquid-glass-chip rounded-full px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                                  {app.track.name}
-                                </span>
-                              )}
-                            </div>
-
-                            <h3 className="mt-2 font-heading text-base font-bold text-foreground sm:text-lg">
-                              {app.program?.title || 'Voucher Program'}
-                            </h3>
-                          </div>
-
-                          <div className="flex items-center gap-2">
-                            <StatusPill status={app.status} />
-                            {app.partner?.slug && app.program?.slug && (
-                              <Link
-                                href={`/mentoring/${app.partner.slug}/${app.program.slug}`}
-                                className="liquid-glass-btn inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
-                              >
-                                View
-                                <FacetedGlyph kind="external" className="h-3 w-3" />
-                              </Link>
-                            )}
-                          </div>
-                        </div>
-
-                        {/* Responsive Glass Stage Cards Timeline */}
-                        <div className="p-5 sm:p-6">
-                          {closedNegative ? (
-                            <ol className="relative space-y-4 pl-1 md:grid md:grid-cols-2 md:gap-4 md:space-y-0 md:pl-0">
-                              <span
-                                aria-hidden="true"
-                                className="pointer-events-none absolute left-[25%] right-[25%] top-[15px] hidden h-[2px] bg-rose-500/40 md:block"
-                              />
-                              <li className="relative flex gap-3.5 md:flex-col md:items-center md:gap-3">
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute left-[15px] top-8 h-[calc(100%+8px)] w-[2px] bg-rose-500/35 md:hidden"
-                                />
-                                <span className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-brand-orange text-white shadow-sm">
-                                  <FacetedGlyph kind="check" onAccent className="h-4 w-4" />
-                                </span>
-                                <div className="liquid-glass-vault flex-1 rounded-2xl p-4 md:w-full md:text-center">
-                                  <p className="font-heading text-xs font-bold text-foreground">
-                                    Application Submitted · {formatShortDate(app.submittedAt)}
-                                  </p>
-                                  <p className="mt-1 text-left text-[11px] text-muted-foreground md:text-center">
-                                    Reference {app.referenceCode} received for review.
-                                  </p>
-                                </div>
-                              </li>
-                              <li className="relative flex gap-3.5 md:flex-col md:items-center md:gap-3">
-                                <span className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-rose-500 text-white ring-4 ring-rose-500/20">
-                                  <FacetedGlyph kind="close" onAccent className="h-4 w-4" />
-                                </span>
-                                <div className="liquid-glass-vault flex-1 rounded-2xl border-rose-500/30 bg-rose-500/[0.04] p-4 md:w-full md:text-center">
-                                  <p className="font-heading text-xs font-bold capitalize text-rose-600 dark:text-rose-400">
-                                    Application {app.status}
-                                  </p>
-                                  <p className="mt-1 text-left text-[11px] text-muted-foreground md:text-center">
-                                    This cycle is closed. You can apply to other open voucher programs.
-                                  </p>
-                                </div>
-                              </li>
-                            </ol>
-                          ) : (
-                            <ol className="relative space-y-4 pl-1 md:grid md:grid-cols-4 md:gap-4 md:space-y-0 md:pl-0">
-                              {/* Desktop horizontal track + orange filled rail */}
-                              <span
-                                aria-hidden="true"
-                                className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-[15px] hidden h-[2px] bg-foreground/12 md:block"
-                              />
-                              <span
-                                aria-hidden="true"
-                                className="pointer-events-none absolute left-[12.5%] top-[15px] hidden h-[2px] bg-gradient-to-r from-brand-orange to-amber-500 transition-[width] duration-500 md:block"
-                                style={{ width: `${(idx / (timelineStages.length - 1)) * 75}%` }}
-                              />
-
-                              {timelineStages.map((stage, sIdx) => {
-                                const passed = sIdx < idx
-                                const current = sIdx === idx
-                                const isLast = sIdx === timelineStages.length - 1
-                                return (
-                                  <li
-                                    key={stage.label}
-                                    className="relative flex gap-3.5 md:flex-col md:items-center md:gap-3"
-                                  >
-                                    {/* Mobile vertical spine */}
-                                    {!isLast && (
-                                      <span
-                                        aria-hidden="true"
-                                        className={cn(
-                                          'absolute left-[15px] top-8 h-[calc(100%+8px)] w-[2px] transition-colors md:hidden',
-                                          passed ? 'bg-brand-orange' : 'bg-foreground/12'
-                                        )}
-                                      />
-                                    )}
-
-                                    {/* Stage Circle Node */}
-                                    <span
-                                      className={cn(
-                                        'relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border font-mono text-[11px] font-bold transition-all',
-                                        passed
-                                          ? 'border-brand-orange bg-brand-orange text-white shadow-sm'
-                                          : current
-                                            ? 'border-brand-orange bg-brand-navy text-brand-orange ring-4 ring-brand-orange/25'
-                                            : 'border-border bg-background text-muted-foreground'
-                                      )}
-                                    >
-                                      {passed ? (
-                                        <FacetedGlyph kind="check" onAccent className="h-4 w-4" />
-                                      ) : (
-                                        `0${sIdx + 1}`
-                                      )}
-                                    </span>
-
-                                    {/* Glass Stage Card */}
-                                    <div
-                                      className={cn(
-                                        'liquid-glass-vault flex-1 rounded-2xl p-3.5 transition-all md:w-full md:text-center',
-                                        current && 'border-brand-orange/45 bg-brand-orange/[0.05] shadow-sm',
-                                        passed && 'border-emerald-500/25'
-                                      )}
-                                    >
-                                      <div className="flex items-center justify-between gap-2 md:flex-col md:justify-center md:gap-1">
-                                        <p
-                                          className={cn(
-                                            'font-heading text-xs sm:text-[13px]',
-                                            current
-                                              ? 'font-bold text-foreground'
-                                              : passed
-                                                ? 'font-semibold text-foreground/90'
-                                                : 'font-medium text-muted-foreground'
-                                          )}
-                                        >
-                                          {stage.label}
-                                        </p>
-                                        <span
-                                          className={cn(
-                                            'rounded-full px-2 py-0.5 text-[10px] font-semibold',
-                                            current
-                                              ? 'bg-brand-orange/15 text-brand-orange'
-                                              : passed
-                                                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                                                : 'bg-foreground/[0.05] text-muted-foreground/75'
-                                          )}
-                                        >
-                                          {stage.meta}
-                                        </span>
-                                      </div>
-                                      <p
-                                        className={cn(
-                                          'mt-1.5 text-left text-[11px] leading-relaxed md:text-center',
-                                          current || passed ? 'text-muted-foreground' : 'text-muted-foreground/65'
-                                        )}
-                                      >
-                                        {stage.desc}
-                                      </p>
-                                    </div>
-                                  </li>
-                                )
-                              })}
-                            </ol>
-                          )}
-                        </div>
-                      </article>
-                    )
-                  })}
-                </div>
-              )}
-            </div>
-          )}
-
-          {/* TAB 3: OPEN VOUCHER PROGRAMS (Binance Ticket Style) */}
+          {/* TAB 2: OPEN VOUCHER PROGRAMS */}
           {activeTab === 'open' && openPrograms.length > 0 && (
             <div className={cn('grid gap-4 md:grid-cols-2', !hasSidebarContent && 'xl:grid-cols-3')}>
               {openPrograms.map((prog) => (
-                <OpenVoucherProgramTicket key={prog.id} program={prog} />
+                <OpenVoucherProgramTicket
+                  key={prog.id}
+                  program={prog}
+                  isInspected={inspected?.kind === 'open_program' && inspected.program.id === prog.id}
+                  onInspect={() =>
+                    setInspected({
+                      kind: 'open_program',
+                      program: prog,
+                      application: applicationByProgramId.get(prog.id) ?? null,
+                    })
+                  }
+                />
               ))}
             </div>
           )}
 
-          {/* TAB 4: MENTOR WORKSPACE */}
+          {/* TAB 3: MENTOR WORKSPACE */}
           {activeTab === 'mentor' && mentorData && (
             <div className="liquid-glass-sidebar overflow-hidden rounded-2xl">
               <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/60 px-6 py-4">
@@ -1147,6 +869,18 @@ export default function MyMentoringPage() {
           </aside>
         )}
       </div>
+
+      {/* Floating Right-Side Detail Drawer (Admin Users Data Table Drawer Style) */}
+      <VoucherGuideDrawer
+        selection={inspected}
+        userEmail={data.email}
+        revealedCode={inspectedBeneficiaryVoucherId ? revealed[inspectedBeneficiaryVoucherId] : undefined}
+        revealing={Boolean(inspectedBeneficiaryVoucherId && revealingId === inspectedBeneficiaryVoucherId)}
+        copiedId={copiedId}
+        onClose={() => setInspected(null)}
+        onReveal={(voucherId) => void revealVoucher(voucherId)}
+        onCopy={(copyKey, value) => void copyText(copyKey, value)}
+      />
     </div>
   )
 }
