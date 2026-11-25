@@ -1235,6 +1235,69 @@ export default function ChatPage() {
     const text = (typeof override === 'string' ? override : input).trim()
     if ((!text && !cvText) || loading || chatLocked) return
 
+    // Direct calendar generation request in chat (e.g. "give me a calendar for Full-Stack Developer" / "make my learning calendar")
+    const asksForCalendar =
+      !cvText &&
+      /\b(calendar|weekly\s+schedule|learning\s+schedule|study\s+schedule|emploi\s+du\s+temps|calendrier)\b/i.test(text) &&
+      /\b(create|make|build|generate|give|show|turn|convert|build\s+me|want|need|do\s+it)\b/i.test(text)
+    if (asksForCalendar) {
+      const latestDoc = docs[0]
+      const inferredFromText = text
+        .replace(/^.*?\b(?:for|to\s+become|about|on)\b\s*/i, '')
+        .replace(/\b(please|for\s+me|calendar|schedule|roadmap)\b/gi, '')
+        .trim()
+      const inferredCareer =
+        (inferredFromText.length >= 3 ? inferredFromText : '') ||
+        (latestDoc && !/ats|cv|resume/i.test(latestDoc.title)
+          ? latestDoc.title.replace(/—.*$/, '').replace(/roadmap/i, '').trim()
+          : '')
+      if (inferredCareer) {
+        setInput('')
+        setLoading(true)
+        try {
+          const detectedTz = (() => {
+            try {
+              return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+            } catch {
+              return 'UTC'
+            }
+          })()
+          const hrsMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\s*(?:\/|per|a)?\s*day/i)
+          const monthsMatch = text.match(/(\d+)\s*[- ]?\s*months?/i)
+          const weeksMatch = text.match(/(\d+)\s*[- ]?\s*weeks?/i)
+          const targetWeeks = weeksMatch?.[1]
+            ? Math.max(2, Math.min(24, Number.parseInt(weeksMatch[1], 10) || 8))
+            : monthsMatch?.[1]
+              ? Math.max(4, Math.min(24, (Number.parseInt(monthsMatch[1], 10) || 2) * 4))
+              : 8
+          const res = await fetch('/api/roadmaps/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              careerObjective: inferredCareer.slice(0, 120),
+              hoursPerDay: hrsMatch?.[1] ? Math.max(0.5, Math.min(8, Number.parseFloat(hrsMatch[1]) || 2)) : 2,
+              targetWeeks,
+              timezone: detectedTz,
+              pricingPreference: /\bpaid\b/i.test(text) ? 'any' : 'free',
+              conversationSummary: latestDoc?.body.slice(0, 1500) || text,
+            }),
+          })
+          const json = (await res.json().catch(() => null)) as { ok?: boolean; roadmap?: RoadmapCalendar } | null
+          if (res.ok && json?.roadmap) {
+            handleCalendarGenerated(json.roadmap)
+            return
+          }
+        } catch {
+          // fall through to builder modal
+        } finally {
+          setLoading(false)
+        }
+      }
+      setInput('')
+      openRoadmapBuilderFromContext(inferredCareer || undefined, latestDoc?.body)
+      return
+    }
+
     // Deterministic natural-language rescheduling directly from Chat (zero AI API cost!)
     const targetRoadmapForReschedule = openRoadmap ?? roadmaps[0] ?? null
     if (!cvText && targetRoadmapForReschedule && isLikelyRescheduleCommand(text)) {
@@ -1367,9 +1430,64 @@ export default function ChatPage() {
       }
       assistantMsg = reply.text
       if (reply.sig) patch(reply.text, reply.sig)
-      // A complete roadmap in this reply becomes a document (auto-opens, ChatGPT-like)
+      // A complete roadmap in this reply becomes a document AND automatically generates an Interactive Calendar artifact
       const docBody = extractDocBody(assistantMsg)
-      if (docBody) setOpenDocId(ensureDoc(docBody))
+      if (docBody) {
+        const docId = ensureDoc(docBody)
+        const docTitle = docTitleFrom(docBody)
+        const isCvDoc = /ats|cv|resume/i.test(docTitle)
+        if (isCvDoc) {
+          setOpenDocId(docId)
+        } else {
+          // Automatically generate the OR-scheduled Interactive Learning Calendar grounded in verified courses
+          try {
+            const detectedTz = (() => {
+              try {
+                return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'
+              } catch {
+                return 'UTC'
+              }
+            })()
+            const convoJoined = withUser.map((m) => m.content).join('\n')
+            const hrsMatch = convoJoined.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\s*(?:\/|per|a)?\s*day/i)
+            const monthsMatch = `${docTitle} ${convoJoined}`.match(/(\d+)\s*[- ]?\s*months?/i)
+            const weeksMatch = `${docTitle} ${convoJoined}`.match(/(\d+)\s*[- ]?\s*weeks?/i)
+            const targetWeeks = weeksMatch?.[1]
+              ? Math.max(2, Math.min(24, Number.parseInt(weeksMatch[1], 10) || 8))
+              : monthsMatch?.[1]
+                ? Math.max(4, Math.min(24, (Number.parseInt(monthsMatch[1], 10) || 2) * 4))
+                : 8
+            const careerGoal =
+              docTitle.replace(/^.*?[-—:]\s*/, '').replace(/roadmap/i, '').trim() ||
+              docTitle
+            const calRes = await fetch('/api/roadmaps/generate', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                careerObjective: careerGoal.slice(0, 120),
+                hoursPerDay: hrsMatch?.[1] ? Math.max(0.5, Math.min(8, Number.parseFloat(hrsMatch[1]) || 2)) : 2,
+                targetWeeks,
+                timezone: detectedTz,
+                pricingPreference: 'free',
+                conversationSummary: docBody.slice(0, 2000),
+                fast: true,
+              }),
+            })
+            const calJson = (await calRes.json().catch(() => null)) as { ok?: boolean; roadmap?: RoadmapCalendar } | null
+            if (calRes.ok && calJson?.roadmap) {
+              const generatedCal = calJson.roadmap
+              setRoadmaps((prev) => [generatedCal, ...prev.filter((r) => r.id !== generatedCal.id)])
+              // Append calendar token into the assistant message so the interactive preview artifact appears inline!
+              patch(`${assistantMsg}\n\n[[roadmap-calendar:${generatedCal.id}]]`, reply.sig)
+              openRoadmapPanel(generatedCal.id)
+            } else {
+              setOpenDocId(docId)
+            }
+          } catch {
+            setOpenDocId(docId)
+          }
+        }
+      }
       if (cvText && cvQuota && cvQuota.remaining <= 0 && !autoPromptedCreditModalRef.current) {
         autoPromptedCreditModalRef.current = true
         openCreditModal()
@@ -3489,7 +3607,7 @@ export default function ChatPage() {
                             .filter(Boolean)
                             .join(' + ')} (${appliedPromo.code})`
                         : liveBannerPromo
-                          ? liveBannerPromo.bannerMessage
+                          ? liveBannerPromo.bannerMessage.replace(/^\s*[-–—]?\s*\d{1,2}%\s*OFF\b[\s:·—–-]*/i, '').trim()
                           : 'Unlock ATS CV Credits'}
                   </h2>
                 </div>

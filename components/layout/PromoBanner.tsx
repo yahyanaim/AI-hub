@@ -17,7 +17,7 @@ type LivePromoBanner = {
   remainingHours: number
 }
 
-const PROMO_CACHE_KEY = 'aihunt_promo_banner_cache_v3'
+const PROMO_CACHE_KEY = 'aihunt_promo_banner_cache_v4'
 const PROMO_CACHE_TTL_MS = 60_000
 
 export function PromoBanner() {
@@ -102,7 +102,7 @@ export function PromoBanner() {
         )}
 
         <p className="min-w-0 truncate whitespace-nowrap text-center text-[10.5px] font-medium tracking-tight text-foreground sm:text-[13px] sm:tracking-normal">
-          {promo.bannerMessage}
+          {promo.bannerMessage.replace(/^\s*[-–—]?\s*\d{1,2}%\s*OFF\b[\s:·—–-]*/i, '').trim()}
           <span className="hidden text-muted-foreground md:inline">
             {' '}· Promo code{' '}
             <span className="font-mono font-semibold text-foreground">{promo.displayCode}</span> · {durationBadge}
