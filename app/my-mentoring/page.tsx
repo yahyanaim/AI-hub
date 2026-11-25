@@ -484,77 +484,83 @@ export default function MyMentoringPage() {
       {/* Main Content (2-column ONLY when sessions/announcements exist; single clean column otherwise) */}
       <div className={cn('grid items-start gap-6', hasSidebarContent ? 'lg:grid-cols-12' : 'grid-cols-1')}>
         <div className={cn('min-w-0 space-y-4', hasSidebarContent && 'lg:col-span-8')}>
-          {/* TAB 1: MY PROGRAMS & VOUCHERS (Binance Ticket + Apple Liquid Glass) */}
+          {/* TAB 1: MY PROGRAMS & VOUCHERS (Binance Rewards Hub Grid + Apple Liquid Glass Tickets) */}
           {activeTab === 'programs' && (
             <>
               {data.beneficiaries.length === 0 ? (
-                <div className="liquid-glass-ticket overflow-hidden rounded-[22px]">
-                  <div className="flex flex-col sm:flex-row">
-                    <div aria-hidden="true" className="h-1.5 w-full bg-brand-orange sm:h-auto sm:w-1.5" />
-                    <div className="liquid-glass-ticket-stub-ready flex flex-col items-center justify-center px-6 py-8 text-center sm:w-[215px]">
-                      <span className="liquid-glass-badge inline-flex h-12 w-12 items-center justify-center rounded-2xl border-brand-orange/40 bg-brand-orange/15 text-brand-orange">
-                        <FacetedGlyph kind="key" className="h-6 w-6" />
-                      </span>
-                      <p className="mt-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-orange">
-                        Voucher Hub
-                      </p>
-                      <p className="mt-0.5 font-heading text-sm font-bold text-foreground">
-                        0 Active
-                      </p>
-                    </div>
-                    <div aria-hidden="true" className="relative flex shrink-0 items-center justify-center sm:w-0">
-                      <div className="h-0 w-full border-t-2 border-dashed border-foreground/15 dark:border-white/15 sm:hidden" />
-                      <div className="hidden h-full border-l-2 border-dashed border-foreground/15 dark:border-white/15 sm:block" />
-                      <span className="ticket-notch pointer-events-none absolute -top-3.5 left-1/2 z-10 hidden h-7 w-7 -translate-x-1/2 rounded-full sm:block" />
-                      <span className="ticket-notch pointer-events-none absolute -bottom-3.5 left-1/2 z-10 hidden h-7 w-7 -translate-x-1/2 rounded-full sm:block" />
-                      <span className="ticket-notch pointer-events-none absolute -left-3.5 top-1/2 z-10 h-7 w-7 -translate-y-1/2 rounded-full sm:hidden" />
-                      <span className="ticket-notch pointer-events-none absolute -right-3.5 top-1/2 z-10 h-7 w-7 -translate-y-1/2 rounded-full sm:hidden" />
-                    </div>
-                    <div className="flex flex-1 flex-col justify-center px-6 py-7">
-                      <h2 className="font-heading text-base font-bold text-foreground">
-                        No active exam voucher ticket yet
-                      </h2>
-                      <p className="mt-1.5 max-w-md text-left text-xs leading-relaxed text-muted-foreground">
-                        {openPrograms.length > 0
-                          ? 'Apply to an open certification scholarship program to unlock your cohort progress and exam voucher ticket.'
-                          : 'Once you are enrolled in a partner certification scholarship program, your cohort progress and exam voucher ticket will appear here.'}
-                      </p>
-                      {(openPrograms.length > 0 || data.applications.length > 0) && (
-                        <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                          {openPrograms.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => setActiveTab('open')}
-                              className="btn-primary rounded-full px-5 py-2 text-xs font-semibold"
-                            >
-                              Explore voucher programs ({openPrograms.length})
-                            </button>
-                          )}
-                          {data.applications.length > 0 && (
-                            <button
-                              type="button"
-                              onClick={() => setActiveTab('applications')}
-                              className="liquid-glass-btn rounded-full px-4 py-2 text-xs font-semibold"
-                            >
-                              My applications ({data.applications.length})
-                            </button>
-                          )}
+                <div className="mx-auto max-w-md">
+                  <div className="binance-ticket-wrap">
+                    <div className="binance-ticket-surface">
+                      <div className="binance-ticket-head-ready relative flex h-[136px] flex-col justify-between px-5 py-4">
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-white/45 to-transparent dark:from-white/10"
+                        />
+                        <div className="relative flex items-center justify-between">
+                          <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-brand-orange">
+                            <FacetedGlyph kind="key" className="h-3.5 w-3.5" />
+                            Voucher Hub
+                          </span>
+                          <span className="rounded-md bg-foreground/10 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
+                            0 Active
+                          </span>
                         </div>
-                      )}
+                        <div className="relative">
+                          <p className="font-heading text-2xl font-extrabold leading-none tracking-tight text-foreground">
+                            No Exam Vouchers Yet
+                          </p>
+                          <p className="mt-1.5 text-left text-xs text-muted-foreground">
+                            Enroll in an open scholarship cohort to earn exam vouchers.
+                          </p>
+                        </div>
+                      </div>
+                      <div
+                        aria-hidden="true"
+                        className="mx-4 border-t-[1.5px] border-dashed border-foreground/15 dark:border-white/15"
+                      />
+                      <div className="space-y-4 px-5 py-4">
+                        <p className="text-left text-xs leading-relaxed text-muted-foreground">
+                          {openPrograms.length > 0
+                            ? 'Apply to an open certification voucher program to unlock your cohort progress, mentor guidance, and free certification exam voucher.'
+                            : 'Once you are enrolled in a partner certification scholarship program, your voucher tickets will appear here.'}
+                        </p>
+                        {(openPrograms.length > 0 || data.applications.length > 0) && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {openPrograms.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab('open')}
+                                className="btn-primary h-10 flex-1 rounded-xl px-4 text-xs font-bold"
+                              >
+                                Explore Voucher Programs ({openPrograms.length})
+                              </button>
+                            )}
+                            {data.applications.length > 0 && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab('applications')}
+                                className="liquid-glass-btn h-10 rounded-xl px-4 text-xs font-semibold"
+                              >
+                                Applications ({data.applications.length})
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </div>
               ) : (
                 <div className="space-y-4">
-                  {/* Binance Rewards Hub–style Filter Pills */}
+                  {/* Binance Rewards Hub–style Status Filter Pills */}
                   {data.beneficiaries.length > 1 && (
                     <div className="flex flex-wrap items-center gap-2">
                       {(
                         [
-                          { id: 'all', label: 'All Tickets', count: voucherCounts.all },
-                          { id: 'ready', label: 'Ready to Redeem', count: voucherCounts.ready },
+                          { id: 'all', label: 'All Vouchers', count: voucherCounts.all },
+                          { id: 'ready', label: 'Ongoing / Ready', count: voucherCounts.ready },
                           { id: 'progress', label: 'In Progress', count: voucherCounts.progress },
-                          { id: 'redeemed', label: 'Redeemed', count: voucherCounts.redeemed },
+                          { id: 'redeemed', label: 'Used / Certified', count: voucherCounts.redeemed },
                         ] as const
                       )
                         .filter((f) => f.id === 'all' || f.count > 0)
@@ -580,17 +586,26 @@ export default function MyMentoringPage() {
                     </div>
                   )}
 
-                  {filteredBeneficiaries.map((b) => (
-                    <VoucherTicketCard
-                      key={b.id}
-                      beneficiary={b}
-                      revealedCode={b.voucher ? revealed[b.voucher.id] : undefined}
-                      revealing={Boolean(b.voucher && revealingId === b.voucher.id)}
-                      copied={Boolean(b.voucher && copiedId === `v-${b.voucher.id}`)}
-                      onReveal={(voucherId) => void revealVoucher(voucherId)}
-                      onCopy={(copyKey, value) => void copyText(copyKey, value)}
-                    />
-                  ))}
+                  <div
+                    className={cn(
+                      'grid gap-5',
+                      filteredBeneficiaries.length === 1 && !hasSidebarContent
+                        ? 'max-w-md grid-cols-1'
+                        : 'md:grid-cols-2'
+                    )}
+                  >
+                    {filteredBeneficiaries.map((b) => (
+                      <VoucherTicketCard
+                        key={b.id}
+                        beneficiary={b}
+                        revealedCode={b.voucher ? revealed[b.voucher.id] : undefined}
+                        revealing={Boolean(b.voucher && revealingId === b.voucher.id)}
+                        copied={Boolean(b.voucher && copiedId === `v-${b.voucher.id}`)}
+                        onReveal={(voucherId) => void revealVoucher(voucherId)}
+                        onCopy={(copyKey, value) => void copyText(copyKey, value)}
+                      />
+                    ))}
+                  </div>
                 </div>
               )}
             </>

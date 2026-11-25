@@ -67,83 +67,51 @@ function expiryMeta(expiresAt?: string): { label: string; urgent: boolean; expir
   return { label: `${diffDays}d left`, urgent: false, expired: false }
 }
 
-function ProgressRing({ value }: { value: number }) {
-  const pct = Math.max(0, Math.min(100, Math.round(value)))
-  const r = 26
-  const circumference = 2 * Math.PI * r
-  const offset = circumference - (pct / 100) * circumference
+/** Subtle geometric ticket emblem watermark (Binance Rewards Hub signature top-right graphic) */
+function TicketWatermark({ kind }: { kind: 'voucher' | 'award' | 'progress' }) {
   return (
-    <div className="relative flex h-16 w-16 shrink-0 items-center justify-center">
-      <svg className="h-16 w-16 -rotate-90" viewBox="0 0 64 64" aria-hidden="true">
-        <circle
-          cx="32"
-          cy="32"
-          r={r}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="5"
-          className="text-foreground/10"
-        />
-        <circle
-          cx="32"
-          cy="32"
-          r={r}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="5"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          className="text-brand-orange transition-[stroke-dashoffset] duration-500"
-        />
-      </svg>
-      <span className="absolute font-heading text-sm font-bold tabular-nums text-foreground">
-        {pct}%
-      </span>
-    </div>
-  )
-}
-
-function TicketStatusPill({
-  label,
-  tone,
-}: {
-  label: string
-  tone: 'orange' | 'emerald' | 'rose' | 'slate'
-}) {
-  return (
-    <span
-      className={cn(
-        'liquid-glass-chip inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize',
-        tone === 'orange' && 'border-brand-orange/35 text-orange-700 dark:text-brand-orange',
-        tone === 'emerald' && 'border-emerald-500/35 text-emerald-700 dark:text-emerald-300',
-        tone === 'rose' && 'border-rose-500/35 text-rose-700 dark:text-rose-300',
-        tone === 'slate' && 'text-muted-foreground'
-      )}
+    <svg
+      aria-hidden="true"
+      viewBox="0 0 120 120"
+      fill="none"
+      className="pointer-events-none absolute -bottom-5 -right-3 h-28 w-28 opacity-[0.09] dark:opacity-[0.12]"
     >
-      <span
-        className={cn(
-          'h-1.5 w-1.5 rounded-full',
-          tone === 'orange' && 'bg-brand-orange',
-          tone === 'emerald' && 'bg-emerald-500',
-          tone === 'rose' && 'bg-rose-500',
-          tone === 'slate' && 'bg-slate-400'
-        )}
-      />
-      {label}
-    </span>
+      <circle cx="60" cy="60" r="46" stroke="currentColor" strokeWidth="2.5" strokeDasharray="6 6" />
+      <circle cx="60" cy="60" r="34" stroke="currentColor" strokeWidth="2" />
+      {kind === 'award' ? (
+        <path
+          d="M60 36l6.5 13.2 14.5 2.1-10.5 10.2 2.5 14.5L60 69.2 47 76l2.5-14.5L39 51.3l14.5-2.1L60 36Z"
+          fill="currentColor"
+        />
+      ) : kind === 'voucher' ? (
+        <path
+          d="M36 47h48v10a6 6 0 0 0 0 12v10H36V69a6 6 0 0 0 0-12V47Z"
+          stroke="currentColor"
+          strokeWidth="3"
+          fill="currentColor"
+          fillOpacity="0.35"
+        />
+      ) : (
+        <path
+          d="M60 32a28 28 0 1 1-19.8 8.2"
+          stroke="currentColor"
+          strokeWidth="4"
+          strokeLinecap="round"
+        />
+      )}
+    </svg>
   )
 }
 
-function MetricBar({ label, value }: { label: string; value: number }) {
+function MiniProgressRow({ label, value }: { label: string; value: number }) {
   const pct = Math.max(0, Math.min(100, Math.round(value)))
   return (
-    <div className="liquid-glass-vault rounded-xl px-3 py-2.5">
-      <div className="flex items-center justify-between gap-2 text-[11px]">
+    <div className="space-y-1">
+      <div className="flex items-center justify-between text-xs">
         <span className="text-muted-foreground">{label}</span>
-        <span className="font-heading font-bold tabular-nums text-foreground">{pct}%</span>
+        <span className="font-mono font-semibold tabular-nums text-foreground">{pct}%</span>
       </div>
-      <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-foreground/10">
         <div
           className={cn(
             'h-full rounded-full transition-[width] duration-500',
@@ -175,295 +143,308 @@ export function VoucherTicketCard({
     ...(b.track?.learningResources ?? []),
     ...(b.track?.officialExternalLinks ?? []),
   ]
-  const hasDetails = Boolean(b.mentor) || resources.length > 0 || Boolean(b.voucher)
-  // Keep details expanded by default when voucher isn't unlocked yet; collapsed into clean drawer when ticket is ready
-  const [detailsOpen, setDetailsOpen] = useState(!b.voucher)
+  const hasInfo = Boolean(b.mentor) || resources.length > 0
+  const [infoOpen, setInfoOpen] = useState(false)
 
   const hasVoucher = Boolean(b.voucher)
   const isUsedOrCertified =
     b.certificationEarned || b.voucher?.status === 'used' || b.status === 'certified'
   const exp = expiryMeta(b.voucher?.expiresAt)
+  const isDimmed = Boolean(exp?.expired || isUsedOrCertified)
 
-  const stubClass = isUsedOrCertified
-    ? 'liquid-glass-ticket-stub-used'
-    : hasVoucher
-      ? 'liquid-glass-ticket-stub-ready'
-      : 'liquid-glass-ticket-stub-locked'
+  const headClass = isUsedOrCertified
+    ? 'binance-ticket-head-used'
+    : hasVoucher && !exp?.expired
+      ? 'binance-ticket-head-ready'
+      : 'binance-ticket-head-locked'
 
-  const accentBarClass = isUsedOrCertified
-    ? 'bg-emerald-500'
-    : hasVoucher
-      ? 'bg-brand-orange'
-      : 'bg-slate-400/70 dark:bg-slate-500/70'
-
-  const statusTone: 'orange' | 'emerald' | 'rose' | 'slate' = exp?.expired
-    ? 'rose'
-    : isUsedOrCertified
-      ? 'emerald'
-      : hasVoucher
-        ? 'orange'
-        : 'slate'
-
-  const statusLabel = exp?.expired
+  const ribbonLabel = exp?.expired
     ? 'Expired'
     : isUsedOrCertified
       ? b.certificationEarned
         ? 'Certified'
-        : 'Redeemed'
+        : 'Used'
       : hasVoucher
-        ? b.voucher?.status === 'delivered'
-          ? 'Ready to Redeem'
-          : 'Voucher Assigned'
-        : b.status.replace(/_/g, ' ')
+        ? 'Ongoing'
+        : 'In Progress'
 
-  const last4 = b.voucher?.maskedCode ? b.voucher.maskedCode.slice(-4) : null
+  const ribbonClass = exp?.expired
+    ? 'bg-rose-500/15 text-rose-600 dark:bg-rose-500/20 dark:text-rose-300'
+    : isUsedOrCertified
+      ? 'bg-emerald-500/15 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+      : hasVoucher
+        ? 'bg-brand-orange text-white shadow-sm'
+        : 'bg-foreground/10 text-muted-foreground'
 
   return (
-    <article className="liquid-glass-ticket overflow-hidden rounded-[22px]">
-      {/* Ticket Main Horizontal Split (Binance Voucher Ticket + Apple Liquid Glass) */}
-      <div className="relative flex flex-col sm:flex-row">
-        {/* Left Accent Stripe (top bar on mobile, vertical left strip on desktop) */}
-        <div
-          aria-hidden="true"
-          className={cn(
-            'h-1.5 w-full shrink-0 sm:h-auto sm:w-1.5',
-            accentBarClass
-          )}
-        />
-
-        {/* LEFT STUB — Binance-style Voucher Value / Status Stub */}
-        <div
-          className={cn(
-            'relative flex shrink-0 flex-row items-center justify-between gap-4 px-5 py-5 sm:w-[215px] sm:flex-col sm:justify-center sm:px-5 sm:py-6 sm:text-center',
-            stubClass
-          )}
-        >
-          {/* Subtle Ticket Dot-Matrix Watermark */}
+    <div className={cn('binance-ticket-wrap h-full', isDimmed && 'opacity-85')}>
+      <article className="binance-ticket-surface flex h-full flex-col">
+        {/* TOP TICKET FACE — Exact 136px height so semicircular notches land pixel-perfectly on seam */}
+        <div className={cn('relative flex h-[136px] shrink-0 flex-col justify-between px-5 py-4', headClass)}>
+          {/* Specular Apple Liquid Glass top highlight streak */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 opacity-[0.07] dark:opacity-[0.09]"
-            style={{
-              backgroundImage: 'radial-gradient(currentColor 1px, transparent 1px)',
-              backgroundSize: '14px 14px',
-            }}
+            className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-white/45 to-transparent dark:from-white/10"
           />
 
-          <div className="relative flex items-center gap-3.5 sm:flex-col sm:gap-2.5">
-            {hasVoucher ? (
-              <div
-                className={cn(
-                  'liquid-glass-badge flex h-14 w-14 items-center justify-center rounded-2xl p-3 shadow-sm',
-                  isUsedOrCertified
-                    ? 'border-emerald-500/40 bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
-                    : 'border-brand-orange/45 bg-brand-orange/15 text-brand-orange'
-                )}
-              >
-                <FacetedGlyph
-                  kind={isUsedOrCertified ? 'award' : 'key'}
-                  className="h-7 w-7"
-                />
-              </div>
-            ) : (
-              <ProgressRing value={b.progressPct} />
-            )}
+          <TicketWatermark
+            kind={isUsedOrCertified ? 'award' : hasVoucher ? 'voucher' : 'progress'}
+          />
 
-            <div className="min-w-0 sm:text-center">
-              <p
-                className={cn(
-                  'text-[10px] font-bold uppercase tracking-[0.14em]',
-                  isUsedOrCertified
-                    ? 'text-emerald-700 dark:text-emerald-300'
-                    : hasVoucher
-                      ? 'text-brand-orange'
-                      : 'text-muted-foreground'
-                )}
-              >
-                {hasVoucher ? 'Exam Voucher' : 'Unlocking Voucher'}
-              </p>
-              <p className="mt-0.5 font-heading text-base font-extrabold leading-tight tracking-tight text-foreground">
-                {hasVoucher ? '100% Exam' : `${Math.round(b.progressPct)}% Ready`}
-              </p>
-              <p className="mt-0.5 truncate text-[11px] font-medium text-muted-foreground">
-                {b.partner?.name || 'Partner Scholarship'}
-              </p>
-            </div>
-          </div>
-
-          {last4 && (
-            <span className="liquid-glass-chip relative inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-foreground/80">
-              #···· {last4}
+          {/* Top Bar: Voucher Type Tag + Corner Status Ribbon & Binance (i) Info Icon */}
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-brand-orange">
+              <FacetedGlyph
+                kind={isUsedOrCertified ? 'award' : hasVoucher ? 'key' : 'graduation'}
+                className="h-3.5 w-3.5 shrink-0"
+              />
+              {hasVoucher ? 'Exam Voucher' : 'Scholarship Voucher'}
             </span>
-          )}
-        </div>
 
-        {/* PERFORATED TEAR-LINE + CIRCULAR TICKET NOTCHES */}
-        <div
-          aria-hidden="true"
-          className="relative flex shrink-0 items-center justify-center sm:w-0"
-        >
-          {/* Mobile horizontal perforation */}
-          <div className="h-0 w-full border-t-2 border-dashed border-foreground/15 dark:border-white/15 sm:hidden" />
-          {/* Desktop vertical perforation */}
-          <div className="hidden h-full border-l-2 border-dashed border-foreground/15 dark:border-white/15 sm:block" />
-
-          {/* Desktop Top & Bottom Cutout Notches */}
-          <span className="ticket-notch pointer-events-none absolute -top-3.5 left-1/2 z-10 hidden h-7 w-7 -translate-x-1/2 rounded-full sm:block" />
-          <span className="ticket-notch pointer-events-none absolute -bottom-3.5 left-1/2 z-10 hidden h-7 w-7 -translate-x-1/2 rounded-full sm:block" />
-
-          {/* Mobile Left & Right Cutout Notches */}
-          <span className="ticket-notch pointer-events-none absolute -left-3.5 top-1/2 z-10 h-7 w-7 -translate-y-1/2 rounded-full sm:hidden" />
-          <span className="ticket-notch pointer-events-none absolute -right-3.5 top-1/2 z-10 h-7 w-7 -translate-y-1/2 rounded-full sm:hidden" />
-        </div>
-
-        {/* RIGHT BODY — Voucher Details, Code Vault & Action CTA */}
-        <div className="flex min-w-0 flex-1 flex-col justify-between gap-4 px-5 py-5 sm:px-6 sm:py-5">
-          {/* Header Row */}
-          <div className="flex flex-wrap items-start justify-between gap-2.5">
-            <div className="min-w-0">
-              <p className="truncate text-left text-[11px] font-semibold uppercase tracking-wider text-brand-orange">
-                {b.partner?.name || 'Partner Program'}
-                {b.track?.name ? ` · ${b.track.name}` : ''}
-              </p>
-              <h2 className="mt-0.5 font-heading text-lg font-bold leading-snug text-foreground">
-                {b.voucher?.certificationName || b.program?.title || 'Certification Voucher'}
-              </h2>
-              {b.voucher?.certificationName && b.program?.title && (
-                <p className="mt-0.5 truncate text-left text-xs text-muted-foreground">
-                  {b.program.title}
-                </p>
-              )}
-            </div>
-            <div className="flex flex-wrap items-center gap-1.5">
-              {exp && !isUsedOrCertified && (
-                <span
+            <div className="flex items-center gap-1.5">
+              <span
+                className={cn(
+                  'inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider',
+                  ribbonClass
+                )}
+              >
+                {ribbonLabel}
+              </span>
+              {hasInfo && (
+                <button
+                  type="button"
+                  onClick={() => setInfoOpen((prev) => !prev)}
+                  aria-expanded={infoOpen}
+                  aria-label="Program mentor and resources"
+                  title="Program details, mentor & resources"
                   className={cn(
-                    'liquid-glass-chip inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                    exp.urgent
-                      ? 'border-rose-500/35 text-rose-600 dark:text-rose-400'
-                      : 'text-muted-foreground'
+                    'liquid-glass-chip inline-flex h-6 w-6 items-center justify-center rounded-full text-[11px] font-bold transition-colors',
+                    infoOpen
+                      ? 'border-brand-orange bg-brand-orange text-white'
+                      : 'text-muted-foreground hover:border-brand-orange/50 hover:text-foreground'
                   )}
                 >
-                  <FacetedGlyph kind="clock" className="h-3 w-3" />
-                  {exp.label}
-                </span>
+                  i
+                </button>
               )}
-              <TicketStatusPill label={statusLabel} tone={statusTone} />
             </div>
           </div>
 
-          {/* Center Body: Code Vault (if assigned) OR Progress Bars (if unlocking) */}
-          {b.voucher ? (
-            <div className="space-y-3">
-              {/* Liquid Glass Voucher Code Vault */}
-              <div className="liquid-glass-vault flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
-                <div className="min-w-0">
-                  <p className="flex items-center gap-1.5 text-left text-[10px] font-bold uppercase tracking-[0.12em] text-muted-foreground">
-                    <FacetedGlyph
-                      kind={revealedCode ? 'check-circle' : 'lock'}
-                      className={cn(
-                        'h-3.5 w-3.5',
-                        revealedCode ? 'text-emerald-500' : 'text-brand-orange'
+          {/* Centerpiece Oversized Binance Value Typography */}
+          <div className="relative">
+            {hasVoucher ? (
+              <>
+                <div className="flex items-baseline gap-2">
+                  <span className="font-heading text-3xl font-extrabold leading-none tracking-tight text-foreground">
+                    100%
+                  </span>
+                  <span className="font-heading text-sm font-bold text-brand-orange">
+                    FREE EXAM
+                  </span>
+                </div>
+                <p className="mt-1.5 truncate text-left text-xs font-semibold text-foreground/85">
+                  {b.voucher?.certificationName || b.program?.title}
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="flex items-baseline gap-2">
+                  <span className="font-heading text-3xl font-extrabold leading-none tabular-nums tracking-tight text-foreground">
+                    {Math.round(b.progressPct)}%
+                  </span>
+                  <span className="font-heading text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Cohort Progress
+                  </span>
+                </div>
+                <p className="mt-1.5 truncate text-left text-xs font-semibold text-foreground/85">
+                  {b.program?.title || 'Voucher Program'}
+                </p>
+              </>
+            )}
+          </div>
+        </div>
+
+        {/* HORIZONTAL PERFORATED TEAR-LINE (Aligned right between the left & right punched notches at y=136px) */}
+        <div
+          aria-hidden="true"
+          className="mx-4 border-t-[1.5px] border-dashed border-foreground/15 dark:border-white/15"
+        />
+
+        {/* BOTTOM TICKET BODY — Clean Binance Aligned Metadata Table + Action CTA */}
+        <div className="flex flex-1 flex-col justify-between gap-4 px-5 py-4">
+          <div className="space-y-2.5">
+            {/* Key-Value Details (Exact Binance Voucher Body Pattern) */}
+            <dl className="space-y-2 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="shrink-0 text-muted-foreground">Partner</dt>
+                <dd className="truncate text-right font-semibold text-foreground">
+                  {b.partner?.name || 'AIHubTools Partner'}
+                </dd>
+              </div>
+              {b.track?.name && (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="shrink-0 text-muted-foreground">Track</dt>
+                  <dd className="truncate text-right font-semibold text-foreground">
+                    {b.track.name}
+                  </dd>
+                </div>
+              )}
+              {b.voucher ? (
+                <>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="shrink-0 text-muted-foreground">Valid Until</dt>
+                    <dd className="flex items-center gap-1.5 text-right font-semibold text-foreground">
+                      <span>
+                        {b.voucher.expiresAt ? formatShortDate(b.voucher.expiresAt) : 'No expiration'}
+                      </span>
+                      {exp && !isUsedOrCertified && (
+                        <span
+                          className={cn(
+                            'rounded px-1.5 py-0.5 text-[10px] font-bold',
+                            exp.urgent
+                              ? 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
+                              : 'bg-brand-orange/15 text-brand-orange'
+                          )}
+                        >
+                          {exp.label}
+                        </span>
                       )}
-                    />
-                    {revealedCode ? 'Unlocked Exam Code' : 'Encrypted Voucher Code'}
+                    </dd>
+                  </div>
+                  <div className="flex items-center justify-between gap-3">
+                    <dt className="shrink-0 text-muted-foreground">Readiness</dt>
+                    <dd className="font-mono text-[11px] font-semibold tabular-nums text-foreground">
+                      {Math.round(b.progressPct)}% · Att {Math.round(b.attendancePct)}% · Score {Math.round(b.assessmentScore)}%
+                    </dd>
+                  </div>
+                </>
+              ) : null}
+            </dl>
+
+            {/* Encrypted / Revealed Voucher Code Pill Box */}
+            {b.voucher ? (
+              <div className="liquid-glass-vault mt-3 flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5">
+                <div className="min-w-0">
+                  <p className="text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {revealedCode ? 'Exam Voucher Code' : 'Protected Code'}
                   </p>
-                  <code className="mt-1 block break-all font-mono text-sm font-bold tracking-[0.12em] text-foreground sm:text-[15px]">
+                  <code className="mt-0.5 block truncate font-mono text-xs font-bold tracking-[0.12em] text-foreground sm:text-[13px]">
                     {revealedCode || b.voucher.maskedCode}
                   </code>
                 </div>
-
-                {revealedCode && (
+                {revealedCode ? (
                   <button
                     type="button"
                     onClick={() => onCopy(`v-${b.voucher!.id}`, revealedCode)}
-                    className="liquid-glass-btn inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
+                    className="liquid-glass-btn inline-flex h-7 shrink-0 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold"
                   >
-                    <FacetedGlyph
-                      kind={copied ? 'check' : 'copy'}
-                      className="h-3.5 w-3.5"
-                    />
+                    <FacetedGlyph kind={copied ? 'check' : 'copy'} className="h-3 w-3" />
                     {copied ? 'Copied' : 'Copy'}
                   </button>
+                ) : (
+                  <FacetedGlyph kind="lock" className="h-4 w-4 shrink-0 text-brand-orange/80" />
                 )}
               </div>
-
-              {/* Binance-style Scannable Metadata Strip */}
-              <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5 text-xs text-muted-foreground">
-                <span>
-                  Valid until:{' '}
-                  <strong className="font-semibold text-foreground">
-                    {b.voucher.expiresAt ? formatShortDate(b.voucher.expiresAt) : 'No expiration'}
-                  </strong>
-                </span>
-                <span>
-                  Progress:{' '}
-                  <strong className="font-semibold tabular-nums text-foreground">
-                    {Math.round(b.progressPct)}%
-                  </strong>
-                </span>
-                <span>
-                  Attendance:{' '}
-                  <strong className="font-semibold tabular-nums text-foreground">
-                    {Math.round(b.attendancePct)}%
-                  </strong>
-                </span>
-                <span>
-                  Score:{' '}
-                  <strong className="font-semibold tabular-nums text-foreground">
-                    {Math.round(b.assessmentScore)}%
-                  </strong>
-                </span>
+            ) : (
+              /* Unlocking Milestones Progress Bars */
+              <div className="space-y-2 pt-1">
+                <MiniProgressRow label="Course Progress" value={b.progressPct} />
+                <MiniProgressRow label="Attendance" value={b.attendancePct} />
+                <MiniProgressRow label="Assessment Score" value={b.assessmentScore} />
               </div>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-              <MetricBar label="Progress" value={b.progressPct} />
-              <MetricBar label="Attendance" value={b.attendancePct} />
-              <MetricBar label="Assessment" value={b.assessmentScore} />
-            </div>
-          )}
+            )}
 
-          {/* Bottom Action Bar */}
-          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/50 pt-3.5">
-            <div className="flex flex-wrap items-center gap-2">
-              {hasDetails && (
+            {/* Expandable (i) Info Drawer: Mentor & Program Resources (preserves 100% of content) */}
+            {infoOpen && hasInfo && (
+              <div className="liquid-glass-vault mt-3 space-y-3 rounded-xl p-3.5 text-xs">
+                {b.mentor && (
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <Avatar name={b.mentor.fullName} size={26} />
+                      <div className="min-w-0">
+                        <p className="text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                          Mentor
+                        </p>
+                        <p className="truncate text-left text-xs font-semibold text-foreground">
+                          {b.mentor.fullName}
+                        </p>
+                      </div>
+                    </div>
+                    {b.mentor.email && (
+                      <a
+                        href={`mailto:${b.mentor.email}`}
+                        className="liquid-glass-btn inline-flex h-7 shrink-0 items-center gap-1 rounded-lg px-2.5 text-[11px] font-semibold"
+                      >
+                        <FacetedGlyph kind="mail" className="h-3 w-3" />
+                        Email
+                      </a>
+                    )}
+                  </div>
+                )}
+
+                {resources.length > 0 && (
+                  <div className={cn(b.mentor && 'border-t border-border/50 pt-2.5')}>
+                    <p className="text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      Program Resources
+                    </p>
+                    <div className="mt-1.5 flex flex-wrap gap-1.5">
+                      {resources.slice(0, 6).map((res, idx) => (
+                        <a
+                          key={`${res.url}-${idx}`}
+                          href={res.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="liquid-glass-chip inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium text-foreground transition-colors hover:border-brand-orange/45 hover:text-brand-orange"
+                        >
+                          <span className="max-w-[140px] truncate">{res.title}</span>
+                          <FacetedGlyph kind="external" className="h-2.5 w-2.5 shrink-0 opacity-65" />
+                        </a>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* BOTTOM FULL-WIDTH BINANCE ACTION CTA */}
+          <div className="pt-1">
+            {b.voucher ? (
+              exp?.expired ? (
                 <button
                   type="button"
-                  onClick={() => setDetailsOpen((prev) => !prev)}
-                  className="liquid-glass-btn inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
+                  disabled
+                  className="w-full cursor-not-allowed rounded-xl border border-border/60 bg-foreground/5 py-2.5 text-xs font-semibold text-muted-foreground"
                 >
-                  <span>
-                    {detailsOpen ? 'Hide details' : 'Program details'}
-                  </span>
-                  <FacetedGlyph
-                    kind="chevron-right"
-                    className={cn(
-                      'h-3 w-3 transition-transform duration-200',
-                      detailsOpen && 'rotate-90'
-                    )}
-                  />
+                  Expired
                 </button>
-              )}
-              {!hasVoucher && (
-                <span className="text-[11px] text-muted-foreground">
-                  Complete cohort milestones to unlock your exam voucher
-                </span>
-              )}
-            </div>
-
-            {/* Primary Binance-style Action CTA */}
-            {b.voucher ? (
-              revealedCode ? (
+              ) : isUsedOrCertified ? (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    disabled
+                    className="flex-1 cursor-default rounded-xl border border-emerald-500/30 bg-emerald-500/10 py-2.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+                  >
+                    {b.certificationEarned ? 'Certified · Voucher Used' : 'Redeemed'}
+                  </button>
+                  {!revealedCode && (
+                    <button
+                      type="button"
+                      disabled={revealing}
+                      onClick={() => onReveal(b.voucher!.id)}
+                      className="liquid-glass-btn h-10 shrink-0 rounded-xl px-3.5 text-xs font-semibold"
+                    >
+                      View
+                    </button>
+                  )}
+                </div>
+              ) : revealedCode ? (
                 <button
                   type="button"
                   onClick={() => onCopy(`v-${b.voucher!.id}`, revealedCode)}
-                  className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-full px-5 text-xs font-semibold"
+                  className="btn-primary inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-bold"
                 >
-                  <FacetedGlyph
-                    kind={copied ? 'check' : 'copy'}
-                    onAccent
-                    className="h-3.5 w-3.5"
-                  />
+                  <FacetedGlyph kind={copied ? 'check' : 'copy'} onAccent className="h-3.5 w-3.5" />
                   {copied ? 'Code Copied' : 'Copy Voucher Code'}
                 </button>
               ) : (
@@ -471,79 +452,33 @@ export function VoucherTicketCard({
                   type="button"
                   disabled={revealing}
                   onClick={() => onReveal(b.voucher!.id)}
-                  className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-full px-5 text-xs font-semibold disabled:opacity-50"
+                  className="btn-primary inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-bold disabled:opacity-50"
                 >
                   <FacetedGlyph kind="eye" onAccent className="h-3.5 w-3.5" />
-                  {revealing ? 'Unlocking...' : 'Reveal & Use Voucher'}
+                  {revealing ? 'Unlocking Voucher...' : 'Use Voucher'}
                 </button>
               )
             ) : (
-              <span className="liquid-glass-chip inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-muted-foreground">
-                <FacetedGlyph kind="lock" className="h-3.5 w-3.5 text-brand-orange" />
-                Awaiting Voucher
-              </span>
+              <div className="flex items-center justify-between gap-2 rounded-xl border border-border/60 bg-foreground/[0.03] px-3.5 py-2.5 text-xs">
+                <span className="inline-flex items-center gap-1.5 font-medium text-muted-foreground">
+                  <FacetedGlyph kind="lock" className="h-3.5 w-3.5 text-brand-orange" />
+                  Complete milestones to unlock
+                </span>
+                {hasInfo && (
+                  <button
+                    type="button"
+                    onClick={() => setInfoOpen((prev) => !prev)}
+                    className="shrink-0 text-xs font-semibold text-brand-orange hover:underline"
+                  >
+                    {infoOpen ? 'Hide' : 'Resources'}
+                  </button>
+                )}
+              </div>
             )}
           </div>
         </div>
-      </div>
-
-      {/* Collapsible Cohort Details Drawer (Preserves 100% of Mentor, Metrics & Resources) */}
-      {detailsOpen && (b.mentor || resources.length > 0) && (
-        <div className="border-t border-border/60 bg-foreground/[0.02] dark:bg-white/[0.02]">
-          {b.mentor && (
-            <div className="flex flex-wrap items-center justify-between gap-3 px-6 py-3.5">
-              <div className="flex min-w-0 items-center gap-3">
-                <Avatar name={b.mentor.fullName} size={30} />
-                <div className="min-w-0">
-                  <p className="text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                    Assigned Mentor
-                  </p>
-                  <p className="truncate text-left text-xs font-semibold text-foreground">
-                    {b.mentor.fullName}
-                    {b.mentor.headline && (
-                      <span className="font-normal text-muted-foreground">
-                        {' '}· {b.mentor.headline}
-                      </span>
-                    )}
-                  </p>
-                </div>
-              </div>
-              {b.mentor.email && (
-                <a
-                  href={`mailto:${b.mentor.email}`}
-                  className="liquid-glass-btn inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
-                >
-                  <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
-                  Email mentor
-                </a>
-              )}
-            </div>
-          )}
-
-          {resources.length > 0 && (
-            <div className={cn('px-6 py-3.5', b.mentor && 'border-t border-border/50')}>
-              <p className="text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                Program Resources
-              </p>
-              <div className="mt-2 flex flex-wrap gap-2">
-                {resources.slice(0, 6).map((res, idx) => (
-                  <a
-                    key={`${res.url}-${idx}`}
-                    href={res.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-brand-orange/45 hover:text-brand-orange"
-                  >
-                    <span className="max-w-[180px] truncate">{res.title}</span>
-                    <FacetedGlyph kind="external" className="h-3 w-3 shrink-0 opacity-65" />
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-        </div>
-      )}
-    </article>
+      </article>
+    </div>
   )
 }
 
@@ -553,85 +488,91 @@ export function OpenVoucherProgramTicket({
   program: OpenVoucherProgramSummary
 }) {
   return (
-    <article className="liquid-glass-ticket flex h-full flex-col overflow-hidden rounded-[22px]">
-      {/* Top Accent Bar */}
-      <div aria-hidden="true" className="h-1.5 w-full bg-brand-orange" />
+    <div className="binance-ticket-wrap h-full">
+      <article className="binance-ticket-surface flex h-full flex-col">
+        {/* TOP TICKET FACE — Exact 136px height aligned with CSS cutouts */}
+        <div className="binance-ticket-head-ready relative flex h-[136px] shrink-0 flex-col justify-between px-5 py-4">
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-12 bg-gradient-to-b from-white/45 to-transparent dark:from-white/10"
+          />
+          <TicketWatermark kind="voucher" />
 
-      {/* Top Ticket Stub */}
-      <div className="liquid-glass-ticket-stub-ready relative flex items-center justify-between gap-3 px-5 py-4">
+          <div className="relative flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.1em] text-brand-orange">
+              <FacetedGlyph kind="key" className="h-3.5 w-3.5 shrink-0" />
+              {prog.partner?.name || 'Partner Program'}
+            </span>
+            <span
+              className={cn(
+                'inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider',
+                prog.status === 'open'
+                  ? 'bg-emerald-500 text-white shadow-sm'
+                  : 'bg-brand-orange text-white shadow-sm'
+              )}
+            >
+              {prog.status}
+            </span>
+          </div>
+
+          <div className="relative">
+            <div className="flex items-baseline gap-2">
+              <span className="font-heading text-2xl font-extrabold leading-none tracking-tight text-foreground">
+                {prog.voucherCoverageLabel || 'Exam Voucher'}
+              </span>
+            </div>
+            <p className="mt-1.5 truncate text-left text-xs font-semibold text-foreground/85">
+              {prog.title}
+            </p>
+          </div>
+        </div>
+
+        {/* HORIZONTAL PERFORATED TEAR-LINE */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 opacity-[0.07] dark:opacity-[0.09]"
-          style={{
-            backgroundImage: 'radial-gradient(currentColor 1px, transparent 1px)',
-            backgroundSize: '14px 14px',
-          }}
+          className="mx-4 border-t-[1.5px] border-dashed border-foreground/15 dark:border-white/15"
         />
-        <div className="relative flex min-w-0 items-center gap-3">
-          <span className="liquid-glass-badge inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-brand-orange/40 bg-brand-orange/15 text-brand-orange">
-            <FacetedGlyph kind="key" className="h-5 w-5" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-left text-[10px] font-bold uppercase tracking-[0.14em] text-brand-orange">
-              {prog.partner?.name || 'Partner Program'}
+
+        {/* BOTTOM TICKET BODY */}
+        <div className="flex flex-1 flex-col justify-between gap-4 px-5 py-4">
+          <div className="space-y-3">
+            <p className="line-clamp-2 text-left text-xs leading-relaxed text-muted-foreground">
+              {prog.description}
             </p>
-            <p className="truncate font-heading text-sm font-extrabold text-foreground">
-              {prog.voucherCoverageLabel || 'Exam Voucher Scholarship'}
-            </p>
+
+            <dl className="space-y-1.5 text-xs">
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Duration &amp; Tracks</dt>
+                <dd className="font-semibold text-foreground">
+                  {prog.durationLabel} · {prog.trackCount} {prog.trackCount === 1 ? 'track' : 'tracks'}
+                </dd>
+              </div>
+              {prog.totalSeats > 0 && (
+                <div className="flex items-center justify-between gap-3">
+                  <dt className="text-muted-foreground">Available Seats</dt>
+                  <dd className="font-mono font-semibold text-foreground">{prog.totalSeats} seats</dd>
+                </div>
+              )}
+              <div className="flex items-center justify-between gap-3">
+                <dt className="text-muted-foreground">Deadline</dt>
+                <dd className="font-semibold text-foreground">
+                  {prog.applicationDeadline ? formatShortDate(prog.applicationDeadline) : 'Rolling review'}
+                </dd>
+              </div>
+            </dl>
           </div>
-        </div>
-        <TicketStatusPill
-          label={prog.status}
-          tone={prog.status === 'open' ? 'emerald' : 'orange'}
-        />
-      </div>
 
-      {/* Horizontal Perforated Tear-Line + Side Notches */}
-      <div aria-hidden="true" className="relative flex items-center">
-        <div className="h-0 w-full border-t-2 border-dashed border-foreground/15 dark:border-white/15" />
-        <span className="ticket-notch pointer-events-none absolute -left-3.5 top-1/2 z-10 h-7 w-7 -translate-y-1/2 rounded-full" />
-        <span className="ticket-notch pointer-events-none absolute -right-3.5 top-1/2 z-10 h-7 w-7 -translate-y-1/2 rounded-full" />
-      </div>
-
-      {/* Ticket Body */}
-      <div className="flex flex-1 flex-col justify-between px-5 py-4">
-        <div>
-          <h2 className="font-heading text-base font-bold text-foreground">
-            {prog.title}
-          </h2>
-          <p className="mt-1.5 line-clamp-2 text-left text-xs leading-relaxed text-muted-foreground">
-            {prog.description}
-          </p>
-          <div className="mt-3 flex flex-wrap gap-1.5 text-[11px] text-muted-foreground">
-            <span className="liquid-glass-chip rounded-full px-2.5 py-0.5">{prog.durationLabel}</span>
-            <span className="liquid-glass-chip rounded-full px-2.5 py-0.5">
-              {prog.trackCount} {prog.trackCount === 1 ? 'track' : 'tracks'}
-            </span>
-            {prog.totalSeats > 0 && (
-              <span className="liquid-glass-chip rounded-full px-2.5 py-0.5 font-semibold text-foreground">
-                {prog.totalSeats} seats
-              </span>
-            )}
-          </div>
-        </div>
-
-        {prog.partner?.slug && (
-          <div className="mt-4 flex items-center justify-between gap-2 border-t border-border/50 pt-3.5">
-            <span className="text-[11px] text-muted-foreground">
-              {prog.applicationDeadline
-                ? `Closes ${formatShortDate(prog.applicationDeadline)}`
-                : 'Rolling review'}
-            </span>
+          {prog.partner?.slug && (
             <Link
               href={`/mentoring/${prog.partner.slug}/${prog.slug}`}
-              className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+              className="btn-primary inline-flex h-10 w-full items-center justify-center gap-1.5 rounded-xl text-xs font-bold"
             >
-              {prog.status === 'open' ? 'Apply now' : 'View details'}
-              <FacetedGlyph kind="chevron-right" onAccent className="h-3 w-3" />
+              {prog.status === 'open' ? 'Apply for Voucher' : 'View Program Details'}
+              <FacetedGlyph kind="chevron-right" onAccent className="h-3.5 w-3.5" />
             </Link>
-          </div>
-        )}
-      </div>
-    </article>
+          )}
+        </div>
+      </article>
+    </div>
   )
 }
