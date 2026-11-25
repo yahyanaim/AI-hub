@@ -4,23 +4,14 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { FacetedArt } from '@/components/ui/FacetedArt'
-import { Avatar } from '@/components/ui/Avatar'
+import {
+  OpenVoucherProgramTicket,
+  VoucherTicketCard,
+  type OpenVoucherProgramSummary,
+  type VoucherTicketBeneficiary,
+} from '@/components/mentoring/VoucherTicketCard'
 import { useApp } from '@/lib/store'
 import { cn } from '@/lib/utils'
-
-interface OpenProgramSummary {
-  id: string
-  slug: string
-  title: string
-  description: string
-  status: string
-  durationLabel: string
-  totalSeats: number
-  applicationDeadline?: string
-  voucherCoverageLabel?: string
-  partner: { id?: string; name: string; slug: string; logoUrl?: string } | null
-  trackCount: number
-}
 
 interface LearnerPayload {
   username: string
@@ -35,30 +26,7 @@ interface LearnerPayload {
     program: { id?: string; title: string; slug: string; durationLabel?: string; status?: string } | null
     track: { id?: string; name: string } | null
   }>
-  beneficiaries: Array<{
-    id: string
-    status: string
-    progressPct: number
-    attendancePct: number
-    assessmentScore: number
-    certificationEarned: boolean
-    partner: { id?: string; name: string; slug?: string } | null
-    program: { id?: string; title: string; slug?: string; durationLabel?: string } | null
-    track: {
-      id?: string
-      name: string
-      learningResources?: Array<{ title: string; url: string }>
-      officialExternalLinks?: Array<{ title: string; url: string }>
-    } | null
-    mentor: { id?: string; fullName: string; headline: string; email: string } | null
-    voucher: {
-      id: string
-      maskedCode: string
-      status: string
-      certificationName: string
-      expiresAt?: string
-    } | null
-  }>
+  beneficiaries: VoucherTicketBeneficiary[]
   sessions: Array<{
     id: string
     title: string
@@ -73,7 +41,7 @@ interface LearnerPayload {
     body: string
     createdAt: string
   }>
-  openPrograms?: OpenProgramSummary[]
+  openPrograms?: OpenVoucherProgramSummary[]
 }
 
 interface MentorPayload {
@@ -92,6 +60,7 @@ interface MentorPayload {
 }
 
 type MainTab = 'programs' | 'applications' | 'open' | 'mentor'
+type VoucherFilter = 'all' | 'ready' | 'progress' | 'redeemed'
 
 const STAGES = ['Submitted', 'Under Review', 'Shortlisted', 'Accepted'] as const
 
@@ -148,43 +117,6 @@ function StatusPill({ status }: { status: string }) {
   )
 }
 
-function ProgressRing({ value }: { value: number }) {
-  const pct = Math.max(0, Math.min(100, Math.round(value)))
-  const r = 22
-  const circumference = 2 * Math.PI * r
-  const offset = circumference - (pct / 100) * circumference
-  return (
-    <div className="relative flex h-14 w-14 shrink-0 items-center justify-center">
-      <svg className="h-14 w-14 -rotate-90" viewBox="0 0 56 56" aria-hidden="true">
-        <circle
-          cx="28"
-          cy="28"
-          r={r}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="4.5"
-          className="text-foreground/10"
-        />
-        <circle
-          cx="28"
-          cy="28"
-          r={r}
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="4.5"
-          strokeLinecap="round"
-          strokeDasharray={circumference}
-          strokeDashoffset={offset}
-          className="text-brand-orange transition-[stroke-dashoffset] duration-500"
-        />
-      </svg>
-      <span className="absolute font-heading text-xs font-bold tabular-nums text-foreground">
-        {pct}%
-      </span>
-    </div>
-  )
-}
-
 function formatShortDate(iso: string): string {
   const t = Date.parse(iso)
   if (Number.isNaN(t)) return ''
@@ -203,6 +135,7 @@ export default function MyMentoringPage() {
   const [loading, setLoading] = useState(true)
   const [refreshing, setRefreshing] = useState(false)
   const [activeTab, setActiveTab] = useState<MainTab>('programs')
+  const [voucherFilter, setVoucherFilter] = useState<VoucherFilter>('all')
   const [revealed, setRevealed] = useState<Record<string, string>>({})
   const [revealingId, setRevealingId] = useState<string | null>(null)
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -331,6 +264,31 @@ export default function MyMentoringPage() {
   }, [data])
 
   const openPrograms = data?.openPrograms ?? []
+
+  const voucherCounts = useMemo(() => {
+    const bens = data?.beneficiaries ?? []
+    let ready = 0
+    let progress = 0
+    let redeemed = 0
+    for (const b of bens) {
+      const used = b.certificationEarned || b.voucher?.status === 'used' || b.status === 'certified'
+      if (used) redeemed++
+      else if (b.voucher) ready++
+      else progress++
+    }
+    return { all: bens.length, ready, progress, redeemed }
+  }, [data?.beneficiaries])
+
+  const filteredBeneficiaries = useMemo(() => {
+    const bens = data?.beneficiaries ?? []
+    if (voucherFilter === 'all') return bens
+    return bens.filter((b) => {
+      const used = b.certificationEarned || b.voucher?.status === 'used' || b.status === 'certified'
+      if (voucherFilter === 'redeemed') return used
+      if (voucherFilter === 'ready') return Boolean(b.voucher) && !used
+      return !b.voucher && !used
+    })
+  }, [data?.beneficiaries, voucherFilter])
 
   if (loading) {
     return (
@@ -526,189 +484,114 @@ export default function MyMentoringPage() {
       {/* Main Content (2-column ONLY when sessions/announcements exist; single clean column otherwise) */}
       <div className={cn('grid items-start gap-6', hasSidebarContent ? 'lg:grid-cols-12' : 'grid-cols-1')}>
         <div className={cn('min-w-0 space-y-4', hasSidebarContent && 'lg:col-span-8')}>
-          {/* TAB 1: MY PROGRAMS & VOUCHERS */}
+          {/* TAB 1: MY PROGRAMS & VOUCHERS (Binance Ticket + Apple Liquid Glass) */}
           {activeTab === 'programs' && (
             <>
               {data.beneficiaries.length === 0 ? (
-                <div className="liquid-glass-sidebar flex flex-col items-center rounded-2xl px-6 py-12 text-center">
-                  <span className="liquid-glass-badge inline-flex h-11 w-11 items-center justify-center rounded-2xl border-brand-orange/30 bg-brand-orange/12 text-brand-orange">
-                    <FacetedGlyph kind="key" className="h-5 w-5" />
-                  </span>
-                  <h2 className="mt-3.5 font-heading text-base font-bold text-foreground">
-                    No active voucher program yet
-                  </h2>
-                  <p className="mt-1.5 max-w-md text-center text-xs leading-relaxed text-muted-foreground">
-                    {openPrograms.length > 0
-                      ? 'Apply to an open voucher program to unlock your cohort progress, mentor access, and certification exam voucher.'
-                      : 'Once you are enrolled in a partner certification voucher program, your cohort progress and exam voucher will appear here.'}
-                  </p>
-                  {(openPrograms.length > 0 || data.applications.length > 0) && (
-                    <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
-                      {openPrograms.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('open')}
-                          className="btn-primary rounded-full px-5 py-2 text-xs font-semibold"
-                        >
-                          View open programs ({openPrograms.length})
-                        </button>
-                      )}
-                      {data.applications.length > 0 && (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('applications')}
-                          className="liquid-glass-btn rounded-full px-4 py-2 text-xs font-semibold"
-                        >
-                          My applications ({data.applications.length})
-                        </button>
-                      )}
+                <div className="liquid-glass-ticket overflow-hidden rounded-[22px]">
+                  <div className="flex flex-col sm:flex-row">
+                    <div aria-hidden="true" className="h-1.5 w-full bg-brand-orange sm:h-auto sm:w-1.5" />
+                    <div className="liquid-glass-ticket-stub-ready flex flex-col items-center justify-center px-6 py-8 text-center sm:w-[215px]">
+                      <span className="liquid-glass-badge inline-flex h-12 w-12 items-center justify-center rounded-2xl border-brand-orange/40 bg-brand-orange/15 text-brand-orange">
+                        <FacetedGlyph kind="key" className="h-6 w-6" />
+                      </span>
+                      <p className="mt-2.5 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-orange">
+                        Voucher Hub
+                      </p>
+                      <p className="mt-0.5 font-heading text-sm font-bold text-foreground">
+                        0 Active
+                      </p>
                     </div>
-                  )}
-                </div>
-              ) : (
-                data.beneficiaries.map((b) => {
-                  const resources = [
-                    ...(b.track?.learningResources ?? []),
-                    ...(b.track?.officialExternalLinks ?? []),
-                  ]
-                  const voucherCode = b.voucher ? revealed[b.voucher.id] : undefined
-
-                  return (
-                    <article key={b.id} className="liquid-glass-sidebar overflow-hidden rounded-2xl">
-                      {/* Program Header */}
-                      <div className="flex flex-wrap items-center justify-between gap-4 px-6 py-5">
-                        <div className="flex min-w-0 items-center gap-4">
-                          <ProgressRing value={b.progressPct} />
-                          <div className="min-w-0">
-                            <p className="truncate text-left text-[11px] font-semibold uppercase tracking-wider text-brand-orange">
-                              {b.partner?.name || 'Partner Program'}
-                              {b.track?.name ? ` · ${b.track.name}` : ''}
-                            </p>
-                            <h2 className="mt-0.5 truncate font-heading text-lg font-bold text-foreground">
-                              {b.program?.title || 'Voucher Program'}
-                            </h2>
-                          </div>
-                        </div>
-                        <div className="flex items-center gap-2">
-                          {b.certificationEarned && <StatusPill status="certified" />}
-                          <StatusPill status={b.status} />
-                        </div>
-                      </div>
-
-                      {/* Voucher Eligibility Metrics */}
-                      <div className="grid grid-cols-3 divide-x divide-border/60 border-t border-border/60 text-xs">
-                        <div className="px-5 py-3.5">
-                          <p className="text-left text-[11px] text-muted-foreground">Progress</p>
-                          <p className="mt-0.5 font-heading text-base font-bold tabular-nums text-foreground">
-                            {Math.round(b.progressPct)}%
-                          </p>
-                        </div>
-                        <div className="px-5 py-3.5">
-                          <p className="text-left text-[11px] text-muted-foreground">Attendance</p>
-                          <p className="mt-0.5 font-heading text-base font-bold tabular-nums text-foreground">
-                            {Math.round(b.attendancePct)}%
-                          </p>
-                        </div>
-                        <div className="px-5 py-3.5">
-                          <p className="text-left text-[11px] text-muted-foreground">Assessment</p>
-                          <p className="mt-0.5 font-heading text-base font-bold tabular-nums text-foreground">
-                            {Math.round(b.assessmentScore)}%
-                          </p>
-                        </div>
-                      </div>
-
-                      {/* Exam Voucher Credential Row */}
-                      {b.voucher && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 bg-brand-orange/[0.04] px-6 py-4 dark:bg-brand-orange/[0.07]">
-                          <div className="min-w-0">
-                            <p className="flex items-center gap-1.5 text-left text-[11px] font-semibold text-brand-orange">
-                              <FacetedGlyph kind="key" className="h-3.5 w-3.5" />
-                              Certification Voucher · {b.voucher.certificationName}
-                            </p>
-                            <code className="mt-1 block font-mono text-sm font-bold tracking-wider text-foreground">
-                              {voucherCode || b.voucher.maskedCode}
-                            </code>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            {voucherCode ? (
-                              <button
-                                type="button"
-                                onClick={() => void copyText(`v-${b.voucher!.id}`, voucherCode)}
-                                className="liquid-glass-btn inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold"
-                              >
-                                <FacetedGlyph
-                                  kind={copiedId === `v-${b.voucher.id}` ? 'check' : 'copy'}
-                                  className="h-3.5 w-3.5"
-                                />
-                                {copiedId === `v-${b.voucher.id}` ? 'Copied' : 'Copy code'}
-                              </button>
-                            ) : (
-                              <button
-                                type="button"
-                                disabled={revealingId === b.voucher.id}
-                                onClick={() => void revealVoucher(b.voucher!.id)}
-                                className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
-                              >
-                                <FacetedGlyph kind="eye" onAccent className="h-3.5 w-3.5" />
-                                {revealingId === b.voucher.id ? 'Unlocking...' : 'Reveal voucher'}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                      )}
-
-                      {/* Assigned Mentor */}
-                      {b.mentor && (
-                        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border/60 px-6 py-3.5">
-                          <div className="flex min-w-0 items-center gap-3">
-                            <Avatar name={b.mentor.fullName} size={30} />
-                            <div className="min-w-0">
-                              <p className="text-left text-[11px] text-muted-foreground">Mentor</p>
-                              <p className="truncate text-left text-xs font-semibold text-foreground">
-                                {b.mentor.fullName}
-                                <span className="font-normal text-muted-foreground">
-                                  {' '}· {b.mentor.headline}
-                                </span>
-                              </p>
-                            </div>
-                          </div>
-                          {b.mentor.email && (
-                            <a
-                              href={`mailto:${b.mentor.email}`}
-                              className="liquid-glass-btn inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold"
+                    <div aria-hidden="true" className="relative flex shrink-0 items-center justify-center sm:w-0">
+                      <div className="h-0 w-full border-t-2 border-dashed border-foreground/15 dark:border-white/15 sm:hidden" />
+                      <div className="hidden h-full border-l-2 border-dashed border-foreground/15 dark:border-white/15 sm:block" />
+                      <span className="ticket-notch pointer-events-none absolute -top-3.5 left-1/2 z-10 hidden h-7 w-7 -translate-x-1/2 rounded-full sm:block" />
+                      <span className="ticket-notch pointer-events-none absolute -bottom-3.5 left-1/2 z-10 hidden h-7 w-7 -translate-x-1/2 rounded-full sm:block" />
+                      <span className="ticket-notch pointer-events-none absolute -left-3.5 top-1/2 z-10 h-7 w-7 -translate-y-1/2 rounded-full sm:hidden" />
+                      <span className="ticket-notch pointer-events-none absolute -right-3.5 top-1/2 z-10 h-7 w-7 -translate-y-1/2 rounded-full sm:hidden" />
+                    </div>
+                    <div className="flex flex-1 flex-col justify-center px-6 py-7">
+                      <h2 className="font-heading text-base font-bold text-foreground">
+                        No active exam voucher ticket yet
+                      </h2>
+                      <p className="mt-1.5 max-w-md text-left text-xs leading-relaxed text-muted-foreground">
+                        {openPrograms.length > 0
+                          ? 'Apply to an open certification scholarship program to unlock your cohort progress and exam voucher ticket.'
+                          : 'Once you are enrolled in a partner certification scholarship program, your cohort progress and exam voucher ticket will appear here.'}
+                      </p>
+                      {(openPrograms.length > 0 || data.applications.length > 0) && (
+                        <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                          {openPrograms.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('open')}
+                              className="btn-primary rounded-full px-5 py-2 text-xs font-semibold"
                             >
-                              <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
-                              Email
-                            </a>
+                              Explore voucher programs ({openPrograms.length})
+                            </button>
+                          )}
+                          {data.applications.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setActiveTab('applications')}
+                              className="liquid-glass-btn rounded-full px-4 py-2 text-xs font-semibold"
+                            >
+                              My applications ({data.applications.length})
+                            </button>
                           )}
                         </div>
                       )}
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {/* Binance Rewards Hub–style Filter Pills */}
+                  {data.beneficiaries.length > 1 && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {(
+                        [
+                          { id: 'all', label: 'All Tickets', count: voucherCounts.all },
+                          { id: 'ready', label: 'Ready to Redeem', count: voucherCounts.ready },
+                          { id: 'progress', label: 'In Progress', count: voucherCounts.progress },
+                          { id: 'redeemed', label: 'Redeemed', count: voucherCounts.redeemed },
+                        ] as const
+                      )
+                        .filter((f) => f.id === 'all' || f.count > 0)
+                        .map((f) => {
+                          const active = voucherFilter === f.id
+                          return (
+                            <button
+                              key={f.id}
+                              type="button"
+                              onClick={() => setVoucherFilter(f.id)}
+                              className={cn(
+                                'inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-xs font-semibold transition-all',
+                                active
+                                  ? 'bg-foreground text-background shadow-sm'
+                                  : 'liquid-glass-chip text-muted-foreground hover:text-foreground'
+                              )}
+                            >
+                              <span>{f.label}</span>
+                              <span className="font-mono text-[11px] opacity-75">{f.count}</span>
+                            </button>
+                          )
+                        })}
+                    </div>
+                  )}
 
-                      {/* Track Learning Links */}
-                      {resources.length > 0 && (
-                        <div className="border-t border-border/60 px-6 py-3.5">
-                          <p className="text-left text-[11px] font-medium text-muted-foreground">
-                            Program resources
-                          </p>
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {resources.slice(0, 6).map((res, idx) => (
-                              <a
-                                key={`${res.url}-${idx}`}
-                                href={res.url}
-                                target="_blank"
-                                rel="noopener noreferrer"
-                                className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-brand-orange/45 hover:text-brand-orange"
-                              >
-                                <span className="max-w-[180px] truncate">{res.title}</span>
-                                <FacetedGlyph kind="external" className="h-3 w-3 shrink-0 opacity-65" />
-                              </a>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </article>
-                  )
-                })
+                  {filteredBeneficiaries.map((b) => (
+                    <VoucherTicketCard
+                      key={b.id}
+                      beneficiary={b}
+                      revealedCode={b.voucher ? revealed[b.voucher.id] : undefined}
+                      revealing={Boolean(b.voucher && revealingId === b.voucher.id)}
+                      copied={Boolean(b.voucher && copiedId === `v-${b.voucher.id}`)}
+                      onReveal={(voucherId) => void revealVoucher(voucherId)}
+                      onCopy={(copyKey, value) => void copyText(copyKey, value)}
+                    />
+                  ))}
+                </div>
               )}
             </>
           )}
@@ -813,50 +696,11 @@ export default function MyMentoringPage() {
             </>
           )}
 
-          {/* TAB 3: OPEN VOUCHER PROGRAMS */}
+          {/* TAB 3: OPEN VOUCHER PROGRAMS (Binance Ticket Style) */}
           {activeTab === 'open' && openPrograms.length > 0 && (
             <div className="grid gap-4 sm:grid-cols-2">
               {openPrograms.map((prog) => (
-                <article
-                  key={prog.id}
-                  className="liquid-glass-card flex h-full flex-col justify-between rounded-2xl p-5"
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-semibold text-brand-orange">
-                        {prog.partner?.name || 'Partner'}
-                      </span>
-                      <StatusPill status={prog.status} />
-                    </div>
-                    <h2 className="mt-2 font-heading text-base font-bold text-foreground">
-                      {prog.title}
-                    </h2>
-                    <p className="mt-1.5 line-clamp-2 text-left text-xs leading-relaxed text-muted-foreground">
-                      {prog.description}
-                    </p>
-                    <div className="mt-3 flex flex-wrap gap-2 text-[11px] text-muted-foreground">
-                      <span>{prog.durationLabel}</span>
-                      <span>· {prog.trackCount} tracks</span>
-                      {prog.totalSeats > 0 && <span>· {prog.totalSeats} seats</span>}
-                      {prog.voucherCoverageLabel && <span>· {prog.voucherCoverageLabel}</span>}
-                    </div>
-                  </div>
-                  {prog.partner?.slug && (
-                    <div className="mt-4 flex items-center justify-between border-t border-border/60 pt-3.5">
-                      <span className="text-[11px] text-muted-foreground">
-                        {prog.applicationDeadline
-                          ? `Deadline ${formatShortDate(prog.applicationDeadline)}`
-                          : 'Rolling review'}
-                      </span>
-                      <Link
-                        href={`/mentoring/${prog.partner.slug}/${prog.slug}`}
-                        className="btn-primary rounded-full px-4 py-1.5 text-xs font-semibold"
-                      >
-                        {prog.status === 'open' ? 'Apply now' : 'Details'}
-                      </Link>
-                    </div>
-                  )}
-                </article>
+                <OpenVoucherProgramTicket key={prog.id} program={prog} />
               ))}
             </div>
           )}
