@@ -187,7 +187,7 @@ export function VoucherTicketCard({
               >
                 i
               </span>
-              <span>Program &amp; Guide</span>
+              <span>Details</span>
             </button>
 
             {isUsedOrCertified ? (
@@ -355,7 +355,7 @@ export function OpenVoucherProgramTicket({
               >
                 i
               </span>
-              <span>Program &amp; Guide</span>
+              <span>Details</span>
             </button>
             <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
               {prog.status}
@@ -560,7 +560,7 @@ export function UpcomingVoucherTicket({
                 >
                   i
                 </span>
-                <span>Program &amp; Guide</span>
+                <span>Details</span>
               </button>
             ) : (
               <span className="inline-flex items-center gap-1.5">

@@ -380,32 +380,6 @@ export default function MyMentoringPage() {
       : []),
   ]
 
-  const openQuickGuide = () => {
-    const firstBen = data.beneficiaries[0]
-    if (firstBen) {
-      setInspected({
-        kind: 'beneficiary',
-        beneficiary: firstBen,
-        application: firstBen.program?.id ? applicationByProgramId.get(firstBen.program.id) ?? null : null,
-      })
-      return
-    }
-    const firstApp = standaloneApplications[0]
-    if (firstApp) {
-      setInspected({ kind: 'application', application: firstApp })
-      return
-    }
-    const firstOpen = openPrograms[0]
-    if (firstOpen) {
-      setInspected({ kind: 'open_program', program: firstOpen })
-      return
-    }
-    const firstUpcoming = UPCOMING_VOUCHER_TICKETS[0]
-    if (firstUpcoming) {
-      setInspected({ kind: 'upcoming', item: firstUpcoming })
-    }
-  }
-
   return (
     <div className="container-page py-8">
       {/* AIHubTools Navy Header Banner */}
@@ -424,7 +398,7 @@ export default function MyMentoringPage() {
               </span>
             </div>
             <p className="mt-2 text-left text-sm leading-relaxed text-slate-300 md:whitespace-nowrap">
-              Click any active voucher ticket to open its full program guide, evaluation rubric, and application timeline.
+              Click any active voucher ticket to view program details, evaluation steps, and your application timeline.
             </p>
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <Link
@@ -434,14 +408,6 @@ export default function MyMentoringPage() {
                 <FacetedGlyph kind="chevron-left" onAccent className="h-3 w-3" />
                 @{data.username}
               </Link>
-              <button
-                type="button"
-                onClick={openQuickGuide}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-brand-orange/45 bg-brand-orange/15 px-3.5 text-xs font-semibold text-brand-orange transition-colors hover:bg-brand-orange hover:text-white"
-              >
-                <FacetedGlyph kind="info" onAccent className="h-3.5 w-3.5" />
-                Program &amp; Evaluation Guide
-              </button>
               <button
                 type="button"
                 onClick={() => void fetchPortal(true)}
