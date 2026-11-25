@@ -402,15 +402,17 @@ export function GoalFinder() {
             <>
               <ul className="mt-4 grid gap-5 sm:grid-cols-2">
                 {matches.map(({ kind, item, note, pct }) => (
-                  <li key={`${kind}-${item.id}`}>
-                    {kind === 'tool' ? (
-                      <ToolCard tool={item as Tool} verifiedBadge />
-                    ) : kind === 'devtool' ? (
-                      <DevToolCard devtool={item as DevTool} />
-                    ) : (
-                      <RepoCard repo={item as Repo} />
-                    )}
-                    <p className="mt-1.5 flex items-center gap-1.5 text-xs leading-relaxed text-muted-foreground">
+                  <li key={`${kind}-${item.id}`} className="flex flex-col">
+                    <div className="flex-1">
+                      {kind === 'tool' ? (
+                        <ToolCard tool={item as Tool} verifiedBadge />
+                      ) : kind === 'devtool' ? (
+                        <DevToolCard devtool={item as DevTool} />
+                      ) : (
+                        <RepoCard repo={item as Repo} />
+                      )}
+                    </div>
+                    <p className="mt-2 flex items-start gap-1.5 text-xs leading-relaxed text-muted-foreground">
                       <span
                         className={`liquid-glass-badge inline-flex shrink-0 items-center gap-0.5 rounded-full px-2 py-0.5 text-[11px] font-bold ${
                           pct >= 20
