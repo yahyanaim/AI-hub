@@ -2,8 +2,10 @@ import { NextRequest, NextResponse } from 'next/server'
 import { isCrossSiteRequest } from '@/lib/server/auth'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
+import { getStoredUserEmail } from '@/lib/server/user-auth'
 import { isChatLocked } from '@/lib/server/chat-lock'
 import { upsertUserRoadmap } from '@/lib/server/roadmap-store'
+import { sendRoadmapCalendarEmail, type RoadmapEmailDispatchResult } from '@/lib/server/roadmap-email'
 import {
   ACTIVITY_CATEGORIES,
   DAYS_OF_WEEK,
@@ -373,8 +375,31 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: saved.error }, { status: saved.status, headers: NO_STORE })
   }
 
+  // Automatically send Google Calendar–style setup reminder email + .ics invite (fail-soft)
+  let emailNotification: RoadmapEmailDispatchResult | null = null
+  const wantsEmail = body.emailReminders !== false
+  if (wantsEmail) {
+    const accountEmail = await getStoredUserEmail(user.username).catch(() => null)
+    const fallbackBodyEmail =
+      typeof body.reminderEmail === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(body.reminderEmail.trim())
+        ? body.reminderEmail.trim().toLowerCase()
+        : null
+    const targetEmail = accountEmail || fallbackBodyEmail
+    const reminderMinutes =
+      typeof body.reminderMinutes === 'number' && Number.isFinite(body.reminderMinutes)
+        ? Math.max(5, Math.min(120, Math.round(body.reminderMinutes)))
+        : 15
+
+    emailNotification = await sendRoadmapCalendarEmail(saved.roadmap, {
+      username: user.username,
+      displayName: user.displayName,
+      recipientEmail: targetEmail,
+      reminderMinutes,
+    })
+  }
+
   return NextResponse.json(
-    { ok: true, source, roadmap: saved.roadmap },
+    { ok: true, source, roadmap: saved.roadmap, emailNotification },
     { status: 201, headers: NO_STORE }
   )
 }

@@ -48,6 +48,7 @@ export function RoadmapBuilderModal({
   const [language, setLanguage] = useState('English')
   const [pricingPreference, setPricingPreference] = useState<'free' | 'paid' | 'any'>('free')
   const [timezone, setTimezone] = useState('UTC')
+  const [emailReminders, setEmailReminders] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -99,6 +100,8 @@ export function RoadmapBuilderModal({
           language,
           pricingPreference,
           timezone,
+          emailReminders,
+          reminderMinutes: 15,
           conversationSummary: defaults?.conversationSummary || '',
         }),
       })
@@ -307,6 +310,29 @@ export function RoadmapBuilderModal({
               </div>
             </label>
           </div>
+
+          {/* Google Calendar-style Email Reminder Toggle */}
+          <label className="flex cursor-pointer items-center justify-between gap-3 rounded-2xl border border-white/75 bg-white/55 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-md dark:border-white/12 dark:bg-white/[0.04] dark:shadow-none">
+            <div className="flex min-w-0 items-center gap-2.5">
+              <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-orange/15 text-brand-orange">
+                <FacetedGlyph kind="bell" className="h-3.5 w-3.5" />
+              </span>
+              <div className="min-w-0">
+                <span className="block text-xs font-semibold text-foreground">
+                  Email Calendar Reminder
+                </span>
+                <span className="block text-[10.5px] text-muted-foreground">
+                  Sends a Google Calendar–style reminder email + .ics invite to your account email
+                </span>
+              </div>
+            </div>
+            <input
+              type="checkbox"
+              checked={emailReminders}
+              onChange={(e) => setEmailReminders(e.target.checked)}
+              className="h-4 w-4 shrink-0 accent-[#FF6B00]"
+            />
+          </label>
 
           {error && (
             <p className="liquid-glass-badge rounded-xl border-rose-500/35 bg-rose-500/15 px-3 py-2 text-left text-xs font-medium text-rose-700 dark:text-rose-300">

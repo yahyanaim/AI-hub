@@ -25,6 +25,8 @@ import {
   parseAndPreviewReschedule,
   rescheduleSingleSession,
 } from '@/lib/roadmap/rescheduler'
+import { buildGoogleCalendarEventUrl, buildRoadmapIcs } from '@/lib/roadmap/ics-export'
+import { renderGoogleCalendarStyleEmail } from '@/lib/server/roadmap-email'
 import {
   __resetRoadmapStoreForTests,
   deleteUserRoadmap,
@@ -344,6 +346,32 @@ async function main() {
     const elapsedMs = performance.now() - t0
     assert.equal(detectScheduleConflicts(bigRm.sessions).length, 0)
     assert.ok(elapsedMs < 200, `Scheduling should be fast (took ${elapsedMs.toFixed(1)}ms)`)
+  })
+
+  // 11. Google Calendar Reminder Email Template + RFC 5545 .ics Invite
+  await runTest('11. Google Calendar reminder email template, .ics VALARM invite & XSS escaping', () => {
+    const ics = buildRoadmapIcs(baseRoadmap, { reminderMinutes: 15 })
+    assert.ok(ics.content.startsWith('BEGIN:VCALENDAR'), 'ICS must start with BEGIN:VCALENDAR')
+    assert.ok(ics.content.includes('BEGIN:VEVENT'), 'ICS must contain VEVENT entries')
+    assert.ok(ics.content.includes('TRIGGER:-PT15M'), 'ICS must include 15-min VALARM reminder trigger')
+    assert.ok(ics.content.includes('TZID=Africa/Casablanca'), 'ICS must preserve user IANA timezone')
+    assert.ok(ics.eventCount >= 1)
+
+    const firstStudy = baseRoadmap.sessions.find((s) => s.category !== 'rest')!
+    const gcalUrl = buildGoogleCalendarEventUrl(firstStudy, baseRoadmap)
+    assert.ok(gcalUrl.startsWith('https://calendar.google.com/calendar/render?action=TEMPLATE'))
+    assert.ok(gcalUrl.includes('ctz=Africa%2FCasablanca'))
+
+    const rendered = renderGoogleCalendarStyleEmail(
+      { ...baseRoadmap, title: '<script>alert(1)</script> Full-Stack Plan' },
+      { recipientName: '<b>Yahya</b>', recipientEmail: 'yahya@aihubtools.ma', reminderMinutes: 15 }
+    )
+    assert.ok(rendered.html.includes('Add to Google Calendar'))
+    assert.ok(rendered.html.includes('https://calendar.google.com/calendar/render'))
+    assert.ok(!rendered.html.includes('<script>alert(1)</script>'), 'HTML email must escape untrusted titles')
+    assert.ok(rendered.html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'))
+    assert.ok(rendered.icsFilename.endsWith('.ics'))
+    assert.ok(rendered.icsContent.includes('BEGIN:VALARM'))
   })
 
   console.log(`\nResults: ${passed} passed, ${failed} failed\n`)

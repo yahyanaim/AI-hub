@@ -221,22 +221,8 @@ const UPCOMING_PROGRAM_DETAILS: Record<
   },
 }
 
-/**
- * Floating Right-Side Detail Drawer matching the exact Admin Users Data Table drawer
- * in AdminDashboardClient.tsx — combines Voucher Overview, Program Explanation,
- * Evaluation Methodology, and the Learner's Application Progress Timeline in one view.
- */
-export function VoucherGuideDrawer({
-  selection,
-  userEmail,
-  revealedCode,
-  revealing,
-  copiedId,
-  onClose,
-  onReveal,
-  onCopy,
-}: {
-  selection: VoucherDrawerSelection | null
+export interface VoucherGuidePanelProps {
+  selection: VoucherDrawerSelection
   userEmail?: string | null
   revealedCode?: string
   revealing: boolean
@@ -244,52 +230,23 @@ export function VoucherGuideDrawer({
   onClose: () => void
   onReveal: (voucherId: string) => void
   onCopy: (copyKey: string, value: string) => void
-}) {
-  const [mounted, setMounted] = useState(false)
-  const [rendered, setRendered] = useState<VoucherDrawerSelection | null>(null)
-  const [drawerOpen, setDrawerOpen] = useState(false)
+}
 
-  useEffect(() => {
-    setMounted(true)
-  }, [])
-
-  useEffect(() => {
-    let raf1 = 0
-    let raf2 = 0
-    let closeTimer: ReturnType<typeof setTimeout> | undefined
-
-    if (selection) {
-      setRendered(selection)
-      raf1 = requestAnimationFrame(() => {
-        raf2 = requestAnimationFrame(() => setDrawerOpen(true))
-      })
-    } else {
-      setDrawerOpen(false)
-      closeTimer = setTimeout(() => setRendered(null), 210)
-    }
-
-    return () => {
-      cancelAnimationFrame(raf1)
-      cancelAnimationFrame(raf2)
-      if (closeTimer) clearTimeout(closeTimer)
-    }
-  }, [selection])
-
-  useEffect(() => {
-    if (!selection) return
-    const prevOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
-    }
-    window.addEventListener('keydown', onKey)
-    return () => {
-      window.removeEventListener('keydown', onKey)
-      document.body.style.overflow = prevOverflow
-    }
-  }, [selection, onClose])
-
-  if (!mounted || !rendered) return null
+/**
+ * Reusable Apple Liquid Glass Voucher Inspector Panel (matching CourseDetailPanel)
+ * rendered inside the desktop docked push-split aside (lg+) AND the mobile/tablet
+ * non-blocking course-side-drawer (< lg).
+ */
+export function VoucherGuidePanel({
+  selection: rendered,
+  userEmail,
+  revealedCode,
+  revealing,
+  copiedId,
+  onClose,
+  onReveal,
+  onCopy,
+}: VoucherGuidePanelProps) {
 
   const beneficiary =
     rendered.kind === 'beneficiary'
@@ -450,26 +407,13 @@ export function VoucherGuideDrawer({
   const voucherCopyKey = beneficiary?.voucher ? `v-${beneficiary.voucher.id}` : ''
   const voucherCopied = Boolean(voucherCopyKey && copiedId === voucherCopyKey)
 
-  return createPortal(
-    <div role="dialog" aria-modal="true" aria-label={`${title} details`} className="fixed inset-0 z-50 overflow-hidden">
-      {/* Subtle Backdrop */}
-      <div
-        aria-hidden="true"
-        onClick={onClose}
-        className={cn(
-          'fixed inset-0 bg-slate-950/20 backdrop-blur-[2px] transition-opacity duration-200 ease-out',
-          drawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
-        )}
-      />
-
-      {/* Floating Right-Side Apple Liquid Glass Drawer */}
-      <aside
-        className={cn(
-          'liquid-glass-sidebar fixed bottom-3 right-3 top-3 z-10 flex w-[calc(100%-1.5rem)] max-w-[460px] flex-col overflow-hidden rounded-3xl text-foreground shadow-2xl transition-[transform,opacity] duration-200 ease-out sm:bottom-4 sm:right-4 sm:top-4 sm:w-[calc(100%-2rem)]',
-          drawerOpen ? 'translate-x-0 opacity-100' : 'translate-x-6 opacity-0'
-        )}
-      >
-        {/* Apple Liquid Glass Inspector Header */}
+  return (
+    <div
+      role="region"
+      aria-label={`${title} details`}
+      className="liquid-glass-sidebar flex h-full w-full flex-col overflow-hidden rounded-3xl text-foreground shadow-2xl"
+    >
+      {/* Apple Liquid Glass Inspector Header */}
         <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/60 bg-gradient-to-b from-white/50 to-transparent px-5 pb-4 pt-5 dark:border-white/10 dark:from-white/[0.04]">
           <div className="flex min-w-0 items-center gap-3.5">
             <span
@@ -924,8 +868,94 @@ export function VoucherGuideDrawer({
             </span>
           )}
         </div>
-      </aside>
-    </div>,
+      </div>
+  )
+}
+
+/**
+ * Mobile / Tablet Non-Blocking Slide Drawer (< lg) matching Courses' exact
+ * `course-side-drawer` opening (no dark backdrop, no scroll lock, crisp spring slide).
+ * Desktop (lg+) renders `VoucherGuidePanel` directly in the docked push-split column.
+ */
+export function VoucherGuideDrawer({
+  selection,
+  userEmail,
+  revealedCode,
+  revealing,
+  copiedId,
+  onClose,
+  onReveal,
+  onCopy,
+}: {
+  selection: VoucherDrawerSelection | null
+  userEmail?: string | null
+  revealedCode?: string
+  revealing: boolean
+  copiedId: string | null
+  onClose: () => void
+  onReveal: (voucherId: string) => void
+  onCopy: (copyKey: string, value: string) => void
+}) {
+  const [mounted, setMounted] = useState(false)
+  const [rendered, setRendered] = useState<VoucherDrawerSelection | null>(null)
+  const [drawerOpen, setDrawerOpen] = useState(false)
+
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  useEffect(() => {
+    let raf1 = 0
+    let raf2 = 0
+    let closeTimer: ReturnType<typeof setTimeout> | undefined
+
+    if (selection) {
+      setRendered(selection)
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => setDrawerOpen(true))
+      })
+    } else {
+      setDrawerOpen(false)
+      closeTimer = setTimeout(() => setRendered(null), 220)
+    }
+
+    return () => {
+      cancelAnimationFrame(raf1)
+      cancelAnimationFrame(raf2)
+      if (closeTimer) clearTimeout(closeTimer)
+    }
+  }, [selection])
+
+  useEffect(() => {
+    if (!selection) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [selection, onClose])
+
+  if (!mounted || !rendered) return null
+
+  return createPortal(
+    <aside
+      aria-label="Voucher details drawer"
+      className={cn(
+        'fixed bottom-3 right-3 top-[5.85rem] z-40 w-[min(440px,calc(100vw-1.5rem))] transition-[transform,opacity] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden',
+        drawerOpen ? 'translate-x-0 opacity-100' : 'pointer-events-none translate-x-6 opacity-0'
+      )}
+    >
+      <VoucherGuidePanel
+        selection={rendered}
+        userEmail={userEmail}
+        revealedCode={revealedCode}
+        revealing={revealing}
+        copiedId={copiedId}
+        onClose={onClose}
+        onReveal={onReveal}
+        onCopy={onCopy}
+      />
+    </aside>,
     document.body
   )
 }

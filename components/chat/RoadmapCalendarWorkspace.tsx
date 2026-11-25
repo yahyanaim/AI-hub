@@ -30,6 +30,7 @@ import {
   generateCompleteRoadmapPdf,
   generateWeeklyCalendarPdf,
 } from '@/lib/roadmap/pdf-export'
+import { downloadRoadmapIcs } from '@/lib/roadmap/ics-export'
 import { cn } from '@/lib/utils'
 
 type CalendarViewMode = 'weekly' | 'daily' | 'monthly'
@@ -87,6 +88,7 @@ export function RoadmapCalendarWorkspace({
   const [preview, setPreview] = useState<ReschedulePreview | null>(null)
   const [pdfMenuOpen, setPdfMenuOpen] = useState(false)
   const [pdfBusy, setPdfBusy] = useState<'weekly' | 'complete' | null>(null)
+  const [emailBusy, setEmailBusy] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
 
   const stats = useMemo(() => computeRoadmapStats(roadmap), [roadmap])
@@ -216,6 +218,52 @@ export function RoadmapCalendarWorkspace({
       showToast('Could not generate PDF. Please try again.')
     } finally {
       setPdfBusy(null)
+    }
+  }
+
+  const handleDownloadIcs = () => {
+    setPdfMenuOpen(false)
+    const res = downloadRoadmapIcs(roadmap)
+    showToast(`Downloaded ${res.filename} (${res.eventCount} sessions with 15-min reminders).`)
+  }
+
+  const handleSendEmailReminder = async () => {
+    if (emailBusy) return
+    setEmailBusy(true)
+    try {
+      const res = await fetch(`/api/roadmaps/${encodeURIComponent(roadmap.id)}/remind`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ reminderMinutes: 15 }),
+      })
+      const json = (await res.json().catch(() => null)) as {
+        ok?: boolean
+        error?: string
+        emailNotification?: {
+          sent?: boolean
+          status?: string
+          recipientEmail?: string
+          eventCount?: number
+        }
+      } | null
+      if (!res.ok) {
+        showToast(json?.error || 'Could not send email reminder right now.')
+        return
+      }
+      const notif = json?.emailNotification
+      if (notif?.sent && notif.recipientEmail) {
+        showToast(`Google Calendar reminder email sent to ${notif.recipientEmail} (.ics attached).`)
+      } else if (notif?.status === 'no_email') {
+        showToast('No email on your account yet — add one in your profile or download the .ics file.')
+      } else if (notif?.status === 'queued_no_provider') {
+        showToast('Email delivery requires RESEND_API_KEY in Vercel env — download the .ics file to import now.')
+      } else {
+        showToast('Could not deliver reminder email. You can download the .ics calendar invite instead.')
+      }
+    } catch {
+      showToast('Network error while sending reminder email.')
+    } finally {
+      setEmailBusy(false)
     }
   }
 
@@ -374,7 +422,22 @@ export function RoadmapCalendarWorkspace({
             <span className="hidden sm:inline">Adjust</span>
           </button>
 
-          {/* PDF Export Dropdown */}
+          {/* Email Calendar Reminder Button */}
+          <button
+            type="button"
+            disabled={emailBusy}
+            onClick={() => void handleSendEmailReminder()}
+            title="Send Google Calendar–style reminder email + .ics invite"
+            className="liquid-glass-chip inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-foreground transition-all hover:text-brand-orange disabled:opacity-50"
+          >
+            <FacetedGlyph
+              kind={emailBusy ? 'spinner' : 'bell'}
+              className={cn('h-3.5 w-3.5 text-brand-orange', emailBusy && 'animate-spin')}
+            />
+            <span className="hidden sm:inline">{emailBusy ? 'Sending…' : 'Remind'}</span>
+          </button>
+
+          {/* PDF & ICS Export Dropdown */}
           <div className="relative">
             <button
               type="button"
@@ -387,10 +450,10 @@ export function RoadmapCalendarWorkspace({
                 onAccent
                 className={cn('h-3.5 w-3.5', pdfBusy && 'animate-spin')}
               />
-              PDF
+              Export
             </button>
             {pdfMenuOpen && (
-              <div className="liquid-glass-popover absolute right-0 top-full z-40 mt-1.5 w-60 rounded-2xl p-1.5 shadow-2xl">
+              <div className="liquid-glass-popover absolute right-0 top-full z-40 mt-1.5 w-64 rounded-2xl p-1.5 shadow-2xl">
                 <button
                   type="button"
                   onClick={() => void handleExportPdf('weekly')}
@@ -409,6 +472,16 @@ export function RoadmapCalendarWorkspace({
                   <span className="text-xs font-semibold text-foreground">Complete Roadmap PDF</span>
                   <span className="text-[10px] text-muted-foreground">
                     Cover + {roadmap.weeks.length} weeks + Course Directory
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadIcs}
+                  className="mt-0.5 flex w-full flex-col rounded-xl border-t border-white/40 px-3 py-2 text-left transition-colors hover:bg-brand-orange/10 dark:border-white/10"
+                >
+                  <span className="text-xs font-semibold text-foreground">Google / Apple Calendar (.ics)</span>
+                  <span className="text-[10px] text-muted-foreground">
+                    Import all study sessions with 15-min reminders
                   </span>
                 </button>
               </div>
@@ -938,6 +1011,7 @@ export function RoadmapCalendarWorkspace({
       {/* ---- CLICKABLE SESSION DETAIL DRAWER ---- */}
       <SessionDetailDrawer
         session={activeSession}
+        roadmap={roadmap}
         timezone={roadmap.timezone}
         saving={saving}
         onClose={() => setActiveSessionId(null)}

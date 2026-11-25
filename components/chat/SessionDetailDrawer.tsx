@@ -8,8 +8,10 @@ import {
   formatTime12h,
   isSafeHttpUrl,
   type LearningSession,
+  type RoadmapCalendar,
   type SessionStatus,
 } from '@/lib/roadmap/schema'
+import { buildGoogleCalendarEventUrl } from '@/lib/roadmap/ics-export'
 import { cn } from '@/lib/utils'
 
 const GLASS_SECTION =
@@ -17,6 +19,7 @@ const GLASS_SECTION =
 
 export function SessionDetailDrawer({
   session,
+  roadmap,
   timezone,
   saving,
   onClose,
@@ -26,6 +29,7 @@ export function SessionDetailDrawer({
   onReplaceFreeCourse,
 }: {
   session: LearningSession | null
+  roadmap: RoadmapCalendar
   timezone: string
   saving: boolean
   onClose: () => void
@@ -177,6 +181,17 @@ export function SessionDetailDrawer({
                 <FacetedGlyph kind="external" className="h-3 w-3" />
               </a>
             )}
+
+            <a
+              href={buildGoogleCalendarEventUrl(session, roadmap)}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="liquid-glass-chip inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
+              title="Add this study session directly to Google Calendar"
+            >
+              <FacetedGlyph kind="calendar" className="h-3 w-3 text-brand-orange" />
+              Google Cal
+            </a>
 
             <button
               type="button"
