@@ -14,6 +14,7 @@ import {
 } from '@/components/mentoring/VoucherTicketCard'
 import {
   VoucherGuideDrawer,
+  VoucherGuidePanel,
   type DrawerApplicationRecord,
   type VoucherDrawerSelection,
 } from '@/components/mentoring/VoucherGuideDrawer'
@@ -381,7 +382,9 @@ export default function MyMentoringPage() {
   ]
 
   return (
-    <div className="container-page py-8">
+    <div className="lg:flex lg:items-start">
+      <div className="min-w-0 flex-1">
+        <div className="container-page py-8">
       {/* AIHubTools Navy Header Banner */}
       <section
         aria-label="My Mentoring and Voucher Programs"
@@ -537,7 +540,7 @@ export default function MyMentoringPage() {
                   <div
                     className={cn(
                       'grid gap-4 md:grid-cols-2',
-                      !hasSidebarContent && 'xl:grid-cols-3'
+                      !hasSidebarContent && !inspected && 'xl:grid-cols-3'
                     )}
                   >
                     {filteredBeneficiaries.map((b) => {
@@ -585,7 +588,7 @@ export default function MyMentoringPage() {
                   <div
                     className={cn(
                       'grid gap-3 md:grid-cols-2',
-                      !hasSidebarContent && 'xl:grid-cols-3'
+                      !hasSidebarContent && !inspected && 'xl:grid-cols-3'
                     )}
                   >
                     {standaloneApplications.map((app) => {
@@ -655,7 +658,7 @@ export default function MyMentoringPage() {
                 <div
                   className={cn(
                     'grid gap-4 md:grid-cols-2',
-                    !hasSidebarContent && 'xl:grid-cols-3'
+                    !hasSidebarContent && !inspected && 'xl:grid-cols-3'
                   )}
                 >
                   {UPCOMING_VOUCHER_TICKETS.map((item) => (
@@ -677,7 +680,7 @@ export default function MyMentoringPage() {
 
           {/* TAB 2: OPEN VOUCHER PROGRAMS */}
           {activeTab === 'open' && openPrograms.length > 0 && (
-            <div className={cn('grid gap-4 md:grid-cols-2', !hasSidebarContent && 'xl:grid-cols-3')}>
+            <div className={cn('grid gap-4 md:grid-cols-2', !hasSidebarContent && !inspected && 'xl:grid-cols-3')}>
               {openPrograms.map((prog) => (
                 <OpenVoucherProgramTicket
                   key={prog.id}
@@ -834,9 +837,39 @@ export default function MyMentoringPage() {
             )}
           </aside>
         )}
+        </div>
+        </div>
       </div>
 
-      {/* Floating Right-Side Detail Drawer (Admin Users Data Table Drawer Style) */}
+      {/* Right docked push spacer + fixed inspector panel on desktop (lg+) matching CoursesView.tsx */}
+      <div
+        className={cn(
+          'hidden shrink-0 transition-[width,opacity] duration-300 ease-out lg:block',
+          inspected
+            ? 'w-[476px] opacity-100 xl:w-[536px]'
+            : 'pointer-events-none w-0 overflow-hidden opacity-0'
+        )}
+      >
+        {inspected && (
+          <aside
+            aria-label="Voucher details"
+            className="fixed right-4 top-[7.5rem] z-30 h-[calc(100dvh-8.5rem)] w-[460px] xl:w-[520px]"
+          >
+            <VoucherGuidePanel
+              selection={inspected}
+              userEmail={data.email}
+              revealedCode={inspectedBeneficiaryVoucherId ? revealed[inspectedBeneficiaryVoucherId] : undefined}
+              revealing={Boolean(inspectedBeneficiaryVoucherId && revealingId === inspectedBeneficiaryVoucherId)}
+              copiedId={copiedId}
+              onClose={() => setInspected(null)}
+              onReveal={(voucherId) => void revealVoucher(voucherId)}
+              onCopy={(copyKey, value) => void copyText(copyKey, value)}
+            />
+          </aside>
+        )}
+      </div>
+
+      {/* Mobile / Tablet (< lg) floating right-side drawer below navbar */}
       <VoucherGuideDrawer
         selection={inspected}
         userEmail={data.email}
