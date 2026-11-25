@@ -209,7 +209,7 @@ export async function POST(request: Request) {
       identity,
       visitorSpecs,
       cfg.chatMaxConcurrent,
-      180
+      90
     )
     if (!budget.ok) {
       const headers = budget.retryAfterSeconds
@@ -594,40 +594,54 @@ export async function POST(request: Request) {
     const sseFrame = (obj: unknown) => `data: ${JSON.stringify(obj)}\n\n`
 
     let cleanupTimers: (() => void) | null = null
+    const releaseLease = async () => {
+      const fn = releaseBudget
+      if (!fn) return
+      releaseBudget = null
+      renewBudget = null
+      try {
+        await fn()
+      } catch {}
+    }
+
     const stream = new ReadableStream({
       async start(controller) {
         let closed = false
         const renewTimer = setInterval(() => {
           if (closed || !renewBudget) return
-          void renewBudget(180).catch(() => {})
-        }, 60_000)
+          void renewBudget(90).catch(() => {})
+        }, 45_000)
+        cleanupTimers = () => {
+          clearInterval(renewTimer)
+          clearInterval(pinger)
+        }
+        const finish = async () => {
+          if (closed) {
+            await releaseLease()
+            return
+          }
+          closed = true
+          cleanupTimers?.()
+          cleanupTimers = null
+          renewBudget = null
+          // Always await Redis concurrency release BEFORE closing the HTTP stream
+          // so serverless runtimes never freeze before the lease is freed.
+          await releaseLease()
+          try {
+            controller.close()
+          } catch {}
+        }
         const pinger = setInterval(() => {
           if (closed) return
           try {
             controller.enqueue(encoder.encode(': ping\n\n'))
           } catch {
-            closed = true
+            void finish()
           }
         }, 3000)
-        cleanupTimers = () => {
-          clearInterval(renewTimer)
-          clearInterval(pinger)
-        }
-        const finish = () => {
-          if (closed) return
-          closed = true
-          cleanupTimers?.()
-          cleanupTimers = null
-          renewBudget = null
-          if (releaseBudget) {
-            void releaseBudget().catch(() => {})
-            releaseBudget = null
-          }
-          try {
-            controller.close()
-          } catch {}
-        }
-        request.signal?.addEventListener('abort', finish, { once: true })
+        request.signal?.addEventListener('abort', () => {
+          void finish()
+        }, { once: true })
 
         try {
           const diagnostics: string[] = []
@@ -670,7 +684,7 @@ export async function POST(request: Request) {
                       })
                     )
                   )
-                  finish()
+                  await finish()
                   return
                 }
               }
@@ -699,7 +713,7 @@ export async function POST(request: Request) {
                       })
                     )
                   )
-                  finish()
+                  await finish()
                   return
                 }
                 const second = first.who === 'primary' ? await hedgePromise : await primaryPromise
@@ -726,7 +740,7 @@ export async function POST(request: Request) {
                         })
                       )
                     )
-                    finish()
+                    await finish()
                     return
                   }
                 }
@@ -751,7 +765,7 @@ export async function POST(request: Request) {
                     })
                   )
                 )
-                finish()
+                await finish()
                 return
               }
             }
@@ -767,7 +781,7 @@ export async function POST(request: Request) {
                 })
               )
             )
-            finish()
+            await finish()
             return
           }
 
@@ -862,10 +876,14 @@ export async function POST(request: Request) {
           if (sentText) controller.enqueue(encoder.encode(sseFrame({ sig: signAssistantReply(sentText) })))
 
           console.log('[chat] completed stream with model', winner.model, 'chars', totalChars)
+          // Release Redis concurrency lease BEFORE emitting [DONE] so immediate
+          // follow-up messages never hit a stale "already in progress" lock.
+          await releaseLease()
           controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-          finish()
+          await finish()
         } catch (e: unknown) {
           console.error('[chat] stream error', e)
+          await releaseLease()
           try {
             controller.enqueue(
               encoder.encode(
@@ -873,17 +891,13 @@ export async function POST(request: Request) {
               )
             )
           } catch {}
-          finish()
+          await finish()
         }
       },
-      cancel() {
+      async cancel() {
         cleanupTimers?.()
         cleanupTimers = null
-        renewBudget = null
-        if (releaseBudget) {
-          void releaseBudget().catch(() => {})
-          releaseBudget = null
-        }
+        await releaseLease()
       },
     })
 

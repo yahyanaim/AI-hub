@@ -3100,7 +3100,7 @@ export default function ChatPage() {
           }}
         >
           <div
-            className="liquid-glass-modal max-h-[95vh] w-full max-w-lg overflow-y-auto rounded-3xl p-4 sm:p-5"
+            className="liquid-glass-modal max-h-[95vh] w-full max-w-md overflow-y-auto rounded-3xl p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
@@ -3241,74 +3241,77 @@ export default function ChatPage() {
               )}
 
             <form onSubmit={submitCreditReceipt} className="mt-2.5 space-y-2.5">
-              {/* Side-by-side CIH QR & Payment Receipt Upload to keep modal compact without scrolling */}
-              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-muted/30 p-2.5 text-center">
-                  <div className="text-[10.5px] font-semibold uppercase tracking-wide text-foreground">
-                    CIH Bank QR
+              {/* Compact CIH QR bar */}
+              <div className="flex items-center gap-3.5 rounded-xl border border-border bg-muted/30 p-2.5">
+                <div className="shrink-0 overflow-hidden rounded-lg bg-white p-1.5 shadow-sm ring-1 ring-black/5">
+                  <NextImage
+                    src="/cih-qr.png"
+                    alt="CIH Bank Account QR Code"
+                    width={96}
+                    height={96}
+                    className="h-24 w-24 object-contain"
+                  />
+                </div>
+                <div className="min-w-0 flex-1 text-left">
+                  <div className="text-[11px] font-semibold uppercase tracking-wide text-foreground">
+                    CIH Bank Account (Scan QR)
                   </div>
-                  <div className="my-1.5 overflow-hidden rounded-lg bg-white p-1.5 shadow-sm ring-1 ring-black/5">
-                    <NextImage
-                      src="/cih-qr.png"
-                      alt="CIH Bank Account QR Code"
-                      width={112}
-                      height={112}
-                      className="h-28 w-28 object-contain"
-                    />
-                  </div>
-                  <p className="text-[10.5px] leading-tight text-muted-foreground">
+                  <p className="mt-1 text-[11px] leading-relaxed text-muted-foreground">
                     {creditModalKind === 'portfolio' && !appliedPromo ? (
                       <>
-                        Scan in <span className="font-medium text-foreground">CIH Mobile</span> · $3 (30 MAD)
+                        Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer $3 (30 MAD).
                       </>
                     ) : liveBannerPromo ? (
                       <>
-                        Scan in <span className="font-medium text-foreground">CIH Mobile</span> ·{' '}
-                        <span className="font-medium text-foreground">{liveBannerPromo.priceLabel}</span>
+                        Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer{' '}
+                        <span className="font-medium text-foreground">{liveBannerPromo.priceLabel}</span>.
                       </>
                     ) : (
                       <>
-                        Scan in <span className="font-medium text-foreground">CIH Mobile</span>
+                        Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to complete your transfer.
                       </>
                     )}
                   </p>
                 </div>
+              </div>
 
-                <div className="flex flex-col">
-                  <label className="block text-[11.5px] font-medium text-foreground">
-                    Payment Receipt (Reçu) <span className="text-rose-500">*</span>
-                  </label>
-                  <label className="mt-1 flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/40 px-3 py-3 text-center transition-colors hover:border-brand-orange/60 hover:bg-muted/70">
-                    <input
-                      type="file"
-                      accept="image/png,image/jpeg,image/webp,application/pdf"
-                      className="hidden"
-                      onChange={(e) => {
-                        void handleReceiptFileChange(e.target.files?.[0] ?? null)
-                      }}
+              {/* Payment Receipt stacked directly under the QR code bar */}
+              <div>
+                <label className="block text-[11.5px] font-medium text-foreground">
+                  Payment Receipt (Reçu) <span className="text-rose-500">*</span>
+                </label>
+                <label className="mt-1 flex cursor-pointer items-center justify-center gap-2.5 rounded-xl border border-dashed border-border bg-muted/40 px-3 py-2.5 text-left transition-colors hover:border-brand-orange/60 hover:bg-muted/70">
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp,application/pdf"
+                    className="hidden"
+                    onChange={(e) => {
+                      void handleReceiptFileChange(e.target.files?.[0] ?? null)
+                    }}
+                  />
+                  {receiptPreviewUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img
+                      src={receiptPreviewUrl}
+                      alt="Payment receipt preview"
+                      className="max-h-20 rounded-lg object-contain"
                     />
-                    {receiptPreviewUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img
-                        src={receiptPreviewUrl}
-                        alt="Payment receipt preview"
-                        className="max-h-28 rounded-lg object-contain"
-                      />
-                    ) : receiptFile ? (
-                      <span className="break-all text-xs font-medium text-foreground">{receiptFile.name}</span>
-                    ) : (
-                      <>
-                        <FacetedGlyph kind="file" className="h-5 w-5 text-muted-foreground" />
-                        <span className="mt-1.5 text-[11.5px] font-medium leading-tight text-foreground">
-                          Upload receipt screenshot or PDF
+                  ) : receiptFile ? (
+                    <span className="truncate text-xs font-medium text-foreground">{receiptFile.name}</span>
+                  ) : (
+                    <>
+                      <FacetedGlyph kind="file" className="h-4 w-4 shrink-0 text-muted-foreground" />
+                      <div className="min-w-0">
+                        <span className="block text-[11.5px] font-medium leading-tight text-foreground">
+                          Click to upload receipt screenshot or PDF
                         </span>
-                        <span className="mt-0.5 text-[10px] text-muted-foreground">
-                          PNG, JPG, WEBP, PDF (max 2 MB)
+                        <span className="block text-[10px] text-muted-foreground">
+                          PNG, JPG, WEBP, or PDF (max 2 MB)
                         </span>
-                      </>
-                    )}
-                  </label>
-                </div>
+                      </div>
+                    </>
+                  )}
+                </label>
               </div>
 
               <div>
