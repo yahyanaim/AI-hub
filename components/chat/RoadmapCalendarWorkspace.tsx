@@ -109,7 +109,7 @@ export function RoadmapCalendarWorkspace({
     [roadmap.sessions, safeWeekIdx]
   )
 
-  // Adaptive hourly range matching the reference's crisp vertical rhythm
+  // Adaptive hourly range preserving crisp vertical rhythm
   const { startHour, endHour } = useMemo(() => {
     if (weekSessions.length === 0) return { startHour: 8, endHour: 19 }
     const starts = weekSessions.map((s) => Math.floor((parseTimeToMinutes(s.startTime) ?? 540) / 60))
@@ -232,7 +232,7 @@ export function RoadmapCalendarWorkspace({
     const sMin = parseTimeToMinutes(session.startTime) ?? startHour * 60
     const eMin = parseTimeToMinutes(session.endTime) ?? sMin + session.durationMinutes
     const topPx = Math.max(0, ((sMin - startHour * 60) / 60) * HOUR_HEIGHT_PX) + 2
-    const heightPx = Math.max(44, ((Math.max(30, eMin - sMin)) / 60) * HOUR_HEIGHT_PX - 4)
+    const heightPx = Math.max(46, ((Math.max(30, eMin - sMin)) / 60) * HOUR_HEIGHT_PX - 4)
     const isCompleted = session.status === 'completed'
     const isSkipped = session.status === 'skipped'
 
@@ -244,16 +244,23 @@ export function RoadmapCalendarWorkspace({
         style={{
           top: `${topPx}px`,
           height: `${heightPx}px`,
-          backgroundColor: spec.bgHex,
-          color: spec.textHex,
         }}
         className={cn(
-          'group absolute inset-x-0.5 z-10 flex flex-col justify-between overflow-hidden rounded-[10px] px-2.5 py-2 text-left transition-transform duration-150 hover:z-20 hover:brightness-105 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-white',
-          isCompleted && 'opacity-75',
+          'group absolute inset-x-0.5 z-10 flex flex-col justify-between overflow-hidden rounded-xl border py-2 pl-3 pr-2.5 text-left backdrop-blur-md transition-all duration-150',
+          'shadow-[0_6px_18px_-10px_rgba(15,23,42,0.2),inset_0_1px_0_rgba(255,255,255,0.75)] dark:shadow-[0_8px_20px_-10px_rgba(0,0,0,0.55),inset_0_1px_0_rgba(255,255,255,0.22)]',
+          'hover:z-20 hover:-translate-y-[1px] hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-brand-orange',
+          spec.glassCard,
+          isCompleted && 'opacity-70',
           isSkipped && 'opacity-45'
         )}
         title={`${session.title} · ${formatTime12h(session.startTime)}–${formatTime12h(session.endTime)} (${spec.label})`}
       >
+        {/* Left Colored Glass Accent Strip */}
+        <span
+          aria-hidden="true"
+          className={cn('absolute inset-y-1.5 left-1 w-[3px] rounded-full', spec.accentBar)}
+        />
+
         <div className="min-h-0">
           <div className="flex items-start justify-between gap-1">
             <span
@@ -267,32 +274,28 @@ export function RoadmapCalendarWorkspace({
             {isCompleted ? (
               <span
                 aria-label="Completed"
-                className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-400 text-[#0A0A0C]"
+                className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm"
               >
-                <FacetedGlyph kind="check" className="h-2.5 w-2.5" />
+                <FacetedGlyph kind="check" onAccent className="h-2.5 w-2.5" />
               </span>
             ) : (
               <span
-                style={{ color: spec.mutedHex }}
-                className="shrink-0 font-mono text-[8.5px] font-bold uppercase tracking-wider opacity-80"
+                className={cn(
+                  'shrink-0 font-mono text-[8.5px] font-bold uppercase tracking-wider opacity-85',
+                  spec.mutedTextClass
+                )}
               >
                 {spec.code}
               </span>
             )}
           </div>
 
-          <p
-            style={{ color: spec.mutedHex }}
-            className="mt-0.5 truncate text-[10px] font-medium leading-tight"
-          >
+          <p className={cn('mt-0.5 truncate text-left text-[10px] font-semibold leading-tight', spec.mutedTextClass)}>
             {formatTime12h(session.startTime)}, {formatDurationCompact(session.durationMinutes)}
           </p>
 
           {!compact && heightPx >= 76 && (
-            <p
-              style={{ color: spec.mutedHex }}
-              className="mt-1 line-clamp-2 text-[9.5px] leading-[1.3] opacity-90"
-            >
+            <p className={cn('mt-1 line-clamp-2 text-left text-[9.5px] leading-[1.3] opacity-90', spec.mutedTextClass)}>
               {session.courseProvider ? `${session.courseProvider} · ` : ''}
               {session.subtitle || session.topics.slice(0, 2).join(', ')}
             </p>
@@ -300,10 +303,7 @@ export function RoadmapCalendarWorkspace({
         </div>
 
         {heightPx >= 106 && session.courseUrl && (
-          <div
-            style={{ color: spec.mutedHex }}
-            className="mt-1 flex items-center gap-1 truncate text-[9px] font-semibold opacity-90"
-          >
+          <div className={cn('mt-1 flex items-center gap-1 truncate text-[9px] font-semibold opacity-95', spec.mutedTextClass)}>
             <span className="truncate">{session.courseTitle || 'Open course'}</span>
           </div>
         )}
@@ -312,21 +312,21 @@ export function RoadmapCalendarWorkspace({
   }
 
   return (
-    <div className="flex h-full flex-col bg-[#0A0A0C] text-neutral-100">
-      {/* ---- TOP BAR: Title, View Switcher, Reschedule, PDF Export, Fullscreen, Close ---- */}
+    <div className="flex h-full flex-col text-foreground">
+      {/* ---- APPLE LIQUID GLASS TOP BAR ---- */}
       <div
-        className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/[0.08] bg-[#0D0D11] px-4 py-2.5"
+        className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-white/60 bg-gradient-to-b from-white/55 to-white/25 px-4 py-2.5 backdrop-blur-xl dark:border-white/10 dark:from-white/[0.06] dark:to-white/[0.02]"
         style={{ paddingTop: 'max(0.65rem, env(safe-area-inset-top))' }}
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-[#9A78DC]/20 text-[#C7B3F2]">
+          <span className="liquid-glass-chip inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-navy/95 text-brand-orange shadow-sm">
             <FacetedGlyph kind="calendar" onAccent className="h-4 w-4" />
           </span>
           <div className="min-w-0">
-            <h2 className="truncate font-heading text-sm font-bold text-white">
+            <h2 className="truncate font-heading text-sm font-bold tracking-tight text-foreground">
               {roadmap.title}
             </h2>
-            <p className="truncate text-[11px] text-neutral-400">
+            <p className="truncate text-left text-[11px] text-muted-foreground">
               {roadmap.careerObjective} · {roadmap.timezone} · v{roadmap.version}
               {saving ? ' · Saving…' : ''}
             </p>
@@ -334,8 +334,8 @@ export function RoadmapCalendarWorkspace({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          {/* View Mode Segmented Control */}
-          <div className="inline-flex rounded-lg border border-white/10 bg-[#14141A] p-0.5 text-[11px] font-semibold">
+          {/* View Mode Liquid Glass Segmented Control */}
+          <div className="liquid-glass-chip inline-flex rounded-full p-0.5 text-[11px] font-semibold">
             {(
               [
                 { id: 'weekly', label: 'Week' },
@@ -348,10 +348,10 @@ export function RoadmapCalendarWorkspace({
                 type="button"
                 onClick={() => setViewMode(m.id)}
                 className={cn(
-                  'rounded-md px-2.5 py-1 transition-colors',
+                  'rounded-full px-2.5 py-1 transition-all',
                   viewMode === m.id
-                    ? 'bg-[#9A78DC] text-white'
-                    : 'text-neutral-400 hover:text-neutral-200'
+                    ? 'bg-brand-orange text-white shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
                 )}
               >
                 {m.label}
@@ -364,13 +364,13 @@ export function RoadmapCalendarWorkspace({
             type="button"
             onClick={() => setRescheduleBarOpen((v) => !v)}
             className={cn(
-              'inline-flex h-7 items-center gap-1 rounded-lg border px-2.5 text-[11px] font-semibold transition-colors',
+              'inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold transition-all',
               rescheduleBarOpen
-                ? 'border-[#9A78DC] bg-[#9A78DC]/20 text-[#D7C7FA]'
-                : 'border-white/10 bg-white/[0.04] text-neutral-200 hover:bg-white/10'
+                ? 'liquid-glass-badge border-brand-orange/45 bg-brand-orange/15 text-orange-700 dark:text-brand-orange'
+                : 'liquid-glass-chip text-foreground hover:text-brand-orange'
             )}
           >
-            <FacetedGlyph kind="sliders" onAccent className="h-3.5 w-3.5" />
+            <FacetedGlyph kind="sliders" className="h-3.5 w-3.5" />
             <span className="hidden sm:inline">Adjust</span>
           </button>
 
@@ -380,7 +380,7 @@ export function RoadmapCalendarWorkspace({
               type="button"
               disabled={pdfBusy !== null}
               onClick={() => setPdfMenuOpen((v) => !v)}
-              className="inline-flex h-7 items-center gap-1 rounded-lg bg-[#9A78DC] px-2.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#AA8CE6] disabled:opacity-60"
+              className="btn-primary inline-flex h-8 items-center gap-1 rounded-full px-3 text-[11px] font-semibold disabled:opacity-60"
             >
               <FacetedGlyph
                 kind={pdfBusy ? 'spinner' : 'download'}
@@ -390,24 +390,24 @@ export function RoadmapCalendarWorkspace({
               PDF
             </button>
             {pdfMenuOpen && (
-              <div className="absolute right-0 top-full z-40 mt-1.5 w-56 rounded-xl border border-white/15 bg-[#16161E] p-1.5 shadow-2xl">
+              <div className="liquid-glass-popover absolute right-0 top-full z-40 mt-1.5 w-60 rounded-2xl p-1.5 shadow-2xl">
                 <button
                   type="button"
                   onClick={() => void handleExportPdf('weekly')}
-                  className="flex w-full flex-col rounded-lg px-3 py-2 text-left transition-colors hover:bg-white/10"
+                  className="flex w-full flex-col rounded-xl px-3 py-2 text-left transition-colors hover:bg-brand-orange/10"
                 >
-                  <span className="text-xs font-semibold text-white">Weekly Calendar PDF</span>
-                  <span className="text-[10px] text-neutral-400">
+                  <span className="text-xs font-semibold text-foreground">Weekly Calendar PDF</span>
+                  <span className="text-[10px] text-muted-foreground">
                     Week {safeWeekIdx + 1} · Landscape · Clickable links
                   </span>
                 </button>
                 <button
                   type="button"
                   onClick={() => void handleExportPdf('complete')}
-                  className="flex w-full flex-col rounded-lg px-3 py-2 text-left transition-colors hover:bg-white/10"
+                  className="flex w-full flex-col rounded-xl px-3 py-2 text-left transition-colors hover:bg-brand-orange/10"
                 >
-                  <span className="text-xs font-semibold text-white">Complete Roadmap PDF</span>
-                  <span className="text-[10px] text-neutral-400">
+                  <span className="text-xs font-semibold text-foreground">Complete Roadmap PDF</span>
+                  <span className="text-[10px] text-muted-foreground">
                     Cover + {roadmap.weeks.length} weeks + Course Directory
                   </span>
                 </button>
@@ -421,9 +421,9 @@ export function RoadmapCalendarWorkspace({
             onClick={onToggleFullscreen}
             aria-label={fullscreen ? 'Exit full screen' : 'Expand full screen'}
             title={fullscreen ? 'Exit full screen' : 'Expand full screen'}
-            className="hidden h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-neutral-300 transition-colors hover:bg-white/10 hover:text-white md:inline-flex"
+            className="liquid-glass-control hidden h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-all hover:text-foreground md:inline-flex"
           >
-            <FacetedGlyph kind={fullscreen ? 'panel-close' : 'panel'} onAccent className="h-3.5 w-3.5" />
+            <FacetedGlyph kind={fullscreen ? 'panel-close' : 'panel'} className="h-3.5 w-3.5" />
           </button>
 
           {/* Close Panel */}
@@ -431,32 +431,32 @@ export function RoadmapCalendarWorkspace({
             type="button"
             onClick={onClose}
             aria-label="Close calendar"
-            className="inline-flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04] text-neutral-300 transition-colors hover:bg-white/10 hover:text-white"
+            className="liquid-glass-control inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground transition-all hover:text-foreground"
           >
-            <FacetedGlyph kind="close" onAccent className="h-3.5 w-3.5" />
+            <FacetedGlyph kind="close" className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
-      {/* ---- PROGRESS & NAVIGATION RIBBON ---- */}
-      <div className="shrink-0 space-y-2 border-b border-white/[0.07] bg-[#0B0B0F] px-4 py-2.5">
+      {/* ---- FROSTED PROGRESS & NAVIGATION RIBBON ---- */}
+      <div className="shrink-0 space-y-2 border-b border-white/55 bg-white/35 px-4 py-2.5 backdrop-blur-lg dark:border-white/[0.08] dark:bg-white/[0.02]">
         {/* Progress Metrics Row */}
         <div className="flex flex-wrap items-center justify-between gap-2 text-[11px]">
-          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-neutral-400">
+          <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 text-muted-foreground">
             <span>
-              <strong className="font-semibold text-white">{stats.completedSessions}</strong>/{stats.studySessions} sessions
+              <strong className="font-semibold text-foreground">{stats.completedSessions}</strong>/{stats.studySessions} sessions
             </span>
             <span>
-              <strong className="font-semibold text-white">{stats.completedHours}h</strong>/{stats.totalPlannedHours}h logged
+              <strong className="font-semibold text-foreground">{stats.completedHours}h</strong>/{stats.totalPlannedHours}h logged
             </span>
             <span>
-              Week {safeWeekIdx + 1}: <strong className="font-semibold text-[#C7B3F2]">{weekCompletionPct}%</strong>
+              Week {safeWeekIdx + 1}: <strong className="font-semibold text-brand-orange">{weekCompletionPct}%</strong>
             </span>
             <span className="hidden sm:inline">
-              Milestones: <strong className="font-semibold text-white">{stats.completedMilestones}/{stats.totalMilestones}</strong>
+              Milestones: <strong className="font-semibold text-foreground">{stats.completedMilestones}/{stats.totalMilestones}</strong>
             </span>
             <span className="hidden lg:inline">
-              Est. finish: <strong className="font-semibold text-neutral-200">{stats.estimatedCompletionDate}</strong>
+              Est. finish: <strong className="font-semibold text-foreground">{stats.estimatedCompletionDate}</strong>
             </span>
           </div>
 
@@ -467,11 +467,11 @@ export function RoadmapCalendarWorkspace({
               onClick={() => setWeekIndex((w) => Math.max(0, w - 1))}
               disabled={safeWeekIdx === 0}
               aria-label="Previous week"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-neutral-300 hover:bg-white/10 disabled:opacity-30"
+              className="liquid-glass-control inline-flex h-6 w-6 items-center justify-center rounded-full text-foreground disabled:opacity-30"
             >
-              <FacetedGlyph kind="chevron-left" onAccent className="h-3 w-3" />
+              <FacetedGlyph kind="chevron-left" className="h-3 w-3" />
             </button>
-            <span className="min-w-[126px] text-center font-mono text-[10.5px] font-semibold text-neutral-200">
+            <span className="min-w-[126px] text-center font-mono text-[10.5px] font-semibold text-foreground">
               W{safeWeekIdx + 1}/{roadmap.weeks.length} · {formatMonthLabel(currentWeek.startDate).replace(/, \d{4}$/, '')}
             </span>
             <button
@@ -479,14 +479,14 @@ export function RoadmapCalendarWorkspace({
               onClick={() => setWeekIndex((w) => Math.min(roadmap.weeks.length - 1, w + 1))}
               disabled={safeWeekIdx >= roadmap.weeks.length - 1}
               aria-label="Next week"
-              className="inline-flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-white/[0.04] text-neutral-300 hover:bg-white/10 disabled:opacity-30"
+              className="liquid-glass-control inline-flex h-6 w-6 items-center justify-center rounded-full text-foreground disabled:opacity-30"
             >
-              <FacetedGlyph kind="chevron-right" onAccent className="h-3 w-3" />
+              <FacetedGlyph kind="chevron-right" className="h-3 w-3" />
             </button>
             <button
               type="button"
               onClick={jumpToToday}
-              className="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10.5px] font-medium text-neutral-300 hover:bg-white/10 hover:text-white"
+              className="liquid-glass-chip rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold text-foreground transition-colors hover:text-brand-orange"
             >
               Today
             </button>
@@ -495,7 +495,7 @@ export function RoadmapCalendarWorkspace({
               aria-label="Jump to date"
               value={currentWeek.startDate}
               onChange={(e) => jumpToDate(e.target.value)}
-              className="hidden h-6 rounded-md border border-white/10 bg-[#14141A] px-1.5 text-[10.5px] text-neutral-300 outline-none focus:border-[#9A78DC] sm:block"
+              className="hidden h-6 rounded-full border border-white/75 bg-white/65 px-2 text-[10.5px] text-foreground outline-none focus:border-brand-orange dark:border-white/15 dark:bg-white/[0.06] sm:block"
             />
           </div>
         </div>
@@ -510,10 +510,10 @@ export function RoadmapCalendarWorkspace({
                 type="button"
                 onClick={() => setWeekIndex(phase.startWeek)}
                 className={cn(
-                  'shrink-0 rounded-full border px-2.5 py-0.5 text-[10.5px] font-medium transition-colors',
+                  'shrink-0 rounded-full px-2.5 py-0.5 text-[10.5px] font-semibold transition-all',
                   isCurrent
-                    ? 'border-[#9A78DC]/70 bg-[#9A78DC]/20 text-[#E0D4FA]'
-                    : 'border-white/10 bg-white/[0.03] text-neutral-400 hover:text-neutral-200'
+                    ? 'liquid-glass-badge border-brand-orange/45 bg-brand-orange/15 text-orange-700 dark:border-brand-orange/45 dark:bg-brand-orange/22 dark:text-brand-orange'
+                    : 'liquid-glass-chip text-muted-foreground hover:text-foreground'
                 )}
               >
                 P{phase.order}: {phase.title} (W{phase.startWeek + 1}–{phase.endWeek + 1})
@@ -524,7 +524,7 @@ export function RoadmapCalendarWorkspace({
 
         {/* Collapsible Intelligent Rescheduling Bar (Deterministic, Zero AI Cost) */}
         {rescheduleBarOpen && (
-          <div className="rounded-xl border border-[#9A78DC]/35 bg-[#13131A] p-3">
+          <div className="rounded-2xl border border-brand-orange/35 bg-white/55 p-3 shadow-[0_6px_18px_-10px_rgba(255,107,0,0.18),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-xl dark:border-brand-orange/30 dark:bg-white/[0.05] dark:shadow-none">
             <form
               onSubmit={(e) => {
                 e.preventDefault()
@@ -537,12 +537,12 @@ export function RoadmapCalendarWorkspace({
                 value={commandInput}
                 onChange={(e) => setCommandInput(e.target.value)}
                 placeholder='Type a schedule update (e.g. "I only have 2 hours per day" or "Remove sessions on Sunday")'
-                className="min-w-[200px] flex-1 rounded-lg border border-white/10 bg-[#0A0A0E] px-3 py-1.5 text-xs text-white placeholder:text-neutral-500 outline-none focus:border-[#9A78DC]"
+                className="min-w-[200px] flex-1 rounded-full border border-white/75 bg-white/75 px-3.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-brand-orange dark:border-white/15 dark:bg-white/[0.06]"
               />
               <button
                 type="submit"
                 disabled={!commandInput.trim()}
-                className="rounded-lg bg-[#9A78DC] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#AA8CE6] disabled:opacity-40"
+                className="btn-primary rounded-full px-3.5 py-1.5 text-xs font-semibold disabled:opacity-40"
               >
                 Preview Changes
               </button>
@@ -554,7 +554,7 @@ export function RoadmapCalendarWorkspace({
                   key={preset}
                   type="button"
                   onClick={() => runPreviewCommand(preset)}
-                  className="rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-[10.5px] text-neutral-300 transition-colors hover:border-[#9A78DC]/60 hover:text-white"
+                  className="liquid-glass-chip rounded-full px-2.5 py-0.5 text-[10.5px] font-medium text-muted-foreground transition-colors hover:border-brand-orange/50 hover:text-foreground"
                 >
                   {preset}
                 </button>
@@ -562,13 +562,18 @@ export function RoadmapCalendarWorkspace({
             </div>
 
             {preview && (
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-white/10 bg-[#0D0D12] px-3 py-2 text-xs">
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-white/70 bg-white/65 px-3 py-2 text-xs backdrop-blur-md dark:border-white/12 dark:bg-white/[0.05]">
                 <div className="min-w-0 flex-1">
-                  <p className={cn('font-medium', preview.matched ? 'text-[#D6C7F8]' : 'text-amber-300')}>
+                  <p
+                    className={cn(
+                      'text-left font-semibold',
+                      preview.matched ? 'text-orange-700 dark:text-brand-orange' : 'text-amber-700 dark:text-amber-300'
+                    )}
+                  >
                     {preview.summary}
                   </p>
                   {preview.matched && (
-                    <p className="mt-0.5 text-[10.5px] text-neutral-400">
+                    <p className="mt-0.5 text-left text-[10.5px] text-muted-foreground">
                       Moved: {preview.diff.movedSessions} · Added: {preview.diff.addedSessions} · Replaced courses: {preview.diff.replacedCourses} · Completed sessions &amp; notes preserved
                     </p>
                   )}
@@ -577,7 +582,7 @@ export function RoadmapCalendarWorkspace({
                   <button
                     type="button"
                     onClick={() => setPreview(null)}
-                    className="rounded-md px-2.5 py-1 text-[11px] text-neutral-400 hover:text-white"
+                    className="liquid-glass-chip rounded-full px-3 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                   >
                     Dismiss
                   </button>
@@ -586,7 +591,7 @@ export function RoadmapCalendarWorkspace({
                       type="button"
                       disabled={saving}
                       onClick={() => void applyPreview()}
-                      className="rounded-md bg-emerald-500 px-3 py-1 text-[11px] font-bold text-[#0A0A0C] hover:bg-emerald-400 disabled:opacity-50"
+                      className="rounded-full bg-emerald-600 px-3.5 py-1 text-[11px] font-bold text-white shadow-sm transition-colors hover:bg-emerald-500 disabled:opacity-50"
                     >
                       Apply Schedule
                     </button>
@@ -598,19 +603,22 @@ export function RoadmapCalendarWorkspace({
         )}
 
         {toast && (
-          <div role="status" className="rounded-lg border border-[#9A78DC]/35 bg-[#9A78DC]/15 px-3 py-1.5 text-[11px] font-medium text-[#E4DAFB]">
+          <div
+            role="status"
+            className="liquid-glass-badge rounded-xl border-brand-orange/35 bg-brand-orange/15 px-3 py-1.5 text-[11px] font-semibold text-orange-700 dark:border-brand-orange/40 dark:bg-brand-orange/20 dark:text-brand-orange"
+          >
             {toast}
           </div>
         )}
       </div>
 
-      {/* ---- MAIN CALENDAR CANVAS ---- */}
-      <div className="flex-1 overflow-auto bg-[#0A0A0C] px-3 py-3 sm:px-5 sm:py-4">
-        {/* VIEW 1: WEEKLY VIEW (Exact Dark Purple/Lavender Reference Architecture) */}
+      {/* ---- MAIN LIQUID GLASS CALENDAR CANVAS ---- */}
+      <div className="flex-1 overflow-auto bg-gradient-to-b from-slate-50/40 via-white/25 to-orange-50/25 px-3 py-3 dark:from-[#0B1221]/55 dark:via-[#0F172A]/45 dark:to-[#0B1221]/60 sm:px-5 sm:py-4">
+        {/* VIEW 1: WEEKLY VIEW (7-Column Apple Liquid Glass Architecture) */}
         {viewMode === 'weekly' && (
           <>
             {/* Mobile Day-by-Day Accessible Switcher (< md) */}
-            <div className="mb-3 flex items-center gap-1 overflow-x-auto pb-1 md:hidden">
+            <div className="mb-3 flex items-center gap-1.5 overflow-x-auto pb-1 md:hidden">
               {DAYS_OF_WEEK.map((day, idx) => {
                 const count = weekSessions.filter((s) => s.dayOfWeek === day).length
                 const dayDate = addDaysIso(currentWeek.startDate, idx).slice(8)
@@ -621,15 +629,15 @@ export function RoadmapCalendarWorkspace({
                     type="button"
                     onClick={() => setSelectedDay(day)}
                     className={cn(
-                      'flex min-w-[56px] flex-1 flex-col items-center rounded-xl border px-2 py-1.5 text-center transition-colors',
+                      'flex min-w-[56px] flex-1 flex-col items-center rounded-2xl px-2 py-1.5 text-center transition-all',
                       active
-                        ? 'border-[#9A78DC] bg-[#9A78DC]/20 text-white'
-                        : 'border-white/[0.08] bg-[#131318] text-neutral-400'
+                        ? 'liquid-glass-badge border-brand-orange/45 bg-brand-orange/18 text-orange-700 dark:border-brand-orange/45 dark:bg-brand-orange/22 dark:text-brand-orange'
+                        : 'liquid-glass-chip text-muted-foreground'
                     )}
                   >
                     <span className="text-[10px] font-bold tracking-wider">{DAY_SHORT_LABELS[day]}</span>
-                    <span className="text-[10px] opacity-75">{dayDate}</span>
-                    {count > 0 && <span className="mt-0.5 h-1 w-1 rounded-full bg-[#9A78DC]" />}
+                    <span className="text-[10px] opacity-80">{dayDate}</span>
+                    {count > 0 && <span className="mt-0.5 h-1.5 w-1.5 rounded-full bg-brand-orange" />}
                   </button>
                 )
               })}
@@ -638,10 +646,10 @@ export function RoadmapCalendarWorkspace({
             {/* Mobile Single-Day Column (< md) */}
             <div className="md:hidden">
               <div className="mb-2.5 px-1">
-                <p className="text-xs font-bold uppercase tracking-wider text-white">
+                <p className="text-left text-xs font-bold uppercase tracking-wider text-foreground">
                   {selectedDay} · {addDaysIso(currentWeek.startDate, DAYS_OF_WEEK.indexOf(selectedDay))}
                 </p>
-                <p className="text-[11px] text-neutral-500">{roadmap.dayThemes[selectedDay]}</p>
+                <p className="text-left text-[11px] text-muted-foreground">{roadmap.dayThemes[selectedDay]}</p>
               </div>
               <div className="flex gap-2">
                 <div className="w-11 shrink-0 select-none">
@@ -649,7 +657,7 @@ export function RoadmapCalendarWorkspace({
                     <div
                       key={h}
                       style={{ height: `${HOUR_HEIGHT_PX}px` }}
-                      className="pr-1.5 text-right text-[10px] font-medium text-neutral-500"
+                      className="pr-1.5 text-right text-[10px] font-medium text-muted-foreground"
                     >
                       {formatHourAxis(h)}
                     </div>
@@ -660,7 +668,7 @@ export function RoadmapCalendarWorkspace({
                     <div
                       key={h}
                       style={{ top: `${i * HOUR_HEIGHT_PX + 2}px`, height: `${HOUR_HEIGHT_PX - 4}px` }}
-                      className="absolute inset-x-0.5 rounded-[10px] bg-[#141418]"
+                      className="absolute inset-x-0.5 rounded-xl border border-white/65 bg-white/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.7)] dark:border-white/[0.07] dark:bg-white/[0.03] dark:shadow-none"
                     />
                   ))}
                   {weekSessions
@@ -670,22 +678,22 @@ export function RoadmapCalendarWorkspace({
               </div>
             </div>
 
-            {/* Desktop 7-Column Weekly Grid (md+) — Reference Faithful */}
+            {/* Desktop 7-Column Weekly Grid (md+) */}
             <div className="hidden min-w-[680px] md:block">
-              {/* 7-Column Day Header Strip (MON..SUN + lowercase dynamic day themes) */}
+              {/* 7-Column Day Header Strip (MON..SUN + dynamic day themes) */}
               <div className="mb-2.5 grid grid-cols-[46px_repeat(7,minmax(0,1fr))] gap-1.5">
                 <div />
                 {DAYS_OF_WEEK.map((day, idx) => {
                   const dateNum = addDaysIso(currentWeek.startDate, idx).slice(5)
                   return (
-                    <div key={day} className="min-w-0 px-1">
+                    <div key={day} className="min-w-0 px-1.5">
                       <div className="flex items-baseline justify-between gap-1">
-                        <span className="font-heading text-[12px] font-bold tracking-wider text-white">
+                        <span className="font-heading text-[12px] font-bold tracking-wider text-foreground">
                           {DAY_SHORT_LABELS[day]}
                         </span>
-                        <span className="font-mono text-[10px] text-neutral-500">{dateNum}</span>
+                        <span className="font-mono text-[10px] font-medium text-muted-foreground">{dateNum}</span>
                       </div>
-                      <p className="truncate text-[10.5px] leading-tight text-neutral-500">
+                      <p className="truncate text-left text-[10.5px] leading-tight text-muted-foreground">
                         {roadmap.dayThemes[day]}
                       </p>
                     </div>
@@ -701,7 +709,7 @@ export function RoadmapCalendarWorkspace({
                     <div
                       key={h}
                       style={{ height: `${HOUR_HEIGHT_PX}px` }}
-                      className="pr-1.5 text-right text-[10px] font-medium leading-none text-neutral-500"
+                      className="pr-1.5 text-right text-[10px] font-medium leading-none text-muted-foreground"
                     >
                       {formatHourAxis(h)}
                     </div>
@@ -713,7 +721,7 @@ export function RoadmapCalendarWorkspace({
                   const colSessions = weekSessions.filter((s) => s.dayOfWeek === day)
                   return (
                     <div key={day} className="relative" style={{ height: `${totalGridHeight}px` }}>
-                      {/* Minimalist Dark Charcoal Empty Hour Cells (exact reference aesthetic) */}
+                      {/* Frosted Glass Empty Hour Cells */}
                       {hours.map((h, i) => (
                         <div
                           key={h}
@@ -721,11 +729,11 @@ export function RoadmapCalendarWorkspace({
                             top: `${i * HOUR_HEIGHT_PX + 2}px`,
                             height: `${HOUR_HEIGHT_PX - 4}px`,
                           }}
-                          className="absolute inset-x-0.5 rounded-[10px] bg-[#141418]"
+                          className="absolute inset-x-0.5 rounded-xl border border-white/65 bg-white/45 shadow-[inset_0_1px_0_rgba(255,255,255,0.75)] dark:border-white/[0.07] dark:bg-white/[0.03] dark:shadow-none"
                         />
                       ))}
 
-                      {/* Proportional Purple/Lavender Session Cards */}
+                      {/* Proportional Apple Liquid Glass Session Cards */}
                       {colSessions.map((session) => renderSessionBlock(session))}
                     </div>
                   )
@@ -738,41 +746,41 @@ export function RoadmapCalendarWorkspace({
         {/* VIEW 2: DAILY FOCUSED VIEW */}
         {viewMode === 'daily' && (
           <div className="mx-auto max-w-2xl space-y-3">
-            <div className="flex items-center gap-1 overflow-x-auto pb-1">
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               {DAYS_OF_WEEK.map((day, idx) => (
                 <button
                   key={day}
                   type="button"
                   onClick={() => setSelectedDay(day)}
                   className={cn(
-                    'flex-1 rounded-xl border px-3 py-2 text-center transition-colors',
+                    'flex-1 rounded-2xl px-3 py-2 text-center transition-all',
                     selectedDay === day
-                      ? 'border-[#9A78DC] bg-[#9A78DC]/20 text-white'
-                      : 'border-white/[0.08] bg-[#131318] text-neutral-400 hover:text-white'
+                      ? 'liquid-glass-badge border-brand-orange/45 bg-brand-orange/18 text-orange-700 dark:border-brand-orange/45 dark:bg-brand-orange/22 dark:text-brand-orange'
+                      : 'liquid-glass-chip text-muted-foreground hover:text-foreground'
                   )}
                 >
                   <div className="text-[11px] font-bold">{DAY_SHORT_LABELS[day]}</div>
-                  <div className="text-[10px] opacity-70">
+                  <div className="text-[10px] opacity-80">
                     {addDaysIso(currentWeek.startDate, idx).slice(5)}
                   </div>
                 </button>
               ))}
             </div>
 
-            <div className="rounded-2xl border border-white/[0.08] bg-[#111116] p-4">
+            <div className="rounded-3xl border border-white/75 bg-white/55 p-4 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.14),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
               <div className="mb-3 flex items-baseline justify-between">
                 <div>
-                  <h3 className="font-heading text-base font-bold capitalize text-white">
+                  <h3 className="font-heading text-base font-bold capitalize text-foreground">
                     {selectedDay} · {roadmap.dayThemes[selectedDay]}
                   </h3>
-                  <p className="text-xs text-neutral-400">
+                  <p className="text-left text-xs text-muted-foreground">
                     {addDaysIso(currentWeek.startDate, DAYS_OF_WEEK.indexOf(selectedDay))} · Week {safeWeekIdx + 1}
                   </p>
                 </div>
               </div>
 
               {weekSessions.filter((s) => s.dayOfWeek === selectedDay).length === 0 ? (
-                <p className="rounded-xl bg-[#16161C] px-4 py-8 text-center text-xs text-neutral-400">
+                <p className="rounded-2xl border border-white/65 bg-white/50 px-4 py-8 text-center text-xs text-muted-foreground dark:border-white/10 dark:bg-white/[0.03]">
                   No sessions scheduled on this day. Use &ldquo;Adjust&rdquo; to rebalance or take a recovery day.
                 </p>
               ) : (
@@ -786,28 +794,35 @@ export function RoadmapCalendarWorkspace({
                           key={session.id}
                           type="button"
                           onClick={() => setActiveSessionId(session.id)}
-                          style={{ backgroundColor: spec.bgHex, color: spec.textHex }}
-                          className="flex w-full items-start justify-between gap-3 rounded-xl px-4 py-3 text-left transition-all hover:brightness-105"
+                          className={cn(
+                            'relative flex w-full items-start justify-between gap-3 overflow-hidden rounded-2xl border py-3 pl-4 pr-4 text-left backdrop-blur-md transition-all',
+                            'shadow-[0_6px_18px_-10px_rgba(15,23,42,0.16),inset_0_1px_0_rgba(255,255,255,0.75)] hover:-translate-y-[1px] hover:shadow-md dark:shadow-none',
+                            spec.glassCard
+                          )}
                         >
+                          <span
+                            aria-hidden="true"
+                            className={cn('absolute inset-y-2 left-1.5 w-[3px] rounded-full', spec.accentBar)}
+                          />
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
-                              <span className="font-mono text-[10px] font-bold uppercase opacity-80">
+                              <span className={cn('font-mono text-[10px] font-bold uppercase', spec.mutedTextClass)}>
                                 {spec.code}
                               </span>
-                              <span className="text-xs font-semibold opacity-90">
+                              <span className={cn('text-xs font-semibold', spec.mutedTextClass)}>
                                 {formatTime12h(session.startTime)} – {formatTime12h(session.endTime)} ({formatDurationCompact(session.durationMinutes)})
                               </span>
                             </div>
-                            <p className={cn('mt-1 font-heading text-sm font-bold', session.status === 'completed' && 'line-through opacity-80')}>
+                            <p className={cn('mt-1 text-left font-heading text-sm font-bold', session.status === 'completed' && 'line-through opacity-75')}>
                               {session.title}
                             </p>
-                            <p style={{ color: spec.mutedHex }} className="mt-0.5 text-xs">
+                            <p className={cn('mt-0.5 text-left text-xs', spec.mutedTextClass)}>
                               {session.courseTitle || session.subtitle}
                             </p>
                           </div>
                           {session.status === 'completed' && (
-                            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-400 text-[#0A0A0C]">
-                              <FacetedGlyph kind="check" className="h-3.5 w-3.5" />
+                            <span className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm">
+                              <FacetedGlyph kind="check" onAccent className="h-3.5 w-3.5" />
                             </span>
                           )}
                         </button>
@@ -819,22 +834,24 @@ export function RoadmapCalendarWorkspace({
           </div>
         )}
 
-        {/* VIEW 3: MONTHLY OVERVIEW (4-Week Grid — Click any day to open that week) */}
+        {/* VIEW 3: MONTHLY OVERVIEW (4-Week Liquid Glass Grid) */}
         {viewMode === 'monthly' && (
           <div className="space-y-3">
-            <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-bold uppercase tracking-wider text-neutral-500">
+            <div className="grid grid-cols-7 gap-1.5 text-center text-[10px] font-bold uppercase tracking-wider text-muted-foreground">
               {DAYS_OF_WEEK.map((d) => (
                 <div key={d}>{DAY_SHORT_LABELS[d]}</div>
               ))}
             </div>
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               {monthWeeks.map((wk) => (
-                <div key={wk.weekIndex} className="space-y-1">
-                  <div className="flex items-center justify-between px-1 text-[10.5px] text-neutral-400">
-                    <span className="font-semibold text-neutral-200">
+                <div key={wk.weekIndex} className="space-y-1.5">
+                  <div className="flex items-center justify-between px-1 text-[10.5px] text-muted-foreground">
+                    <span className="font-semibold text-foreground">
                       Week {wk.weekIndex + 1} · {wk.theme}
                     </span>
-                    <span>{Math.round((wk.plannedMinutes / 60) * 10) / 10}h</span>
+                    <span className="font-mono font-semibold text-brand-orange">
+                      {Math.round((wk.plannedMinutes / 60) * 10) / 10}h
+                    </span>
                   </div>
                   <div className="grid grid-cols-7 gap-1.5">
                     {DAYS_OF_WEEK.map((day, idx) => {
@@ -849,24 +866,34 @@ export function RoadmapCalendarWorkspace({
                             setSelectedDay(day)
                             setViewMode('weekly')
                           }}
-                          className="flex min-h-[78px] flex-col rounded-xl border border-white/[0.07] bg-[#131318] p-2 text-left transition-colors hover:border-[#9A78DC]/60"
+                          className="flex min-h-[82px] flex-col rounded-2xl border border-white/75 bg-white/55 p-2 text-left shadow-[0_4px_12px_-8px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-md transition-all hover:border-brand-orange/45 dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none"
                         >
-                          <span className="font-mono text-[10px] text-neutral-500">{dayDate.slice(5)}</span>
+                          <span className="font-mono text-[10px] font-semibold text-muted-foreground">
+                            {dayDate.slice(5)}
+                          </span>
                           <div className="mt-1.5 space-y-1">
                             {items.slice(0, 3).map((s) => {
                               const spec = CATEGORY_SPECS[s.category]
                               return (
                                 <div
                                   key={s.id}
-                                  style={{ backgroundColor: spec.bgHex, color: spec.textHex }}
-                                  className="truncate rounded px-1.5 py-0.5 text-[9.5px] font-semibold"
+                                  className={cn(
+                                    'relative truncate rounded-md border py-0.5 pl-2 pr-1 text-[9.5px] font-semibold backdrop-blur-sm',
+                                    spec.glassCard
+                                  )}
                                 >
+                                  <span
+                                    aria-hidden="true"
+                                    className={cn('absolute inset-y-0.5 left-0.5 w-[2px] rounded-full', spec.accentBar)}
+                                  />
                                   {s.title}
                                 </div>
                               )
                             })}
                             {items.length > 3 && (
-                              <span className="block text-[9px] text-neutral-400">+{items.length - 3} more</span>
+                              <span className="block text-[9px] font-medium text-muted-foreground">
+                                +{items.length - 3} more
+                              </span>
                             )}
                           </div>
                         </button>
@@ -880,30 +907,32 @@ export function RoadmapCalendarWorkspace({
         )}
       </div>
 
-      {/* ---- BOTTOM MINIMAL LEGEND (Exact Reference Footer Aesthetic) ---- */}
-      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[#0A0A0C] px-4 py-2.5 text-[10.5px] text-neutral-500">
+      {/* ---- FROSTED BOTTOM LEGEND BAR ---- */}
+      <footer className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-t border-white/60 bg-white/45 px-4 py-2.5 text-[10.5px] text-muted-foreground backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.03]">
         <span className="hidden truncate sm:inline">
           Click any block for course links, exercises &amp; notes
         </span>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className="flex flex-wrap items-center gap-1.5">
           {activeLegendCategories.map((cat) => {
             const spec = CATEGORY_SPECS[cat]
             return (
-              <span key={cat} className="inline-flex items-center gap-1.5 text-neutral-400">
-                <span
-                  aria-hidden="true"
-                  style={{ backgroundColor: spec.bgHex }}
-                  className="h-2.5 w-2.5 rounded-[3px]"
-                />
+              <span
+                key={cat}
+                className={cn(
+                  'liquid-glass-badge inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                  spec.glassBadge
+                )}
+              >
+                <span aria-hidden="true" className={cn('h-2 w-2 rounded-full', spec.accentBar)} />
                 <span>{spec.shortLabel}</span>
-                <span className="font-mono text-[9px] opacity-60">({spec.code})</span>
+                <span className="font-mono text-[9px] opacity-75">({spec.code})</span>
               </span>
             )
           })}
         </div>
 
-        <span className="font-mono text-[10px] text-neutral-500">AIHubTools</span>
+        <span className="font-mono text-[10px] font-semibold text-brand-orange">AIHubTools</span>
       </footer>
 
       {/* ---- CLICKABLE SESSION DETAIL DRAWER ---- */}

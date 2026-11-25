@@ -12,6 +12,9 @@ import {
 } from '@/lib/roadmap/schema'
 import { cn } from '@/lib/utils'
 
+const GLASS_SECTION =
+  'rounded-2xl border border-white/75 bg-white/55 p-3.5 shadow-[0_4px_14px_-8px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-md dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none'
+
 export function SessionDetailDrawer({
   session,
   timezone,
@@ -71,45 +74,48 @@ export function SessionDetailDrawer({
       role="dialog"
       aria-modal="true"
       aria-label={session.title}
-      className="fixed inset-0 z-50 flex justify-end bg-black/55 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 overflow-hidden bg-slate-950/25 backdrop-blur-[2px]"
       onClick={onClose}
     >
       <aside
-        className="flex h-full w-full max-w-[440px] flex-col border-l border-white/10 bg-[#111116] text-neutral-100 shadow-2xl"
+        className="liquid-glass-sidebar fixed bottom-3 right-3 top-3 flex w-[calc(100%-1.5rem)] max-w-[450px] flex-col overflow-hidden rounded-3xl text-foreground shadow-2xl sm:bottom-4 sm:right-4 sm:top-4 sm:w-[calc(100%-2rem)]"
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Colored Header Strip */}
-        <div className="shrink-0 border-b border-white/10 px-5 py-4">
+        {/* Apple Liquid Glass Header */}
+        <div className="shrink-0 border-b border-white/60 bg-gradient-to-b from-white/55 to-transparent px-5 pb-4 pt-5 dark:border-white/10 dark:from-white/[0.04]">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span
-                  style={{ backgroundColor: spec.bgHex, color: spec.textHex }}
-                  className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider"
+                  className={cn(
+                    'liquid-glass-badge inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider',
+                    spec.glassBadge
+                  )}
                 >
+                  <span aria-hidden="true" className={cn('h-1.5 w-1.5 rounded-full', spec.accentBar)} />
                   <span>{spec.code}</span>
                   <span>·</span>
                   <span>{spec.label}</span>
                 </span>
                 <span
                   className={cn(
-                    'inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold capitalize',
+                    'liquid-glass-badge inline-flex items-center rounded-full px-2.5 py-0.5 text-[10px] font-semibold capitalize',
                     isCompleted
-                      ? 'bg-emerald-500/20 text-emerald-300'
+                      ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-300'
                       : isInProgress
-                        ? 'bg-[#9A78DC]/25 text-[#D1C0F6]'
+                        ? 'border-brand-orange/35 bg-brand-orange/15 text-orange-700 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange'
                         : isSkipped
-                          ? 'bg-neutral-500/20 text-neutral-400'
-                          : 'bg-white/10 text-neutral-300'
+                          ? 'border-slate-400/35 bg-slate-500/10 text-muted-foreground dark:border-white/15 dark:bg-white/10'
+                          : 'border-white/70 bg-white/55 text-muted-foreground dark:border-white/15 dark:bg-white/10'
                   )}
                 >
                   {session.status.replace('_', ' ')}
                 </span>
               </div>
-              <h3 className="mt-2 font-heading text-base font-bold leading-snug text-white">
+              <h3 className="mt-2 font-heading text-base font-bold leading-snug tracking-tight text-foreground">
                 {session.title}
               </h3>
-              <p className="mt-1 text-xs text-neutral-400">
+              <p className="mt-1 text-left text-xs text-muted-foreground">
                 {session.date} · {formatTime12h(session.startTime)} – {formatTime12h(session.endTime)} (
                 {formatDurationCompact(session.durationMinutes)}) · {timezone}
               </p>
@@ -118,9 +124,9 @@ export function SessionDetailDrawer({
               type="button"
               onClick={onClose}
               aria-label="Close session details"
-              className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-neutral-400 transition-colors hover:bg-white/10 hover:text-white"
+              className="liquid-glass-control inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-all hover:text-foreground"
             >
-              <FacetedGlyph kind="close" onAccent className="h-4 w-4" />
+              <FacetedGlyph kind="close" className="h-4 w-4" />
             </button>
           </div>
 
@@ -131,7 +137,7 @@ export function SessionDetailDrawer({
                 type="button"
                 disabled={saving}
                 onClick={() => onUpdateStatus(session.id, isInProgress ? 'completed' : 'in_progress')}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#9A78DC] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#AA8CE6] disabled:opacity-50"
+                className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold disabled:opacity-50"
               >
                 <FacetedGlyph kind={isInProgress ? 'check' : 'sparkles'} onAccent className="h-3.5 w-3.5" />
                 {isInProgress ? 'Mark Completed' : 'Start Learning'}
@@ -141,9 +147,9 @@ export function SessionDetailDrawer({
                 type="button"
                 disabled={saving}
                 onClick={() => onUpdateStatus(session.id, 'scheduled')}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-emerald-500/40 bg-emerald-500/15 px-3 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/25 disabled:opacity-50"
+                className="liquid-glass-badge inline-flex h-8 items-center gap-1.5 rounded-full border-emerald-500/40 bg-emerald-500/15 px-3.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/25 disabled:opacity-50 dark:text-emerald-300"
               >
-                <FacetedGlyph kind="check" onAccent className="h-3.5 w-3.5" />
+                <FacetedGlyph kind="check" className="h-3.5 w-3.5" />
                 Completed (Undo)
               </button>
             )}
@@ -153,9 +159,9 @@ export function SessionDetailDrawer({
                 type="button"
                 disabled={saving}
                 onClick={() => onUpdateStatus(session.id, 'completed')}
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-emerald-500/35 bg-emerald-500/10 px-2.5 text-xs font-semibold text-emerald-300 transition-colors hover:bg-emerald-500/20 disabled:opacity-50"
+                className="liquid-glass-badge inline-flex h-8 items-center gap-1 rounded-full border-emerald-500/35 bg-emerald-500/15 px-3 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-500/25 disabled:opacity-50 dark:text-emerald-300"
               >
-                <FacetedGlyph kind="check" onAccent className="h-3.5 w-3.5" />
+                <FacetedGlyph kind="check" className="h-3.5 w-3.5" />
                 Complete
               </button>
             )}
@@ -165,10 +171,10 @@ export function SessionDetailDrawer({
                 href={primaryCourseUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex h-8 items-center gap-1 rounded-lg border border-white/15 bg-white/5 px-3 text-xs font-semibold text-white transition-colors hover:bg-white/15"
+                className="liquid-glass-chip inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
               >
                 Open Course
-                <FacetedGlyph kind="external" onAccent className="h-3 w-3" />
+                <FacetedGlyph kind="external" className="h-3 w-3" />
               </a>
             )}
 
@@ -176,13 +182,13 @@ export function SessionDetailDrawer({
               type="button"
               onClick={() => setRescheduleOpen((v) => !v)}
               className={cn(
-                'inline-flex h-8 items-center gap-1 rounded-lg border px-2.5 text-xs font-medium transition-colors',
+                'inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold transition-colors',
                 rescheduleOpen
-                  ? 'border-[#9A78DC] bg-[#9A78DC]/20 text-[#D7C7FA]'
-                  : 'border-white/10 bg-white/[0.03] text-neutral-300 hover:bg-white/10'
+                  ? 'liquid-glass-badge border-brand-orange/45 bg-brand-orange/15 text-orange-700 dark:text-brand-orange'
+                  : 'liquid-glass-chip text-foreground hover:text-brand-orange'
               )}
             >
-              <FacetedGlyph kind="clock" onAccent className="h-3 w-3" />
+              <FacetedGlyph kind="clock" className="h-3 w-3" />
               Reschedule
             </button>
 
@@ -191,7 +197,7 @@ export function SessionDetailDrawer({
                 type="button"
                 disabled={saving}
                 onClick={() => onUpdateStatus(session.id, 'skipped')}
-                className="inline-flex h-8 items-center rounded-lg border border-white/10 px-2.5 text-xs font-medium text-neutral-400 transition-colors hover:bg-white/5 hover:text-neutral-200 disabled:opacity-50"
+                className="liquid-glass-chip inline-flex h-8 items-center rounded-full px-3 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground disabled:opacity-50"
               >
                 Skip
               </button>
@@ -200,30 +206,30 @@ export function SessionDetailDrawer({
 
           {/* Inline Manual Reschedule Form */}
           {rescheduleOpen && (
-            <div className="mt-3 rounded-xl border border-[#9A78DC]/35 bg-[#181822] p-3">
-              <p className="text-[11px] font-semibold text-[#D3C4F5]">
+            <div className="mt-3 rounded-2xl border border-brand-orange/35 bg-brand-orange/[0.08] p-3.5 backdrop-blur-md dark:bg-brand-orange/12">
+              <p className="text-left text-[11px] font-semibold text-orange-700 dark:text-brand-orange">
                 Reschedule session (auto-avoids conflicts)
               </p>
               <div className="mt-2 grid grid-cols-3 gap-2">
-                <label className="text-[10px] text-neutral-400">
+                <label className="text-[10px] font-medium text-muted-foreground">
                   Date
                   <input
                     type="date"
                     value={dateDraft}
                     onChange={(e) => setDateDraft(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/10 bg-[#0D0D12] px-2 py-1 text-xs text-white outline-none focus:border-[#9A78DC]"
+                    className="mt-1 w-full rounded-xl border border-white/75 bg-white/75 px-2 py-1 text-xs text-foreground outline-none focus:border-brand-orange dark:border-white/15 dark:bg-white/[0.06]"
                   />
                 </label>
-                <label className="text-[10px] text-neutral-400">
+                <label className="text-[10px] font-medium text-muted-foreground">
                   Start time
                   <input
                     type="time"
                     value={timeDraft}
                     onChange={(e) => setTimeDraft(e.target.value)}
-                    className="mt-1 w-full rounded-lg border border-white/10 bg-[#0D0D12] px-2 py-1 text-xs text-white outline-none focus:border-[#9A78DC]"
+                    className="mt-1 w-full rounded-xl border border-white/75 bg-white/75 px-2 py-1 text-xs text-foreground outline-none focus:border-brand-orange dark:border-white/15 dark:bg-white/[0.06]"
                   />
                 </label>
-                <label className="text-[10px] text-neutral-400">
+                <label className="text-[10px] font-medium text-muted-foreground">
                   Minutes
                   <input
                     type="number"
@@ -232,7 +238,7 @@ export function SessionDetailDrawer({
                     step={15}
                     value={durDraft}
                     onChange={(e) => setDurDraft(Number(e.target.value) || 60)}
-                    className="mt-1 w-full rounded-lg border border-white/10 bg-[#0D0D12] px-2 py-1 text-xs text-white outline-none focus:border-[#9A78DC]"
+                    className="mt-1 w-full rounded-xl border border-white/75 bg-white/75 px-2 py-1 text-xs text-foreground outline-none focus:border-brand-orange dark:border-white/15 dark:bg-white/[0.06]"
                   />
                 </label>
               </div>
@@ -240,7 +246,7 @@ export function SessionDetailDrawer({
                 <button
                   type="button"
                   onClick={() => setRescheduleOpen(false)}
-                  className="rounded-lg px-2.5 py-1 text-[11px] text-neutral-400 hover:text-white"
+                  className="liquid-glass-chip rounded-full px-3 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                 >
                   Cancel
                 </button>
@@ -255,7 +261,7 @@ export function SessionDetailDrawer({
                     })
                     setRescheduleOpen(false)
                   }}
-                  className="rounded-lg bg-[#9A78DC] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#AA8CE6] disabled:opacity-40"
+                  className="btn-primary rounded-full px-3.5 py-1 text-[11px] font-semibold disabled:opacity-40"
                 >
                   Apply Move
                 </button>
@@ -265,19 +271,19 @@ export function SessionDetailDrawer({
         </div>
 
         {/* Scrollable Details Body */}
-        <div className="flex-1 space-y-4 overflow-y-auto px-5 py-4 text-xs">
+        <div className="flex-1 space-y-3.5 overflow-y-auto overscroll-contain px-5 py-4 text-xs">
           {/* Verified Course & Resources */}
           {(session.courseTitle || session.resources.length > 0) && (
-            <section className="rounded-xl border border-white/10 bg-[#17171F] p-3.5">
+            <section className={GLASS_SECTION}>
               <div className="flex items-center justify-between gap-2">
-                <h4 className="font-heading text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+                <h4 className="font-heading text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                   Course &amp; Verified Resources
                 </h4>
                 {onReplaceFreeCourse && session.category !== 'rest' && (
                   <button
                     type="button"
                     onClick={() => onReplaceFreeCourse(session.id)}
-                    className="text-[11px] font-semibold text-[#B9A4EC] hover:underline"
+                    className="text-[11px] font-semibold text-brand-orange hover:underline"
                   >
                     Switch to free alt
                   </button>
@@ -285,8 +291,8 @@ export function SessionDetailDrawer({
               </div>
               {session.courseTitle && (
                 <div className="mt-2">
-                  <p className="font-semibold text-white">{session.courseTitle}</p>
-                  <p className="mt-0.5 text-[11px] text-neutral-400">
+                  <p className="text-left font-semibold text-foreground">{session.courseTitle}</p>
+                  <p className="mt-0.5 text-left text-[11px] text-muted-foreground">
                     Provider: {session.courseProvider || 'AIHubTools Catalog'}
                   </p>
                 </div>
@@ -298,15 +304,15 @@ export function SessionDetailDrawer({
                     href={res.url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 py-1.5 text-[11px] font-medium text-[#D5C7F7] transition-colors hover:border-[#9A78DC]/60 hover:bg-[#9A78DC]/15"
+                    className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium text-foreground transition-colors hover:border-brand-orange/50 hover:text-brand-orange"
                   >
-                    <span className="max-w-[240px] truncate">{res.title}</span>
+                    <span className="max-w-[230px] truncate">{res.title}</span>
                     {res.isFree && (
-                      <span className="rounded bg-emerald-500/20 px-1 py-0.5 text-[9px] font-bold uppercase text-emerald-300">
+                      <span className="rounded-full bg-emerald-500/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-emerald-700 dark:text-emerald-300">
                         Free
                       </span>
                     )}
-                    <FacetedGlyph kind="external" onAccent className="h-3 w-3 shrink-0" />
+                    <FacetedGlyph kind="external" className="h-3 w-3 shrink-0 opacity-70" />
                   </a>
                 ))}
               </div>
@@ -315,14 +321,14 @@ export function SessionDetailDrawer({
 
           {/* Learning Objectives */}
           {session.objectives.length > 0 && (
-            <section className="rounded-xl border border-white/10 bg-[#17171F] p-3.5">
-              <h4 className="font-heading text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+            <section className={GLASS_SECTION}>
+              <h4 className="font-heading text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 Learning Objectives
               </h4>
-              <ul className="mt-2 space-y-1.5 text-neutral-200">
+              <ul className="mt-2 space-y-1.5 text-foreground/90">
                 {session.objectives.map((obj, idx) => (
-                  <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                    <FacetedGlyph kind="target" onAccent className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#9A78DC]" />
+                  <li key={idx} className="flex items-start gap-2 text-left leading-relaxed">
+                    <FacetedGlyph kind="target" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-orange" />
                     <span>{obj}</span>
                   </li>
                 ))}
@@ -332,15 +338,18 @@ export function SessionDetailDrawer({
 
           {/* Topics to Study */}
           {session.topics.length > 0 && (
-            <section className="rounded-xl border border-white/10 bg-[#17171F] p-3.5">
-              <h4 className="font-heading text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+            <section className={GLASS_SECTION}>
+              <h4 className="font-heading text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 Topics to Study
               </h4>
               <div className="mt-2 flex flex-wrap gap-1.5">
                 {session.topics.map((topic) => (
                   <span
                     key={topic}
-                    className="rounded-md border border-white/10 bg-white/[0.05] px-2 py-0.5 text-[11px] text-neutral-200"
+                    className={cn(
+                      'liquid-glass-badge rounded-full px-2.5 py-0.5 text-[11px] font-medium',
+                      spec.glassBadge
+                    )}
                   >
                     {topic}
                   </span>
@@ -351,14 +360,14 @@ export function SessionDetailDrawer({
 
           {/* Practical Exercises */}
           {session.exercises.length > 0 && (
-            <section className="rounded-xl border border-white/10 bg-[#17171F] p-3.5">
-              <h4 className="font-heading text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+            <section className={GLASS_SECTION}>
+              <h4 className="font-heading text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                 Practical Exercises
               </h4>
-              <ul className="mt-2 space-y-1.5 text-neutral-200">
+              <ul className="mt-2 space-y-1.5 text-foreground/90">
                 {session.exercises.map((ex, idx) => (
-                  <li key={idx} className="flex items-start gap-2 leading-relaxed">
-                    <FacetedGlyph kind="checklist" onAccent className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#ABA2CB]" />
+                  <li key={idx} className="flex items-start gap-2 text-left leading-relaxed">
+                    <FacetedGlyph kind="checklist" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-orange" />
                     <span>{ex}</span>
                   </li>
                 ))}
@@ -370,11 +379,11 @@ export function SessionDetailDrawer({
           {(session.prerequisites.length > 0 || session.outcomes.length > 0) && (
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
               {session.prerequisites.length > 0 && (
-                <section className="rounded-xl border border-white/10 bg-[#17171F] p-3">
-                  <h4 className="font-heading text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                <section className={GLASS_SECTION}>
+                  <h4 className="font-heading text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">
                     Prerequisites
                   </h4>
-                  <ul className="mt-1.5 space-y-1 text-[11px] text-neutral-300">
+                  <ul className="mt-1.5 space-y-1 text-left text-[11px] text-foreground/85">
                     {session.prerequisites.map((p, idx) => (
                       <li key={idx}>• {p}</li>
                     ))}
@@ -382,11 +391,11 @@ export function SessionDetailDrawer({
                 </section>
               )}
               {session.outcomes.length > 0 && (
-                <section className="rounded-xl border border-white/10 bg-[#17171F] p-3">
-                  <h4 className="font-heading text-[10px] font-bold uppercase tracking-wider text-neutral-400">
+                <section className={GLASS_SECTION}>
+                  <h4 className="font-heading text-[10.5px] font-bold uppercase tracking-wider text-muted-foreground">
                     Expected Outcomes
                   </h4>
-                  <ul className="mt-1.5 space-y-1 text-[11px] text-neutral-300">
+                  <ul className="mt-1.5 space-y-1 text-left text-[11px] text-foreground/85">
                     {session.outcomes.map((o, idx) => (
                       <li key={idx}>• {o}</li>
                     ))}
@@ -397,13 +406,18 @@ export function SessionDetailDrawer({
           )}
 
           {/* Personal Notes */}
-          <section className="rounded-xl border border-white/10 bg-[#17171F] p-3.5">
+          <section className={GLASS_SECTION}>
             <div className="flex items-center justify-between gap-2">
-              <label htmlFor="session-personal-notes" className="font-heading text-[11px] font-bold uppercase tracking-wider text-neutral-400">
+              <label
+                htmlFor="session-personal-notes"
+                className="font-heading text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
+              >
                 Personal Notes
               </label>
               {notesSavedToast && (
-                <span className="text-[11px] font-medium text-emerald-400">Saved</span>
+                <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400">
+                  Saved
+                </span>
               )}
             </div>
             <textarea
@@ -413,14 +427,14 @@ export function SessionDetailDrawer({
               value={notesDraft}
               onChange={(e) => setNotesDraft(e.target.value)}
               placeholder="Log key takeaways, questions, or links to your code solution..."
-              className="mt-2 w-full resize-y rounded-lg border border-white/10 bg-[#0D0D12] p-2.5 text-xs text-neutral-100 placeholder:text-neutral-500 outline-none focus:border-[#9A78DC]"
+              className="mt-2 w-full resize-y rounded-xl border border-white/75 bg-white/70 p-2.5 text-xs text-foreground placeholder:text-muted-foreground outline-none focus:border-brand-orange dark:border-white/12 dark:bg-white/[0.05]"
             />
             <div className="mt-2 flex justify-end">
               <button
                 type="button"
                 disabled={saving || notesDraft === (session.notes || '')}
                 onClick={handleSaveNotes}
-                className="rounded-lg bg-white/10 px-3 py-1.5 text-[11px] font-semibold text-white transition-colors hover:bg-[#9A78DC] disabled:opacity-40"
+                className="btn-primary rounded-full px-3.5 py-1.5 text-[11px] font-semibold disabled:opacity-40"
               >
                 Save Notes
               </button>

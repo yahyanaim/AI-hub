@@ -59,15 +59,15 @@ export interface PdfExportResult {
   linkCount: number
 }
 
-// Color constants matching the dark minimalist reference
-const BG_CANVAS: [number, number, number] = [10, 10, 12] // #0A0A0C
-const BG_EMPTY_CELL: [number, number, number] = [20, 20, 24] // #141418
-const BG_PANEL: [number, number, number] = [22, 22, 28] // #16161C
-const BORDER_SUBTLE: [number, number, number] = [38, 38, 48] // #262630
-const TEXT_WHITE: [number, number, number] = [245, 245, 248]
-const TEXT_MUTED: [number, number, number] = [150, 150, 166]
+// Color constants harmonized with AIHubTools Brand Navy & Orange palette
+const BG_CANVAS: [number, number, number] = [11, 18, 33] // #0B1221
+const BG_EMPTY_CELL: [number, number, number] = [18, 28, 48] // #121C30
+const BG_PANEL: [number, number, number] = [21, 32, 54] // #152036
+const BORDER_SUBTLE: [number, number, number] = [44, 58, 86] // #2C3A56
+const TEXT_WHITE: [number, number, number] = [248, 250, 252]
+const TEXT_MUTED: [number, number, number] = [148, 163, 184]
 const BRAND_ORANGE: [number, number, number] = [255, 107, 0]
-const ACCENT_LAVENDER: [number, number, number] = [171, 162, 203]
+const ACCENT_LAVENDER: [number, number, number] = [255, 154, 77] // Warm orange highlight
 
 function paintDarkBackground(pdf: any, pageW: number, pageH: number) {
   pdf.setFillColor(...BG_CANVAS)
@@ -395,7 +395,7 @@ function drawCoverOverviewPage(pdf: any, roadmap: RoadmapCalendar): number {
   for (const phase of roadmap.phases.slice(0, 5)) {
     pdf.setFillColor(...BG_PANEL)
     pdf.roundedRect(marginX, py, halfW, 21, 2.5, 2.5, 'F')
-    pdf.setFillColor(154, 120, 220)
+    pdf.setFillColor(...BRAND_ORANGE)
     pdf.roundedRect(marginX, py, 2.2, 21, 1, 1, 'F')
     pdf.setFont('helvetica', 'bold')
     pdf.setFontSize(8.5)

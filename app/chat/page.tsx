@@ -2288,7 +2288,7 @@ export default function ChatPage() {
         type="button"
         onClick={() => openRoadmapBuilderFromContext()}
         disabled={loading || chatLocked}
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-[#9A78DC]/15 hover:text-[#9A78DC] disabled:opacity-50"
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-brand-orange/15 hover:text-brand-orange disabled:opacity-50"
         aria-label="Build Interactive Career Roadmap Calendar"
         title="Build Interactive Career Roadmap Calendar"
       >
@@ -2516,7 +2516,7 @@ export default function ChatPage() {
                     openRoadmapId === rm.id && 'bg-foreground/[0.08] font-medium text-foreground'
                   )}
                 >
-                  <FacetedGlyph kind="calendar" className="mr-2 h-4 w-4 shrink-0 text-[#9A78DC]" />
+                  <FacetedGlyph kind="calendar" className="mr-2 h-4 w-4 shrink-0 text-brand-orange" />
                   <button
                     type="button"
                     onClick={() => openRoadmapPanel(rm.id)}
@@ -2525,7 +2525,7 @@ export default function ChatPage() {
                   >
                     {rm.title}
                   </button>
-                  <span className="mr-1 shrink-0 font-mono text-[10px] font-semibold text-[#9A78DC] group-hover:hidden">
+                  <span className="mr-1 shrink-0 font-mono text-[10px] font-semibold text-brand-orange group-hover:hidden">
                     {rmStats.completionPct}%
                   </span>
                   <button
@@ -2856,7 +2856,7 @@ export default function ChatPage() {
                                     <button
                                       type="button"
                                       onClick={() => openRoadmapBuilderFromContext(docTitleFrom(docBody), docBody)}
-                                      className="inline-flex items-center gap-1.5 rounded-full border border-[#9A78DC]/45 bg-[#9A78DC]/10 px-3.5 py-1.5 text-xs font-semibold text-[#7C5AC4] transition-colors hover:bg-[#9A78DC] hover:text-white dark:text-[#C8B5F4] dark:hover:text-white"
+                                      className="liquid-glass-badge inline-flex items-center gap-1.5 rounded-full border-brand-orange/40 bg-brand-orange/15 px-3.5 py-1.5 text-xs font-semibold text-orange-700 transition-all hover:bg-brand-orange hover:text-white dark:border-brand-orange/40 dark:bg-brand-orange/20 dark:text-brand-orange dark:hover:bg-brand-orange dark:hover:text-white"
                                     >
                                       <FacetedGlyph kind="calendar" className="h-3.5 w-3.5" />
                                       Turn into Interactive Learning Calendar
@@ -2936,12 +2936,12 @@ export default function ChatPage() {
             >
               <div className="mx-auto w-full max-w-3xl">
                 {chatReschedulePreview && (
-                  <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#9A78DC]/45 bg-[#12121A] px-3.5 py-2.5 text-xs text-neutral-100 shadow-lg">
+                  <div className="liquid-glass-card mb-2.5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border-brand-orange/40 px-3.5 py-2.5 text-xs text-foreground shadow-lg">
                     <div className="min-w-0 flex-1">
-                      <p className="font-semibold text-[#D6C7F8]">
+                      <p className="text-left font-semibold text-orange-700 dark:text-brand-orange">
                         Schedule Change Preview
                       </p>
-                      <p className="mt-0.5 text-[11px] text-neutral-300">
+                      <p className="mt-0.5 text-left text-[11px] text-muted-foreground">
                         {chatReschedulePreview.preview.summary}
                       </p>
                     </div>
@@ -2949,7 +2949,7 @@ export default function ChatPage() {
                       <button
                         type="button"
                         onClick={() => setChatReschedulePreview(null)}
-                        className="rounded-lg px-2.5 py-1 text-[11px] text-neutral-400 hover:text-white"
+                        className="liquid-glass-chip rounded-full px-3 py-1 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                       >
                         Cancel
                       </button>
@@ -2963,7 +2963,7 @@ export default function ChatPage() {
                             openRoadmapPanel(pending.roadmapId)
                           })
                         }}
-                        className="rounded-lg bg-[#9A78DC] px-3 py-1 text-[11px] font-semibold text-white hover:bg-[#AA8CE6] disabled:opacity-50"
+                        className="btn-primary rounded-full px-3.5 py-1 text-[11px] font-semibold disabled:opacity-50"
                       >
                         Apply &amp; Open Calendar
                       </button>
@@ -3499,9 +3499,9 @@ export default function ChatPage() {
             exit={{ x: '100%' }}
             transition={{ duration: 0.28, ease: [0.32, 0.72, 0, 1] }}
             className={cn(
-              'flex flex-col border-l border-white/10 bg-[#0A0A0C]',
+              'liquid-glass-sidebar flex flex-col border-l border-white/60 dark:border-white/10',
               roadmapFullscreen
-                ? 'fixed inset-0 z-50 w-full'
+                ? 'fixed inset-0 z-50 w-full rounded-none'
                 : 'absolute inset-y-0 right-0 z-40 w-full md:relative md:z-auto md:h-full md:shrink-0 md:w-[min(860px,64vw)]'
             )}
           >

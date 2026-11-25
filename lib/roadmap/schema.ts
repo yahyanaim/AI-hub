@@ -44,14 +44,22 @@ export interface CategoryVisualSpec {
   id: ActivityCategory
   label: string
   shortLabel: string
-  /** Fill background matching the dark minimalist purple/lavender/charcoal hierarchy */
+  /** Fill background for vector PDF export and swatch fallbacks */
   bgHex: string
-  /** Primary title color ensuring WCAG AA+ contrast */
+  /** Primary title color for PDF export ensuring WCAG AA+ contrast */
   textHex: string
-  /** Secondary time/subtitle color */
+  /** Secondary time/subtitle color for PDF export */
   mutedHex: string
   /** Border accent for active/selected states */
   borderHex: string
+  /** Apple Liquid Glass tinted card classes (light + dark mode) */
+  glassCard: string
+  /** Apple Liquid Glass tinted badge/pill classes (light + dark mode) */
+  glassBadge: string
+  /** Solid left accent indicator bar / legend dot */
+  accentBar: string
+  /** Secondary muted caption color harmonized with glassCard */
+  mutedTextClass: string
   /** Cognitive load weight (1 = low, 2 = medium, 3 = high) */
   cognitiveLoad: 1 | 2 | 3
   /** Short glyph tag for non-color accessibility */
@@ -59,22 +67,32 @@ export interface CategoryVisualSpec {
 }
 
 /**
- * Palette directly inspired by the minimalist dark purple/lavender weekly calendar reference:
- * - Light lavender (#ABA2CB / #9E93C6) for routine, revision & reading
- * - Vibrant violet (#9A78DC) for flagship coding & project blocks
- * - Mid slate-purple (#6E629C / #62568E) for core theory, video & practice work
- * - Deep indigo (#3B316B) for intensive assessments & milestones
- * - Matte charcoal (#2B2B30) for intentional rest & reflection blocks
+ * AIHubTools Apple Liquid Glass category palette:
+ * - Signature Brand Orange (#FF6B00) for flagship Personal Projects
+ * - Warm Amber for Coding Challenges
+ * - Emerald for Practical Exercises
+ * - Ocean Sky for Video Courses
+ * - Royal Indigo for Theoretical Learning
+ * - Rose for Assessments & Checkpoints
+ * - Cyan for Reading Sessions
+ * - Soft Violet for Revision & Spaced Repetition
+ * - Frosted Slate Glass for Rest & Reflection
  */
 export const CATEGORY_SPECS: Record<ActivityCategory, CategoryVisualSpec> = {
   project: {
     id: 'project',
     label: 'Personal Project',
     shortLabel: 'Project',
-    bgHex: '#9A78DC',
+    bgHex: '#E05A00',
     textHex: '#FFFFFF',
-    mutedHex: '#EAE2FA',
-    borderHex: '#C2AAEE',
+    mutedHex: '#FFE6D4',
+    borderHex: '#FF8A3D',
+    glassCard:
+      'border-brand-orange/45 bg-gradient-to-br from-brand-orange/[0.22] via-brand-orange/[0.14] to-amber-500/[0.10] text-orange-950 dark:border-brand-orange/45 dark:from-brand-orange/[0.30] dark:via-brand-orange/[0.20] dark:to-orange-600/[0.14] dark:text-orange-50',
+    glassBadge:
+      'border-brand-orange/40 bg-brand-orange/15 text-orange-700 dark:border-brand-orange/40 dark:bg-brand-orange/22 dark:text-orange-200',
+    accentBar: 'bg-brand-orange',
+    mutedTextClass: 'text-orange-900/75 dark:text-orange-200/85',
     cognitiveLoad: 3,
     code: 'PRJ',
   },
@@ -82,10 +100,16 @@ export const CATEGORY_SPECS: Record<ActivityCategory, CategoryVisualSpec> = {
     id: 'coding',
     label: 'Coding Challenge',
     shortLabel: 'Coding',
-    bgHex: '#8465C9',
+    bgHex: '#C96D00',
     textHex: '#FFFFFF',
-    mutedHex: '#E3D9F8',
-    borderHex: '#B198E6',
+    mutedHex: '#FDECC8',
+    borderHex: '#F59E0B',
+    glassCard:
+      'border-amber-500/45 bg-gradient-to-br from-amber-500/[0.20] via-amber-500/[0.12] to-orange-500/[0.08] text-amber-950 dark:border-amber-400/40 dark:from-amber-500/[0.26] dark:via-amber-500/[0.18] dark:to-orange-500/[0.12] dark:text-amber-50',
+    glassBadge:
+      'border-amber-500/35 bg-amber-500/15 text-amber-800 dark:border-amber-400/35 dark:bg-amber-500/20 dark:text-amber-200',
+    accentBar: 'bg-amber-500',
+    mutedTextClass: 'text-amber-900/75 dark:text-amber-200/85',
     cognitiveLoad: 3,
     code: 'COD',
   },
@@ -93,10 +117,16 @@ export const CATEGORY_SPECS: Record<ActivityCategory, CategoryVisualSpec> = {
     id: 'practice',
     label: 'Practical Exercise',
     shortLabel: 'Practice',
-    bgHex: '#6E629C',
+    bgHex: '#0F8A5F',
     textHex: '#FFFFFF',
-    mutedHex: '#D8D2EC',
-    borderHex: '#9A8EC4',
+    mutedHex: '#D1FAE5',
+    borderHex: '#34D399',
+    glassCard:
+      'border-emerald-500/40 bg-gradient-to-br from-emerald-500/[0.18] via-emerald-500/[0.11] to-teal-500/[0.09] text-emerald-950 dark:border-emerald-400/35 dark:from-emerald-500/[0.25] dark:via-emerald-500/[0.16] dark:to-teal-500/[0.12] dark:text-emerald-50',
+    glassBadge:
+      'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-200',
+    accentBar: 'bg-emerald-500',
+    mutedTextClass: 'text-emerald-900/75 dark:text-emerald-200/85',
     cognitiveLoad: 2,
     code: 'PRC',
   },
@@ -104,10 +134,16 @@ export const CATEGORY_SPECS: Record<ActivityCategory, CategoryVisualSpec> = {
     id: 'video',
     label: 'Video Course',
     shortLabel: 'Video',
-    bgHex: '#60548A',
+    bgHex: '#1D6FB8',
     textHex: '#FFFFFF',
-    mutedHex: '#D3CCE6',
-    borderHex: '#8A7EB3',
+    mutedHex: '#D8EEFF',
+    borderHex: '#38BDF8',
+    glassCard:
+      'border-sky-500/40 bg-gradient-to-br from-sky-500/[0.18] via-sky-500/[0.11] to-blue-500/[0.09] text-sky-950 dark:border-sky-400/35 dark:from-sky-500/[0.25] dark:via-sky-500/[0.16] dark:to-blue-500/[0.12] dark:text-sky-50',
+    glassBadge:
+      'border-sky-500/35 bg-sky-500/15 text-sky-700 dark:border-sky-400/35 dark:bg-sky-500/20 dark:text-sky-200',
+    accentBar: 'bg-sky-500',
+    mutedTextClass: 'text-sky-900/75 dark:text-sky-200/85',
     cognitiveLoad: 2,
     code: 'VID',
   },
@@ -115,10 +151,16 @@ export const CATEGORY_SPECS: Record<ActivityCategory, CategoryVisualSpec> = {
     id: 'theory',
     label: 'Theoretical Learning',
     shortLabel: 'Theory',
-    bgHex: '#52477A',
+    bgHex: '#37429C',
     textHex: '#FFFFFF',
-    mutedHex: '#CCC4E0',
-    borderHex: '#7D71A8',
+    mutedHex: '#E0E7FF',
+    borderHex: '#818CF8',
+    glassCard:
+      'border-indigo-500/40 bg-gradient-to-br from-indigo-500/[0.18] via-indigo-500/[0.11] to-blue-600/[0.09] text-indigo-950 dark:border-indigo-400/35 dark:from-indigo-500/[0.26] dark:via-indigo-500/[0.16] dark:to-blue-600/[0.12] dark:text-indigo-50',
+    glassBadge:
+      'border-indigo-500/35 bg-indigo-500/15 text-indigo-700 dark:border-indigo-400/35 dark:bg-indigo-500/20 dark:text-indigo-200',
+    accentBar: 'bg-indigo-500',
+    mutedTextClass: 'text-indigo-900/75 dark:text-indigo-200/85',
     cognitiveLoad: 2,
     code: 'THY',
   },
@@ -126,10 +168,16 @@ export const CATEGORY_SPECS: Record<ActivityCategory, CategoryVisualSpec> = {
     id: 'assessment',
     label: 'Assessment',
     shortLabel: 'Quiz',
-    bgHex: '#3D326D',
+    bgHex: '#B8325A',
     textHex: '#FFFFFF',
-    mutedHex: '#C8BFE6',
-    borderHex: '#6B5EA6',
+    mutedHex: '#FFE4EC',
+    borderHex: '#FB7185',
+    glassCard:
+      'border-rose-500/40 bg-gradient-to-br from-rose-500/[0.18] via-rose-500/[0.11] to-pink-500/[0.09] text-rose-950 dark:border-rose-400/35 dark:from-rose-500/[0.24] dark:via-rose-500/[0.16] dark:to-pink-500/[0.12] dark:text-rose-50',
+    glassBadge:
+      'border-rose-500/35 bg-rose-500/15 text-rose-700 dark:border-rose-400/35 dark:bg-rose-500/20 dark:text-rose-200',
+    accentBar: 'bg-rose-500',
+    mutedTextClass: 'text-rose-900/75 dark:text-rose-200/85',
     cognitiveLoad: 3,
     code: 'ASM',
   },
@@ -137,10 +185,16 @@ export const CATEGORY_SPECS: Record<ActivityCategory, CategoryVisualSpec> = {
     id: 'reading',
     label: 'Reading Session',
     shortLabel: 'Reading',
-    bgHex: '#ABA2CB',
-    textHex: '#151220',
-    mutedHex: '#332C4A',
-    borderHex: '#CBC3E4',
+    bgHex: '#147A8F',
+    textHex: '#FFFFFF',
+    mutedHex: '#CFFAFE',
+    borderHex: '#22D3EE',
+    glassCard:
+      'border-cyan-500/40 bg-gradient-to-br from-cyan-500/[0.18] via-cyan-500/[0.10] to-teal-500/[0.09] text-cyan-950 dark:border-cyan-400/35 dark:from-cyan-500/[0.22] dark:via-cyan-500/[0.14] dark:to-teal-500/[0.12] dark:text-cyan-50',
+    glassBadge:
+      'border-cyan-500/35 bg-cyan-500/15 text-cyan-700 dark:border-cyan-400/35 dark:bg-cyan-500/20 dark:text-cyan-200',
+    accentBar: 'bg-cyan-500',
+    mutedTextClass: 'text-cyan-900/75 dark:text-cyan-200/85',
     cognitiveLoad: 1,
     code: 'RDG',
   },
@@ -148,10 +202,16 @@ export const CATEGORY_SPECS: Record<ActivityCategory, CategoryVisualSpec> = {
     id: 'revision',
     label: 'Revision',
     shortLabel: 'Review',
-    bgHex: '#9C92BF',
-    textHex: '#14111E',
-    mutedHex: '#312A47',
-    borderHex: '#BFB6DC',
+    bgHex: '#6A4FB3',
+    textHex: '#FFFFFF',
+    mutedHex: '#EDE9FE',
+    borderHex: '#A78BFA',
+    glassCard:
+      'border-violet-500/40 bg-gradient-to-br from-violet-500/[0.18] via-violet-500/[0.11] to-purple-500/[0.09] text-violet-950 dark:border-violet-400/35 dark:from-violet-500/[0.24] dark:via-violet-500/[0.16] dark:to-purple-500/[0.12] dark:text-violet-50',
+    glassBadge:
+      'border-violet-500/35 bg-violet-500/15 text-violet-700 dark:border-violet-400/35 dark:bg-violet-500/20 dark:text-violet-200',
+    accentBar: 'bg-violet-500',
+    mutedTextClass: 'text-violet-900/75 dark:text-violet-200/85',
     cognitiveLoad: 1,
     code: 'REV',
   },
@@ -159,10 +219,16 @@ export const CATEGORY_SPECS: Record<ActivityCategory, CategoryVisualSpec> = {
     id: 'rest',
     label: 'Rest & Reflection',
     shortLabel: 'Rest',
-    bgHex: '#2C2C32',
-    textHex: '#E5E5EC',
-    mutedHex: '#9A9AA8',
-    borderHex: '#464650',
+    bgHex: '#2B3345',
+    textHex: '#E2E8F0',
+    mutedHex: '#94A3B8',
+    borderHex: '#475569',
+    glassCard:
+      'border-slate-400/35 bg-white/60 text-slate-800 dark:border-white/15 dark:bg-white/[0.06] dark:text-slate-200',
+    glassBadge:
+      'border-slate-400/35 bg-slate-500/10 text-slate-700 dark:border-white/15 dark:bg-white/10 dark:text-slate-300',
+    accentBar: 'bg-slate-400 dark:bg-slate-500',
+    mutedTextClass: 'text-slate-600 dark:text-slate-400',
     cognitiveLoad: 1,
     code: 'RST',
   },
