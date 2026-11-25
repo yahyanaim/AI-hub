@@ -193,6 +193,19 @@ export function ProfileView({ username }: { username: string }) {
     }
   }, [isOwnAccount])
 
+  useEffect(() => {
+    if (!editingEmail) return
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setEditingEmail(false)
+    }
+    window.addEventListener('keydown', onKey)
+    document.body.style.overflow = 'hidden'
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.body.style.overflow = ''
+    }
+  }, [editingEmail])
+
   const handleSaveEmail = async (e: React.FormEvent) => {
     e.preventDefault()
     const trimmed = emailInput.trim()
@@ -275,7 +288,7 @@ export function ProfileView({ username }: { username: string }) {
         {/* Banner: GitHub-style Liquid Glass contribution heatmap */}
         <ContributionBanner username={user.username} contributions={totalContributions} />
 
-        {/* Twitter-style header: overlapping avatar + identity */}
+        {/* Twitter-style header: overlapping avatar + top-right Account Settings */}
         <div className="px-5 pb-4 md:px-7">
           <div className="relative -mt-10 mb-3 flex items-end justify-between gap-3 sm:-mt-12">
             <Avatar
@@ -284,6 +297,26 @@ export function ProfileView({ username }: { username: string }) {
               size={88}
               className="rounded-full shadow-lg ring-4 ring-white/85 dark:ring-slate-900/80"
             />
+            {isOwn && emailLoaded && (
+              <button
+                type="button"
+                onClick={() => {
+                  setEmailInput(accountEmail ?? '')
+                  setEmailFeedback(null)
+                  setEditingEmail(true)
+                }}
+                className="liquid-glass-btn relative inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-xs font-semibold"
+              >
+                <FacetedGlyph kind="settings" className="h-3.5 w-3.5" />
+                <span>{accountEmail ? 'Account Settings' : 'Add Email'}</span>
+                {!accountEmail && (
+                  <span
+                    aria-label="Email required"
+                    className="h-2 w-2 rounded-full bg-brand-orange ring-2 ring-background"
+                  />
+                )}
+              </button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
@@ -318,11 +351,12 @@ export function ProfileView({ username }: { username: string }) {
                 <button
                   type="button"
                   onClick={() => {
-                    setEditingEmail(true)
+                    setEmailInput('')
                     setEmailFeedback({
                       type: 'err',
-                      text: 'Add your email address first to open My Mentoring Programs.',
+                      text: 'Add your email address first to unlock My Mentoring Programs.',
                     })
+                    setEditingEmail(true)
                   }}
                   className="liquid-glass-badge group inline-flex items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/12 px-3 py-1 text-xs font-semibold text-orange-700 transition-all hover:border-brand-orange/60 hover:bg-brand-orange/20 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange"
                 >
@@ -340,77 +374,10 @@ export function ProfileView({ username }: { username: string }) {
                   <FacetedGlyph kind="chevron-right" className="h-3 w-3 opacity-75 transition-transform group-hover:translate-x-0.5" />
                 </Link>
               )}
-
-              {emailLoaded && accountEmail && !editingEmail && (
-                <span className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs text-foreground">
-                  <FacetedGlyph kind="mail" className="h-3.5 w-3.5 text-brand-orange" />
-                  <span>{accountEmail}</span>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setEmailInput(accountEmail)
-                      setEditingEmail(true)
-                      setEmailFeedback(null)
-                    }}
-                    className="ml-1 text-[11px] font-semibold text-brand-orange hover:underline"
-                  >
-                    Edit
-                  </button>
-                </span>
-              )}
-
-              {emailLoaded && !accountEmail && !editingEmail && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEditingEmail(true)
-                    setEmailFeedback(null)
-                  }}
-                  className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold"
-                >
-                  <FacetedGlyph kind="mail" className="h-3.5 w-3.5 text-brand-orange" />
-                  Add email for vouchers
-                </button>
-              )}
             </div>
           )}
 
-          {isOwn && editingEmail && (
-            <form
-              onSubmit={handleSaveEmail}
-              className="mt-3 flex max-w-lg flex-wrap items-center gap-2 rounded-2xl border border-border/70 bg-background/60 p-2.5 backdrop-blur-md"
-            >
-              <input
-                type="email"
-                required
-                value={emailInput}
-                onChange={(e) => setEmailInput(e.target.value)}
-                placeholder="you@example.com (for exam vouchers)"
-                aria-label="Email address for certification vouchers"
-                className="h-8 min-w-[200px] flex-1 rounded-full border border-border bg-background px-3.5 text-xs text-foreground outline-none focus:border-brand-orange"
-              />
-              <button
-                type="submit"
-                disabled={savingEmail}
-                className="btn-primary h-8 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
-              >
-                {savingEmail ? 'Saving...' : 'Save email'}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setEditingEmail(false)
-                  setEmailInput(accountEmail ?? '')
-                  setEmailFeedback(null)
-                }}
-                className="liquid-glass-btn h-8 rounded-full px-3 text-xs font-medium"
-              >
-                Cancel
-              </button>
-            </form>
-          )}
-
-          {isOwn && emailFeedback && (
+          {isOwn && !editingEmail && emailFeedback && (
             <p
               className={cn(
                 'mt-1.5 text-left text-xs font-medium',
@@ -421,6 +388,141 @@ export function ProfileView({ username }: { username: string }) {
             >
               {emailFeedback.text}
             </p>
+          )}
+
+          {/* Pro Account & Voucher Email Settings Modal */}
+          {isOwn && editingEmail && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Account Settings"
+              className="fixed inset-0 z-50 flex items-center justify-center px-4"
+            >
+              <div
+                className="absolute inset-0 bg-black/55 backdrop-blur-sm animate-fade-in"
+                onClick={() => setEditingEmail(false)}
+              />
+              <div className="liquid-glass-modal relative w-full max-w-md overflow-hidden rounded-3xl animate-slide-up">
+                {/* Modal Navy Accent Header */}
+                <div className="flex items-start justify-between gap-3 border-b border-slate-800/80 bg-brand-navy px-6 py-5 text-white">
+                  <div className="flex items-center gap-3">
+                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-orange/20 ring-1 ring-brand-orange/40">
+                      <FacetedGlyph kind="mail" onAccent className="h-5 w-5" />
+                    </span>
+                    <div>
+                      <h2 className="font-heading text-base font-bold text-white">
+                        Account Settings
+                      </h2>
+                      <p className="text-left text-xs text-slate-300">
+                        Private email for exam vouchers &amp; cohorts
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingEmail(false)}
+                    aria-label="Close account settings"
+                    className="rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+                  >
+                    <FacetedGlyph kind="close" onAccent className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <form onSubmit={handleSaveEmail} className="space-y-4 p-6">
+                  {/* Account Identity & Status Row */}
+                  <div className="liquid-glass-vault flex items-center justify-between gap-3 rounded-2xl px-4 py-3">
+                    <div className="min-w-0">
+                      <p className="text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Profile Handle
+                      </p>
+                      <p className="truncate font-mono text-xs font-bold text-foreground">
+                        @{user.username}
+                      </p>
+                    </div>
+                    <span
+                      className={cn(
+                        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
+                        accountEmail
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-brand-orange/15 text-brand-orange'
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          'h-1.5 w-1.5 rounded-full',
+                          accountEmail ? 'bg-emerald-500' : 'bg-brand-orange'
+                        )}
+                      />
+                      {accountEmail ? 'Email linked' : 'Email required'}
+                    </span>
+                  </div>
+
+                  <div>
+                    <label
+                      htmlFor="profile-account-email"
+                      className="block text-left text-xs font-semibold text-foreground"
+                    >
+                      Email address
+                    </label>
+                    <input
+                      id="profile-account-email"
+                      type="email"
+                      required
+                      autoFocus
+                      value={emailInput}
+                      onChange={(e) => {
+                        setEmailInput(e.target.value)
+                        setEmailFeedback(null)
+                      }}
+                      placeholder="you@example.com"
+                      className="mt-1.5 h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm text-foreground outline-none transition-colors focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20"
+                    />
+                    <p className="mt-1.5 flex items-start gap-1.5 text-left text-[11px] leading-relaxed text-muted-foreground">
+                      <FacetedGlyph kind="shield-check" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                      <span>
+                        Kept strictly private — never displayed publicly on your profile. Used only to deliver exam vouchers and scholarship updates.
+                      </span>
+                    </p>
+                  </div>
+
+                  {emailFeedback && (
+                    <div
+                      role="alert"
+                      className={cn(
+                        'rounded-xl px-3.5 py-2.5 text-left text-xs font-medium',
+                        emailFeedback.type === 'ok'
+                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                      )}
+                    >
+                      {emailFeedback.text}
+                    </div>
+                  )}
+
+                  <div className="flex items-center justify-end gap-2 border-t border-border/60 pt-4">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setEditingEmail(false)
+                        setEmailInput(accountEmail ?? '')
+                        setEmailFeedback(null)
+                      }}
+                      className="liquid-glass-btn h-9 rounded-full px-4 text-xs font-semibold"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="submit"
+                      disabled={savingEmail || !emailInput.trim()}
+                      className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-full px-5 text-xs font-semibold disabled:opacity-50"
+                    >
+                      <FacetedGlyph kind="check" onAccent className="h-3.5 w-3.5" />
+                      {savingEmail ? 'Saving...' : 'Save Email'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+            </div>
           )}
 
           {user.bio && (

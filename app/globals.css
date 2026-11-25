@@ -1167,124 +1167,133 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.26);
 }
 
-/* Binance Rewards Hub–style Ticket Voucher fused with Apple Liquid Glass */
+/* Exact Binance-style Horizontal Ticket Voucher fused with Apple Liquid Glass */
 .binance-ticket-wrap {
   position: relative;
-  filter: drop-shadow(0 12px 24px rgba(15, 23, 42, 0.11))
-    drop-shadow(0 2px 6px rgba(15, 23, 42, 0.06));
-  transition: filter 0.25s ease, transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 10px 22px rgba(15, 23, 42, 0.08))
+    drop-shadow(0 2px 5px rgba(15, 23, 42, 0.05));
+  transition: filter 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .binance-ticket-wrap:hover {
   transform: translateY(-2px);
-  filter: drop-shadow(0 18px 34px rgba(255, 107, 0, 0.15))
-    drop-shadow(0 4px 10px rgba(15, 23, 42, 0.09));
+  filter: drop-shadow(0 16px 30px rgba(245, 158, 11, 0.18))
+    drop-shadow(0 4px 10px rgba(15, 23, 42, 0.08));
 }
 
 .dark .binance-ticket-wrap {
-  filter: drop-shadow(0 16px 32px rgba(0, 0, 0, 0.52))
+  filter: drop-shadow(0 14px 28px rgba(0, 0, 0, 0.52))
     drop-shadow(0 2px 8px rgba(0, 0, 0, 0.35));
 }
 
 .dark .binance-ticket-wrap:hover {
-  filter: drop-shadow(0 20px 38px rgba(0, 0, 0, 0.65))
-    drop-shadow(0 0 22px rgba(255, 107, 0, 0.16));
+  filter: drop-shadow(0 18px 36px rgba(0, 0, 0, 0.65))
+    drop-shadow(0 0 22px rgba(255, 107, 0, 0.2));
 }
 
-.binance-ticket-surface {
-  --notch-y: 136px;
-  --notch-r: 11px;
+.binance-ticket-shell {
+  --stub-w: 126px;
+  --notch-r: 9px;
   position: relative;
-  border-radius: 18px;
-  overflow: hidden;
-  background: linear-gradient(
-    160deg,
-    rgba(255, 255, 255, 0.9) 0%,
-    rgba(255, 255, 255, 0.72) 55%,
-    rgba(255, 250, 246, 0.84) 100%
-  );
-  -webkit-backdrop-filter: blur(26px) saturate(210%);
-  backdrop-filter: blur(26px) saturate(210%);
-  border: 1px solid rgba(15, 23, 42, 0.09);
+  border-radius: 14px;
+  padding: 6px;
+  -webkit-backdrop-filter: blur(24px) saturate(200%);
+  backdrop-filter: blur(24px) saturate(200%);
+  border: 1px solid rgba(245, 158, 11, 0.28);
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.98),
-    inset 0 -1px 0 rgba(15, 23, 42, 0.05);
-  /* True transparent semicircular ticket cutouts on left & right edges at y = 136px */
+    inset 0 1.5px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -1px 0 rgba(245, 158, 11, 0.14);
+  /* True transparent top & bottom semicircular cutouts at exact seam between left panel & right stub */
   -webkit-mask-image:
-    radial-gradient(circle var(--notch-r) at 0 var(--notch-y), transparent 98%, #000 100%),
-    radial-gradient(circle var(--notch-r) at 100% var(--notch-y), transparent 98%, #000 100%);
+    radial-gradient(circle var(--notch-r) at calc(100% - var(--stub-w)) 0, transparent 98%, #000 100%),
+    radial-gradient(circle var(--notch-r) at calc(100% - var(--stub-w)) 100%, transparent 98%, #000 100%);
   -webkit-mask-composite: source-in;
   mask-image:
-    radial-gradient(circle var(--notch-r) at 0 var(--notch-y), transparent 98%, #000 100%),
-    radial-gradient(circle var(--notch-r) at 100% var(--notch-y), transparent 98%, #000 100%);
+    radial-gradient(circle var(--notch-r) at calc(100% - var(--stub-w)) 0, transparent 98%, #000 100%),
+    radial-gradient(circle var(--notch-r) at calc(100% - var(--stub-w)) 100%, transparent 98%, #000 100%);
   mask-composite: intersect;
 }
 
-.dark .binance-ticket-surface {
+.binance-ticket-shell-ready {
   background: linear-gradient(
-    160deg,
-    rgba(30, 41, 59, 0.82) 0%,
-    rgba(15, 23, 42, 0.72) 55%,
-    rgba(23, 33, 52, 0.8) 100%
+    135deg,
+    rgba(255, 249, 226, 0.92) 0%,
+    rgba(255, 241, 200, 0.88) 55%,
+    rgba(255, 232, 178, 0.92) 100%
   );
-  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.dark .binance-ticket-shell-ready {
+  background: linear-gradient(
+    135deg,
+    rgba(255, 107, 0, 0.24) 0%,
+    rgba(245, 158, 11, 0.18) 55%,
+    rgba(30, 41, 59, 0.88) 100%
+  );
+  border-color: rgba(255, 159, 64, 0.34);
   box-shadow:
-    inset 0 1.5px 0 rgba(255, 255, 255, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
     inset 0 -1px 0 rgba(0, 0, 0, 0.45);
 }
 
-.binance-ticket-head-ready {
+.binance-ticket-shell-used {
   background: linear-gradient(
     135deg,
-    rgba(255, 107, 0, 0.19) 0%,
-    rgba(251, 191, 36, 0.13) 48%,
-    rgba(255, 255, 255, 0.5) 100%
+    rgba(220, 252, 231, 0.9) 0%,
+    rgba(187, 247, 208, 0.82) 100%
   );
+  border-color: rgba(16, 185, 129, 0.28);
 }
 
-.dark .binance-ticket-head-ready {
-  background: linear-gradient(
-    135deg,
-    rgba(255, 107, 0, 0.28) 0%,
-    rgba(245, 158, 11, 0.14) 50%,
-    rgba(15, 23, 42, 0.35) 100%
-  );
-}
-
-.binance-ticket-head-used {
-  background: linear-gradient(
-    135deg,
-    rgba(16, 185, 129, 0.17) 0%,
-    rgba(52, 211, 153, 0.08) 52%,
-    rgba(255, 255, 255, 0.5) 100%
-  );
-}
-
-.dark .binance-ticket-head-used {
+.dark .binance-ticket-shell-used {
   background: linear-gradient(
     135deg,
     rgba(16, 185, 129, 0.24) 0%,
-    rgba(16, 185, 129, 0.09) 52%,
-    rgba(15, 23, 42, 0.35) 100%
+    rgba(15, 23, 42, 0.88) 100%
   );
+  border-color: rgba(52, 211, 153, 0.3);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.15);
 }
 
-.binance-ticket-head-locked {
+.binance-ticket-shell-locked {
   background: linear-gradient(
     135deg,
-    rgba(15, 23, 42, 0.09) 0%,
-    rgba(100, 116, 139, 0.05) 55%,
-    rgba(255, 255, 255, 0.48) 100%
+    rgba(241, 245, 249, 0.92) 0%,
+    rgba(226, 232, 240, 0.85) 100%
   );
+  border-color: rgba(100, 116, 139, 0.22);
 }
 
-.dark .binance-ticket-head-locked {
+.dark .binance-ticket-shell-locked {
   background: linear-gradient(
     135deg,
-    rgba(148, 163, 184, 0.14) 0%,
-    rgba(51, 65, 85, 0.16) 55%,
-    rgba(15, 23, 42, 0.45) 100%
+    rgba(51, 65, 85, 0.65) 0%,
+    rgba(15, 23, 42, 0.88) 100%
   );
+  border-color: rgba(255, 255, 255, 0.14);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+
+.binance-ticket-inner {
+  background: linear-gradient(
+    155deg,
+    rgba(255, 255, 255, 0.97) 0%,
+    rgba(255, 255, 255, 0.9) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.95);
+  box-shadow:
+    0 2px 8px -4px rgba(15, 23, 42, 0.08),
+    inset 0 1px 0 rgba(255, 255, 255, 1);
+}
+
+.dark .binance-ticket-inner {
+  background: linear-gradient(
+    155deg,
+    rgba(15, 23, 42, 0.88) 0%,
+    rgba(15, 23, 42, 0.76) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1);
 }
 
 .liquid-glass-vault {

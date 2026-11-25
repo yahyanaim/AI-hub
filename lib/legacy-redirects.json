@@ -2319,7 +2319,8 @@
   "mattpocock-skills-code-review": "code-quality",
   "trailofbits-differential-review": "security",
   "cloudflare-security-audit-skill": "security",
-  "keyline-icons": "library"
+  "keyline-icons": "library",
+  "linejig": "library"
  },
  "courses": {
   "cs50x-intro-cs": "computer-science",

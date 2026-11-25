@@ -17106,4 +17106,24 @@ export const SEED_DEV_TOOLS: DevTool[] = [
     createdAt: '2026-11-21T16:15:00.000Z',
     updatedAt: '2026-11-21T16:15:00.000Z',
   },
+
+  {
+    id: 'd1157',
+    slug: 'linejig',
+    name: 'Linejig',
+    tagline: 'Open-source 3D line-art illustrations & free AI agent skill forever',
+    description:
+      'Open-source and free forever interactive 3D line-art illustration library plus a free AI coding assistant skill (Claude Code, Codex CLI, Cursor, GitHub Copilot, Gemini CLI). Teaches your AI coding tool how to draw, animate, and embed clean interactive 3D line-art figures for product empty states, 404 pages, onboarding flows, and hero sections. Install via npx linejig install.',
+    url: 'https://linejig.com',
+    logoUrl: 'https://icons.duckduckgo.com/ip3/linejig.com.ico',
+    category: 'library',
+    tags: ['illustrations', '3d-line-art', 'ai-skill', 'ui', 'svg', 'open-source'],
+    pricing: 'open-source',
+    upvotes: 0,
+    bookmarks: 0,
+    submittedBy: 'u1',
+    featured: false,
+    createdAt: '2026-11-25T17:45:00.000Z',
+    updatedAt: '2026-11-25T17:45:00.000Z',
+  },
 ]
