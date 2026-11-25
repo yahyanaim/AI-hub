@@ -62,8 +62,6 @@ interface MentorPayload {
 type MainTab = 'programs' | 'applications' | 'open' | 'mentor'
 type VoucherFilter = 'all' | 'ready' | 'progress' | 'redeemed'
 
-const STAGES = ['Submitted', 'Under Review', 'Shortlisted', 'Accepted'] as const
-
 function stageIndex(status: string): number {
   switch (status) {
     case 'submitted':
@@ -490,26 +488,30 @@ export default function MyMentoringPage() {
               {data.beneficiaries.length === 0 ? (
                 <div className="mx-auto max-w-lg">
                   <div className="binance-ticket-wrap">
-                    <div className="binance-ticket-shell binance-ticket-shell-ready flex min-h-[144px] items-stretch">
-                      <div className="binance-ticket-inner flex min-w-0 flex-1 flex-col justify-between rounded-[10px] px-4 py-3.5">
+                    <div className="binance-ticket-shell binance-ticket-shell-ready flex min-h-[148px] items-stretch gap-1.5">
+                      <div className="binance-ticket-inner relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden rounded-[11px] py-3.5 pl-4 pr-3.5">
+                        <span aria-hidden="true" className="absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-brand-orange" />
                         <div className="min-w-0">
-                          <h2 className="truncate font-heading text-[15px] font-bold leading-snug text-foreground">
-                            Exam Voucher Hub
-                          </h2>
-                          <p className="mt-0.5 text-left text-[11px] leading-relaxed text-muted-foreground">
+                          <div className="flex items-center gap-1.5">
+                            <FacetedGlyph kind="key" className="h-3.5 w-3.5 shrink-0" />
+                            <h2 className="truncate font-heading text-[15px] font-bold leading-snug text-foreground">
+                              Exam Voucher Hub
+                            </h2>
+                          </div>
+                          <p className="mt-1 text-left text-[11px] leading-relaxed text-muted-foreground">
                             {openPrograms.length > 0
                               ? 'Apply to an open scholarship to receive your exam voucher ticket.'
                               : 'Your assigned certification exam vouchers will appear here.'}
                           </p>
                           <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center rounded-md bg-foreground/[0.06] px-2 py-0.5 text-[11px] font-medium text-foreground/80 dark:bg-white/[0.08]">
+                            <span className="inline-flex items-center rounded-md bg-brand-navy/[0.06] px-2 py-0.5 text-[11px] font-medium text-foreground/85 dark:bg-white/[0.08]">
                               100% Certification Exam
                             </span>
                             {data.applications.length > 0 && (
                               <button
                                 type="button"
                                 onClick={() => setActiveTab('applications')}
-                                className="inline-flex items-center rounded-md bg-brand-orange/10 px-2 py-0.5 text-[11px] font-semibold text-brand-orange hover:bg-brand-orange/20"
+                                className="inline-flex items-center rounded-md bg-brand-orange/12 px-2 py-0.5 text-[11px] font-semibold text-brand-orange hover:bg-brand-orange/20"
                               >
                                 {data.applications.length} application{data.applications.length === 1 ? '' : 's'}
                               </button>
@@ -517,29 +519,39 @@ export default function MyMentoringPage() {
                           </div>
                         </div>
                         <div className="mt-3 flex items-center gap-1.5 border-t border-foreground/[0.07] pt-2 text-[11px] text-muted-foreground dark:border-white/[0.08]">
-                          <span className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-full bg-foreground/65 text-[10px] font-bold text-background dark:bg-white/75 dark:text-slate-950">
+                          <span className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-full bg-brand-navy text-[10px] font-bold text-white dark:bg-white/80 dark:text-brand-navy">
                             i
                           </span>
                           <span>Encrypted AES-256 · Personal to @{data.username}</span>
                         </div>
                       </div>
-                      <div className="flex w-[120px] shrink-0 flex-col items-center justify-center px-2.5 text-center">
-                        <span className="font-heading text-[22px] font-extrabold leading-none text-foreground">
+
+                      <div
+                        aria-hidden="true"
+                        className="my-2 w-0 shrink-0 border-l-[1.5px] border-dashed border-brand-orange/35 dark:border-white/20"
+                      />
+
+                      <div className="binance-ticket-stub-navy relative flex w-[122px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[11px] px-2.5 py-3 text-center text-white">
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute -top-6 left-1/2 h-14 w-20 -translate-x-1/2 rounded-full bg-brand-orange/25 blur-xl"
+                        />
+                        <span className="relative font-heading text-[24px] font-extrabold leading-none text-white">
                           0
                         </span>
-                        <span className="mt-1 text-[10px] font-bold uppercase tracking-wide text-foreground/75">
+                        <span className="relative mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-orange">
                           Active
                         </span>
                         {openPrograms.length > 0 ? (
                           <button
                             type="button"
                             onClick={() => setActiveTab('open')}
-                            className="mt-2.5 h-7 w-full max-w-[92px] rounded-lg bg-brand-orange text-[11px] font-bold text-white shadow-sm transition hover:brightness-105"
+                            className="relative mt-3 h-7 w-full max-w-[94px] rounded-lg bg-brand-orange text-[11px] font-bold text-white shadow-sm transition hover:brightness-110"
                           >
                             Explore
                           </button>
                         ) : (
-                          <span className="mt-2.5 inline-flex h-7 w-full max-w-[92px] items-center justify-center rounded-lg bg-foreground/10 text-[11px] font-semibold text-muted-foreground">
+                          <span className="relative mt-3 inline-flex h-7 w-full max-w-[94px] items-center justify-center rounded-lg border border-white/15 bg-white/10 text-[11px] font-semibold text-slate-300">
                             Standby
                           </span>
                         )}
@@ -608,112 +620,162 @@ export default function MyMentoringPage() {
             </>
           )}
 
-          {/* TAB 2: APPLICATIONS (Pro Advanced Liquid Glass Design) */}
+          {/* TAB 2: APPLICATIONS (Vertical Timeline Progress) */}
           {activeTab === 'applications' && (
             <>
               {data.applications.length === 0 ? (
-                <div className="liquid-glass-sidebar relative overflow-hidden rounded-3xl px-6 py-10 sm:px-8">
-                  {/* Subtle radial Liquid Glass ambient highlight */}
+                <div className="liquid-glass-sidebar relative overflow-hidden rounded-3xl p-6 sm:p-8">
                   <div
                     aria-hidden="true"
-                    className="pointer-events-none absolute -top-24 left-1/2 h-56 w-80 -translate-x-1/2 rounded-full bg-brand-orange/12 blur-3xl dark:bg-brand-orange/15"
+                    className="pointer-events-none absolute -right-20 -top-20 h-56 w-56 rounded-full bg-brand-orange/12 blur-3xl dark:bg-brand-orange/15"
                   />
 
-                  <div className="relative mx-auto flex max-w-2xl flex-col items-center text-center">
-                    <div className="liquid-glass-badge inline-flex h-14 w-14 items-center justify-center rounded-2xl border-brand-orange/35 bg-brand-orange/12 shadow-sm">
-                      <FacetedGlyph kind="file" className="h-7 w-7 text-brand-orange" />
-                    </div>
-                    <span className="liquid-glass-chip mt-3.5 inline-flex items-center gap-1.5 rounded-full px-3 py-0.5 text-[11px] font-semibold text-brand-orange">
-                      <span className="h-1.5 w-1.5 rounded-full bg-brand-orange" />
-                      Scholarship Application Tracker
-                    </span>
-                    <h2 className="mt-2.5 font-heading text-xl font-bold tracking-tight text-foreground">
-                      No scholarship applications yet
-                    </h2>
-                    <p className="mt-1.5 max-w-md text-center text-xs leading-relaxed text-muted-foreground sm:text-sm">
-                      Submit a voucher scholarship application to track your live review stages, reference code, and cohort admission right here.
-                    </p>
-
-                    {/* 3-Step Visual Journey Preview */}
-                    <div className="mt-7 grid w-full grid-cols-1 gap-3 text-left sm:grid-cols-3">
-                      {[
-                        {
-                          step: '01',
-                          icon: 'checklist' as const,
-                          title: 'Apply to a Track',
-                          desc: 'Complete the scholarship form & get a reference code.',
-                        },
-                        {
-                          step: '02',
-                          icon: 'target' as const,
-                          title: 'Smart OR Review',
-                          desc: 'Ranked fairly by fit, readiness, and track seat capacity.',
-                        },
-                        {
-                          step: '03',
-                          icon: 'key' as const,
-                          title: 'Unlock Exam Ticket',
-                          desc: 'Complete cohort milestones to claim your exam voucher.',
-                        },
-                      ].map((item) => (
-                        <div
-                          key={item.step}
-                          className="liquid-glass-vault rounded-2xl p-4 transition-colors hover:border-brand-orange/30"
-                        >
-                          <div className="flex items-center justify-between">
-                            <span className="font-mono text-[11px] font-bold text-brand-orange">
-                              {item.step}
-                            </span>
-                            <FacetedGlyph kind={item.icon} className="h-4 w-4 text-brand-orange" />
-                          </div>
-                          <p className="mt-2 font-heading text-xs font-bold text-foreground">
-                            {item.title}
-                          </p>
-                          <p className="mt-1 text-left text-[11px] leading-relaxed text-muted-foreground">
-                            {item.desc}
-                          </p>
-                        </div>
-                      ))}
+                  <div className="relative flex flex-wrap items-start justify-between gap-4 border-b border-border/60 pb-5">
+                    <div className="flex items-start gap-3.5">
+                      <span className="liquid-glass-badge inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border-brand-orange/35 bg-brand-orange/12">
+                        <FacetedGlyph kind="file" className="h-5 w-5 text-brand-orange" />
+                      </span>
+                      <div>
+                        <p className="text-left text-[11px] font-bold uppercase tracking-wider text-brand-orange">
+                          Application Timeline
+                        </p>
+                        <h2 className="mt-0.5 font-heading text-lg font-bold text-foreground">
+                          No scholarship applications yet
+                        </h2>
+                        <p className="mt-1 max-w-lg text-left text-xs leading-relaxed text-muted-foreground">
+                          Once you apply to a voucher program, your live review milestones will progress down this timeline.
+                        </p>
+                      </div>
                     </div>
 
-                    <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
-                      {openPrograms.length > 0 ? (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('open')}
-                          className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-full px-5 text-xs font-semibold"
-                        >
-                          <FacetedGlyph kind="sparkles" onAccent className="h-3.5 w-3.5" />
-                          Browse open voucher programs ({openPrograms.length})
-                        </button>
-                      ) : (
-                        <button
-                          type="button"
-                          onClick={() => setActiveTab('programs')}
-                          className="liquid-glass-btn inline-flex h-9 items-center gap-1.5 rounded-full px-5 text-xs font-semibold"
-                        >
-                          <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
-                          Back to Voucher Hub
-                        </button>
-                      )}
-                    </div>
+                    {openPrograms.length > 0 ? (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('open')}
+                        className="btn-primary inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-5 text-xs font-semibold"
+                      >
+                        <FacetedGlyph kind="sparkles" onAccent className="h-3.5 w-3.5" />
+                        Apply to Open Program ({openPrograms.length})
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => setActiveTab('programs')}
+                        className="liquid-glass-btn inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+                      >
+                        <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
+                        Voucher Hub
+                      </button>
+                    )}
                   </div>
+
+                  {/* Vertical Timeline Preview of the 4 Scholarship Stages */}
+                  <ol className="relative mt-6 space-y-5 pl-2">
+                    {[
+                      {
+                        step: 1,
+                        title: 'Submit Scholarship Formulaire',
+                        status: 'Start here',
+                        desc: 'Choose your certification track, share your goals, and receive a personal reference code.',
+                      },
+                      {
+                        step: 2,
+                        title: 'Operations Research Evaluation',
+                        status: 'Automated + Human review',
+                        desc: 'Applications are scored across motivation, readiness, commitment, and track fit.',
+                      },
+                      {
+                        step: 3,
+                        title: 'Shortlist & Cohort Admission',
+                        status: 'Seat confirmation',
+                        desc: 'Top-ranked candidates are admitted into their track cohort with mentor guidance.',
+                      },
+                      {
+                        step: 4,
+                        title: 'Exam Voucher Ticket Unlocked',
+                        status: 'Final reward',
+                        desc: 'Meet cohort progress milestones to receive your encrypted 100% exam voucher ticket.',
+                      },
+                    ].map((node, i, arr) => {
+                      const isLast = i === arr.length - 1
+                      return (
+                        <li key={node.step} className="relative flex gap-4 pb-1">
+                          {!isLast && (
+                            <span
+                              aria-hidden="true"
+                              className="absolute left-[13px] top-7 h-[calc(100%+4px)] w-[2px] border-l-2 border-dashed border-brand-orange/30"
+                            />
+                          )}
+                          <span
+                            className={cn(
+                              'relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[11px] font-bold',
+                              i === 0
+                                ? 'bg-brand-orange text-white ring-4 ring-brand-orange/20'
+                                : 'border border-border bg-background text-muted-foreground'
+                            )}
+                          >
+                            {node.step}
+                          </span>
+                          <div className="min-w-0 flex-1 pt-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <p className="font-heading text-xs font-bold text-foreground sm:text-sm">
+                                {node.title}
+                              </p>
+                              <span className="liquid-glass-chip rounded-full px-2 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                {node.status}
+                              </span>
+                            </div>
+                            <p className="mt-1 text-left text-xs leading-relaxed text-muted-foreground">
+                              {node.desc}
+                            </p>
+                          </div>
+                        </li>
+                      )
+                    })}
+                  </ol>
                 </div>
               ) : (
                 <div className="space-y-4">
                   {data.applications.map((app) => {
                     const idx = stageIndex(app.status)
                     const closedNegative = app.status === 'rejected' || app.status === 'withdrawn'
+                    const timelineStages = [
+                      {
+                        label: 'Application Submitted',
+                        meta: formatShortDate(app.submittedAt),
+                        desc: `Formulaire recorded under reference ${app.referenceCode}.`,
+                      },
+                      {
+                        label: 'Under Review · OR Evaluation',
+                        meta: idx > 1 ? 'Completed' : idx === 1 ? 'In progress' : 'Pending',
+                        desc: 'Multi-criteria TOPSIS evaluation and reviewer verification.',
+                      },
+                      {
+                        label: app.status === 'waitlisted' ? 'Waitlisted' : 'Shortlisted',
+                        meta: idx > 2 ? 'Completed' : idx === 2 ? 'Current stage' : 'Upcoming',
+                        desc:
+                          app.status === 'waitlisted'
+                            ? 'Placed on priority waitlist for available track seats.'
+                            : 'Ranked among top candidates for track seat allocation.',
+                      },
+                      {
+                        label: 'Accepted & Enrolled',
+                        meta: idx >= 3 ? 'Confirmed' : 'Final step',
+                        desc: 'Cohort access unlocked — complete milestones to earn your exam voucher ticket.',
+                      },
+                    ]
+
                     return (
                       <article
                         key={app.id}
                         className="liquid-glass-sidebar overflow-hidden rounded-2xl p-5 sm:p-6"
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
+                        {/* Header */}
+                        <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/60 pb-4">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2 text-xs">
                               {app.partner?.name && (
-                                <span className="inline-flex items-center rounded-md bg-brand-orange/12 px-2 py-0.5 text-[11px] font-bold uppercase tracking-wider text-brand-orange">
+                                <span className="inline-flex items-center rounded-md bg-brand-navy px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-orange">
                                   {app.partner.name}
                                 </span>
                               )}
@@ -729,12 +791,9 @@ export default function MyMentoringPage() {
                                   className="h-3 w-3 text-brand-orange"
                                 />
                               </button>
-                              <span className="text-[11px] text-muted-foreground">
-                                Submitted {formatShortDate(app.submittedAt)}
-                              </span>
                             </div>
 
-                            <h2 className="mt-2 font-heading text-lg font-bold text-foreground">
+                            <h2 className="mt-2 font-heading text-base font-bold text-foreground sm:text-lg">
                               {app.program?.title || 'Voucher Program'}
                             </h2>
                             {app.track?.name && (
@@ -759,70 +818,119 @@ export default function MyMentoringPage() {
                           </div>
                         </div>
 
-                        {/* Connected 4-Node Stage Stepper */}
-                        {!closedNegative ? (
-                          <div className="liquid-glass-vault mt-5 rounded-2xl px-4 py-4">
-                            <div className="relative grid grid-cols-4 gap-2">
-                              {/* Connecting Background Rail */}
-                              <div
-                                aria-hidden="true"
-                                className="absolute left-[12.5%] right-[12.5%] top-3 h-[2px] bg-foreground/10"
-                              />
-                              <div
-                                aria-hidden="true"
-                                className="absolute left-[12.5%] top-3 h-[2px] bg-gradient-to-r from-brand-orange to-amber-500 transition-[width] duration-500"
-                                style={{ width: `${(idx / (STAGES.length - 1)) * 75}%` }}
-                              />
-
-                              {STAGES.map((label, sIdx) => {
-                                const passed = sIdx < idx
-                                const current = sIdx === idx
-                                return (
-                                  <div
-                                    key={label}
-                                    className="relative flex flex-col items-center text-center"
-                                  >
-                                    <span
-                                      className={cn(
-                                        'flex h-6 w-6 items-center justify-center rounded-full border text-[10px] font-bold transition-all',
-                                        passed
-                                          ? 'border-brand-orange bg-brand-orange text-white shadow-sm'
-                                          : current
-                                            ? 'border-brand-orange bg-background text-brand-orange ring-4 ring-brand-orange/20'
-                                            : 'border-border bg-background text-muted-foreground'
-                                      )}
-                                    >
-                                      {passed ? (
-                                        <FacetedGlyph kind="check" onAccent className="h-3 w-3" />
-                                      ) : (
-                                        sIdx + 1
-                                      )}
+                        {/* Vertical Timeline Progress */}
+                        <ol className="relative mt-5 space-y-5 pl-1">
+                          {closedNegative ? (
+                            <>
+                              <li className="relative flex gap-3.5 pb-1">
+                                <span
+                                  aria-hidden="true"
+                                  className="absolute left-[13px] top-7 h-[calc(100%+4px)] w-[2px] bg-rose-500/35"
+                                />
+                                <span className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-orange text-white">
+                                  <FacetedGlyph kind="check" onAccent className="h-3.5 w-3.5" />
+                                </span>
+                                <div className="min-w-0 flex-1 pt-0.5">
+                                  <div className="flex flex-wrap items-center gap-2">
+                                    <p className="font-heading text-xs font-bold text-foreground">
+                                      Application Submitted
+                                    </p>
+                                    <span className="text-[11px] text-muted-foreground">
+                                      {formatShortDate(app.submittedAt)}
                                     </span>
+                                  </div>
+                                  <p className="mt-0.5 text-left text-xs text-muted-foreground">
+                                    Reference {app.referenceCode} received for review.
+                                  </p>
+                                </div>
+                              </li>
+                              <li className="relative flex gap-3.5">
+                                <span className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-500 text-white ring-4 ring-rose-500/20">
+                                  <FacetedGlyph kind="close" onAccent className="h-3.5 w-3.5" />
+                                </span>
+                                <div className="min-w-0 flex-1 pt-0.5">
+                                  <p className="font-heading text-xs font-bold capitalize text-rose-600 dark:text-rose-400">
+                                    Application {app.status}
+                                  </p>
+                                  <p className="mt-0.5 text-left text-xs text-muted-foreground">
+                                    This cycle is closed for this submission. You can apply to any other open voucher program.
+                                  </p>
+                                </div>
+                              </li>
+                            </>
+                          ) : (
+                            timelineStages.map((stage, sIdx) => {
+                              const passed = sIdx < idx
+                              const current = sIdx === idx
+                              const isLast = sIdx === timelineStages.length - 1
+                              return (
+                                <li key={stage.label} className="relative flex gap-3.5">
+                                  {!isLast && (
+                                    <span
+                                      aria-hidden="true"
+                                      className={cn(
+                                        'absolute left-[13px] top-7 h-[calc(100%+12px)] w-[2px] transition-colors',
+                                        passed ? 'bg-brand-orange' : 'bg-foreground/12'
+                                      )}
+                                    />
+                                  )}
+                                  <span
+                                    className={cn(
+                                      'relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border text-[11px] font-bold transition-all',
+                                      passed
+                                        ? 'border-brand-orange bg-brand-orange text-white shadow-sm'
+                                        : current
+                                          ? 'border-brand-orange bg-brand-navy text-brand-orange ring-4 ring-brand-orange/25'
+                                          : 'border-border bg-background text-muted-foreground'
+                                    )}
+                                  >
+                                    {passed ? (
+                                      <FacetedGlyph kind="check" onAccent className="h-3.5 w-3.5" />
+                                    ) : (
+                                      sIdx + 1
+                                    )}
+                                  </span>
+                                  <div className="min-w-0 flex-1 pt-0.5">
+                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                      <p
+                                        className={cn(
+                                          'font-heading text-xs sm:text-[13px]',
+                                          current
+                                            ? 'font-bold text-foreground'
+                                            : passed
+                                              ? 'font-semibold text-foreground/90'
+                                              : 'font-medium text-muted-foreground'
+                                        )}
+                                      >
+                                        {stage.label}
+                                      </p>
+                                      <span
+                                        className={cn(
+                                          'rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                                          current
+                                            ? 'bg-brand-orange/15 text-brand-orange'
+                                            : passed
+                                              ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                                              : 'text-muted-foreground/70'
+                                        )}
+                                      >
+                                        {stage.meta}
+                                      </span>
+                                    </div>
                                     <p
                                       className={cn(
-                                        'mt-2 text-center text-[11px] leading-tight',
-                                        current
-                                          ? 'font-bold text-foreground'
-                                          : passed
-                                            ? 'font-medium text-foreground/80'
-                                            : 'text-muted-foreground/70'
+                                        'mt-0.5 text-left text-xs leading-relaxed',
+                                        current || passed ? 'text-muted-foreground' : 'text-muted-foreground/65'
                                       )}
                                     >
-                                      {label}
+                                      {stage.desc}
                                     </p>
                                   </div>
-                                )
-                              })}
-                            </div>
-                          </div>
-                        ) : (
-                          <div className="mt-4 flex items-center gap-2 rounded-xl border border-rose-500/25 bg-rose-500/[0.06] px-3.5 py-2.5 text-xs text-rose-700 dark:text-rose-300">
-                            <FacetedGlyph kind="info" className="h-4 w-4 shrink-0" />
-                            <span>
-                              This application was marked <strong>{app.status}</strong>. You may apply to other open voucher programs.
-                            </span>
-                          </div>
-                        )}
+                                </li>
+                              )
+                            })
+                          )}
+                        </ol>
                       </article>
                     )
                   })}

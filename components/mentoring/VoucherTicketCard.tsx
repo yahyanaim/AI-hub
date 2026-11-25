@@ -45,7 +45,7 @@ export interface OpenVoucherProgramSummary {
   trackCount: number
 }
 
-function formatDateTimeShort(iso?: string): string {
+function formatDateShort(iso?: string): string {
   if (!iso) return ''
   const t = Date.parse(iso)
   if (Number.isNaN(t)) return ''
@@ -89,11 +89,11 @@ function MiniProgressRow({ label, value }: { label: string; value: number }) {
 }
 
 /**
- * Exact Binance-style Horizontal Framed Ticket fused with Apple Liquid Glass:
- * - Warm frosted translucent outer shell with top & bottom semicircular ticket cutouts
- * - Left: crisp bright frosted inner card (Title, Use before date, Category tag pill, hairline divider, bottom-left (i) button)
- * - Right (~120px stub): oversized Value + Unit + compact bold "Use" / "Copy" button
- * - Expandable Liquid Glass drawer cleanly docked underneath (preserves exact horizontal ticket proportions!)
+ * AIHubTools Brand-Navy & Brand-Orange Horizontal Ticket Voucher (Binance ticket silhouette + Apple Liquid Glass):
+ * - Outer translucent brand-orange Liquid Glass frame with true top & bottom semicircular cutouts at calc(100% - 136px)
+ * - Left: crisp frosted white Liquid Glass card with left brand-orange accent bar, Title, validity, Track pill, inline code, & bottom-left (i) button
+ * - Vertical dashed perforation tear-line between left card & right stub
+ * - Right (124px + 6px shell padding + 6px gap = 136px): deep Brand-Navy Liquid Glass stub with oversized white value, orange unit & solid Brand-Orange "Use" CTA
  */
 export function VoucherTicketCard({
   beneficiary: b,
@@ -128,11 +128,23 @@ export function VoucherTicketCard({
       ? 'binance-ticket-shell-ready'
       : 'binance-ticket-shell-locked'
 
+  const stubToneClass = isUsedOrCertified
+    ? 'binance-ticket-stub-used'
+    : hasVoucher && !exp?.expired
+      ? 'binance-ticket-stub-navy'
+      : 'binance-ticket-stub-locked'
+
+  const accentBarClass = isUsedOrCertified
+    ? 'bg-emerald-500'
+    : hasVoucher && !exp?.expired
+      ? 'bg-brand-orange'
+      : 'bg-slate-400 dark:bg-slate-500'
+
   const title = b.voucher?.certificationName || b.program?.title || 'Exam Voucher'
   const subline = b.voucher
     ? b.voucher.expiresAt
-      ? `Use before ${formatDateTimeShort(b.voucher.expiresAt)}${exp && !exp.expired ? ` (${exp.label})` : ''}`
-      : `Assigned · ${b.program?.title || 'Certification Program'}`
+      ? `Use before ${formatDateShort(b.voucher.expiresAt)}${exp && !exp.expired ? ` · ${exp.label}` : ''}`
+      : `Valid · ${b.program?.title || 'Certification Scholarship'}`
     : `Progress ${Math.round(b.progressPct)}% · Attendance ${Math.round(b.attendancePct)}% · Score ${Math.round(b.assessmentScore)}%`
 
   const tagLabel = [b.partner?.name, b.track?.name].filter(Boolean).join(' · ') || 'Certification'
@@ -140,31 +152,41 @@ export function VoucherTicketCard({
   return (
     <div className="space-y-2.5">
       <div className={cn('binance-ticket-wrap', isDimmed && 'opacity-85')}>
-        <article className={cn('binance-ticket-shell flex min-h-[144px] items-stretch', shellToneClass)}>
-          {/* LEFT FROSTED WHITE CARD (~70%) */}
-          <div className="binance-ticket-inner flex min-w-0 flex-1 flex-col justify-between rounded-[10px] px-4 py-3.5">
+        <article className={cn('binance-ticket-shell flex min-h-[148px] items-stretch gap-1.5', shellToneClass)}>
+          {/* LEFT FROSTED WHITE LIQUID GLASS CARD */}
+          <div className="binance-ticket-inner relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden rounded-[11px] py-3.5 pl-4 pr-3.5">
+            {/* Subtle Left Brand Accent Bar */}
+            <span aria-hidden="true" className={cn('absolute inset-y-3 left-0 w-[3px] rounded-r-full', accentBarClass)} />
+
             <div className="min-w-0">
-              <h2 className="truncate font-heading text-[15px] font-bold leading-snug text-foreground">
-                {title}
-              </h2>
+              <div className="flex items-center gap-1.5">
+                <FacetedGlyph
+                  kind={isUsedOrCertified ? 'award' : hasVoucher ? 'key' : 'graduation'}
+                  className="h-3.5 w-3.5 shrink-0"
+                />
+                <h2 className="truncate font-heading text-[15px] font-bold leading-snug text-foreground">
+                  {title}
+                </h2>
+              </div>
+
               <p
                 className={cn(
-                  'mt-0.5 truncate text-left text-[11px]',
-                  exp?.urgent ? 'font-medium text-rose-600 dark:text-rose-400' : 'text-muted-foreground'
+                  'mt-1 truncate text-left text-[11px]',
+                  exp?.urgent ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-muted-foreground'
                 )}
               >
                 {subline}
               </p>
 
-              {/* Compact Binance-style Product/Track Pill + Inline Revealed Code */}
+              {/* Tag Pill + Inline Protected/Revealed Code */}
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex max-w-full items-center truncate rounded-md bg-foreground/[0.06] px-2 py-0.5 text-[11px] font-medium text-foreground/80 dark:bg-white/[0.08]">
+                <span className="inline-flex max-w-full items-center truncate rounded-md bg-brand-navy/[0.06] px-2 py-0.5 text-[11px] font-medium text-foreground/85 dark:bg-white/[0.08]">
                   {tagLabel}
                 </span>
                 {b.voucher && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-brand-orange/10 px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider text-brand-orange">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-brand-orange/12 px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider text-brand-orange">
                     <FacetedGlyph kind={revealedCode ? 'check-circle' : 'lock'} className="h-3 w-3 shrink-0" />
-                    <span className="truncate max-w-[140px]">
+                    <span className="max-w-[135px] truncate">
                       {revealedCode || b.voucher.maskedCode}
                     </span>
                   </span>
@@ -172,14 +194,13 @@ export function VoucherTicketCard({
               </div>
             </div>
 
-            {/* Hairline Divider + Bottom-Left Binance Circular (i) Button */}
+            {/* Bottom Hairline + Circular (i) Info Toggle */}
             <div className="mt-3 flex items-center justify-between gap-2 border-t border-foreground/[0.07] pt-2 dark:border-white/[0.08]">
               <button
                 type="button"
                 onClick={() => setInfoOpen((prev) => !prev)}
                 aria-expanded={infoOpen}
                 aria-label="Toggle voucher details, mentor and resources"
-                title="View details, mentor & program resources"
                 className="inline-flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground"
               >
                 <span
@@ -187,45 +208,63 @@ export function VoucherTicketCard({
                     'inline-flex h-[18px] w-[18px] items-center justify-center rounded-full text-[10px] font-bold leading-none transition-colors',
                     infoOpen
                       ? 'bg-brand-orange text-white'
-                      : 'bg-foreground/65 text-background dark:bg-white/75 dark:text-slate-950'
+                      : 'bg-brand-navy text-white dark:bg-white/80 dark:text-brand-navy'
                   )}
                 >
                   i
                 </span>
-                <span className="text-[11px]">
-                  {infoOpen ? 'Hide details' : 'Details'}
-                </span>
+                <span>{infoOpen ? 'Hide details' : 'Details'}</span>
               </button>
 
-              {isUsedOrCertified && (
+              {isUsedOrCertified ? (
                 <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
                   {b.certificationEarned ? 'Certified' : 'Used'}
                 </span>
-              )}
-              {exp?.expired && !isUsedOrCertified && (
+              ) : exp?.expired ? (
                 <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
                   Expired
                 </span>
-              )}
+              ) : hasVoucher ? (
+                <span className="text-[10px] font-bold uppercase tracking-wider text-brand-orange">
+                  Ready
+                </span>
+              ) : null}
             </div>
           </div>
 
-          {/* RIGHT STUB (exact 120px width + 6px shell right padding = 126px matching --stub-w cutouts!) */}
-          <div className="flex w-[120px] shrink-0 flex-col items-center justify-center px-2.5 text-center">
+          {/* VERTICAL DASHED PERFORATION LINE (Aligned right between the top & bottom circular cutouts) */}
+          <div
+            aria-hidden="true"
+            className="my-2 w-0 shrink-0 border-l-[1.5px] border-dashed border-brand-orange/35 dark:border-white/20"
+          />
+
+          {/* RIGHT BRAND-NAVY STUB (w-[122px] + 6px gap/seam + 6px outer padding ≈ 136px --stub-w) */}
+          <div
+            className={cn(
+              'relative flex w-[122px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[11px] px-2.5 py-3 text-center text-white',
+              stubToneClass
+            )}
+          >
+            {/* Subtle Brand-Orange ambient top glow */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-6 left-1/2 h-14 w-20 -translate-x-1/2 rounded-full bg-brand-orange/25 blur-xl"
+            />
+
             {hasVoucher ? (
               <>
-                <span className="font-heading text-[22px] font-extrabold leading-none tracking-tight text-foreground">
+                <span className="relative font-heading text-[24px] font-extrabold leading-none tracking-tight text-white">
                   100%
                 </span>
-                <span className="mt-1 text-[11px] font-bold uppercase tracking-wide text-foreground/80">
+                <span className="relative mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-orange">
                   Exam
                 </span>
-                <div className="mt-2.5 w-full max-w-[92px]">
+                <div className="relative mt-3 w-full max-w-[94px]">
                   {exp?.expired ? (
                     <button
                       type="button"
                       disabled
-                      className="h-7 w-full cursor-not-allowed rounded-lg bg-foreground/10 text-[11px] font-bold text-muted-foreground"
+                      className="h-7 w-full cursor-not-allowed rounded-lg bg-white/10 text-[11px] font-bold text-slate-400"
                     >
                       Expired
                     </button>
@@ -238,7 +277,7 @@ export function VoucherTicketCard({
                           ? onCopy(`v-${b.voucher!.id}`, revealedCode)
                           : onReveal(b.voucher!.id)
                       }
-                      className="h-7 w-full rounded-lg bg-emerald-600 text-[11px] font-bold text-white shadow-sm transition hover:brightness-105"
+                      className="h-7 w-full rounded-lg bg-emerald-500 text-[11px] font-bold text-brand-navy shadow-sm transition hover:brightness-110"
                     >
                       {revealedCode ? (copied ? 'Copied' : 'Copy') : 'View'}
                     </button>
@@ -246,7 +285,7 @@ export function VoucherTicketCard({
                     <button
                       type="button"
                       onClick={() => onCopy(`v-${b.voucher!.id}`, revealedCode)}
-                      className="h-7 w-full rounded-lg bg-brand-orange text-[11px] font-bold text-white shadow-sm transition hover:brightness-105"
+                      className="h-7 w-full rounded-lg bg-brand-orange text-[11px] font-bold text-white shadow-sm transition hover:brightness-110"
                     >
                       {copied ? 'Copied!' : 'Copy'}
                     </button>
@@ -255,7 +294,7 @@ export function VoucherTicketCard({
                       type="button"
                       disabled={revealing}
                       onClick={() => onReveal(b.voucher!.id)}
-                      className="h-7 w-full rounded-lg bg-brand-orange text-[11px] font-bold text-white shadow-sm transition hover:brightness-105 disabled:opacity-50"
+                      className="h-7 w-full rounded-lg bg-brand-orange text-[11px] font-bold text-white shadow-sm transition hover:brightness-110 disabled:opacity-50"
                     >
                       {revealing ? '...' : 'Use'}
                     </button>
@@ -264,16 +303,16 @@ export function VoucherTicketCard({
               </>
             ) : (
               <>
-                <span className="font-heading text-[22px] font-extrabold leading-none tabular-nums tracking-tight text-foreground">
+                <span className="relative font-heading text-[24px] font-extrabold leading-none tabular-nums tracking-tight text-white">
                   {Math.round(b.progressPct)}%
                 </span>
-                <span className="mt-1 text-[10px] font-bold uppercase tracking-wide text-muted-foreground">
-                  Progress
+                <span className="relative mt-1 text-[10px] font-bold uppercase tracking-[0.12em] text-brand-orange">
+                  Ready
                 </span>
                 <button
                   type="button"
                   onClick={() => setInfoOpen((prev) => !prev)}
-                  className="mt-2.5 h-7 w-full max-w-[92px] rounded-lg bg-foreground/10 text-[11px] font-bold text-foreground transition hover:bg-foreground/15 dark:bg-white/12 dark:hover:bg-white/20"
+                  className="relative mt-3 h-7 w-full max-w-[94px] rounded-lg border border-white/15 bg-white/10 text-[11px] font-bold text-white transition hover:bg-white/20"
                 >
                   {infoOpen ? 'Close' : 'Track'}
                 </button>
@@ -283,10 +322,9 @@ export function VoucherTicketCard({
         </article>
       </div>
 
-      {/* Expandable Liquid Glass Details Panel (Cleanly below the ticket so silhouette never distorts) */}
+      {/* Expandable Liquid Glass Details Panel */}
       {infoOpen && (
         <div className="liquid-glass-sidebar space-y-3 rounded-2xl p-4 text-xs">
-          {/* Full Code Vault when voucher exists */}
           {b.voucher && (
             <div className="liquid-glass-vault flex flex-wrap items-center justify-between gap-2 rounded-xl px-3.5 py-2.5">
               <div className="min-w-0">
@@ -320,14 +358,12 @@ export function VoucherTicketCard({
             </div>
           )}
 
-          {/* Eligibility / Cohort Progress Bars */}
           <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             <MiniProgressRow label="Progress" value={b.progressPct} />
             <MiniProgressRow label="Attendance" value={b.attendancePct} />
             <MiniProgressRow label="Assessment" value={b.assessmentScore} />
           </div>
 
-          {/* Assigned Mentor */}
           {b.mentor && (
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/50 pt-3">
               <div className="flex min-w-0 items-center gap-2.5">
@@ -356,7 +392,6 @@ export function VoucherTicketCard({
             </div>
           )}
 
-          {/* Program Resources */}
           {resources.length > 0 && (
             <div className="border-t border-border/50 pt-3">
               <p className="text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
@@ -394,25 +429,30 @@ export function OpenVoucherProgramTicket({
   return (
     <div className="space-y-2.5">
       <div className="binance-ticket-wrap">
-        <article className="binance-ticket-shell binance-ticket-shell-ready flex min-h-[144px] items-stretch">
+        <article className="binance-ticket-shell binance-ticket-shell-ready flex min-h-[148px] items-stretch gap-1.5">
           {/* LEFT FROSTED WHITE CARD */}
-          <div className="binance-ticket-inner flex min-w-0 flex-1 flex-col justify-between rounded-[10px] px-4 py-3.5">
+          <div className="binance-ticket-inner relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden rounded-[11px] py-3.5 pl-4 pr-3.5">
+            <span aria-hidden="true" className="absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-brand-orange" />
+
             <div className="min-w-0">
-              <h2 className="truncate font-heading text-[15px] font-bold leading-snug text-foreground">
-                {prog.title}
-              </h2>
-              <p className="mt-0.5 truncate text-left text-[11px] text-muted-foreground">
+              <div className="flex items-center gap-1.5">
+                <FacetedGlyph kind="key" className="h-3.5 w-3.5 shrink-0" />
+                <h2 className="truncate font-heading text-[15px] font-bold leading-snug text-foreground">
+                  {prog.title}
+                </h2>
+              </div>
+              <p className="mt-1 truncate text-left text-[11px] text-muted-foreground">
                 {prog.applicationDeadline
-                  ? `Apply before ${formatDateTimeShort(prog.applicationDeadline)}`
+                  ? `Apply before ${formatDateShort(prog.applicationDeadline)}`
                   : `${prog.durationLabel} · Rolling review`}
               </p>
 
               <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex items-center rounded-md bg-foreground/[0.06] px-2 py-0.5 text-[11px] font-medium text-foreground/80 dark:bg-white/[0.08]">
+                <span className="inline-flex items-center rounded-md bg-brand-navy/[0.06] px-2 py-0.5 text-[11px] font-medium text-foreground/85 dark:bg-white/[0.08]">
                   {prog.partner?.name || 'Partner'} · {prog.trackCount} {prog.trackCount === 1 ? 'track' : 'tracks'}
                 </span>
                 {prog.totalSeats > 0 && (
-                  <span className="inline-flex items-center rounded-md bg-brand-orange/10 px-2 py-0.5 text-[11px] font-semibold text-brand-orange">
+                  <span className="inline-flex items-center rounded-md bg-brand-orange/12 px-2 py-0.5 text-[11px] font-semibold text-brand-orange">
                     {prog.totalSeats} seats
                   </span>
                 )}
@@ -431,7 +471,7 @@ export function OpenVoucherProgramTicket({
                     'inline-flex h-[18px] w-[18px] items-center justify-center rounded-full text-[10px] font-bold leading-none transition-colors',
                     infoOpen
                       ? 'bg-brand-orange text-white'
-                      : 'bg-foreground/65 text-background dark:bg-white/75 dark:text-slate-950'
+                      : 'bg-brand-navy text-white dark:bg-white/80 dark:text-brand-navy'
                   )}
                 >
                   i
@@ -444,18 +484,28 @@ export function OpenVoucherProgramTicket({
             </div>
           </div>
 
-          {/* RIGHT STUB (120px) */}
-          <div className="flex w-[120px] shrink-0 flex-col items-center justify-center px-2.5 text-center">
-            <span className="font-heading text-[20px] font-extrabold leading-none tracking-tight text-foreground">
+          {/* VERTICAL DASHED PERFORATION LINE */}
+          <div
+            aria-hidden="true"
+            className="my-2 w-0 shrink-0 border-l-[1.5px] border-dashed border-brand-orange/35 dark:border-white/20"
+          />
+
+          {/* RIGHT BRAND-NAVY STUB */}
+          <div className="binance-ticket-stub-navy relative flex w-[122px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[11px] px-2.5 py-3 text-center text-white">
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute -top-6 left-1/2 h-14 w-20 -translate-x-1/2 rounded-full bg-brand-orange/25 blur-xl"
+            />
+            <span className="relative font-heading text-[22px] font-extrabold leading-none tracking-tight text-white">
               {prog.voucherCoverageLabel?.match(/\d+%/)?.[0] || '100%'}
             </span>
-            <span className="mt-1 line-clamp-1 text-[10px] font-bold uppercase tracking-wide text-foreground/80">
+            <span className="relative mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-orange">
               Voucher
             </span>
             {prog.partner?.slug && (
               <Link
                 href={`/mentoring/${prog.partner.slug}/${prog.slug}`}
-                className="mt-2.5 inline-flex h-7 w-full max-w-[92px] items-center justify-center rounded-lg bg-brand-orange text-[11px] font-bold text-white shadow-sm transition hover:brightness-105"
+                className="relative mt-3 inline-flex h-7 w-full max-w-[94px] items-center justify-center rounded-lg bg-brand-orange text-[11px] font-bold text-white shadow-sm transition hover:brightness-110"
               >
                 {prog.status === 'open' ? 'Apply' : 'View'}
               </Link>
