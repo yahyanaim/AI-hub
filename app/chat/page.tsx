@@ -3105,22 +3105,29 @@ export default function ChatPage() {
           >
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
-                <h2 id="cv-credit-modal-title" className="font-heading text-base font-semibold leading-snug text-foreground">
-                  {creditModalKind === 'portfolio' && !appliedPromo
-                    ? 'Generate Your Portfolio ($3)'
-                    : appliedPromo
-                      ? `${[
-                          appliedPromo.promoCvCredits > 0 ? `${appliedPromo.promoCvCredits} ATS CVs` : null,
-                          appliedPromo.promoPortfolioCredits > 0
-                            ? `${appliedPromo.promoPortfolioCredits} Portfolio`
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' + ')} (${appliedPromo.code})`
-                      : liveBannerPromo
-                        ? liveBannerPromo.bannerMessage
-                        : 'Unlock ATS CV Credits'}
-                </h2>
+                <div className="flex flex-wrap items-center gap-2">
+                  {creditModalKind !== 'portfolio' && liveBannerPromo?.badgeText && (
+                    <span className="inline-flex shrink-0 items-center rounded-full bg-brand-orange px-2 py-0.5 text-[10.5px] font-bold tracking-wide text-white">
+                      {liveBannerPromo.badgeText}
+                    </span>
+                  )}
+                  <h2 id="cv-credit-modal-title" className="font-heading text-base font-semibold leading-snug text-foreground">
+                    {creditModalKind === 'portfolio' && !appliedPromo
+                      ? 'Generate Your Portfolio ($3)'
+                      : appliedPromo
+                        ? `${[
+                            appliedPromo.promoCvCredits > 0 ? `${appliedPromo.promoCvCredits} ATS CVs` : null,
+                            appliedPromo.promoPortfolioCredits > 0
+                              ? `${appliedPromo.promoPortfolioCredits} Portfolio`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' + ')} (${appliedPromo.code})`
+                        : liveBannerPromo
+                          ? liveBannerPromo.bannerMessage
+                          : 'Unlock ATS CV Credits'}
+                  </h2>
+                </div>
                 <p className="mt-0.5 text-[11.5px] text-muted-foreground">
                   {creditModalKind === 'portfolio' && !appliedPromo
                     ? 'Scan the CIH Bank QR ($3 / 30 MAD), then attach your receipt.'

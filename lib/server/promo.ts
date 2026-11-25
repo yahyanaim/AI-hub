@@ -36,7 +36,7 @@ const DEFAULT_WELCOME_PROMO: PromoCodeRecord = {
   credits: 1,
   cvCredits: 5,
   priceLabel: '$5',
-  badgeText: '',
+  badgeText: '-30% OFF',
   bannerMessage: 'Get 5 ATS CVs & 1 Portfolio for only $5',
   showOnBanner: true,
   createdAt: '2026-11-23T15:00:00.000Z',
