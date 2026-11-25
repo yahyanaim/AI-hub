@@ -3100,17 +3100,12 @@ export default function ChatPage() {
           }}
         >
           <div
-            className="liquid-glass-modal max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl p-5"
+            className="liquid-glass-modal max-h-[95vh] w-full max-w-lg overflow-y-auto rounded-3xl p-4 sm:p-5"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-start justify-between gap-3">
-              <div>
-                {creditModalKind !== 'portfolio' && liveBannerPromo?.badgeText && (
-                  <span className="mb-1.5 inline-flex items-center gap-1 rounded-full bg-brand-orange px-2.5 py-0.5 text-[11px] font-bold tracking-wide text-white">
-                    {liveBannerPromo.badgeText}
-                  </span>
-                )}
-                <h2 id="cv-credit-modal-title" className="font-heading text-base font-semibold text-foreground">
+              <div className="min-w-0">
+                <h2 id="cv-credit-modal-title" className="font-heading text-base font-semibold leading-snug text-foreground">
                   {creditModalKind === 'portfolio' && !appliedPromo
                     ? 'Generate Your Portfolio ($3)'
                     : appliedPromo
@@ -3126,12 +3121,12 @@ export default function ChatPage() {
                         ? liveBannerPromo.bannerMessage
                         : 'Unlock ATS CV Credits'}
                 </h2>
-                <p className="mt-1 text-xs text-muted-foreground">
+                <p className="mt-0.5 text-[11.5px] text-muted-foreground">
                   {creditModalKind === 'portfolio' && !appliedPromo
-                    ? 'Scan the CIH Bank QR code below ($3 / 30 MAD), then attach your payment receipt to unlock your CV portfolio.'
+                    ? 'Scan the CIH Bank QR ($3 / 30 MAD), then attach your receipt.'
                     : liveBannerPromo
-                      ? `Scan the CIH Bank QR code below (${liveBannerPromo.priceLabel}), apply promo code ${liveBannerPromo.displayCode}, then attach your payment receipt.`
-                      : 'Enter your promo code below, scan the CIH Bank QR code, and attach your payment receipt.'}
+                      ? `Scan CIH QR (${liveBannerPromo.priceLabel}), apply ${liveBannerPromo.displayCode}, and upload your receipt.`
+                      : 'Apply your promo code, scan the CIH QR, and upload your receipt.'}
                 </p>
               </div>
               <button
@@ -3139,15 +3134,15 @@ export default function ChatPage() {
                 onClick={closeCreditModal}
                 disabled={creditReqBusy}
                 aria-label="Close modal"
-                className="rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
+                className="shrink-0 rounded-lg p-1.5 text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50"
               >
                 <FacetedGlyph kind="close" className="h-4 w-4" />
               </button>
             </div>
 
-            <div className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-3">
+            <div className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-500/5 p-2.5">
               <div className="flex items-center justify-between gap-2">
-                <label htmlFor="portfolio-promo-input" className="block text-xs font-semibold text-foreground">
+                <label htmlFor="portfolio-promo-input" className="block text-[11.5px] font-semibold text-foreground">
                   Have a Promo Code?
                 </label>
                 {appliedPromo && (
@@ -3164,11 +3159,8 @@ export default function ChatPage() {
                   </button>
                 )}
               </div>
-              <p className="mt-0.5 text-[11px] text-muted-foreground">
-                Apply a promo code, then upload your payment receipt below.
-              </p>
               {appliedPromo ? (
-                <div className="mt-2 flex items-center justify-between rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-2 text-xs">
+                <div className="mt-1.5 flex items-center justify-between rounded-lg border border-emerald-500/40 bg-emerald-500/10 px-2.5 py-1.5 text-xs">
                   <span className="font-semibold text-emerald-700 dark:text-emerald-300">
                     {appliedPromo.code} applied
                   </span>
@@ -3177,7 +3169,7 @@ export default function ChatPage() {
                   </span>
                 </div>
               ) : (
-                <div className="mt-2 flex items-center gap-2">
+                <div className="mt-1.5 flex items-center gap-2">
                   <input
                     id="portfolio-promo-input"
                     type="text"
@@ -3194,13 +3186,13 @@ export default function ChatPage() {
                       }
                     }}
                     placeholder="Enter promo code (e.g. Welcome2026)"
-                    className="min-w-0 flex-1 rounded-xl border border-border bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-emerald-500 focus:outline-none"
+                    className="min-w-0 flex-1 rounded-lg border border-border bg-background px-2.5 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-emerald-500 focus:outline-none"
                   />
                   <button
                     type="button"
                     disabled={promoBusy || !promoCodeInput.trim()}
                     onClick={() => void applyPortfolioPromo()}
-                    className="shrink-0 rounded-xl bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-40"
+                    className="shrink-0 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-emerald-500 disabled:opacity-40"
                   >
                     {promoBusy ? 'Checking…' : 'Apply'}
                   </button>
@@ -3209,7 +3201,7 @@ export default function ChatPage() {
               {promoFeedback && (
                 <p
                   className={cn(
-                    'mt-1.5 text-[11px] font-medium',
+                    'mt-1 text-[11px] font-medium',
                     promoFeedback.ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'
                   )}
                 >
@@ -3218,39 +3210,8 @@ export default function ChatPage() {
               )}
             </div>
 
-            <div className="mt-4 flex flex-col items-center rounded-xl border border-border bg-muted/30 p-3.5 text-center">
-              <div className="text-[11px] font-semibold uppercase tracking-wide text-foreground">
-                CIH Bank Account (Scan QR)
-              </div>
-              <div className="my-2.5 overflow-hidden rounded-xl bg-white p-2.5 shadow-sm ring-1 ring-black/5">
-                <NextImage
-                  src="/cih-qr.png"
-                  alt="CIH Bank Account QR Code"
-                  width={152}
-                  height={152}
-                  className="h-36 w-36 object-contain"
-                />
-              </div>
-              <p className="text-[11px] text-muted-foreground">
-                {creditModalKind === 'portfolio' && !appliedPromo ? (
-                  <>
-                    Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer $3 (30 MAD).
-                  </>
-                ) : liveBannerPromo ? (
-                  <>
-                    Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to transfer{' '}
-                    <span className="font-medium text-foreground">{liveBannerPromo.priceLabel}</span>.
-                  </>
-                ) : (
-                  <>
-                    Open <span className="font-medium text-foreground">CIH Mobile</span> and scan to complete your transfer.
-                  </>
-                )}
-              </p>
-            </div>
-
             {!username && (
-              <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-300">
+              <div className="mt-2.5 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-[11.5px] text-amber-700 dark:text-amber-300">
                 Please sign in first so we know which account to unlock once your receipt is verified.
               </div>
             )}
@@ -3260,8 +3221,8 @@ export default function ChatPage() {
                 <div
                   className={
                     (creditModalKind === 'portfolio' ? portfolioPurchaseQuota : creditPurchaseQuota)!.remaining <= 0
-                      ? 'mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-700 dark:text-rose-300'
-                      : 'mt-3 rounded-xl border border-border bg-muted/50 px-3 py-2 text-xs text-muted-foreground'
+                      ? 'mt-2.5 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-[11.5px] text-rose-700 dark:text-rose-300'
+                      : 'mt-2.5 rounded-xl border border-border bg-muted/50 px-3 py-1.5 text-[11.5px] text-muted-foreground'
                   }
                 >
                   {(creditModalKind === 'portfolio' ? portfolioPurchaseQuota : creditPurchaseQuota)!.remaining <= 0
@@ -3272,45 +3233,79 @@ export default function ChatPage() {
                 </div>
               )}
 
-            <form onSubmit={submitCreditReceipt} className="mt-4 space-y-3">
-              <div>
-                <label className="block text-xs font-medium text-foreground">
-                  Payment Receipt (Reçu) <span className="text-rose-500">*</span>
-                </label>
-                <label className="mt-1.5 flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/40 px-4 py-4 text-center transition-colors hover:border-brand-orange/60 hover:bg-muted/70">
-                  <input
-                    type="file"
-                    accept="image/png,image/jpeg,image/webp,application/pdf"
-                    className="hidden"
-                    onChange={(e) => {
-                      void handleReceiptFileChange(e.target.files?.[0] ?? null)
-                    }}
-                  />
-                  {receiptPreviewUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img
-                      src={receiptPreviewUrl}
-                      alt="Payment receipt preview"
-                      className="max-h-40 rounded-lg object-contain"
+            <form onSubmit={submitCreditReceipt} className="mt-2.5 space-y-2.5">
+              {/* Side-by-side CIH QR & Payment Receipt Upload to keep modal compact without scrolling */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-muted/30 p-2.5 text-center">
+                  <div className="text-[10.5px] font-semibold uppercase tracking-wide text-foreground">
+                    CIH Bank QR
+                  </div>
+                  <div className="my-1.5 overflow-hidden rounded-lg bg-white p-1.5 shadow-sm ring-1 ring-black/5">
+                    <NextImage
+                      src="/cih-qr.png"
+                      alt="CIH Bank Account QR Code"
+                      width={112}
+                      height={112}
+                      className="h-28 w-28 object-contain"
                     />
-                  ) : receiptFile ? (
-                    <span className="text-xs font-medium text-foreground">{receiptFile.name}</span>
-                  ) : (
-                    <>
-                      <FacetedGlyph kind="file" className="h-5 w-5 text-muted-foreground" />
-                      <span className="mt-1.5 text-xs font-medium text-foreground">
-                        Click to upload receipt screenshot or PDF
-                      </span>
-                      <span className="mt-0.5 text-[11px] text-muted-foreground">
-                        PNG, JPG, WEBP, or PDF (max 2 MB)
-                      </span>
-                    </>
-                  )}
-                </label>
+                  </div>
+                  <p className="text-[10.5px] leading-tight text-muted-foreground">
+                    {creditModalKind === 'portfolio' && !appliedPromo ? (
+                      <>
+                        Scan in <span className="font-medium text-foreground">CIH Mobile</span> · $3 (30 MAD)
+                      </>
+                    ) : liveBannerPromo ? (
+                      <>
+                        Scan in <span className="font-medium text-foreground">CIH Mobile</span> ·{' '}
+                        <span className="font-medium text-foreground">{liveBannerPromo.priceLabel}</span>
+                      </>
+                    ) : (
+                      <>
+                        Scan in <span className="font-medium text-foreground">CIH Mobile</span>
+                      </>
+                    )}
+                  </p>
+                </div>
+
+                <div className="flex flex-col">
+                  <label className="block text-[11.5px] font-medium text-foreground">
+                    Payment Receipt (Reçu) <span className="text-rose-500">*</span>
+                  </label>
+                  <label className="mt-1 flex flex-1 cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-border bg-muted/40 px-3 py-3 text-center transition-colors hover:border-brand-orange/60 hover:bg-muted/70">
+                    <input
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,application/pdf"
+                      className="hidden"
+                      onChange={(e) => {
+                        void handleReceiptFileChange(e.target.files?.[0] ?? null)
+                      }}
+                    />
+                    {receiptPreviewUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={receiptPreviewUrl}
+                        alt="Payment receipt preview"
+                        className="max-h-28 rounded-lg object-contain"
+                      />
+                    ) : receiptFile ? (
+                      <span className="break-all text-xs font-medium text-foreground">{receiptFile.name}</span>
+                    ) : (
+                      <>
+                        <FacetedGlyph kind="file" className="h-5 w-5 text-muted-foreground" />
+                        <span className="mt-1.5 text-[11.5px] font-medium leading-tight text-foreground">
+                          Upload receipt screenshot or PDF
+                        </span>
+                        <span className="mt-0.5 text-[10px] text-muted-foreground">
+                          PNG, JPG, WEBP, PDF (max 2 MB)
+                        </span>
+                      </>
+                    )}
+                  </label>
+                </div>
               </div>
 
               <div>
-                <label htmlFor="cv-receipt-note" className="block text-xs font-medium text-foreground">
+                <label htmlFor="cv-receipt-note" className="block text-[11.5px] font-medium text-foreground">
                   Sender Name / Reference (optional)
                 </label>
                 <input
@@ -3320,7 +3315,7 @@ export default function ChatPage() {
                   value={receiptNote}
                   onChange={(e) => setReceiptNote(e.target.value)}
                   placeholder="e.g. Sent from Ahmed · Ref #1234"
-                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-orange focus:outline-none"
+                  className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-1.5 text-xs text-foreground placeholder:text-muted-foreground focus:border-brand-orange focus:outline-none"
                 />
               </div>
 
@@ -3330,12 +3325,12 @@ export default function ChatPage() {
                 </p>
               )}
 
-              <div className="flex items-center justify-end gap-2 pt-1">
+              <div className="flex items-center justify-end gap-2 pt-0.5">
                 <button
                   type="button"
                   onClick={closeCreditModal}
                   disabled={creditReqBusy}
-                  className="rounded-xl border border-border px-3.5 py-2 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50"
+                  className="rounded-xl border border-border px-3.5 py-1.5 text-xs font-medium text-foreground hover:bg-muted disabled:opacity-50"
                 >
                   Cancel
                 </button>
@@ -3349,7 +3344,7 @@ export default function ChatPage() {
                       ? portfolioPurchaseQuota !== null && portfolioPurchaseQuota.remaining <= 0
                       : creditPurchaseQuota !== null && creditPurchaseQuota.remaining <= 0)
                   }
-                  className="btn-primary px-4 py-2 text-xs disabled:opacity-50"
+                  className="btn-primary px-4 py-1.5 text-xs disabled:opacity-50"
                 >
                   {creditReqBusy ? 'Sending Receipt…' : 'Send Payment Receipt'}
                 </button>

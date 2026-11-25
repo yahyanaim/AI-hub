@@ -17,7 +17,7 @@ type LivePromoBanner = {
   remainingHours: number
 }
 
-const PROMO_CACHE_KEY = 'aihunt_promo_banner_cache_v1'
+const PROMO_CACHE_KEY = 'aihunt_promo_banner_cache_v2'
 const PROMO_CACHE_TTL_MS = 60_000
 
 export function PromoBanner() {
@@ -94,14 +94,7 @@ export function PromoBanner() {
   return (
     <div className="relative z-30 px-3 pt-2.5 sm:px-5 sm:pt-3">
       <div className="relative mx-auto flex w-full max-w-7xl flex-nowrap items-center justify-center gap-1.5 rounded-2xl border border-brand-orange/20 bg-gradient-to-r from-brand-orange/[0.10] via-background/85 to-brand-orange/[0.10] py-1.5 pl-2.5 pr-8 shadow-[0_6px_24px_-12px_rgba(249,115,22,0.2)] backdrop-blur-xl sm:gap-2.5 sm:px-12 sm:py-2 dark:from-brand-orange/[0.16] dark:via-[#0F1422]/90 dark:to-brand-orange/[0.16]">
-        {promo.badgeText && (
-          <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-brand-orange px-1.5 py-0.5 text-[9.5px] font-bold tracking-wide text-white shadow-sm shadow-brand-orange/25 sm:px-2.5 sm:text-[11px]">
-            <FacetedGlyph kind="sparkles" className="hidden h-3 w-3 sm:inline" aria-hidden="true" />
-            {promo.badgeText}
-          </span>
-        )}
-
-        <p className="min-w-0 truncate whitespace-nowrap text-center text-[10px] font-medium tracking-tight text-foreground sm:text-[13px] sm:tracking-normal">
+        <p className="min-w-0 truncate whitespace-nowrap text-center text-[10.5px] font-medium tracking-tight text-foreground sm:text-[13px] sm:tracking-normal">
           {promo.bannerMessage}
           <span className="hidden text-muted-foreground md:inline">
             {' '}· Promo code{' '}

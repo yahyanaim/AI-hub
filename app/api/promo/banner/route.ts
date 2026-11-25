@@ -26,7 +26,7 @@ export async function GET() {
           credits: promo.credits,
           cvCredits: promo.cvCredits ?? 0,
           priceLabel: promo.priceLabel ?? '$5',
-          badgeText: promo.badgeText ?? '-30% OFF',
+          badgeText: '',
           bannerMessage:
             promo.bannerMessage ||
             `Get ${promo.cvCredits ?? 5} ATS CVs & ${promo.credits} Portfolio for only ${promo.priceLabel ?? '$5'}`,
