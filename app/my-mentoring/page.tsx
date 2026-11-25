@@ -6,6 +6,8 @@ import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { FacetedArt } from '@/components/ui/FacetedArt'
 import {
   OpenVoucherProgramTicket,
+  UPCOMING_VOUCHER_TICKETS,
+  UpcomingVoucherTicket,
   VoucherTicketCard,
   type OpenVoucherProgramSummary,
   type VoucherTicketBeneficiary,
@@ -482,86 +484,12 @@ export default function MyMentoringPage() {
       {/* Main Content (2-column ONLY when sessions/announcements exist; single clean column otherwise) */}
       <div className={cn('grid items-start gap-6', hasSidebarContent ? 'lg:grid-cols-12' : 'grid-cols-1')}>
         <div className={cn('min-w-0 space-y-4', hasSidebarContent && 'lg:col-span-8')}>
-          {/* TAB 1: MY PROGRAMS & VOUCHERS (Exact Binance Horizontal Ticket + Apple Liquid Glass) */}
+          {/* TAB 1: MY PROGRAMS & VOUCHERS (AIHubTools Brand-Navy + Orange Horizontal Tickets) */}
           {activeTab === 'programs' && (
-            <>
-              {data.beneficiaries.length === 0 ? (
-                <div className="mx-auto max-w-lg">
-                  <div className="binance-ticket-wrap">
-                    <div className="binance-ticket-shell binance-ticket-shell-ready flex min-h-[148px] items-stretch gap-1.5">
-                      <div className="binance-ticket-inner relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden rounded-[11px] py-3.5 pl-4 pr-3.5">
-                        <span aria-hidden="true" className="absolute inset-y-3 left-0 w-[3px] rounded-r-full bg-brand-orange" />
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-1.5">
-                            <FacetedGlyph kind="key" className="h-3.5 w-3.5 shrink-0" />
-                            <h2 className="truncate font-heading text-[15px] font-bold leading-snug text-foreground">
-                              Exam Voucher Hub
-                            </h2>
-                          </div>
-                          <p className="mt-1 text-left text-[11px] leading-relaxed text-muted-foreground">
-                            {openPrograms.length > 0
-                              ? 'Apply to an open scholarship to receive your exam voucher ticket.'
-                              : 'Your assigned certification exam vouchers will appear here.'}
-                          </p>
-                          <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                            <span className="inline-flex items-center rounded-md bg-brand-navy/[0.06] px-2 py-0.5 text-[11px] font-medium text-foreground/85 dark:bg-white/[0.08]">
-                              100% Certification Exam
-                            </span>
-                            {data.applications.length > 0 && (
-                              <button
-                                type="button"
-                                onClick={() => setActiveTab('applications')}
-                                className="inline-flex items-center rounded-md bg-brand-orange/12 px-2 py-0.5 text-[11px] font-semibold text-brand-orange hover:bg-brand-orange/20"
-                              >
-                                {data.applications.length} application{data.applications.length === 1 ? '' : 's'}
-                              </button>
-                            )}
-                          </div>
-                        </div>
-                        <div className="mt-3 flex items-center gap-1.5 border-t border-foreground/[0.07] pt-2 text-[11px] text-muted-foreground dark:border-white/[0.08]">
-                          <span className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-full bg-brand-navy text-[10px] font-bold text-white dark:bg-white/80 dark:text-brand-navy">
-                            i
-                          </span>
-                          <span>Encrypted AES-256 · Personal to @{data.username}</span>
-                        </div>
-                      </div>
-
-                      <div
-                        aria-hidden="true"
-                        className="my-2 w-0 shrink-0 border-l-[1.5px] border-dashed border-brand-orange/35 dark:border-white/20"
-                      />
-
-                      <div className="binance-ticket-stub-navy relative flex w-[122px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[11px] px-2.5 py-3 text-center text-white">
-                        <div
-                          aria-hidden="true"
-                          className="pointer-events-none absolute -top-6 left-1/2 h-14 w-20 -translate-x-1/2 rounded-full bg-brand-orange/25 blur-xl"
-                        />
-                        <span className="relative font-heading text-[24px] font-extrabold leading-none text-white">
-                          0
-                        </span>
-                        <span className="relative mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-orange">
-                          Active
-                        </span>
-                        {openPrograms.length > 0 ? (
-                          <button
-                            type="button"
-                            onClick={() => setActiveTab('open')}
-                            className="relative mt-3 h-7 w-full max-w-[94px] rounded-lg bg-brand-orange text-[11px] font-bold text-white shadow-sm transition hover:brightness-110"
-                          >
-                            Explore
-                          </button>
-                        ) : (
-                          <span className="relative mt-3 inline-flex h-7 w-full max-w-[94px] items-center justify-center rounded-lg border border-white/15 bg-white/10 text-[11px] font-semibold text-slate-300">
-                            Standby
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ) : (
+            <div className="space-y-6">
+              {data.beneficiaries.length > 0 && (
                 <div className="space-y-4">
-                  {/* Binance Rewards Hub–style Status Filter Pills */}
+                  {/* Status Filter Pills */}
                   {data.beneficiaries.length > 1 && (
                     <div className="flex flex-wrap items-center gap-2">
                       {(
@@ -617,10 +545,39 @@ export default function MyMentoringPage() {
                   </div>
                 </div>
               )}
-            </>
+
+              {/* Upcoming Certification Voucher Tickets (First: Cisco Voucher Upcoming + 5 other disabled previews) */}
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <h2 className="font-heading text-sm font-bold text-foreground">
+                      Upcoming Voucher Drops
+                    </h2>
+                    <span className="liquid-glass-chip rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold text-brand-orange">
+                      {UPCOMING_VOUCHER_TICKETS.length}
+                    </span>
+                  </div>
+                  {openPrograms.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('open')}
+                      className="text-xs font-semibold text-brand-orange hover:underline"
+                    >
+                      View open programs ({openPrograms.length}) →
+                    </button>
+                  )}
+                </div>
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                  {UPCOMING_VOUCHER_TICKETS.map((item) => (
+                    <UpcomingVoucherTicket key={item.id} item={item} />
+                  ))}
+                </div>
+              </div>
+            </div>
           )}
 
-          {/* TAB 2: APPLICATIONS (Vertical Timeline Progress) */}
+          {/* TAB 2: APPLICATIONS (Horizontal Timeline on Web md+, Vertical Timeline on Mobile) */}
           {activeTab === 'applications' && (
             <>
               {data.applications.length === 0 ? (
@@ -643,7 +600,7 @@ export default function MyMentoringPage() {
                           No scholarship applications yet
                         </h2>
                         <p className="mt-1 max-w-lg text-left text-xs leading-relaxed text-muted-foreground">
-                          Once you apply to a voucher program, your live review milestones will progress down this timeline.
+                          Once you apply to a voucher program, your live review milestones will progress along this timeline.
                         </p>
                       </div>
                     </div>
@@ -669,41 +626,50 @@ export default function MyMentoringPage() {
                     )}
                   </div>
 
-                  {/* Vertical Timeline Preview of the 4 Scholarship Stages */}
-                  <ol className="relative mt-6 space-y-5 pl-2">
+                  {/* Responsive Timeline Preview: Vertical on Mobile, Horizontal on Web (md+) */}
+                  <ol className="relative mt-6 space-y-5 pl-2 md:grid md:grid-cols-4 md:gap-4 md:space-y-0 md:pl-0">
+                    {/* Desktop horizontal dashed rail */}
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-[13px] hidden border-t-2 border-dashed border-brand-orange/30 md:block"
+                    />
                     {[
                       {
                         step: 1,
-                        title: 'Submit Scholarship Formulaire',
+                        title: 'Submit Formulaire',
                         status: 'Start here',
-                        desc: 'Choose your certification track, share your goals, and receive a personal reference code.',
+                        desc: 'Choose your track, share your goals, and get a reference code.',
                       },
                       {
                         step: 2,
-                        title: 'Operations Research Evaluation',
-                        status: 'Automated + Human review',
-                        desc: 'Applications are scored across motivation, readiness, commitment, and track fit.',
+                        title: 'OR Evaluation',
+                        status: 'Smart + Human',
+                        desc: 'Scored across motivation, readiness, commitment, and track fit.',
                       },
                       {
                         step: 3,
-                        title: 'Shortlist & Cohort Admission',
-                        status: 'Seat confirmation',
-                        desc: 'Top-ranked candidates are admitted into their track cohort with mentor guidance.',
+                        title: 'Cohort Admission',
+                        status: 'Seat confirmed',
+                        desc: 'Admitted to your track cohort with mentor guidance.',
                       },
                       {
                         step: 4,
-                        title: 'Exam Voucher Ticket Unlocked',
+                        title: 'Exam Voucher',
                         status: 'Final reward',
-                        desc: 'Meet cohort progress milestones to receive your encrypted 100% exam voucher ticket.',
+                        desc: 'Meet cohort milestones to unlock your 100% exam voucher.',
                       },
                     ].map((node, i, arr) => {
                       const isLast = i === arr.length - 1
                       return (
-                        <li key={node.step} className="relative flex gap-4 pb-1">
+                        <li
+                          key={node.step}
+                          className="relative flex gap-4 pb-1 md:flex-col md:items-center md:gap-2.5 md:pb-0 md:text-center"
+                        >
+                          {/* Mobile vertical dashed rail */}
                           {!isLast && (
                             <span
                               aria-hidden="true"
-                              className="absolute left-[13px] top-7 h-[calc(100%+4px)] w-[2px] border-l-2 border-dashed border-brand-orange/30"
+                              className="absolute left-[13px] top-7 h-[calc(100%+4px)] w-[2px] border-l-2 border-dashed border-brand-orange/30 md:hidden"
                             />
                           )}
                           <span
@@ -716,8 +682,8 @@ export default function MyMentoringPage() {
                           >
                             {node.step}
                           </span>
-                          <div className="min-w-0 flex-1 pt-0.5">
-                            <div className="flex flex-wrap items-center gap-2">
+                          <div className="min-w-0 flex-1 pt-0.5 md:flex-initial md:pt-0">
+                            <div className="flex flex-wrap items-center gap-2 md:flex-col md:gap-1">
                               <p className="font-heading text-xs font-bold text-foreground sm:text-sm">
                                 {node.title}
                               </p>
@@ -725,7 +691,7 @@ export default function MyMentoringPage() {
                                 {node.status}
                               </span>
                             </div>
-                            <p className="mt-1 text-left text-xs leading-relaxed text-muted-foreground">
+                            <p className="mt-1 text-left text-xs leading-relaxed text-muted-foreground md:text-center">
                               {node.desc}
                             </p>
                           </div>
@@ -741,27 +707,27 @@ export default function MyMentoringPage() {
                     const closedNegative = app.status === 'rejected' || app.status === 'withdrawn'
                     const timelineStages = [
                       {
-                        label: 'Application Submitted',
+                        label: 'Submitted',
                         meta: formatShortDate(app.submittedAt),
-                        desc: `Formulaire recorded under reference ${app.referenceCode}.`,
+                        desc: `Ref ${app.referenceCode} recorded.`,
                       },
                       {
-                        label: 'Under Review · OR Evaluation',
+                        label: 'Under Review',
                         meta: idx > 1 ? 'Completed' : idx === 1 ? 'In progress' : 'Pending',
-                        desc: 'Multi-criteria TOPSIS evaluation and reviewer verification.',
+                        desc: 'OR TOPSIS & reviewer evaluation.',
                       },
                       {
                         label: app.status === 'waitlisted' ? 'Waitlisted' : 'Shortlisted',
-                        meta: idx > 2 ? 'Completed' : idx === 2 ? 'Current stage' : 'Upcoming',
+                        meta: idx > 2 ? 'Completed' : idx === 2 ? 'Current' : 'Upcoming',
                         desc:
                           app.status === 'waitlisted'
-                            ? 'Placed on priority waitlist for available track seats.'
-                            : 'Ranked among top candidates for track seat allocation.',
+                            ? 'Priority waitlist for track seats.'
+                            : 'Ranked for track seat allocation.',
                       },
                       {
-                        label: 'Accepted & Enrolled',
+                        label: 'Accepted',
                         meta: idx >= 3 ? 'Confirmed' : 'Final step',
-                        desc: 'Cohort access unlocked — complete milestones to earn your exam voucher ticket.',
+                        desc: 'Cohort & voucher track unlocked.',
                       },
                     ]
 
@@ -818,58 +784,72 @@ export default function MyMentoringPage() {
                           </div>
                         </div>
 
-                        {/* Vertical Timeline Progress */}
-                        <ol className="relative mt-5 space-y-5 pl-1">
-                          {closedNegative ? (
-                            <>
-                              <li className="relative flex gap-3.5 pb-1">
-                                <span
-                                  aria-hidden="true"
-                                  className="absolute left-[13px] top-7 h-[calc(100%+4px)] w-[2px] bg-rose-500/35"
-                                />
-                                <span className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-orange text-white">
-                                  <FacetedGlyph kind="check" onAccent className="h-3.5 w-3.5" />
-                                </span>
-                                <div className="min-w-0 flex-1 pt-0.5">
-                                  <div className="flex flex-wrap items-center gap-2">
-                                    <p className="font-heading text-xs font-bold text-foreground">
-                                      Application Submitted
-                                    </p>
-                                    <span className="text-[11px] text-muted-foreground">
-                                      {formatShortDate(app.submittedAt)}
-                                    </span>
-                                  </div>
-                                  <p className="mt-0.5 text-left text-xs text-muted-foreground">
-                                    Reference {app.referenceCode} received for review.
-                                  </p>
-                                </div>
-                              </li>
-                              <li className="relative flex gap-3.5">
-                                <span className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-500 text-white ring-4 ring-rose-500/20">
-                                  <FacetedGlyph kind="close" onAccent className="h-3.5 w-3.5" />
-                                </span>
-                                <div className="min-w-0 flex-1 pt-0.5">
-                                  <p className="font-heading text-xs font-bold capitalize text-rose-600 dark:text-rose-400">
-                                    Application {app.status}
-                                  </p>
-                                  <p className="mt-0.5 text-left text-xs text-muted-foreground">
-                                    This cycle is closed for this submission. You can apply to any other open voucher program.
-                                  </p>
-                                </div>
-                              </li>
-                            </>
-                          ) : (
-                            timelineStages.map((stage, sIdx) => {
+                        {/* Responsive Timeline Progress: Vertical on Mobile, Horizontal on Web (md+) */}
+                        {closedNegative ? (
+                          <ol className="relative mt-5 space-y-5 pl-1 md:grid md:grid-cols-2 md:gap-6 md:space-y-0 md:pl-0">
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute left-[25%] right-[25%] top-[13px] hidden h-[2px] bg-rose-500/40 md:block"
+                            />
+                            <li className="relative flex gap-3.5 pb-1 md:flex-col md:items-center md:gap-2 md:pb-0 md:text-center">
+                              <span
+                                aria-hidden="true"
+                                className="absolute left-[13px] top-7 h-[calc(100%+4px)] w-[2px] bg-rose-500/35 md:hidden"
+                              />
+                              <span className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-orange text-white">
+                                <FacetedGlyph kind="check" onAccent className="h-3.5 w-3.5" />
+                              </span>
+                              <div className="min-w-0 flex-1 pt-0.5 md:flex-initial md:pt-0">
+                                <p className="font-heading text-xs font-bold text-foreground">
+                                  Application Submitted · {formatShortDate(app.submittedAt)}
+                                </p>
+                                <p className="mt-0.5 text-left text-xs text-muted-foreground md:text-center">
+                                  Reference {app.referenceCode} received for review.
+                                </p>
+                              </div>
+                            </li>
+                            <li className="relative flex gap-3.5 md:flex-col md:items-center md:gap-2 md:text-center">
+                              <span className="relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-rose-500 text-white ring-4 ring-rose-500/20">
+                                <FacetedGlyph kind="close" onAccent className="h-3.5 w-3.5" />
+                              </span>
+                              <div className="min-w-0 flex-1 pt-0.5 md:flex-initial md:pt-0">
+                                <p className="font-heading text-xs font-bold capitalize text-rose-600 dark:text-rose-400">
+                                  Application {app.status}
+                                </p>
+                                <p className="mt-0.5 text-left text-xs text-muted-foreground md:text-center">
+                                  This cycle is closed. You can apply to other open voucher programs.
+                                </p>
+                              </div>
+                            </li>
+                          </ol>
+                        ) : (
+                          <ol className="relative mt-5 space-y-5 pl-1 md:grid md:grid-cols-4 md:gap-4 md:space-y-0 md:pl-0">
+                            {/* Desktop horizontal track + filled orange progress bar */}
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute left-[12.5%] right-[12.5%] top-[13px] hidden h-[2px] bg-foreground/12 md:block"
+                            />
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute left-[12.5%] top-[13px] hidden h-[2px] bg-brand-orange transition-[width] duration-500 md:block"
+                              style={{ width: `${(idx / (timelineStages.length - 1)) * 75}%` }}
+                            />
+
+                            {timelineStages.map((stage, sIdx) => {
                               const passed = sIdx < idx
                               const current = sIdx === idx
                               const isLast = sIdx === timelineStages.length - 1
                               return (
-                                <li key={stage.label} className="relative flex gap-3.5">
+                                <li
+                                  key={stage.label}
+                                  className="relative flex gap-3.5 md:flex-col md:items-center md:gap-2.5 md:text-center"
+                                >
+                                  {/* Mobile vertical spine */}
                                   {!isLast && (
                                     <span
                                       aria-hidden="true"
                                       className={cn(
-                                        'absolute left-[13px] top-7 h-[calc(100%+12px)] w-[2px] transition-colors',
+                                        'absolute left-[13px] top-7 h-[calc(100%+12px)] w-[2px] transition-colors md:hidden',
                                         passed ? 'bg-brand-orange' : 'bg-foreground/12'
                                       )}
                                     />
@@ -890,8 +870,8 @@ export default function MyMentoringPage() {
                                       sIdx + 1
                                     )}
                                   </span>
-                                  <div className="min-w-0 flex-1 pt-0.5">
-                                    <div className="flex flex-wrap items-center justify-between gap-2">
+                                  <div className="min-w-0 flex-1 pt-0.5 md:flex-initial md:pt-0">
+                                    <div className="flex flex-wrap items-center justify-between gap-2 md:flex-col md:justify-center md:gap-1">
                                       <p
                                         className={cn(
                                           'font-heading text-xs sm:text-[13px]',
@@ -919,7 +899,7 @@ export default function MyMentoringPage() {
                                     </div>
                                     <p
                                       className={cn(
-                                        'mt-0.5 text-left text-xs leading-relaxed',
+                                        'mt-0.5 text-left text-xs leading-relaxed md:text-center',
                                         current || passed ? 'text-muted-foreground' : 'text-muted-foreground/65'
                                       )}
                                     >
@@ -928,9 +908,9 @@ export default function MyMentoringPage() {
                                   </div>
                                 </li>
                               )
-                            })
-                          )}
-                        </ol>
+                            })}
+                          </ol>
+                        )}
                       </article>
                     )
                   })}

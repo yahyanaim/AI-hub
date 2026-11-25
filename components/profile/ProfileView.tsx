@@ -305,10 +305,10 @@ export function ProfileView({ username }: { username: string }) {
                   setEmailFeedback(null)
                   setEditingEmail(true)
                 }}
-                className="liquid-glass-btn relative inline-flex h-9 items-center gap-2 rounded-full px-3.5 text-xs font-semibold"
+                className="liquid-glass-btn relative inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold"
               >
                 <FacetedGlyph kind="settings" className="h-3.5 w-3.5" />
-                <span>{accountEmail ? 'Account Settings' : 'Add Email'}</span>
+                <span>Settings</span>
                 {!accountEmail && (
                   <span
                     aria-label="Email required"
@@ -390,7 +390,7 @@ export function ProfileView({ username }: { username: string }) {
             </p>
           )}
 
-          {/* Pro Account & Voucher Email Settings Modal */}
+          {/* Minimal & Clean Account Settings Modal */}
           {isOwn && editingEmail && (
             <div
               role="dialog"
@@ -399,70 +399,43 @@ export function ProfileView({ username }: { username: string }) {
               className="fixed inset-0 z-50 flex items-center justify-center px-4"
             >
               <div
-                className="absolute inset-0 bg-black/55 backdrop-blur-sm animate-fade-in"
+                className="absolute inset-0 bg-black/50 backdrop-blur-sm animate-fade-in"
                 onClick={() => setEditingEmail(false)}
               />
-              <div className="liquid-glass-modal relative w-full max-w-md overflow-hidden rounded-3xl animate-slide-up">
-                {/* Modal Navy Accent Header */}
-                <div className="flex items-start justify-between gap-3 border-b border-slate-800/80 bg-brand-navy px-6 py-5 text-white">
-                  <div className="flex items-center gap-3">
-                    <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-orange/20 ring-1 ring-brand-orange/40">
-                      <FacetedGlyph kind="mail" onAccent className="h-5 w-5" />
-                    </span>
-                    <div>
-                      <h2 className="font-heading text-base font-bold text-white">
-                        Account Settings
-                      </h2>
-                      <p className="text-left text-xs text-slate-300">
-                        Private email for exam vouchers &amp; cohorts
-                      </p>
-                    </div>
-                  </div>
+              <div className="liquid-glass-modal relative w-full max-w-sm rounded-2xl p-6 animate-slide-up">
+                <div className="flex items-center justify-between gap-2">
+                  <h2 className="font-heading text-base font-bold text-foreground">
+                    Account Settings
+                  </h2>
                   <button
                     type="button"
                     onClick={() => setEditingEmail(false)}
-                    aria-label="Close account settings"
-                    className="rounded-lg p-1.5 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+                    aria-label="Close"
+                    className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
                   >
-                    <FacetedGlyph kind="close" onAccent className="h-4 w-4" />
+                    <FacetedGlyph kind="close" className="h-4 w-4" />
                   </button>
                 </div>
 
-                <form onSubmit={handleSaveEmail} className="space-y-4 p-6">
-                  {/* Account Identity & Status Row */}
-                  <div className="liquid-glass-vault flex items-center justify-between gap-3 rounded-2xl px-4 py-3">
-                    <div className="min-w-0">
-                      <p className="text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
-                        Profile Handle
-                      </p>
-                      <p className="truncate font-mono text-xs font-bold text-foreground">
+                <form onSubmit={handleSaveEmail} className="mt-5 space-y-4">
+                  <div>
+                    <p className="text-left text-[11px] font-medium text-muted-foreground">
+                      Name
+                    </p>
+                    <p className="mt-1 flex items-center gap-2 text-left text-sm font-semibold text-foreground">
+                      <span>{user.displayName}</span>
+                      <span className="font-mono text-xs font-normal text-muted-foreground">
                         @{user.username}
-                      </p>
-                    </div>
-                    <span
-                      className={cn(
-                        'inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-semibold',
-                        accountEmail
-                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                          : 'bg-brand-orange/15 text-brand-orange'
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'h-1.5 w-1.5 rounded-full',
-                          accountEmail ? 'bg-emerald-500' : 'bg-brand-orange'
-                        )}
-                      />
-                      {accountEmail ? 'Email linked' : 'Email required'}
-                    </span>
+                      </span>
+                    </p>
                   </div>
 
                   <div>
                     <label
                       htmlFor="profile-account-email"
-                      className="block text-left text-xs font-semibold text-foreground"
+                      className="block text-left text-[11px] font-medium text-muted-foreground"
                     >
-                      Email address
+                      Email
                     </label>
                     <input
                       id="profile-account-email"
@@ -477,29 +450,23 @@ export function ProfileView({ username }: { username: string }) {
                       placeholder="you@example.com"
                       className="mt-1.5 h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm text-foreground outline-none transition-colors focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20"
                     />
-                    <p className="mt-1.5 flex items-start gap-1.5 text-left text-[11px] leading-relaxed text-muted-foreground">
-                      <FacetedGlyph kind="shield-check" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                      <span>
-                        Kept strictly private — never displayed publicly on your profile. Used only to deliver exam vouchers and scholarship updates.
-                      </span>
-                    </p>
                   </div>
 
                   {emailFeedback && (
-                    <div
+                    <p
                       role="alert"
                       className={cn(
-                        'rounded-xl px-3.5 py-2.5 text-left text-xs font-medium',
+                        'text-left text-xs font-medium',
                         emailFeedback.type === 'ok'
-                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                          : 'bg-rose-500/12 text-rose-700 dark:text-rose-300'
+                          ? 'text-emerald-600 dark:text-emerald-400'
+                          : 'text-rose-600 dark:text-rose-400'
                       )}
                     >
                       {emailFeedback.text}
-                    </div>
+                    </p>
                   )}
 
-                  <div className="flex items-center justify-end gap-2 border-t border-border/60 pt-4">
+                  <div className="flex items-center justify-end gap-2 pt-1">
                     <button
                       type="button"
                       onClick={() => {
@@ -514,10 +481,9 @@ export function ProfileView({ username }: { username: string }) {
                     <button
                       type="submit"
                       disabled={savingEmail || !emailInput.trim()}
-                      className="btn-primary inline-flex h-9 items-center gap-1.5 rounded-full px-5 text-xs font-semibold disabled:opacity-50"
+                      className="btn-primary h-9 rounded-full px-5 text-xs font-semibold disabled:opacity-50"
                     >
-                      <FacetedGlyph kind="check" onAccent className="h-3.5 w-3.5" />
-                      {savingEmail ? 'Saving...' : 'Save Email'}
+                      {savingEmail ? 'Saving...' : 'Save'}
                     </button>
                   </div>
                 </form>

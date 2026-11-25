@@ -527,3 +527,170 @@ export function OpenVoucherProgramTicket({
     </div>
   )
 }
+
+export interface UpcomingVoucherItem {
+  id: string
+  title: string
+  subtitle: string
+  trackTag: string
+  value: string
+  unit: string
+  badge: string
+  featured?: boolean
+}
+
+export const UPCOMING_VOUCHER_TICKETS: UpcomingVoucherItem[] = [
+  {
+    id: 'upcoming-cisco',
+    title: 'Cisco Voucher',
+    subtitle: 'Upcoming certification exam scholarship · Opening soon',
+    trackTag: 'Cisco · Networking & Cyber',
+    value: '100%',
+    unit: 'Exam',
+    badge: 'Upcoming',
+    featured: true,
+  },
+  {
+    id: 'upcoming-azure',
+    title: 'Microsoft Azure Voucher',
+    subtitle: 'Cloud & AI Fundamentals · Opening soon',
+    trackTag: 'Microsoft · Cloud & AI',
+    value: '100%',
+    unit: 'Exam',
+    badge: 'Coming Soon',
+  },
+  {
+    id: 'upcoming-aws',
+    title: 'AWS Cloud Voucher',
+    subtitle: 'Cloud Practitioner & Solutions · Opening soon',
+    trackTag: 'AWS · Cloud Architecture',
+    value: '100%',
+    unit: 'Exam',
+    badge: 'Coming Soon',
+  },
+  {
+    id: 'upcoming-gcp',
+    title: 'Google Cloud Voucher',
+    subtitle: 'Data & Generative AI Track · Opening soon',
+    trackTag: 'Google Cloud · AI & Data',
+    value: '100%',
+    unit: 'Exam',
+    badge: 'Coming Soon',
+  },
+  {
+    id: 'upcoming-comptia',
+    title: 'CompTIA Security+ Voucher',
+    subtitle: 'Cybersecurity Specialist · Opening soon',
+    trackTag: 'CompTIA · Security',
+    value: '100%',
+    unit: 'Exam',
+    badge: 'Coming Soon',
+  },
+  {
+    id: 'upcoming-linux',
+    title: 'Linux & DevOps Voucher',
+    subtitle: 'Kubernetes & Linux Admin · Opening soon',
+    trackTag: 'CNCF · DevOps & Linux',
+    value: '100%',
+    unit: 'Exam',
+    badge: 'Coming Soon',
+  },
+]
+
+/** Disabled / Locked Upcoming Voucher Ticket (matches AIHubTools Brand-Navy & Orange horizontal ticket geometry) */
+export function UpcomingVoucherTicket({ item }: { item: UpcomingVoucherItem }) {
+  return (
+    <div
+      aria-disabled="true"
+      className={cn(
+        'select-none transition-none',
+        item.featured ? 'opacity-75 grayscale-[20%]' : 'opacity-60 grayscale-[45%]'
+      )}
+    >
+      <article
+        className={cn(
+          'binance-ticket-shell flex min-h-[148px] cursor-not-allowed items-stretch gap-1.5',
+          item.featured ? 'binance-ticket-shell-ready' : 'binance-ticket-shell-locked'
+        )}
+      >
+        {/* LEFT FROSTED CARD (Disabled State) */}
+        <div className="binance-ticket-inner relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden rounded-[11px] py-3.5 pl-4 pr-3.5">
+          <span
+            aria-hidden="true"
+            className={cn(
+              'absolute inset-y-3 left-0 w-[3px] rounded-r-full',
+              item.featured ? 'bg-brand-orange/70' : 'bg-slate-400/60 dark:bg-slate-600'
+            )}
+          />
+
+          <div className="min-w-0">
+            <div className="flex items-center gap-1.5">
+              <FacetedGlyph kind="lock" className="h-3.5 w-3.5 shrink-0 opacity-70" />
+              <h3 className="truncate font-heading text-[15px] font-bold leading-snug text-foreground/85">
+                {item.title}
+              </h3>
+            </div>
+            <p className="mt-1 truncate text-left text-[11px] text-muted-foreground">
+              {item.subtitle}
+            </p>
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              <span className="inline-flex max-w-full items-center truncate rounded-md bg-brand-navy/[0.06] px-2 py-0.5 text-[11px] font-medium text-muted-foreground dark:bg-white/[0.07]">
+                {item.trackTag}
+              </span>
+              <span
+                className={cn(
+                  'inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider',
+                  item.featured
+                    ? 'bg-brand-orange/15 text-brand-orange'
+                    : 'bg-foreground/[0.07] text-muted-foreground'
+                )}
+              >
+                {item.badge}
+              </span>
+            </div>
+          </div>
+
+          <div className="mt-3 flex items-center justify-between gap-2 border-t border-foreground/[0.07] pt-2 text-[11px] text-muted-foreground dark:border-white/[0.08]">
+            <span className="inline-flex items-center gap-1.5">
+              <span className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-full bg-foreground/25 text-[10px] font-bold text-background dark:bg-white/25 dark:text-slate-950">
+                i
+              </span>
+              <span>Not open yet</span>
+            </span>
+            <span className="font-mono text-[10px] uppercase tracking-wider opacity-75">
+              Locked
+            </span>
+          </div>
+        </div>
+
+        {/* VERTICAL DASHED PERFORATION */}
+        <div
+          aria-hidden="true"
+          className="my-2 w-0 shrink-0 border-l-[1.5px] border-dashed border-foreground/20 dark:border-white/15"
+        />
+
+        {/* RIGHT STUB (Disabled / Locked) */}
+        <div className="binance-ticket-stub-locked relative flex w-[122px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[11px] px-2.5 py-3 text-center text-white">
+          <span className="font-heading text-[22px] font-extrabold leading-none tracking-tight text-white/80">
+            {item.value}
+          </span>
+          <span
+            className={cn(
+              'mt-1 text-[10px] font-bold uppercase tracking-[0.14em]',
+              item.featured ? 'text-brand-orange/90' : 'text-slate-400'
+            )}
+          >
+            {item.unit}
+          </span>
+          <button
+            type="button"
+            disabled
+            className="mt-3 h-7 w-full max-w-[94px] cursor-not-allowed rounded-lg border border-white/10 bg-white/10 text-[11px] font-semibold text-slate-300"
+          >
+            {item.featured ? 'Upcoming' : 'Locked'}
+          </button>
+        </div>
+      </article>
+    </div>
+  )
+}
