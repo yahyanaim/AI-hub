@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { Avatar } from '@/components/ui/Avatar'
+import { Tag } from '@/components/ui/Badges'
 import { cn } from '@/lib/utils'
 import type {
   OpenVoucherProgramSummary,
@@ -71,6 +72,14 @@ function applicationStageIndex(status?: string, hasVoucher?: boolean, isEnrolled
   }
 }
 
+const TRACK_COLORS = ['orange', 'blue', 'purple', 'green', 'amber', 'cyan', 'violet'] as const
+
+function trackColor(label: string) {
+  let hash = 0
+  for (let i = 0; i < label.length; i++) hash = label.charCodeAt(i) + ((hash << 5) - hash)
+  return TRACK_COLORS[Math.abs(hash) % TRACK_COLORS.length]
+}
+
 function statusBadgeStyle(status: string): string {
   switch (status.toLowerCase()) {
     case 'accepted':
@@ -79,26 +88,28 @@ function statusBadgeStyle(status: string): string {
     case 'enrolled':
     case 'completed':
     case 'certified':
+    case 'voucher ready':
     case 'ready':
     case 'delivered':
     case 'used':
-      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+      return 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:border-emerald-400/35 dark:bg-emerald-500/20 dark:text-emerald-300'
     case 'upcoming':
     case 'under_review':
+    case 'under review':
     case 'shortlisted':
     case 'assigned':
     case 'in progress':
-      return 'bg-brand-orange/15 text-brand-orange'
+      return 'border-brand-orange/35 bg-brand-orange/15 text-orange-700 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange'
     case 'submitted':
     case 'waitlisted':
-      return 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+      return 'border-amber-500/35 bg-amber-500/15 text-amber-700 dark:border-amber-400/35 dark:bg-amber-500/20 dark:text-amber-300'
     case 'rejected':
     case 'withdrawn':
     case 'dropped':
     case 'expired':
-      return 'bg-rose-500/15 text-rose-700 dark:text-rose-300'
+      return 'border-rose-500/35 bg-rose-500/15 text-rose-700 dark:border-rose-400/35 dark:bg-rose-500/20 dark:text-rose-300'
     default:
-      return 'bg-slate-200/80 text-slate-700 dark:bg-white/10 dark:text-slate-300'
+      return 'border-white/70 bg-white/55 text-muted-foreground dark:border-white/15 dark:bg-white/10'
   }
 }
 
@@ -412,27 +423,27 @@ export function VoucherGuideDrawer({
 
   return createPortal(
     <div role="dialog" aria-modal="true" aria-label={`${title} details`} className="fixed inset-0 z-50 overflow-hidden">
-      {/* Subtle Backdrop matching Admin User Detail Drawer */}
+      {/* Subtle Backdrop */}
       <div
         aria-hidden="true"
         onClick={onClose}
         className={cn(
-          'fixed inset-0 bg-black/30 backdrop-blur-[2px] transition-opacity duration-200 ease-out',
+          'fixed inset-0 bg-slate-950/20 backdrop-blur-[2px] transition-opacity duration-200 ease-out',
           drawerOpen ? 'opacity-100' : 'pointer-events-none opacity-0'
         )}
       />
 
-      {/* Floating Right-Side Detail Drawer matching AdminDashboardClient.tsx Users Data Table Drawer */}
+      {/* Floating Right-Side Apple Liquid Glass Drawer (Courses Modal Style, Original Timeline & Content Preserved) */}
       <aside
         className={cn(
-          'fixed bottom-4 right-4 top-4 z-10 flex w-[calc(100%-2rem)] max-w-[460px] flex-col overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-2xl transition-[transform,opacity] duration-200 ease-out dark:border-white/10 dark:bg-[#13161E]',
+          'liquid-glass-sidebar fixed bottom-3 right-3 top-3 z-10 flex w-[calc(100%-1.5rem)] max-w-[460px] flex-col overflow-hidden rounded-3xl text-foreground shadow-2xl transition-[transform,opacity] duration-200 ease-out sm:bottom-4 sm:right-4 sm:top-4 sm:w-[calc(100%-2rem)]',
           drawerOpen ? 'translate-x-0 opacity-100' : 'translate-x-6 opacity-0'
         )}
       >
-        {/* Sticky Header */}
-        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-slate-200/80 px-5 py-4 dark:border-white/10">
-          <div className="flex min-w-0 items-center gap-3">
-            <span className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-navy text-brand-orange shadow-sm ring-1 ring-brand-orange/30">
+        {/* Apple Liquid Glass Inspector Header */}
+        <div className="flex shrink-0 items-start justify-between gap-3 border-b border-white/60 bg-gradient-to-b from-white/50 to-transparent px-5 pb-4 pt-5 dark:border-white/10 dark:from-white/[0.04]">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <span className="liquid-glass-chip inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-navy/95 text-brand-orange shadow-sm">
               <FacetedGlyph
                 kind={isUsedOrCertified ? 'award' : beneficiary?.voucher ? 'key' : 'graduation'}
                 onAccent
@@ -440,10 +451,10 @@ export function VoucherGuideDrawer({
               />
             </span>
             <div className="min-w-0">
-              <h3 className="truncate font-heading text-base font-semibold text-slate-900 dark:text-white">
+              <h3 className="truncate font-heading text-[17px] font-bold leading-snug tracking-tight text-foreground">
                 {title}
               </h3>
-              <p className="mt-0.5 truncate font-sans text-xs text-slate-500 dark:text-slate-400">
+              <p className="mt-0.5 truncate font-sans text-xs text-muted-foreground">
                 {partnerName}
                 {trackName ? ` · ${trackName}` : ''} ·{' '}
                 <span className="font-mono font-semibold text-brand-orange">{codeTag}</span>
@@ -454,7 +465,7 @@ export function VoucherGuideDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:border-white/10 dark:text-slate-400 dark:hover:bg-white/5 dark:hover:text-white"
+            className="liquid-glass-control inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-all hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
             aria-label="Close voucher details"
           >
             <FacetedGlyph kind="close" className="h-4 w-4" />
@@ -462,21 +473,21 @@ export function VoucherGuideDrawer({
         </div>
 
         {/* Scrollable Content Body */}
-        <div className="flex-1 overflow-y-auto px-5 py-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-5 py-4">
           <div className="space-y-4">
-            {/* 1. Status & Exam Coverage Row (Admin Drawer Style) */}
-            <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02]">
+            {/* 1. Status & Exam Coverage Row */}
+            <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/75 bg-white/50 px-4 py-3 shadow-[0_4px_14px_-8px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-md dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
               <div>
-                <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="text-[11px] font-medium text-muted-foreground">
                   Voucher Status
                 </span>
-                <p className="mt-0.5 text-left font-heading text-xs font-bold text-slate-900 dark:text-white">
+                <p className="mt-0.5 text-left font-heading text-xs font-bold text-foreground">
                   {coverageValue} Exam Coverage · {programDuration}
                 </p>
               </div>
               <span
                 className={cn(
-                  'inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize',
+                  'liquid-glass-badge inline-flex shrink-0 items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold capitalize',
                   statusBadgeStyle(statusLabel)
                 )}
               >
@@ -486,26 +497,26 @@ export function VoucherGuideDrawer({
 
             {/* 2. Encrypted Voucher Vault (Only when user owns an assigned voucher) */}
             {beneficiary?.voucher && (
-              <div className="rounded-xl border border-brand-orange/30 bg-brand-orange/[0.06] p-4 dark:border-brand-orange/35 dark:bg-brand-orange/10">
+              <div className="rounded-2xl border border-brand-orange/35 bg-brand-orange/[0.08] p-4 backdrop-blur-md dark:border-brand-orange/35 dark:bg-brand-orange/12">
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-brand-orange">
                     {revealedCode ? 'Unlocked Exam Voucher Code' : 'Protected Exam Voucher'}
                   </span>
                   {beneficiary.voucher.expiresAt && (
-                    <span className="text-[11px] font-medium text-slate-600 dark:text-slate-300">
+                    <span className="text-[11px] font-medium text-muted-foreground">
                       Valid until {formatDate(beneficiary.voucher.expiresAt)}
                     </span>
                   )}
                 </div>
-                <div className="mt-2.5 flex items-center justify-between gap-2 rounded-lg border border-slate-200/80 bg-white px-3 py-2 dark:border-white/10 dark:bg-[#0B1221]">
-                  <code className="break-all font-mono text-xs font-bold tracking-[0.12em] text-slate-900 dark:text-white">
+                <div className="mt-2.5 flex items-center justify-between gap-2 rounded-xl border border-white/70 bg-white/75 px-3 py-2 backdrop-blur-md dark:border-white/10 dark:bg-[#0B1221]/80">
+                  <code className="break-all font-mono text-xs font-bold tracking-[0.12em] text-foreground">
                     {revealedCode || beneficiary.voucher.maskedCode}
                   </code>
                   {revealedCode ? (
                     <button
                       type="button"
                       onClick={() => onCopy(voucherCopyKey, revealedCode)}
-                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-brand-orange px-2.5 text-[11px] font-semibold text-white transition hover:brightness-110"
+                      className="btn-primary inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-3 text-[11px] font-semibold"
                     >
                       <FacetedGlyph kind={voucherCopied ? 'check' : 'copy'} onAccent className="h-3 w-3" />
                       {voucherCopied ? 'Copied' : 'Copy'}
@@ -515,7 +526,7 @@ export function VoucherGuideDrawer({
                       type="button"
                       disabled={revealing}
                       onClick={() => onReveal(beneficiary.voucher!.id)}
-                      className="inline-flex h-7 shrink-0 items-center gap-1 rounded-md bg-brand-orange px-3 text-[11px] font-semibold text-white transition hover:brightness-110 disabled:opacity-50"
+                      className="btn-primary inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-3 text-[11px] font-semibold disabled:opacity-50"
                     >
                       <FacetedGlyph kind="eye" onAccent className="h-3 w-3" />
                       {revealing ? 'Unlocking...' : 'Reveal'}
@@ -527,12 +538,12 @@ export function VoucherGuideDrawer({
 
             {/* 3. Live Cohort Readiness Metrics (When enrolled as beneficiary) */}
             {beneficiary && (
-              <div className="space-y-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.02]">
+              <div className="space-y-3 rounded-2xl border border-white/75 bg-white/50 p-4 shadow-[0_4px_14px_-8px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-md dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
                 <div className="flex items-center justify-between">
-                  <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-muted-foreground">
                     Your Eligibility Progress
                   </h4>
-                  <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                  <span className="liquid-glass-badge inline-flex items-center rounded-full border-emerald-500/35 bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
                     Live Metrics
                   </span>
                 </div>
@@ -541,14 +552,14 @@ export function VoucherGuideDrawer({
                 <QuotaProgressBar label="Assessment Score" value={beneficiary.assessmentScore} target={70} />
 
                 {beneficiary.mentor && (
-                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-200/70 pt-3 dark:border-white/10">
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-white/60 pt-3 dark:border-white/10">
                     <div className="flex min-w-0 items-center gap-2.5">
                       <Avatar name={beneficiary.mentor.fullName} size={30} />
                       <div className="min-w-0">
-                        <p className="text-left text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                        <p className="text-left text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                           Assigned Mentor
                         </p>
-                        <p className="truncate text-left text-xs font-semibold text-slate-900 dark:text-white">
+                        <p className="truncate text-left text-xs font-semibold text-foreground">
                           {beneficiary.mentor.fullName}
                         </p>
                       </div>
@@ -556,7 +567,7 @@ export function VoucherGuideDrawer({
                     {beneficiary.mentor.email && (
                       <a
                         href={`mailto:${beneficiary.mentor.email}`}
-                        className="inline-flex h-7 shrink-0 items-center gap-1 rounded-lg border border-slate-200/80 bg-white px-2.5 text-[11px] font-semibold text-slate-700 hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                        className="liquid-glass-chip inline-flex h-7 shrink-0 items-center gap-1 rounded-full px-3 text-[11px] font-semibold text-foreground transition-colors hover:text-brand-orange"
                       >
                         <FacetedGlyph kind="mail" className="h-3 w-3" />
                         Email
@@ -568,13 +579,14 @@ export function VoucherGuideDrawer({
             )}
 
             {/* 4. COMBINED APPLICATION STATUS & TIMELINE */}
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.02]">
+            <div className="rounded-2xl border border-white/75 bg-white/50 p-4 shadow-[0_4px_14px_-8px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-md dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+                  <h4 className="flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wider text-muted-foreground">
+                    <FacetedGlyph kind="book" className="h-3.5 w-3.5 text-brand-orange" />
                     {application ? 'Your Application & Timeline' : 'Application & Voucher Journey'}
                   </h4>
-                  <p className="mt-0.5 text-left text-[11px] text-slate-500 dark:text-slate-400">
+                  <p className="mt-0.5 text-left text-[11px] text-muted-foreground">
                     {application
                       ? `Submitted ${formatDate(application.submittedAt)} · Live status tracker`
                       : upcomingItem
@@ -586,7 +598,7 @@ export function VoucherGuideDrawer({
                   <button
                     type="button"
                     onClick={() => onCopy(`ref-${application.id}`, application.referenceCode)}
-                    className="inline-flex items-center gap-1 rounded-md border border-slate-200/80 bg-white px-2 py-1 font-mono text-[10.5px] font-semibold text-slate-800 transition hover:border-brand-orange/50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                    className="liquid-glass-chip inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10.5px] font-semibold text-foreground transition hover:border-brand-orange/50"
                     title="Copy reference code"
                   >
                     {application.referenceCode}
@@ -599,11 +611,11 @@ export function VoucherGuideDrawer({
               </div>
 
               {closedNegative && application ? (
-                <div className="mt-3 rounded-lg border border-rose-500/30 bg-rose-500/[0.06] p-3">
+                <div className="mt-3 rounded-xl border border-rose-500/35 bg-rose-500/10 p-3 backdrop-blur-md">
                   <p className="font-heading text-xs font-bold capitalize text-rose-700 dark:text-rose-300">
                     Application {application.status}
                   </p>
-                  <p className="mt-1 text-left text-[11px] leading-relaxed text-slate-600 dark:text-slate-300">
+                  <p className="mt-1 text-left text-[11px] leading-relaxed text-muted-foreground">
                     This application cycle is closed. You remain eligible to apply for upcoming voucher drops and future cohorts.
                   </p>
                 </div>
@@ -625,18 +637,18 @@ export function VoucherGuideDrawer({
                                 ? 'bg-brand-orange'
                                 : isPreview && idx === 0
                                   ? 'bg-brand-orange/40'
-                                  : 'bg-slate-200 dark:bg-white/10'
+                                  : 'bg-foreground/12 dark:bg-white/15'
                             )}
                           />
                         )}
                         <span
                           className={cn(
-                            'relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-mono text-[10px] font-bold',
+                            'relative z-10 flex h-7 w-7 shrink-0 items-center justify-center rounded-full border font-mono text-[10px] font-bold backdrop-blur-md',
                             passed
-                              ? 'border-brand-orange bg-brand-orange text-white'
+                              ? 'border-brand-orange bg-brand-orange text-white shadow-sm'
                               : current || (isPreview && idx === 0)
                                 ? 'border-brand-orange bg-brand-navy text-brand-orange ring-4 ring-brand-orange/20'
-                                : 'border-slate-200 bg-white text-slate-500 dark:border-white/15 dark:bg-[#13161E] dark:text-slate-400'
+                                : 'border-white/70 bg-white/75 text-muted-foreground dark:border-white/15 dark:bg-white/10'
                           )}
                         >
                           {passed ? (
@@ -647,30 +659,30 @@ export function VoucherGuideDrawer({
                         </span>
                         <div
                           className={cn(
-                            'flex-1 rounded-xl border px-3 py-2.5',
+                            'flex-1 rounded-2xl border px-3.5 py-2.5 backdrop-blur-md transition-colors',
                             current
-                              ? 'border-brand-orange/40 bg-brand-orange/[0.06]'
-                              : 'border-slate-200/70 bg-white dark:border-white/[0.08] dark:bg-white/[0.02]'
+                              ? 'border-brand-orange/45 bg-brand-orange/[0.08]'
+                              : 'border-white/75 bg-white/60 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] hover:border-brand-orange/35 dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none'
                           )}
                         >
                           <div className="flex items-center justify-between gap-2">
-                            <p className="font-heading text-xs font-bold text-slate-900 dark:text-white">
+                            <p className="font-heading text-xs font-bold text-foreground">
                               {step.label}
                             </p>
                             <span
                               className={cn(
-                                'shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                                'liquid-glass-badge shrink-0 rounded-full px-2 py-0.5 text-[10px] font-semibold',
                                 current
-                                  ? 'bg-brand-orange/15 text-brand-orange'
+                                  ? 'border-brand-orange/35 bg-brand-orange/15 text-orange-700 dark:text-brand-orange'
                                   : passed
-                                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
-                                    : 'bg-slate-100 text-slate-500 dark:bg-white/10 dark:text-slate-400'
+                                    ? 'border-emerald-500/35 bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                    : 'border-white/65 bg-white/50 text-muted-foreground dark:border-white/10 dark:bg-white/10'
                               )}
                             >
                               {step.meta}
                             </span>
                           </div>
-                          <p className="mt-1 text-left text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+                          <p className="mt-1 text-left text-[11px] leading-relaxed text-muted-foreground">
                             {step.desc}
                           </p>
                         </div>
@@ -682,42 +694,39 @@ export function VoucherGuideDrawer({
             </div>
 
             {/* 5. ABOUT THE PROGRAM */}
-            <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.02]">
-              <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200">
+            <div className="rounded-2xl border border-white/75 bg-white/50 p-4 shadow-[0_4px_14px_-8px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-md dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+              <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-muted-foreground">
                 About This Program
               </h4>
-              <p className="mt-2 text-left text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+              <p className="mt-2 text-left text-xs leading-relaxed text-foreground/85">
                 {programOverview}
               </p>
 
               {upcomingDetail?.tracks && upcomingDetail.tracks.length > 0 && (
-                <div className="mt-3 border-t border-slate-200/70 pt-3 dark:border-white/10">
-                  <p className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="mt-3 border-t border-white/60 pt-3 dark:border-white/10">
+                  <p className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Planned Certification Tracks
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
                     {upcomingDetail.tracks.map((tr) => (
-                      <span
-                        key={tr}
-                        className="inline-flex items-center rounded-md border border-slate-200/80 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 dark:border-white/10 dark:bg-white/[0.04] dark:text-slate-200"
-                      >
+                      <Tag key={tr} color={trackColor(tr)}>
                         {tr}
-                      </span>
+                      </Tag>
                     ))}
                   </div>
                 </div>
               )}
 
               {upcomingDetail?.includes && upcomingDetail.includes.length > 0 && (
-                <div className="mt-3 border-t border-slate-200/70 pt-3 dark:border-white/10">
-                  <p className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="mt-3 border-t border-white/60 pt-3 dark:border-white/10">
+                  <p className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                     What Scholars Receive
                   </p>
                   <ul className="mt-2 space-y-1.5">
                     {upcomingDetail.includes.map((perk) => (
                       <li
                         key={perk}
-                        className="flex items-start gap-2 text-left text-[11.5px] leading-snug text-slate-600 dark:text-slate-300"
+                        className="flex items-start gap-2 text-left text-[11.5px] leading-snug text-foreground/85"
                       >
                         <FacetedGlyph kind="check" className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-orange" />
                         <span>{perk}</span>
@@ -728,8 +737,8 @@ export function VoucherGuideDrawer({
               )}
 
               {resources.length > 0 && (
-                <div className="mt-3 border-t border-slate-200/70 pt-3 dark:border-white/10">
-                  <p className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                <div className="mt-3 border-t border-white/60 pt-3 dark:border-white/10">
+                  <p className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Official Program Resources
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1.5">
@@ -739,7 +748,7 @@ export function VoucherGuideDrawer({
                         href={res.url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 rounded-full border border-slate-200/80 bg-white px-2.5 py-1 text-[11px] font-medium text-slate-700 transition hover:border-brand-orange/50 hover:text-brand-orange dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                        className="liquid-glass-chip inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium text-foreground transition hover:border-brand-orange/50 hover:text-brand-orange"
                       >
                         <span className="max-w-[180px] truncate">{res.title}</span>
                         <FacetedGlyph kind="external" className="h-2.5 w-2.5 shrink-0 opacity-70" />
@@ -751,14 +760,14 @@ export function VoucherGuideDrawer({
             </div>
 
             {/* 6. HOW EVALUATION & SELECTION WORKS */}
-            <div className="rounded-xl border border-brand-orange/25 bg-brand-orange/[0.04] p-4 dark:border-brand-orange/30 dark:bg-brand-orange/[0.08]">
+            <div className="rounded-2xl border border-brand-orange/30 bg-brand-orange/[0.06] p-4 shadow-[0_4px_14px_-8px_rgba(255,107,0,0.12),inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-md dark:border-brand-orange/30 dark:bg-brand-orange/[0.08] dark:shadow-none">
               <div className="flex items-center gap-2">
                 <FacetedGlyph kind="sparkles" className="h-4 w-4 shrink-0 text-brand-orange" />
-                <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-slate-900 dark:text-white">
+                <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-foreground">
                   How Evaluation &amp; Selection Works
                 </h4>
               </div>
-              <p className="mt-1.5 text-left text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-300">
+              <p className="mt-1.5 text-left text-[11.5px] leading-relaxed text-muted-foreground">
                 Selection is 100% merit-based, transparent, and structured across three verified stages so every exam voucher goes to a committed learner ready to pass:
               </p>
 
@@ -766,17 +775,17 @@ export function VoucherGuideDrawer({
                 {EVALUATION_PILLARS.map((pillar) => (
                   <div
                     key={pillar.step}
-                    className="rounded-lg border border-slate-200/80 bg-white p-3 dark:border-white/10 dark:bg-[#13161E]"
+                    className="rounded-2xl border border-white/75 bg-white/60 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-md dark:border-white/10 dark:bg-white/[0.05] dark:shadow-none"
                   >
                     <div className="flex flex-wrap items-center justify-between gap-1.5">
-                      <p className="font-heading text-xs font-bold text-slate-900 dark:text-white">
+                      <p className="font-heading text-xs font-bold text-foreground">
                         {pillar.title}
                       </p>
-                      <span className="rounded-md bg-brand-navy/5 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold text-brand-orange dark:bg-white/10">
+                      <span className="liquid-glass-badge rounded-full border-brand-orange/30 bg-brand-orange/15 px-2 py-0.5 font-mono text-[9.5px] font-semibold text-orange-700 dark:text-brand-orange">
                         {pillar.weight}
                       </span>
                     </div>
-                    <p className="mt-1 text-left text-[11px] leading-relaxed text-slate-600 dark:text-slate-400">
+                    <p className="mt-1 text-left text-[11px] leading-relaxed text-muted-foreground">
                       {pillar.description}
                     </p>
                   </div>
@@ -786,16 +795,16 @@ export function VoucherGuideDrawer({
 
             {/* Email Notification Status (for Upcoming Drops) */}
             {upcomingItem && userEmail && (
-              <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 text-xs dark:border-white/10 dark:bg-white/[0.02]">
+              <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/75 bg-white/50 px-4 py-3 text-xs shadow-[0_4px_14px_-8px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-md dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
                 <div className="min-w-0">
-                  <p className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                  <p className="text-left text-[10.5px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Launch Alert Email
                   </p>
-                  <p className="mt-0.5 truncate text-left font-medium text-slate-900 dark:text-white">
+                  <p className="mt-0.5 truncate text-left font-medium text-foreground">
                     {userEmail}
                   </p>
                 </div>
-                <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <span className="liquid-glass-badge inline-flex shrink-0 items-center gap-1 rounded-full border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
                   <FacetedGlyph kind="check" className="h-3 w-3" />
                   Verified
                 </span>
@@ -804,12 +813,12 @@ export function VoucherGuideDrawer({
           </div>
         </div>
 
-        {/* Sticky Action Footer matching Admin User Detail Drawer */}
-        <div className="flex shrink-0 items-center justify-between gap-2.5 border-t border-slate-200/80 bg-slate-50/70 px-5 py-3.5 dark:border-white/10 dark:bg-white/[0.02]">
+        {/* Frosted Apple Liquid Glass Bottom Action Bar (matching CourseDetailPanel.tsx) */}
+        <div className="flex shrink-0 items-center justify-between gap-2.5 border-t border-white/60 bg-white/45 px-5 py-3.5 backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.03]">
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex h-9 items-center justify-center rounded-xl border border-slate-200/80 bg-white px-4 text-xs font-semibold text-slate-700 transition hover:bg-slate-100 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+            className="liquid-glass-chip inline-flex h-9 items-center justify-center rounded-full px-4 text-xs font-semibold text-foreground transition hover:text-brand-orange"
           >
             Close
           </button>
@@ -819,7 +828,7 @@ export function VoucherGuideDrawer({
               <button
                 type="button"
                 onClick={() => onCopy(voucherCopyKey, revealedCode)}
-                className="btn-primary inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold"
+                className="btn-primary inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold"
               >
                 <FacetedGlyph kind={voucherCopied ? 'check' : 'copy'} onAccent className="h-3.5 w-3.5" />
                 {voucherCopied ? 'Code Copied' : 'Copy Voucher Code'}
@@ -829,7 +838,7 @@ export function VoucherGuideDrawer({
                 type="button"
                 disabled={revealing}
                 onClick={() => onReveal(beneficiary.voucher!.id)}
-                className="btn-primary inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold disabled:opacity-50"
+                className="btn-primary inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-50"
               >
                 <FacetedGlyph kind="eye" onAccent className="h-3.5 w-3.5" />
                 {revealing ? 'Unlocking...' : 'Reveal Voucher Code'}
@@ -839,13 +848,13 @@ export function VoucherGuideDrawer({
             <Link
               href={programUrl}
               onClick={onClose}
-              className="btn-primary inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl px-4 text-xs font-semibold"
+              className="btn-primary inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold"
             >
               {openProgram?.status === 'open' ? 'Apply to Program' : 'Open Program Page'}
               <FacetedGlyph kind="external" onAccent className="h-3.5 w-3.5" />
             </Link>
           ) : (
-            <span className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-xl bg-brand-navy px-4 text-xs font-semibold text-white">
+            <span className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-brand-navy px-4 text-xs font-semibold text-white shadow-sm">
               <FacetedGlyph kind="bell" onAccent className="h-3.5 w-3.5 text-brand-orange" />
               Opening Soon · Alert Active
             </span>
