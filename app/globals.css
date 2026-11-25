@@ -1192,8 +1192,8 @@ body {
 }
 
 .binance-ticket-shell {
-  --stub-w: 136px;
-  --notch-r: 10px;
+  --stub-w: 116px;
+  --notch-r: 9px;
   position: relative;
   border-radius: 16px;
   padding: 6px;

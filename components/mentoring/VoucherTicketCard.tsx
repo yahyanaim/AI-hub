@@ -154,7 +154,7 @@ export function VoucherTicketCard({
       <div className={cn('binance-ticket-wrap', isDimmed && 'opacity-85')}>
         <article className={cn('binance-ticket-shell flex min-h-[148px] items-stretch gap-1.5', shellToneClass)}>
           {/* LEFT FROSTED WHITE LIQUID GLASS CARD */}
-          <div className="binance-ticket-inner relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden rounded-[11px] py-3.5 pl-4 pr-3.5">
+          <div className="binance-ticket-inner relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden rounded-[11px] py-3 pl-3.5 pr-3">
             {/* Subtle Left Brand Accent Bar */}
             <span aria-hidden="true" className={cn('absolute inset-y-3 left-0 w-[3px] rounded-r-full', accentBarClass)} />
 
@@ -164,14 +164,14 @@ export function VoucherTicketCard({
                   kind={isUsedOrCertified ? 'award' : hasVoucher ? 'key' : 'graduation'}
                   className="h-3.5 w-3.5 shrink-0"
                 />
-                <h2 className="truncate font-heading text-[15px] font-bold leading-snug text-foreground">
+                <h2 className="truncate font-heading text-[14px] font-bold leading-snug text-foreground">
                   {title}
                 </h2>
               </div>
 
               <p
                 className={cn(
-                  'mt-1 truncate text-left text-[11px]',
+                  'mt-0.5 truncate text-left text-[11px]',
                   exp?.urgent ? 'font-semibold text-rose-600 dark:text-rose-400' : 'text-muted-foreground'
                 )}
               >
@@ -179,14 +179,14 @@ export function VoucherTicketCard({
               </p>
 
               {/* Tag Pill + Inline Protected/Revealed Code */}
-              <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-                <span className="inline-flex max-w-full items-center truncate rounded-md bg-brand-navy/[0.06] px-2 py-0.5 text-[11px] font-medium text-foreground/85 dark:bg-white/[0.08]">
+              <div className="mt-2 flex flex-wrap items-center gap-1">
+                <span className="inline-flex max-w-full items-center truncate rounded-md bg-brand-navy/[0.06] px-2 py-0.5 text-[10.5px] font-medium text-foreground/85 dark:bg-white/[0.08]">
                   {tagLabel}
                 </span>
                 {b.voucher && (
-                  <span className="inline-flex items-center gap-1 rounded-md bg-brand-orange/12 px-2 py-0.5 font-mono text-[11px] font-bold tracking-wider text-brand-orange">
-                    <FacetedGlyph kind={revealedCode ? 'check-circle' : 'lock'} className="h-3 w-3 shrink-0" />
-                    <span className="max-w-[135px] truncate">
+                  <span className="inline-flex items-center gap-1 rounded-md bg-brand-orange/12 px-1.5 py-0.5 font-mono text-[10.5px] font-bold tracking-wider text-brand-orange">
+                    <FacetedGlyph kind={revealedCode ? 'check-circle' : 'lock'} className="h-2.5 w-2.5 shrink-0" />
+                    <span className="max-w-[110px] truncate">
                       {revealedCode || b.voucher.maskedCode}
                     </span>
                   </span>
@@ -195,7 +195,7 @@ export function VoucherTicketCard({
             </div>
 
             {/* Bottom Hairline + Circular (i) Info Toggle */}
-            <div className="mt-3 flex items-center justify-between gap-2 border-t border-foreground/[0.07] pt-2 dark:border-white/[0.08]">
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-foreground/[0.07] pt-2 dark:border-white/[0.08]">
               <button
                 type="button"
                 onClick={() => setInfoOpen((prev) => !prev)}
@@ -205,7 +205,7 @@ export function VoucherTicketCard({
               >
                 <span
                   className={cn(
-                    'inline-flex h-[18px] w-[18px] items-center justify-center rounded-full text-[10px] font-bold leading-none transition-colors',
+                    'inline-flex h-[17px] w-[17px] items-center justify-center rounded-full text-[10px] font-bold leading-none transition-colors',
                     infoOpen
                       ? 'bg-brand-orange text-white'
                       : 'bg-brand-navy text-white dark:bg-white/80 dark:text-brand-navy'
@@ -213,7 +213,7 @@ export function VoucherTicketCard({
                 >
                   i
                 </span>
-                <span>{infoOpen ? 'Hide details' : 'Details'}</span>
+                <span>{infoOpen ? 'Hide' : 'Details'}</span>
               </button>
 
               {isUsedOrCertified ? (
@@ -238,10 +238,10 @@ export function VoucherTicketCard({
             className="my-2 w-0 shrink-0 border-l-[1.5px] border-dashed border-brand-orange/35 dark:border-white/20"
           />
 
-          {/* RIGHT BRAND-NAVY STUB (w-[122px] + 6px gap/seam + 6px outer padding ≈ 136px --stub-w) */}
+          {/* RIGHT BRAND-NAVY STUB (w-[104px] + 6px gap/seam + 6px outer padding = 116px --stub-w) */}
           <div
             className={cn(
-              'relative flex w-[122px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[11px] px-2.5 py-3 text-center text-white',
+              'relative flex w-[104px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[11px] px-2 py-2.5 text-center text-white',
               stubToneClass
             )}
           >
@@ -253,13 +253,13 @@ export function VoucherTicketCard({
 
             {hasVoucher ? (
               <>
-                <span className="relative font-heading text-[24px] font-extrabold leading-none tracking-tight text-white">
+                <span className="relative font-heading text-[21px] font-extrabold leading-none tracking-tight text-white">
                   100%
                 </span>
-                <span className="relative mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-orange">
+                <span className="relative mt-1 text-[9.5px] font-bold uppercase tracking-[0.14em] text-brand-orange">
                   Exam
                 </span>
-                <div className="relative mt-3 w-full max-w-[94px]">
+                <div className="relative mt-2.5 w-full max-w-[82px]">
                   {exp?.expired ? (
                     <button
                       type="button"
@@ -491,21 +491,21 @@ export function OpenVoucherProgramTicket({
           />
 
           {/* RIGHT BRAND-NAVY STUB */}
-          <div className="binance-ticket-stub-navy relative flex w-[122px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[11px] px-2.5 py-3 text-center text-white">
+          <div className="binance-ticket-stub-navy relative flex w-[104px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[11px] px-2 py-2.5 text-center text-white">
             <div
               aria-hidden="true"
               className="pointer-events-none absolute -top-6 left-1/2 h-14 w-20 -translate-x-1/2 rounded-full bg-brand-orange/25 blur-xl"
             />
-            <span className="relative font-heading text-[22px] font-extrabold leading-none tracking-tight text-white">
+            <span className="relative font-heading text-[21px] font-extrabold leading-none tracking-tight text-white">
               {prog.voucherCoverageLabel?.match(/\d+%/)?.[0] || '100%'}
             </span>
-            <span className="relative mt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-brand-orange">
+            <span className="relative mt-1 text-[9.5px] font-bold uppercase tracking-[0.14em] text-brand-orange">
               Voucher
             </span>
             {prog.partner?.slug && (
               <Link
                 href={`/mentoring/${prog.partner.slug}/${prog.slug}`}
-                className="relative mt-3 inline-flex h-7 w-full max-w-[94px] items-center justify-center rounded-lg bg-brand-orange text-[11px] font-bold text-white shadow-sm transition hover:brightness-110"
+                className="relative mt-2.5 inline-flex h-7 w-full max-w-[82px] items-center justify-center rounded-lg bg-brand-orange text-[11px] font-bold text-white shadow-sm transition hover:brightness-110"
               >
                 {prog.status === 'open' ? 'Apply' : 'View'}
               </Link>
@@ -597,100 +597,184 @@ export const UPCOMING_VOUCHER_TICKETS: UpcomingVoucherItem[] = [
   },
 ]
 
-/** Disabled / Locked Upcoming Voucher Ticket (matches AIHubTools Brand-Navy & Orange horizontal ticket geometry) */
+/** Upcoming Voucher Ticket — featured Cisco ticket stays vibrant & interactive (NOT disabled); other 5 tickets are visually disabled/locked */
 export function UpcomingVoucherTicket({ item }: { item: UpcomingVoucherItem }) {
+  const [infoOpen, setInfoOpen] = useState(false)
+  const isActivePreview = Boolean(item.featured)
+
   return (
-    <div
-      aria-disabled="true"
-      className={cn(
-        'select-none transition-none',
-        item.featured ? 'opacity-75 grayscale-[20%]' : 'opacity-60 grayscale-[45%]'
-      )}
-    >
-      <article
+    <div className="space-y-2">
+      <div
+        aria-disabled={!isActivePreview || undefined}
         className={cn(
-          'binance-ticket-shell flex min-h-[148px] cursor-not-allowed items-stretch gap-1.5',
-          item.featured ? 'binance-ticket-shell-ready' : 'binance-ticket-shell-locked'
+          isActivePreview
+            ? 'binance-ticket-wrap'
+            : 'select-none opacity-55 grayscale-[45%] transition-none'
         )}
       >
-        {/* LEFT FROSTED CARD (Disabled State) */}
-        <div className="binance-ticket-inner relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden rounded-[11px] py-3.5 pl-4 pr-3.5">
-          <span
+        <article
+          className={cn(
+            'binance-ticket-shell flex min-h-[140px] items-stretch gap-1.5',
+            isActivePreview
+              ? 'binance-ticket-shell-ready'
+              : 'binance-ticket-shell-locked cursor-not-allowed'
+          )}
+        >
+          {/* LEFT FROSTED CARD */}
+          <div className="binance-ticket-inner relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden rounded-[11px] py-3 pl-3.5 pr-2.5">
+            <span
+              aria-hidden="true"
+              className={cn(
+                'absolute inset-y-3 left-0 w-[3px] rounded-r-full',
+                isActivePreview ? 'bg-brand-orange' : 'bg-slate-400/60 dark:bg-slate-600'
+              )}
+            />
+
+            <div className="min-w-0">
+              <div className="flex items-center gap-1.5">
+                <FacetedGlyph
+                  kind={isActivePreview ? 'key' : 'lock'}
+                  className={cn('h-3.5 w-3.5 shrink-0', !isActivePreview && 'opacity-65')}
+                />
+                <h3
+                  className={cn(
+                    'truncate font-heading text-[14px] font-bold leading-snug',
+                    isActivePreview ? 'text-foreground' : 'text-foreground/80'
+                  )}
+                >
+                  {item.title}
+                </h3>
+              </div>
+              <p className="mt-0.5 truncate text-left text-[11px] text-muted-foreground">
+                {item.subtitle}
+              </p>
+              <div className="mt-2 flex flex-wrap items-center gap-1">
+                <span className="inline-flex max-w-full items-center truncate rounded-md bg-brand-navy/[0.06] px-2 py-0.5 text-[10.5px] font-medium text-foreground/80 dark:bg-white/[0.07]">
+                  {item.trackTag}
+                </span>
+                <span
+                  className={cn(
+                    'inline-flex items-center rounded-md px-1.5 py-0.5 text-[9.5px] font-bold uppercase tracking-wider',
+                    isActivePreview
+                      ? 'bg-brand-orange/15 text-brand-orange'
+                      : 'bg-foreground/[0.07] text-muted-foreground'
+                  )}
+                >
+                  {item.badge}
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-foreground/[0.07] pt-2 text-[11px] text-muted-foreground dark:border-white/[0.08]">
+              {isActivePreview ? (
+                <button
+                  type="button"
+                  onClick={() => setInfoOpen((prev) => !prev)}
+                  aria-expanded={infoOpen}
+                  className="inline-flex items-center gap-1.5 font-medium text-muted-foreground transition-colors hover:text-foreground"
+                >
+                  <span
+                    className={cn(
+                      'inline-flex h-[17px] w-[17px] items-center justify-center rounded-full text-[10px] font-bold leading-none transition-colors',
+                      infoOpen
+                        ? 'bg-brand-orange text-white'
+                        : 'bg-brand-navy text-white dark:bg-white/80 dark:text-brand-navy'
+                    )}
+                  >
+                    i
+                  </span>
+                  <span>{infoOpen ? 'Hide' : 'Details'}</span>
+                </button>
+              ) : (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-flex h-[17px] w-[17px] items-center justify-center rounded-full bg-foreground/25 text-[10px] font-bold text-background dark:bg-white/25 dark:text-slate-950">
+                    i
+                  </span>
+                  <span>Not open yet</span>
+                </span>
+              )}
+              <span
+                className={cn(
+                  'font-mono text-[10px] font-bold uppercase tracking-wider',
+                  isActivePreview ? 'text-brand-orange' : 'opacity-70'
+                )}
+              >
+                {isActivePreview ? 'Next Drop' : 'Locked'}
+              </span>
+            </div>
+          </div>
+
+          {/* VERTICAL DASHED PERFORATION */}
+          <div
             aria-hidden="true"
             className={cn(
-              'absolute inset-y-3 left-0 w-[3px] rounded-r-full',
-              item.featured ? 'bg-brand-orange/70' : 'bg-slate-400/60 dark:bg-slate-600'
+              'my-2 w-0 shrink-0 border-l-[1.5px] border-dashed',
+              isActivePreview
+                ? 'border-brand-orange/35 dark:border-white/20'
+                : 'border-foreground/20 dark:border-white/15'
             )}
           />
 
-          <div className="min-w-0">
-            <div className="flex items-center gap-1.5">
-              <FacetedGlyph kind="lock" className="h-3.5 w-3.5 shrink-0 opacity-70" />
-              <h3 className="truncate font-heading text-[15px] font-bold leading-snug text-foreground/85">
-                {item.title}
-              </h3>
-            </div>
-            <p className="mt-1 truncate text-left text-[11px] text-muted-foreground">
-              {item.subtitle}
-            </p>
-            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
-              <span className="inline-flex max-w-full items-center truncate rounded-md bg-brand-navy/[0.06] px-2 py-0.5 text-[11px] font-medium text-muted-foreground dark:bg-white/[0.07]">
-                {item.trackTag}
-              </span>
-              <span
-                className={cn(
-                  'inline-flex items-center rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider',
-                  item.featured
-                    ? 'bg-brand-orange/15 text-brand-orange'
-                    : 'bg-foreground/[0.07] text-muted-foreground'
-                )}
-              >
-                {item.badge}
-              </span>
-            </div>
-          </div>
-
-          <div className="mt-3 flex items-center justify-between gap-2 border-t border-foreground/[0.07] pt-2 text-[11px] text-muted-foreground dark:border-white/[0.08]">
-            <span className="inline-flex items-center gap-1.5">
-              <span className="inline-flex h-[18px] w-[18px] items-center justify-center rounded-full bg-foreground/25 text-[10px] font-bold text-background dark:bg-white/25 dark:text-slate-950">
-                i
-              </span>
-              <span>Not open yet</span>
-            </span>
-            <span className="font-mono text-[10px] uppercase tracking-wider opacity-75">
-              Locked
-            </span>
-          </div>
-        </div>
-
-        {/* VERTICAL DASHED PERFORATION */}
-        <div
-          aria-hidden="true"
-          className="my-2 w-0 shrink-0 border-l-[1.5px] border-dashed border-foreground/20 dark:border-white/15"
-        />
-
-        {/* RIGHT STUB (Disabled / Locked) */}
-        <div className="binance-ticket-stub-locked relative flex w-[122px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[11px] px-2.5 py-3 text-center text-white">
-          <span className="font-heading text-[22px] font-extrabold leading-none tracking-tight text-white/80">
-            {item.value}
-          </span>
-          <span
+          {/* RIGHT STUB (w-[104px]) */}
+          <div
             className={cn(
-              'mt-1 text-[10px] font-bold uppercase tracking-[0.14em]',
-              item.featured ? 'text-brand-orange/90' : 'text-slate-400'
+              'relative flex w-[104px] shrink-0 flex-col items-center justify-center overflow-hidden rounded-[11px] px-2 py-2.5 text-center text-white',
+              isActivePreview ? 'binance-ticket-stub-navy' : 'binance-ticket-stub-locked'
             )}
           >
-            {item.unit}
-          </span>
-          <button
-            type="button"
-            disabled
-            className="mt-3 h-7 w-full max-w-[94px] cursor-not-allowed rounded-lg border border-white/10 bg-white/10 text-[11px] font-semibold text-slate-300"
-          >
-            {item.featured ? 'Upcoming' : 'Locked'}
-          </button>
+            {isActivePreview && (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute -top-6 left-1/2 h-14 w-20 -translate-x-1/2 rounded-full bg-brand-orange/25 blur-xl"
+              />
+            )}
+            <span
+              className={cn(
+                'relative font-heading text-[21px] font-extrabold leading-none tracking-tight',
+                isActivePreview ? 'text-white' : 'text-white/75'
+              )}
+            >
+              {item.value}
+            </span>
+            <span
+              className={cn(
+                'relative mt-1 text-[9.5px] font-bold uppercase tracking-[0.14em]',
+                isActivePreview ? 'text-brand-orange' : 'text-slate-400'
+              )}
+            >
+              {item.unit}
+            </span>
+            {isActivePreview ? (
+              <button
+                type="button"
+                onClick={() => setInfoOpen((prev) => !prev)}
+                className="relative mt-2.5 h-7 w-full max-w-[82px] rounded-lg bg-brand-orange text-[11px] font-bold text-white shadow-sm transition hover:brightness-110"
+              >
+                Upcoming
+              </button>
+            ) : (
+              <button
+                type="button"
+                disabled
+                className="relative mt-2.5 h-7 w-full max-w-[82px] cursor-not-allowed rounded-lg border border-white/10 bg-white/10 text-[11px] font-semibold text-slate-300"
+              >
+                Locked
+              </button>
+            )}
+          </div>
+        </article>
+      </div>
+
+      {isActivePreview && infoOpen && (
+        <div className="liquid-glass-sidebar rounded-2xl p-3.5 text-xs leading-relaxed text-muted-foreground">
+          <p className="font-heading text-xs font-bold text-foreground">
+            Cisco Certification Scholarship · Upcoming
+          </p>
+          <p className="mt-1 text-left">
+            Upcoming certification exam voucher drop covering Networking &amp; Cybersecurity tracks. Your verified account email will be notified as soon as applications open.
+          </p>
         </div>
-      </article>
+      )}
     </div>
   )
 }
