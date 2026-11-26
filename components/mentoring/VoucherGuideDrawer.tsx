@@ -135,7 +135,7 @@ function QuotaProgressBar({
           </span>
         </span>
       </div>
-      <div className="liquid-glass-track h-2 w-full overflow-hidden rounded-full p-[1px]">
+      <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200/90 ring-1 ring-inset ring-slate-900/10 dark:bg-white/12 dark:ring-white/15">
         <div
           className={cn(
             'liquid-glass-bar h-full rounded-full transition-all duration-300',
@@ -247,6 +247,11 @@ export function VoucherGuidePanel({
   onReveal,
   onCopy,
 }: VoucherGuidePanelProps) {
+  const [alertSaved, setAlertSaved] = useState(false)
+
+  useEffect(() => {
+    setAlertSaved(false)
+  }, [rendered])
 
   const beneficiary =
     rendered.kind === 'beneficiary'
@@ -402,7 +407,7 @@ export function VoucherGuidePanel({
   ]
 
   const timelineProgressPct =
-    currentStageIdx < 0 ? 12 : Math.min(100, Math.round(((currentStageIdx + 1) / timelineSteps.length) * 100))
+    currentStageIdx < 0 ? 25 : Math.min(100, Math.round(((currentStageIdx + 1) / timelineSteps.length) * 100))
 
   const voucherCopyKey = beneficiary?.voucher ? `v-${beneficiary.voucher.id}` : ''
   const voucherCopied = Boolean(voucherCopyKey && copiedId === voucherCopyKey)
@@ -598,11 +603,23 @@ export function VoucherGuidePanel({
               </div>
 
               {!closedNegative && (
-                <div className="liquid-glass-track mt-3 h-1.5 w-full overflow-hidden rounded-full p-[1px]">
+                <div className="mt-3 flex items-center gap-2.5">
                   <div
-                    className="liquid-glass-bar h-full rounded-full bg-gradient-to-r from-brand-orange to-amber-500 transition-[width] duration-300"
-                    style={{ width: `${timelineProgressPct}%` }}
-                  />
+                    role="progressbar"
+                    aria-valuenow={timelineProgressPct}
+                    aria-valuemin={0}
+                    aria-valuemax={100}
+                    aria-label="Voucher journey progress"
+                    className="h-2.5 flex-1 overflow-hidden rounded-full bg-slate-200/90 ring-1 ring-inset ring-slate-900/10 dark:bg-white/12 dark:ring-white/15"
+                  >
+                    <div
+                      className="liquid-glass-bar h-full rounded-full bg-brand-orange shadow-[0_0_10px_rgba(255,107,0,0.45)] transition-[width] duration-300"
+                      style={{ width: `${timelineProgressPct}%` }}
+                    />
+                  </div>
+                  <span className="shrink-0 font-mono text-[10.5px] font-bold tabular-nums text-brand-orange">
+                    {timelineProgressPct}%
+                  </span>
                 </div>
               )}
 
@@ -862,10 +879,15 @@ export function VoucherGuidePanel({
               <FacetedGlyph kind="external" onAccent className="h-3.5 w-3.5" />
             </Link>
           ) : (
-            <span className="inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full bg-brand-navy px-4 text-xs font-semibold text-white shadow-sm">
-              <FacetedGlyph kind="bell" onAccent className="h-3.5 w-3.5 text-brand-orange" />
-              Opening Soon · Alert Active
-            </span>
+            <button
+              type="button"
+              onClick={() => setAlertSaved(true)}
+              title={userEmail ? `We will notify ${userEmail} when applications open` : 'Email alert when applications open'}
+              className="btn-primary inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold shadow-sm transition-all"
+            >
+              <FacetedGlyph kind={alertSaved ? 'check' : 'bell'} onAccent className="h-3.5 w-3.5" />
+              {alertSaved ? "Saved · We'll email you" : 'Email me with the opening'}
+            </button>
           )}
         </div>
       </div>

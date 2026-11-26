@@ -1117,8 +1117,7 @@ export default function ChatPage() {
 
   const handleCalendarGenerated = (roadmap: RoadmapCalendar) => {
     setRoadmaps((prev) => [roadmap, ...prev.filter((r) => r.id !== roadmap.id)])
-    const stats = computeRoadmapStats(roadmap)
-    const tokenMsg = `I built your personalized **${roadmap.title}** (${roadmap.weeks.length} weeks · ${stats.studySessions} sessions · ${stats.weeklyHoursAvg}h/week) grounded in verified AIHubTools courses.\n\n[[roadmap-calendar:${roadmap.id}]]`
+    const tokenMsg = `Your **${roadmap.title}** calendar is ready! Click **Open Calendar** to see your weekly plan.\n\n[[roadmap-calendar:${roadmap.id}]]`
     const isSeed = activeIdRef.current === 'greet'
     const sid = isSeed ? `c${Date.now()}` : activeIdRef.current
     setSessions((prev) => {
@@ -1306,7 +1305,7 @@ export default function ChatPage() {
       if (preview.matched) {
         const isSeed = activeIdRef.current === 'greet'
         const sid = isSeed ? `c${Date.now()}` : activeIdRef.current
-        const replyText = `I prepared a deterministic schedule update for **${targetRoadmapForReschedule.title}** (0 AI tokens used):\n\n- ${preview.summary}\n- Preserved all completed sessions, prerequisites, and personal notes.\n\nReview and apply the change below, or open the calendar panel.`
+        const replyText = `I updated your **${targetRoadmapForReschedule.title}** schedule:\n\n- ${preview.summary}\n\nClick **Apply & Open Calendar** below to save your changes.`
         setSessions((prev) => {
           const nextMsgs: Message[] = [
             ...messages,
