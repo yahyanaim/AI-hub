@@ -232,38 +232,10 @@ export default function AboutPage() {
                   className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
                 >
                   <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
-                  Contact Support (yahyanaim2001@gmail.com)
+                  Contact Support
                 </a>
               </div>
             </section>
-          </div>
-
-          {/* Legal & Trust Footer Bar */}
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-muted/30 px-5 py-4 text-xs text-muted-foreground">
-            <span>Transparency &amp; User Control</span>
-            <div className="flex flex-wrap items-center gap-2.5">
-              <Link
-                href="/privacy"
-                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
-              >
-                Privacy Policy
-                <FacetedGlyph kind="arrow" className="h-3 w-3" />
-              </Link>
-              <Link
-                href="/terms"
-                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
-              >
-                Terms of Service
-                <FacetedGlyph kind="arrow" className="h-3 w-3" />
-              </Link>
-              <Link
-                href="/find-by-goal"
-                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
-              >
-                Find by Goal
-                <FacetedGlyph kind="arrow" className="h-3 w-3" />
-              </Link>
-            </div>
           </div>
         </div>
       </div>

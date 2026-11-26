@@ -8,6 +8,7 @@ import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp } from '@/lib/store'
 import { invalidateAuthMeCache } from '@/lib/client/auth-me'
 import { Avatar } from '@/components/ui/Avatar'
+import { EmailVerificationModal } from '@/components/profile/EmailVerificationModal'
 import { ToolCard } from '@/components/cards/ToolCard'
 import { DevToolCard } from '@/components/cards/DevToolCard'
 import { RepoCard } from '@/components/cards/RepoCard'
@@ -273,6 +274,10 @@ export function ProfileView({ username }: { username: string }) {
   const [savingSettings, setSavingSettings] = useState(false)
   const [uploadingAvatar, setUploadingAvatar] = useState(false)
   const [settingsFeedback, setSettingsFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+
+  // Dedicated Email Verification Popup Modal
+  const [verifyModalOpen, setVerifyModalOpen] = useState(false)
+  const [verifyModalNotice, setVerifyModalNotice] = useState<string | null>(null)
 
   // Inline Email Verification OTP inside Settings
   const [verifyStep, setVerifyStep] = useState<'idle' | 'sent'>('idle')
@@ -714,7 +719,10 @@ export function ProfileView({ username }: { username: string }) {
                 {emailLoaded && !accountEmail ? (
                   <button
                     type="button"
-                    onClick={() => openSettingsModal('Add your email address first to unlock My Mentoring Programs.')}
+                    onClick={() => {
+                      setVerifyModalNotice('Add & verify your email address to unlock My Mentoring Programs.')
+                      setVerifyModalOpen(true)
+                    }}
                     className="liquid-glass-badge group inline-flex h-9 items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/12 px-3.5 text-xs font-semibold text-orange-700 transition-all hover:border-brand-orange/60 hover:bg-brand-orange/20 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange"
                   >
                     <FacetedGlyph kind="graduation" className="h-3.5 w-3.5" />
@@ -773,7 +781,10 @@ export function ProfileView({ username }: { username: string }) {
             {isOwn && emailLoaded && !accountEmail && (
               <button
                 type="button"
-                onClick={() => openSettingsModal()}
+                onClick={() => {
+                  setVerifyModalNotice(null)
+                  setVerifyModalOpen(true)
+                }}
                 className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 transition-colors hover:bg-amber-500/20 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-300"
               >
                 <FacetedGlyph kind="mail" className="h-3 w-3" />
@@ -786,7 +797,10 @@ export function ProfileView({ username }: { username: string }) {
               !(profileEmailVerified || emailVerified || Boolean(user.emailVerified)) && (
                 <button
                   type="button"
-                  onClick={() => openSettingsModal()}
+                  onClick={() => {
+                    setVerifyModalNotice(null)
+                    setVerifyModalOpen(true)
+                  }}
                   className="inline-flex items-center gap-1 rounded-full border border-brand-orange/40 bg-brand-orange/12 px-2.5 py-0.5 text-[11px] font-semibold text-brand-orange transition-colors hover:bg-brand-orange hover:text-white"
                 >
                   <FacetedGlyph kind="mail" className="h-3 w-3" />
@@ -1443,6 +1457,34 @@ export function ProfileView({ username }: { username: string }) {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Dedicated Email Verification Popup Modal (3-step OTP state machine) */}
+      {isOwn && (
+        <EmailVerificationModal
+          open={verifyModalOpen}
+          initialEmail={accountEmail}
+          notice={verifyModalNotice}
+          onClose={() => {
+            setVerifyModalOpen(false)
+            setVerifyModalNotice(null)
+          }}
+          onEmailSaved={(savedEmail) => {
+            setAccountEmail(savedEmail)
+            setEmailInput(savedEmail)
+            setEmailVerified(false)
+            setProfileEmailVerified(false)
+            invalidateAuthMeCache()
+          }}
+          onVerified={(verifiedEmail) => {
+            setAccountEmail(verifiedEmail)
+            setEmailInput(verifiedEmail)
+            setEmailVerified(true)
+            setProfileEmailVerified(true)
+            updateCurrentUser({ emailVerified: true })
+            invalidateAuthMeCache()
+          }}
+        />
       )}
     </div>
   )
