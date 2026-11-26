@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
@@ -145,6 +145,118 @@ function QuotaProgressBar({
         />
       </div>
     </div>
+  )
+}
+
+/**
+ * Folded-paper geometric vector-art step badge matching AIHubTools' FacetedGlyph palette.
+ * Renders a faceted beveled hexagon with origami shading + geometric numeral or check mark.
+ */
+function FacetedStepBadge({
+  num,
+  state,
+}: {
+  num: string
+  state: 'passed' | 'active' | 'upcoming'
+}) {
+  const uid = useId().replace(/:/g, '')
+  const clipId = `step-hex-${uid}`
+
+  // Exact folded-paper polygon palettes matching FacetedGlyph.tsx
+  const palette =
+    state === 'passed'
+      ? ['#6EE7B7', '#34D399', '#10B981', '#059669', '#047857']
+      : state === 'active'
+        ? ['#FFD17A', '#FFAB32', '#FF7900', '#ED5900', '#BB3700']
+        : ['#F8FAFC', '#E2E8F0', '#CBD5E1', '#94A3B8', '#64748B']
+
+  return (
+    <span
+      className={cn(
+        'relative z-10 inline-flex h-9 w-9 shrink-0 items-center justify-center transition-transform duration-200 group-hover:scale-105',
+        state === 'active' && 'drop-shadow-[0_6px_14px_rgba(255,107,0,0.42)]',
+        state === 'passed' && 'drop-shadow-[0_4px_12px_rgba(16,185,129,0.38)]',
+        state === 'upcoming' && 'drop-shadow-[0_2px_6px_rgba(15,23,42,0.12)]'
+      )}
+    >
+      <svg
+        viewBox="0 0 36 36"
+        width={36}
+        height={36}
+        aria-hidden="true"
+        className="h-9 w-9"
+        fill="none"
+      >
+        <defs>
+          <clipPath id={clipId}>
+            {/* Crisp gem-cut beveled hexagon silhouette */}
+            <path d="M18 1.5L32.3 9.75V26.25L18 34.5L3.7 26.25V9.75L18 1.5Z" />
+          </clipPath>
+        </defs>
+
+        {/* Faceted folded-paper polygon fills */}
+        <g clipPath={`url(#${clipId})`}>
+          <rect x="0" y="0" width="36" height="36" fill={palette[2]} />
+          <polygon points="0,0 21,0 14,19 0,14" fill={palette[0]} />
+          <polygon points="21,0 36,0 36,16 14,19" fill={palette[1]} />
+          <polygon points="14,19 36,16 36,36 18,36" fill={palette[3]} />
+          <polygon points="0,14 14,19 18,36 0,36" fill={palette[4]} />
+          {/* Subtle inner diagonal fold sheen */}
+          <polygon
+            points="18,4 29.8,10.8 18,17.5 6.2,10.8"
+            fill="#FFFFFF"
+            fillOpacity={state === 'upcoming' ? 0.35 : 0.18}
+          />
+        </g>
+
+        {/* Precision beveled facet rim */}
+        <path
+          d="M18 1.5L32.3 9.75V26.25L18 34.5L3.7 26.25V9.75L18 1.5Z"
+          stroke={state === 'active' ? '#FFF4DF' : state === 'passed' ? '#D1FAE5' : '#FFFFFF'}
+          strokeOpacity={state === 'upcoming' ? 0.85 : 0.72}
+          strokeWidth={1.25}
+        />
+
+        {/* Inner dark geometric core plate for high-contrast active/upcoming legibility */}
+        {state === 'active' && (
+          <path
+            d="M18 6.5L27.8 12.2V23.8L18 29.5L8.2 23.8V12.2L18 6.5Z"
+            fill="#0B1221"
+            fillOpacity={0.86}
+            stroke="#FFD17A"
+            strokeOpacity={0.55}
+            strokeWidth={0.9}
+          />
+        )}
+        {state === 'upcoming' && (
+          <path
+            d="M18 6.5L27.8 12.2V23.8L18 29.5L8.2 23.8V12.2L18 6.5Z"
+            className="fill-white/90 dark:fill-[#111C33]/92"
+            stroke="#FF7900"
+            strokeOpacity={0.28}
+            strokeWidth={0.9}
+          />
+        )}
+      </svg>
+
+      {/* Center Vector Check or Faceted Step Numeral */}
+      <span className="pointer-events-none absolute inset-0 flex items-center justify-center">
+        {state === 'passed' ? (
+          <FacetedGlyph kind="check" onAccent className="h-3.5 w-3.5" />
+        ) : (
+          <span
+            className={cn(
+              'font-heading text-[11px] font-extrabold tracking-tight',
+              state === 'active'
+                ? 'text-[#FFD17A]'
+                : 'text-brand-navy/85 dark:text-slate-200'
+            )}
+          >
+            {num}
+          </span>
+        )}
+      </span>
+    </span>
   )
 }
 
@@ -646,7 +758,7 @@ export function VoucherGuidePanel({
                           <span
                             aria-hidden="true"
                             className={cn(
-                              'absolute left-[15px] top-8 h-[calc(100%+2px)] w-[2px] rounded-full',
+                              'absolute left-[17px] top-9 h-[calc(100%+2px)] w-[2px] rounded-full',
                               passed
                                 ? 'bg-gradient-to-b from-emerald-500 to-brand-orange'
                                 : current || activePreview
@@ -655,22 +767,10 @@ export function VoucherGuidePanel({
                             )}
                           />
                         )}
-                        <span
-                          className={cn(
-                            'relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border font-mono text-[10.5px] font-bold backdrop-blur-md transition-all',
-                            passed
-                              ? 'border-emerald-500/70 bg-emerald-500 text-white shadow-[0_0_12px_-2px_rgba(16,185,129,0.5)]'
-                              : current || activePreview
-                                ? 'border-brand-orange bg-brand-navy text-brand-orange ring-4 ring-brand-orange/20 shadow-[0_0_16px_-2px_rgba(255,107,0,0.45)]'
-                                : 'border-white/75 bg-white/70 text-muted-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] dark:border-white/15 dark:bg-white/10 dark:shadow-none'
-                          )}
-                        >
-                          {passed ? (
-                            <FacetedGlyph kind="check" onAccent className="h-3.5 w-3.5" />
-                          ) : (
-                            step.num
-                          )}
-                        </span>
+                        <FacetedStepBadge
+                          num={step.num}
+                          state={passed ? 'passed' : current || activePreview ? 'active' : 'upcoming'}
+                        />
                         <div
                           className={cn(
                             'relative flex-1 overflow-hidden rounded-2xl border py-2.5 pl-3.5 pr-3 backdrop-blur-md transition-all',

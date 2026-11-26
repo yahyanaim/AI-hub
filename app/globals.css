@@ -1170,6 +1170,9 @@ body {
 /* AIHubTools Brand-Navy & Brand-Orange Horizontal Ticket Voucher fused with Apple Liquid Glass */
 .binance-ticket-wrap {
   position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   filter: drop-shadow(0 12px 24px rgba(11, 18, 33, 0.1))
     drop-shadow(0 2px 6px rgba(11, 18, 33, 0.05));
   transition: filter 0.24s ease, transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
@@ -1195,6 +1198,10 @@ body {
   --stub-w: 116px;
   --notch-r: 9px;
   position: relative;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
   border-radius: 16px;
   padding: 6px;
   -webkit-backdrop-filter: blur(26px) saturate(210%);
@@ -1212,6 +1219,15 @@ body {
     radial-gradient(circle var(--notch-r) at calc(100% - var(--stub-w)) 0, transparent 98%, #000 100%),
     radial-gradient(circle var(--notch-r) at calc(100% - var(--stub-w)) 100%, transparent 98%, #000 100%);
   mask-composite: intersect;
+}
+
+@media (max-width: 639px) {
+  .binance-ticket-shell {
+    --stub-w: 94px;
+    --notch-r: 7px;
+    border-radius: 14px;
+    padding: 5px;
+  }
 }
 
 .binance-ticket-shell-ready {

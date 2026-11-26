@@ -603,6 +603,8 @@ export function AdminDashboardClient({
   const [promoAdminBusy, setPromoAdminBusy] = useState(false)
   const [promoAdminMsg, setPromoAdminMsg] = useState<string | null>(null)
   const [dismissedBanner, setDismissedBanner] = useState(false)
+  const [auditLogPage, setAuditLogPage] = useState(1)
+  const AUDIT_LOG_PAGE_SIZE = 8
   const [userSort, setUserSort] = useState<{ field: 'name' | 'createdAt' | 'quota'; dir: 'asc' | 'desc' }>({
     field: 'createdAt',
     dir: 'desc',
@@ -2032,7 +2034,7 @@ export function AdminDashboardClient({
         {/* Left Floating Vertical Icon Rail (Nexora-style) */}
         <aside
           aria-label="Admin section rail"
-          className="sticky top-5 hidden h-[calc(100vh-7rem)] w-[62px] shrink-0 flex-col items-center justify-between rounded-[28px] border border-slate-200/80 bg-white py-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:flex dark:border-white/10 dark:bg-[#13161E]"
+          className="sticky top-5 z-40 hidden h-[calc(100vh-7rem)] w-[62px] shrink-0 flex-col items-center justify-between rounded-[28px] border border-slate-200/80 bg-white py-3 shadow-[0_1px_2px_rgba(16,24,40,0.04)] lg:flex dark:border-white/10 dark:bg-[#13161E]"
         >
           {/* Theme Toggle Pill */}
           <div className="flex flex-col items-center gap-1 rounded-full bg-slate-100 p-1 dark:bg-white/5">
@@ -2084,7 +2086,7 @@ export function AdminDashboardClient({
                   )}
                 >
                   <FacetedGlyph kind={icon} onAccent={active} className="h-[18px] w-[18px]" />
-                  <span className="pointer-events-none absolute left-14 z-40 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-md transition-opacity group-hover:opacity-100 dark:bg-slate-800">
+                  <span className="pointer-events-none absolute left-14 z-50 whitespace-nowrap rounded-lg bg-slate-900 px-2.5 py-1 text-[11px] font-medium text-white opacity-0 shadow-lg ring-1 ring-white/15 transition-opacity group-hover:opacity-100 dark:bg-slate-800">
                     {item.label}
                   </span>
                 </button>
@@ -2105,7 +2107,7 @@ export function AdminDashboardClient({
         </aside>
 
         {/* Main Content Workspace */}
-        <main className="min-w-0 flex-1 space-y-5">
+        <main className="relative z-10 min-w-0 flex-1 space-y-5">
           {/* Identity & Environment Strip */}
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200/80 bg-white px-4 py-2.5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
             <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -2156,6 +2158,73 @@ export function AdminDashboardClient({
                   />
                 </div>
               )}
+            </div>
+          </div>
+
+          {/* Page Header Card — always sits at the top above section content */}
+          <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-6 dark:border-white/10 dark:bg-[#13161E]">
+            <div className="space-y-1.5">
+              <div className="flex items-center gap-1.5 text-xs text-slate-400">
+                <span>{activeNav.group}</span>
+                <FacetedGlyph kind="chevron-right" className="h-2.5 w-2.5 opacity-60" />
+                <span className="font-medium text-slate-600 dark:text-slate-300">{activeNav.label}</span>
+              </div>
+              <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+                {activeNav.label}
+              </h1>
+              <p className="text-sm text-slate-500 dark:text-slate-400">{activeNav.subtitle}</p>
+              <div className="pt-1">
+                <button
+                  type="button"
+                  onClick={() => setShowHowItWorks((v) => !v)}
+                  className="inline-flex items-center gap-1.5 rounded-full bg-brand-orange/10 px-3 py-1 text-xs font-medium text-brand-orange transition-colors hover:bg-brand-orange/15"
+                >
+                  <FacetedGlyph kind="info" className="h-3.5 w-3.5" />
+                  How metrics work
+                  <FacetedGlyph kind="chevron-down" className={cn('h-3 w-3 transition-transform', showHowItWorks && 'rotate-180')} />
+                </button>
+                {showHowItWorks && data && (
+                  <p className="mt-2 max-w-2xl rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
+                    Range: <strong>{data.range.from}</strong> to <strong>{data.range.to}</strong> ({data.range.daysCount}d).{' '}
+                    {data.range.trackingStartedAt
+                      ? `Time-series tracking started on ${data.range.trackingStartedAt}; prior days are zero and never fabricated.`
+                      : 'Time-series tracking starts on first recorded event; lifetime totals reflect existing Redis data.'}
+                  </p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {data && (
+                <>
+                  <button
+                    type="button"
+                    onClick={exportSeriesCsv}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                  >
+                    Export CSV
+                  </button>
+                  <button
+                    type="button"
+                    onClick={exportDashboardJson}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                  >
+                    Export JSON
+                  </button>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={() => {
+                  void fetchDashboard({ silent: true, force: true })
+                  if (section === 'google-analytics') void fetchGsc({ forceRefresh: true })
+                }}
+                disabled={refreshing || gscLoading}
+                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+              >
+                <FacetedGlyph kind="refresh" className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
+                {refreshing ? 'Refreshing…' : 'Refresh metrics'}
+              </button>
             </div>
           </div>
 
@@ -2280,73 +2349,6 @@ export function AdminDashboardClient({
               </button>
             </div>
           )}
-
-          {/* Page Header Card */}
-          <div className="flex flex-wrap items-start justify-between gap-4 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] sm:p-6 dark:border-white/10 dark:bg-[#13161E]">
-            <div className="space-y-1.5">
-              <div className="flex items-center gap-1.5 text-xs text-slate-400">
-                <span>{activeNav.group}</span>
-                <FacetedGlyph kind="chevron-right" className="h-2.5 w-2.5 opacity-60" />
-                <span className="font-medium text-slate-600 dark:text-slate-300">{activeNav.label}</span>
-              </div>
-              <h1 className="font-heading text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
-                {activeNav.label}
-              </h1>
-              <p className="text-sm text-slate-500 dark:text-slate-400">{activeNav.subtitle}</p>
-              <div className="pt-1">
-                <button
-                  type="button"
-                  onClick={() => setShowHowItWorks((v) => !v)}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-brand-orange/10 px-3 py-1 text-xs font-medium text-brand-orange transition-colors hover:bg-brand-orange/15"
-                >
-                  <FacetedGlyph kind="info" className="h-3.5 w-3.5" />
-                  How metrics work
-                  <FacetedGlyph kind="chevron-down" className={cn('h-3 w-3 transition-transform', showHowItWorks && 'rotate-180')} />
-                </button>
-                {showHowItWorks && data && (
-                  <p className="mt-2 max-w-2xl rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600 dark:border-white/10 dark:bg-white/5 dark:text-slate-300">
-                    Range: <strong>{data.range.from}</strong> to <strong>{data.range.to}</strong> ({data.range.daysCount}d).{' '}
-                    {data.range.trackingStartedAt
-                      ? `Time-series tracking started on ${data.range.trackingStartedAt}; prior days are zero and never fabricated.`
-                      : 'Time-series tracking starts on first recorded event; lifetime totals reflect existing Redis data.'}
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2">
-              {data && (
-                <>
-                  <button
-                    type="button"
-                    onClick={exportSeriesCsv}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-                  >
-                    Export CSV
-                  </button>
-                  <button
-                    type="button"
-                    onClick={exportDashboardJson}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-                  >
-                    Export JSON
-                  </button>
-                </>
-              )}
-              <button
-                type="button"
-                onClick={() => {
-                  void fetchDashboard({ silent: true, force: true })
-                  if (section === 'google-analytics') void fetchGsc({ forceRefresh: true })
-                }}
-                disabled={refreshing || gscLoading}
-                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
-              >
-                <FacetedGlyph kind="refresh" className={cn('h-3.5 w-3.5', refreshing && 'animate-spin')} />
-                {refreshing ? 'Refreshing…' : 'Refresh metrics'}
-              </button>
-            </div>
-          </div>
 
           {actionFeedback && (
             <div
@@ -4794,45 +4796,123 @@ export function AdminDashboardClient({
                     </div>
 
                     <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
-                      <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
-                        Admin Audit Log
-                      </h3>
-                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                        Recent sensitive admin actions (approvals, grants, user updates/deletes, promo changes, and chat lock toggles).
-                      </p>
-                      <div className="mt-4 space-y-2 text-xs">
-                        {!data.auditLogs || data.auditLogs.length === 0 ? (
-                          <p className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-slate-400 dark:border-white/10">
-                            No admin audit events recorded yet.
-                          </p>
-                        ) : (
-                          data.auditLogs.map((entry) => (
-                            <div
-                              key={entry.id}
-                              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-3.5 py-2.5 dark:border-white/10"
-                            >
-                              <div className="flex min-w-0 items-center gap-2">
-                                <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800 dark:bg-white/10 dark:text-slate-200">
-                                  {entry.action}
-                                </span>
-                                {entry.target && (
-                                  <span className="truncate font-medium text-slate-900 dark:text-white">
-                                    {entry.target}
-                                  </span>
-                                )}
-                                {entry.details && (
-                                  <span className="truncate text-slate-500 dark:text-slate-400">
-                                    · {entry.details}
-                                  </span>
-                                )}
+                      {(() => {
+                        const allAuditLogs = data.auditLogs ?? []
+                        const totalAudit = allAuditLogs.length
+                        const totalAuditPages = Math.max(1, Math.ceil(totalAudit / AUDIT_LOG_PAGE_SIZE))
+                        const safeAuditPage = Math.min(Math.max(1, auditLogPage), totalAuditPages)
+                        const startIdx = (safeAuditPage - 1) * AUDIT_LOG_PAGE_SIZE
+                        const pageEntries = allAuditLogs.slice(startIdx, startIdx + AUDIT_LOG_PAGE_SIZE)
+
+                        return (
+                          <>
+                            <div className="flex flex-wrap items-start justify-between gap-2">
+                              <div>
+                                <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                                  Admin Audit Log
+                                </h3>
+                                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                                  Recent sensitive admin actions (approvals, grants, user updates/deletes, promo changes, and chat lock toggles).
+                                </p>
                               </div>
-                              <span className="shrink-0 font-mono text-[11px] text-slate-400">
-                                {entry.at.slice(0, 19).replace('T', ' ')} UTC
-                              </span>
+                              {totalAudit > 0 && (
+                                <span className="rounded-full bg-slate-100 px-2.5 py-1 font-mono text-[11px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-300">
+                                  {totalAudit} events · Page {safeAuditPage}/{totalAuditPages}
+                                </span>
+                              )}
                             </div>
-                          ))
-                        )}
-                      </div>
+
+                            <div className="mt-4 space-y-2 text-xs">
+                              {totalAudit === 0 ? (
+                                <p className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-slate-400 dark:border-white/10">
+                                  No admin audit events recorded yet.
+                                </p>
+                              ) : (
+                                pageEntries.map((entry) => (
+                                  <div
+                                    key={entry.id}
+                                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-3.5 py-2.5 dark:border-white/10"
+                                  >
+                                    <div className="flex min-w-0 items-center gap-2">
+                                      <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-800 dark:bg-white/10 dark:text-slate-200">
+                                        {entry.action}
+                                      </span>
+                                      {entry.target && (
+                                        <span className="truncate font-medium text-slate-900 dark:text-white">
+                                          {entry.target}
+                                        </span>
+                                      )}
+                                      {entry.details && (
+                                        <span className="truncate text-slate-500 dark:text-slate-400">
+                                          · {entry.details}
+                                        </span>
+                                      )}
+                                    </div>
+                                    <span className="shrink-0 font-mono text-[11px] text-slate-400">
+                                      {entry.at.slice(0, 19).replace('T', ' ')} UTC
+                                    </span>
+                                  </div>
+                                ))
+                              )}
+                            </div>
+
+                            {totalAuditPages > 1 && (
+                              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs dark:border-white/10">
+                                <span className="text-slate-500 dark:text-slate-400">
+                                  Showing <strong className="text-slate-800 dark:text-slate-200">{startIdx + 1}–{Math.min(startIdx + AUDIT_LOG_PAGE_SIZE, totalAudit)}</strong> of{' '}
+                                  <strong className="text-slate-800 dark:text-slate-200">{totalAudit}</strong>
+                                </span>
+                                <div className="flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    disabled={safeAuditPage <= 1}
+                                    onClick={() => setAuditLogPage((p) => Math.max(1, p - 1))}
+                                    className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                                  >
+                                    <FacetedGlyph kind="chevron-left" className="h-3 w-3" />
+                                    Prev
+                                  </button>
+                                  {Array.from({ length: totalAuditPages }, (_, i) => i + 1)
+                                    .filter((p) => p === 1 || p === totalAuditPages || Math.abs(p - safeAuditPage) <= 1)
+                                    .map((p, idx, arr) => {
+                                      const prev = arr[idx - 1]
+                                      const showEllipsis = prev !== undefined && p - prev > 1
+                                      return (
+                                        <span key={p} className="inline-flex items-center gap-1">
+                                          {showEllipsis && (
+                                            <span className="px-1 text-slate-400">…</span>
+                                          )}
+                                          <button
+                                            type="button"
+                                            onClick={() => setAuditLogPage(p)}
+                                            aria-current={p === safeAuditPage ? 'page' : undefined}
+                                            className={cn(
+                                              'inline-flex h-8 min-w-[2rem] items-center justify-center rounded-full px-2.5 font-mono text-xs font-semibold transition-colors',
+                                              p === safeAuditPage
+                                                ? 'bg-brand-orange text-white shadow-sm'
+                                                : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10'
+                                            )}
+                                          >
+                                            {p}
+                                          </button>
+                                        </span>
+                                      )
+                                    })}
+                                  <button
+                                    type="button"
+                                    disabled={safeAuditPage >= totalAuditPages}
+                                    onClick={() => setAuditLogPage((p) => Math.min(totalAuditPages, p + 1))}
+                                    className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/10 dark:bg-white/5 dark:text-slate-200 dark:hover:bg-white/10"
+                                  >
+                                    Next
+                                    <FacetedGlyph kind="chevron-right" className="h-3 w-3" />
+                                  </button>
+                                </div>
+                              </div>
+                            )}
+                          </>
+                        )
+                      })()}
                     </div>
                   </div>
                 )}

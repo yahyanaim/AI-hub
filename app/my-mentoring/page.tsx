@@ -384,9 +384,9 @@ export default function MyMentoringPage() {
   ]
 
   return (
-    <div className="flex w-full items-stretch">
+    <div className="flex w-full items-stretch overflow-x-hidden">
       <div className="min-w-0 flex-1">
-        <div className="container-page py-8">
+        <div className="container-page py-6 sm:py-8">
       {/* AIHubTools Navy Header Banner */}
       <section
         aria-label="My Mentoring and Voucher Programs"
@@ -541,7 +541,7 @@ export default function MyMentoringPage() {
 
                   <div
                     className={cn(
-                      'grid gap-4 md:grid-cols-2',
+                      'grid grid-cols-1 gap-3.5 sm:gap-4 md:grid-cols-2',
                       !hasSidebarContent && !inspected && 'xl:grid-cols-3'
                     )}
                   >
@@ -589,7 +589,7 @@ export default function MyMentoringPage() {
 
                   <div
                     className={cn(
-                      'grid gap-3 md:grid-cols-2',
+                      'grid grid-cols-1 gap-3 md:grid-cols-2',
                       !hasSidebarContent && !inspected && 'xl:grid-cols-3'
                     )}
                   >
@@ -659,7 +659,7 @@ export default function MyMentoringPage() {
 
                 <div
                   className={cn(
-                    'grid gap-4 md:grid-cols-2',
+                    'grid grid-cols-1 gap-3.5 sm:gap-4 md:grid-cols-2',
                     !hasSidebarContent && !inspected && 'xl:grid-cols-3'
                   )}
                 >
@@ -685,7 +685,7 @@ export default function MyMentoringPage() {
 
           {/* TAB 2: OPEN VOUCHER PROGRAMS */}
           {activeTab === 'open' && openPrograms.length > 0 && (
-            <div className={cn('grid gap-4 md:grid-cols-2', !hasSidebarContent && !inspected && 'xl:grid-cols-3')}>
+            <div className={cn('grid grid-cols-1 gap-3.5 sm:gap-4 md:grid-cols-2', !hasSidebarContent && !inspected && 'xl:grid-cols-3')}>
               {openPrograms.map((prog) => (
                 <OpenVoucherProgramTicket
                   key={prog.id}
