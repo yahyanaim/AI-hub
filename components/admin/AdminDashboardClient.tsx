@@ -9,6 +9,7 @@ import { Avatar } from '@/components/ui/Avatar'
 import { FruitAvatar } from '@/components/ui/FruitAvatar'
 import { cn, formatNumber } from '@/lib/utils'
 import { BarTrendChart, HorizontalBreakdown, LineTrendChart, MiniSparkline } from '@/components/admin/AdminCharts'
+import { AdminCvQuotasSection } from '@/components/admin/AdminCvQuotasSection'
 import { TopCountriesMap } from '@/components/admin/TopCountriesMap'
 
 const AdminNewsletterSection = dynamic(
@@ -250,7 +251,6 @@ export function AdminDashboardClient({
   const [inspectedProfileLoading, setInspectedProfileLoading] = useState(false)
   const [gscQueriesPage, setGscQueriesPage] = useState(1)
   const [gscPagesPage, setGscPagesPage] = useState(1)
-  const [promoPage, setPromoPage] = useState(1)
 
   const navigateSection = useCallback((next: AdminSectionId) => {
     setSection(next)
@@ -589,6 +589,7 @@ export function AdminDashboardClient({
       expiresAt: string
       active: boolean
       redemptions: number
+      maxRedemptions?: number | null
     }>
   >([])
   const [promoBannerEnabled, setPromoBannerEnabled] = useState(true)
@@ -3972,258 +3973,14 @@ export function AdminDashboardClient({
 
                 {/* 5. CV & PORTFOLIOS */}
                 {section === 'cv-quotas' && (
-                  <div className="space-y-8">
-                    <div className="space-y-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h2 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
-                            CV Generation &amp; Monthly Quotas
-                          </h2>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Monthly CV upload usage, blocks, refunds, and per-account limit distribution.
-                          </p>
-                        </div>
-                      </div>
-                      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <KpiCard label="Successful CV Uploads" value={formatNumber(data.overview.totals.cvOk)} sub={`Limit: ${data.cvQuotas.monthlyLimitPerUser}/account/month`} icon="file" tone="emerald" />
-                        <KpiCard label="Accounts at Monthly Limit" value={formatNumber(data.cvQuotas.accountsAtLimit)} sub="Reached 3/3 this UTC month" icon="users" tone="rose" />
-                        <KpiCard label="Blocked 4th-Upload Attempts" value={formatNumber(data.overview.totals.cvBlocked429)} sub={`${formatNumber(data.overview.totals.cvRefunded)} invalid uploads refunded`} icon="alert" tone="orange" />
-                        <KpiCard label="Next UTC Monthly Reset" value={data.cvQuotas.nextResetAt.slice(0, 10)} sub={`${data.cvQuotas.pendingReservations} pending reservations`} icon="calendar" />
-                      </div>
-                      <div className="grid gap-4 lg:grid-cols-2">
-                        <BarTrendChart
-                          title="CV Uploads, Blocks & Refunds"
-                          subtitle="No CV files or extracted resume contents are ever stored"
-                          data={data.series}
-                          series={[
-                            { key: 'cv_ok', label: 'Processed', colorClass: 'bg-emerald-500', dotClass: 'bg-emerald-500' },
-                            { key: 'cv_blocked_429', label: 'Blocked (429)', colorClass: 'bg-rose-500', dotClass: 'bg-rose-500' },
-                            { key: 'cv_refunded', label: 'Refunded', colorClass: 'bg-amber-500', dotClass: 'bg-amber-500' },
-                          ]}
-                        />
-                        <HorizontalBreakdown
-                          title="Account Quota Distribution"
-                          subtitle={`Enforced per authenticated account (${data.cvQuotas.monthlyLimitPerUser}/month) & IP cap (${data.cvQuotas.ipMonthlyLimit}/month)`}
-                          variant="donut"
-                          showLegend
-                          items={[
-                            { label: '0 / 3 used', value: data.cvQuotas.quotaDistribution.zero, colorClass: 'bg-slate-400' },
-                            { label: '1–2 / 3 used', value: data.cvQuotas.quotaDistribution.partial, colorClass: 'bg-brand-orange' },
-                            { label: '3 / 3 maxed out', value: data.cvQuotas.quotaDistribution.maxed, colorClass: 'bg-rose-500' },
-                          ]}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="space-y-4 border-t border-slate-200/80 pt-6 dark:border-white/10">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <div>
-                          <h2 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
-                            Portfolio &amp; Paid Offer Statistics ($5: 5 ATS CVs + 1 Portfolio)
-                          </h2>
-                          <p className="text-xs text-slate-500 dark:text-slate-400">
-                            Generated natochi.cv portfolios stored on Cloudinary, public /p/[slug] URLs, $5 paid receipts (5 ATS CVs + 1 Portfolio), and promo unlocks.
-                          </p>
-                        </div>
-                        <span className="inline-flex rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 dark:text-emerald-400">
-                          {data.infrastructure.cloudinary.configured ? 'Cloudinary Active' : 'Local Fallback'}
-                        </span>
-                      </div>
-
-                      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-                        <KpiCard
-                          label="Saved Portfolios (Cloudinary)"
-                          value={formatNumber(data.portfolioStats.totalSaved)}
-                          sub={`${formatNumber(data.portfolioStats.usersWithPortfolios)} creators · ${(data.portfolioStats.totalHtmlBytes / 1024).toFixed(1)} KB HTML`}
-                          icon="sparkles"
-                          tone="emerald"
-                        />
-                        <KpiCard
-                          label="Portfolios Generated (Range)"
-                          value={formatNumber(data.portfolioStats.generatedInRange)}
-                          sub={`${formatNumber(data.portfolioStats.portfoliosWithPhoto)} with portrait photo · ${formatNumber(data.portfolioStats.errorsInRange)} failed/blocked`}
-                          icon="activity"
-                          tone="orange"
-                        />
-                        <KpiCard
-                          label="$5 Paid Packs & Promo Unlocks"
-                          value={`${formatNumber(data.portfolioStats.requestsApproved)} paid ($${formatNumber(data.portfolioStats.estimatedRevenueUsd)})`}
-                          sub={`${formatNumber(data.portfolioStats.promoRedemptionsTotal)} promo redemptions · ${formatNumber(data.portfolioStats.requestsPending)} pending review`}
-                          icon="check"
-                          tone="emerald"
-                        />
-                        <KpiCard
-                          label="Available Portfolio Credits"
-                          value={formatNumber(data.portfolioStats.totalCreditsRemaining)}
-                          sub={`Across ${formatNumber(data.portfolioStats.usersWithCredits)} user accounts`}
-                          icon="users"
-                        />
-                      </div>
-
-                      <div className="grid gap-4 lg:grid-cols-2">
-                        <BarTrendChart
-                          title="Portfolio Generations & Blocks"
-                          subtitle="HTML code stored in Cloudinary & served publicly at /p/<slug>"
-                          data={data.series}
-                          series={[
-                            { key: 'portfolio_ok', label: 'Generated', colorClass: 'bg-emerald-500', dotClass: 'bg-emerald-500' },
-                            { key: 'portfolio_err', label: 'Blocked / Failed', colorClass: 'bg-rose-500', dotClass: 'bg-rose-500' },
-                          ]}
-                        />
-                        <HorizontalBreakdown
-                          title="Portfolio Fulfillment & Requests"
-                          subtitle="Portrait photos attached, $5 pack receipt approvals, and promo unlocks"
-                          variant="donut"
-                          showLegend
-                          items={[
-                            { label: 'With Portrait Photo', value: data.portfolioStats.portfoliosWithPhoto, colorClass: 'bg-emerald-500' },
-                            { label: 'Without Photo (Placeholder)', value: Math.max(0, data.portfolioStats.totalSaved - data.portfolioStats.portfoliosWithPhoto), colorClass: 'bg-slate-400' },
-                            { label: 'Approved $5 Packs', value: data.portfolioStats.requestsApproved, colorClass: 'bg-brand-orange' },
-                            { label: 'Pending $5 Requests', value: data.portfolioStats.requestsPending, colorClass: 'bg-amber-500' },
-                            { label: 'Promo Redemptions', value: data.portfolioStats.promoRedemptionsTotal, colorClass: 'bg-violet-500' },
-                          ]}
-                        />
-                      </div>
-
-                      <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div>
-                            <h3 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
-                              Paid Offer &amp; Promo Summary
-                            </h3>
-                            <p className="text-xs text-slate-500 dark:text-slate-400">
-                              Live tracking for promo redemptions and manual CIH receipt approvals ($5: 5 ATS CVs + 1 Portfolio).
-                            </p>
-                          </div>
-                          <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
-                            <span>Dismissed receipts: {formatNumber(data.portfolioStats.requestsRejected)}</span>
-                            <span>·</span>
-                            <span>Approved $5 packs: {formatNumber(data.portfolioStats.cvPackApproved)}</span>
-                          </div>
-                        </div>
-                        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                          {data.portfolioStats.promoCodes.length === 0 ? (
-                            <p className="text-xs text-slate-400">No promo codes configured.</p>
-                          ) : (
-                            data.portfolioStats.promoCodes
-                              .slice((promoPage - 1) * 6, promoPage * 6)
-                              .map((p) => {
-                              const expired = Date.parse(p.expiresAt) <= Date.now()
-                              return (
-                                <div key={p.code} className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-3 dark:border-white/10 dark:bg-white/5">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="font-mono text-xs font-bold text-slate-900 dark:text-white">{p.displayCode}</span>
-                                    <span
-                                      className={cn(
-                                        'rounded-full px-2 py-0.5 text-[10px] font-semibold',
-                                        p.active && !expired
-                                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
-                                          : 'bg-slate-200/70 text-slate-600 dark:bg-white/10 dark:text-slate-300'
-                                      )}
-                                    >
-                                      {expired ? 'Expired' : p.active ? 'Active' : 'Paused'}
-                                    </span>
-                                  </div>
-                                  <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">
-                                    {formatNumber(p.redemptions)} redemptions · +{p.credits} free portfolio
-                                  </p>
-                                  <p className="mt-0.5 text-[11px] text-slate-400">
-                                    Expires {p.expiresAt.slice(0, 16).replace('T', ' ')} UTC
-                                  </p>
-                                </div>
-                              )
-                            })
-                          )}
-                        </div>
-                        <TablePagination
-                          page={promoPage}
-                          total={data.portfolioStats.promoCodes.length}
-                          pageSize={6}
-                          onPageChange={setPromoPage}
-                        />
-                      </div>
-
-                      {/* Synchronized Interactive Career Roadmap Calendars Panel */}
-                      {data.roadmapsStats && (
-                        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div>
-                              <h3 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
-                                Interactive Career Roadmap Calendars
-                              </h3>
-                              <p className="text-xs text-slate-500 dark:text-slate-400">
-                                Live sync with /chat Career Advisor schedules, progress tracking, and Google Calendar reminders.
-                              </p>
-                            </div>
-                            <span className="inline-flex items-center rounded-full bg-brand-orange/12 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-brand-orange">
-                              {formatNumber(data.roadmapsStats.totalCalendars)} calendars · {data.roadmapsStats.completionPct}% avg completion
-                            </span>
-                          </div>
-
-                          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                            <KpiCard
-                              label="Saved Calendars"
-                              value={formatNumber(data.roadmapsStats.totalCalendars)}
-                              sub={`Across ${formatNumber(data.roadmapsStats.usersWithCalendars)} learners`}
-                              icon="calendar"
-                              tone="orange"
-                            />
-                            <KpiCard
-                              label="Scheduled Sessions"
-                              value={formatNumber(data.roadmapsStats.totalSessions)}
-                              sub="Course-grounded blocks"
-                              icon="clock"
-                            />
-                            <KpiCard
-                              label="Completed Sessions"
-                              value={formatNumber(data.roadmapsStats.completedSessions)}
-                              sub="Logged by learners"
-                              icon="check"
-                              tone="emerald"
-                            />
-                            <KpiCard
-                              label="Avg Completion Rate"
-                              value={`${data.roadmapsStats.completionPct}%`}
-                              sub="Across active schedules"
-                              icon="activity"
-                            />
-                          </div>
-
-                          <div className="mt-4 space-y-2 text-xs">
-                            {data.roadmapsStats.recentCalendars.length === 0 ? (
-                              <p className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-slate-400 dark:border-white/10">
-                                No learner calendars saved yet.
-                              </p>
-                            ) : (
-                              data.roadmapsStats.recentCalendars.map((rm) => (
-                                <div
-                                  key={rm.id}
-                                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/[0.03]"
-                                >
-                                  <div className="min-w-0">
-                                    <p className="truncate font-semibold text-slate-900 dark:text-white">
-                                      {rm.title}
-                                    </p>
-                                    <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
-                                      @{rm.owner} · {rm.careerObjective} · {rm.weeksCount}w · {rm.completedSessions}/{rm.studySessions} lessons
-                                    </p>
-                                  </div>
-                                  <div className="flex shrink-0 items-center gap-2">
-                                    <span className="rounded-full bg-brand-orange/12 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-brand-orange">
-                                      {rm.completionPct}%
-                                    </span>
-                                    <span className="font-mono text-[10.5px] text-slate-400">
-                                      {rm.updatedAt.slice(0, 10)}
-                                    </span>
-                                  </div>
-                                </div>
-                              ))
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
+                  <AdminCvQuotasSection
+                    data={data}
+                    promos={promos}
+                    promoBannerEnabled={promoBannerEnabled}
+                    onPromosChange={setPromos}
+                    onBannerEnabledChange={setPromoBannerEnabled}
+                    onNavigateSection={navigateSection}
+                  />
                 )}
 
                 {/* 6. CONTENT */}
