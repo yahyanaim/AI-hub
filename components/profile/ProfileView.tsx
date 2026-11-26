@@ -481,15 +481,6 @@ export function ProfileView({ username }: { username: string }) {
     richProfile.twitter ? { label: prettyUrlLabel(richProfile.twitter), url: richProfile.twitter, kind: 'twitter' as const } : null,
   ].filter(Boolean) as Array<{ label: string; url: string; kind: 'website' | 'portfolio' | 'github' | 'linkedin' | 'twitter' }>
 
-  const hasIntroInfo = Boolean(
-    effectiveBio ||
-      richProfile.headline ||
-      richProfile.workplace ||
-      richProfile.education ||
-      richProfile.location ||
-      socialLinks.length > 0
-  )
-
   return (
     <div className="container-page py-8">
       {/* Hidden Avatar Input */}
@@ -612,6 +603,79 @@ export function ProfileView({ username }: { username: string }) {
             )}
           </p>
 
+          {/* Inline Intro (Bio, Details, Account Creation Date & Links) right under username */}
+          {effectiveBio ? (
+            <p className="mt-2.5 max-w-2xl text-left text-sm leading-relaxed text-foreground/90">
+              {effectiveBio}
+            </p>
+          ) : isOwn ? (
+            <button
+              type="button"
+              onClick={() => openSettingsModal()}
+              className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-brand-orange hover:underline"
+            >
+              + Add a short bio
+            </button>
+          ) : null}
+
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-muted-foreground">
+            {richProfile.workplace && (
+              <span className="inline-flex items-center gap-1.5 text-foreground/90">
+                <Briefcase className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                <span>
+                  Works at <strong className="font-semibold">{richProfile.workplace}</strong>
+                </span>
+              </span>
+            )}
+            {richProfile.education && (
+              <span className="inline-flex items-center gap-1.5 text-foreground/90">
+                <GraduationCap className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                <span>
+                  Studied at <strong className="font-semibold">{richProfile.education}</strong>
+                </span>
+              </span>
+            )}
+            {richProfile.location && (
+              <span className="inline-flex items-center gap-1.5 text-foreground/90">
+                <MapPin className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                <span>
+                  Lives in <strong className="font-semibold">{richProfile.location}</strong>
+                </span>
+              </span>
+            )}
+            <span className="inline-flex items-center gap-1.5">
+              <FacetedGlyph kind="calendar" className="h-3.5 w-3.5 shrink-0 text-brand-orange/85" />
+              <span>Joined {formatDate(user.createdAt)}</span>
+            </span>
+          </div>
+
+          {socialLinks.length > 0 && (
+            <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+              {socialLinks.map((item) => (
+                <a
+                  key={item.url}
+                  href={item.url}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="liquid-glass-chip inline-flex max-w-[220px] items-center gap-1.5 rounded-full px-3 py-1 text-xs font-medium text-foreground transition-colors hover:border-brand-orange/45 hover:text-brand-orange"
+                >
+                  {item.kind === 'github' ? (
+                    <Github className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                  ) : item.kind === 'linkedin' ? (
+                    <Linkedin className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                  ) : item.kind === 'twitter' ? (
+                    <Twitter className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                  ) : item.kind === 'portfolio' ? (
+                    <Link2 className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                  ) : (
+                    <Globe className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                  )}
+                  <span className="truncate">{item.label}</span>
+                </a>
+              ))}
+            </div>
+          )}
+
           {isOwn && !settingsOpen && settingsFeedback && (
             <p
               className={cn(
@@ -626,7 +690,7 @@ export function ProfileView({ username }: { username: string }) {
           )}
 
           {/* Inline Stats Strip */}
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+          <div className="mt-3.5 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span className="flex items-center gap-1.5">
               <FacetedGlyph kind="wrench" className="h-3.5 w-3.5 text-brand-orange" />
               <b>{formatNumber(totalSubmitted)}</b>
@@ -671,150 +735,44 @@ export function ProfileView({ username }: { username: string }) {
         </div>
       </div>
 
-      {/* Facebook-Style 2-Column Body: Left Sticky "Intro" Card + Right Activity Feed */}
-      <div className="mt-6 grid items-start gap-6 lg:grid-cols-12">
-        {/* LEFT FACEBOOK-STYLE INTRO SIDEBAR */}
-        <aside className="liquid-glass-sidebar space-y-4 rounded-3xl p-5 lg:sticky lg:top-24 lg:col-span-4">
-          <div className="flex items-center justify-between gap-2">
-            <h2 className="font-heading text-base font-bold text-foreground">Intro</h2>
-            {isOwn && (
-              <button
-                type="button"
-                onClick={() => openSettingsModal()}
-                className="text-xs font-semibold text-brand-orange hover:underline"
-              >
-                Edit
-              </button>
+      {/* Activity Content */}
+      <div className="mt-6">
+        {tab === 'submitted' && (
+          <div className="space-y-8">
+            {submittedTools.length > 0 && <Section items={submittedTools} label="Tools" type="tool" />}
+            {submittedDevTools.length > 0 && <Section items={submittedDevTools} label="Dev Tools" type="devtool" />}
+            {submittedRepos.length > 0 && <Section items={submittedRepos} label="Repos" type="repo" />}
+            {submittedTools.length === 0 && submittedDevTools.length === 0 && submittedRepos.length === 0 && (
+              <EmptyState message="No submissions yet." />
             )}
           </div>
+        )}
 
-          {effectiveBio ? (
-            <p className="border-b border-white/60 pb-3.5 text-center text-sm leading-relaxed text-foreground/90 dark:border-white/10">
-              {effectiveBio}
-            </p>
-          ) : isOwn ? (
-            <button
-              type="button"
-              onClick={() => openSettingsModal()}
-              className="liquid-glass-chip w-full rounded-xl py-2 text-xs font-semibold text-muted-foreground transition-colors hover:text-brand-orange"
-            >
-              + Add a short bio
-            </button>
-          ) : null}
-
-          <ul className="space-y-2.5 text-xs text-foreground/90">
-            {richProfile.workplace && (
-              <li className="flex items-start gap-2.5">
-                <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange" />
-                <span>
-                  Works at <strong className="font-semibold">{richProfile.workplace}</strong>
-                </span>
-              </li>
+        {tab === 'upvoted' && (
+          <div className="space-y-8">
+            {upvotedTools.length > 0 && <Section items={upvotedTools} label="Tools" type="tool" />}
+            {upvotedDevTools.length > 0 && <Section items={upvotedDevTools} label="Dev Tools" type="devtool" />}
+            {upvotedRepos.length > 0 && <Section items={upvotedRepos} label="Repos" type="repo" />}
+            {upvotedTools.length === 0 && upvotedDevTools.length === 0 && upvotedRepos.length === 0 && (
+              <EmptyState message="No upvotes yet." />
             )}
-            {richProfile.education && (
-              <li className="flex items-start gap-2.5">
-                <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange" />
-                <span>
-                  Studied at <strong className="font-semibold">{richProfile.education}</strong>
-                </span>
-              </li>
-            )}
-            {richProfile.location && (
-              <li className="flex items-start gap-2.5">
-                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange" />
-                <span>
-                  Lives in <strong className="font-semibold">{richProfile.location}</strong>
-                </span>
-              </li>
-            )}
-            <li className="flex items-start gap-2.5 text-muted-foreground">
-              <FacetedGlyph kind="calendar" className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange/80" />
-              <span>Joined {formatDate(user.createdAt)}</span>
-            </li>
-          </ul>
+          </div>
+        )}
 
-          {socialLinks.length > 0 && (
-            <div className="space-y-2 border-t border-white/60 pt-3.5 dark:border-white/10">
-              <p className="text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                Links
-              </p>
-              <div className="flex flex-col gap-1.5">
-                {socialLinks.map((item) => (
-                  <a
-                    key={item.url}
-                    href={item.url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="liquid-glass-chip flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-foreground transition-colors hover:border-brand-orange/45 hover:text-brand-orange"
-                  >
-                    {item.kind === 'github' ? (
-                      <Github className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
-                    ) : item.kind === 'linkedin' ? (
-                      <Linkedin className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
-                    ) : item.kind === 'twitter' ? (
-                      <Twitter className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
-                    ) : item.kind === 'portfolio' ? (
-                      <Link2 className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
-                    ) : (
-                      <Globe className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
-                    )}
-                    <span className="truncate">{item.label}</span>
-                  </a>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {isOwn && (
-            <button
-              type="button"
-              onClick={() => openSettingsModal()}
-              className="liquid-glass-chip w-full rounded-full py-2 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
-            >
-              {hasIntroInfo ? 'Edit Details & Links' : 'Complete Your Profile'}
-            </button>
-          )}
-        </aside>
-
-        {/* RIGHT ACTIVITY CONTENT */}
-        <div className="min-w-0 lg:col-span-8">
-          {tab === 'submitted' && (
-            <div className="space-y-8">
-              {submittedTools.length > 0 && <Section items={submittedTools} label="Tools" type="tool" />}
-              {submittedDevTools.length > 0 && <Section items={submittedDevTools} label="Dev Tools" type="devtool" />}
-              {submittedRepos.length > 0 && <Section items={submittedRepos} label="Repos" type="repo" />}
-              {submittedTools.length === 0 && submittedDevTools.length === 0 && submittedRepos.length === 0 && (
-                <EmptyState message="No submissions yet." />
-              )}
-            </div>
-          )}
-
-          {tab === 'upvoted' && (
-            <div className="space-y-8">
-              {upvotedTools.length > 0 && <Section items={upvotedTools} label="Tools" type="tool" />}
-              {upvotedDevTools.length > 0 && <Section items={upvotedDevTools} label="Dev Tools" type="devtool" />}
-              {upvotedRepos.length > 0 && <Section items={upvotedRepos} label="Repos" type="repo" />}
-              {upvotedTools.length === 0 && upvotedDevTools.length === 0 && upvotedRepos.length === 0 && (
-                <EmptyState message="No upvotes yet." />
-              )}
-            </div>
-          )}
-
-          {tab === 'bookmarked' && (
-            <div className="space-y-8">
-              {bookmarkedTools.length > 0 && <Section items={bookmarkedTools} label="Tools" type="tool" />}
-              {bookmarkedDevTools.length > 0 && <Section items={bookmarkedDevTools} label="Dev Tools" type="devtool" />}
-              {bookmarkedRepos.length > 0 && <Section items={bookmarkedRepos} label="Repos" type="repo" />}
-              {bookmarkedCourses.length > 0 && <Section items={bookmarkedCourses} label="Courses" type="course" />}
-              {bookmarkedOffers.length > 0 && <Section items={bookmarkedOffers} label="Offers" type="offer" />}
-              {bookmarkedTools.length === 0 &&
-                bookmarkedDevTools.length === 0 &&
-                bookmarkedRepos.length === 0 &&
-                bookmarkedCourses.length === 0 &&
-                bookmarkedOffers.length === 0 && <EmptyState message="No bookmarks yet." />}
-            </div>
-          )}
-        </div>
+        {tab === 'bookmarked' && (
+          <div className="space-y-8">
+            {bookmarkedTools.length > 0 && <Section items={bookmarkedTools} label="Tools" type="tool" />}
+            {bookmarkedDevTools.length > 0 && <Section items={bookmarkedDevTools} label="Dev Tools" type="devtool" />}
+            {bookmarkedRepos.length > 0 && <Section items={bookmarkedRepos} label="Repos" type="repo" />}
+            {bookmarkedCourses.length > 0 && <Section items={bookmarkedCourses} label="Courses" type="course" />}
+            {bookmarkedOffers.length > 0 && <Section items={bookmarkedOffers} label="Offers" type="offer" />}
+            {bookmarkedTools.length === 0 &&
+              bookmarkedDevTools.length === 0 &&
+              bookmarkedRepos.length === 0 &&
+              bookmarkedCourses.length === 0 &&
+              bookmarkedOffers.length === 0 && <EmptyState message="No bookmarks yet." />}
+          </div>
+        )}
       </div>
 
       {/* Rich Edit Profile & Account Settings Modal (Photo + Facebook Intro + Links + Email Verification) */}
@@ -1119,7 +1077,7 @@ function Section({
       <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {label} ({items.length})
       </h3>
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((item) => {
           if (type === 'tool')
             return <ToolCard key={item.id} tool={item as import('@/types').Tool} />
