@@ -9,6 +9,7 @@ import { RepoCard } from '@/components/cards/RepoCard'
 import { HeroSection } from './HeroSection'
 import { Sidebar } from './Sidebar'
 import { FaqSection } from './FaqSection'
+import { PartnerSpotlightSlot } from '@/components/sponsor/PartnerSpotlightSlot'
 import { SectionHeading } from '@/components/ui/SectionHeading'
 
 interface HomeCounts {
@@ -68,6 +69,9 @@ export function HomeView({
         courseCount={courses.length ? courses.length : initialCounts.courses}
         offerCount={offers.length ? offers.length : initialCounts.offers}
       />
+
+      {/* Phase 1 Native Spotlight Slot (promotes in-house Career Advisor until a vetted partner books) */}
+      <PartnerSpotlightSlot />
 
       {/* Main content with sidebar */}
       <div className="flex flex-col gap-8 lg:flex-row">
