@@ -1,5 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
+import { escapeEmailHtml, sendTransactionalEmail } from '@/lib/server/email'
 import type { NotificationLog } from '@/types/mentoring'
 
 export interface NotificationPayload {
@@ -100,42 +101,26 @@ export async function dispatchMentoringNotification(
     payload.variables
   )
 
-  const resendKey = process.env.RESEND_API_KEY?.trim()
-  const fromAddress =
-    process.env.MENTORING_EMAIL_FROM?.trim() || 'AIHubTools Mentoring <mentoring@aihubtools.ma>'
+  const htmlBody = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;"><div style="font-size:13px;font-weight:700;color:#FF6B00;margin-bottom:12px;">AIHubTools Mentoring &amp; Scholarships</div><div style="font-size:14px;line-height:1.65;white-space:pre-line;">${escapeEmailHtml(body)}</div></div>`
 
-  let status: NotificationLog['status'] = 'queued_no_provider'
-  let provider: string | undefined
-  let error: string | undefined
+  const dispatch = await sendTransactionalEmail({
+    to: payload.recipientEmail,
+    subject,
+    text: body,
+    html: htmlBody,
+    category: 'mentoring',
+    replyTo: opts?.replyTo || 'mentoring@aihubtools.ma',
+    fromOverride: process.env.MENTORING_EMAIL_FROM?.trim() || undefined,
+  })
 
-  if (resendKey) {
-    provider = 'resend'
-    try {
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${resendKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: fromAddress,
-          to: [payload.recipientEmail],
-          reply_to: opts?.replyTo || 'mentoring@aihubtools.ma',
-          subject,
-          text: body,
-        }),
-      })
-      if (res.ok) {
-        status = 'sent'
-      } else {
-        status = 'failed'
-        error = `Resend HTTP ${res.status}`
-      }
-    } catch (err) {
-      status = 'failed'
-      error = err instanceof Error ? err.message : 'Network error'
-    }
-  }
+  const status: NotificationLog['status'] =
+    dispatch.status === 'sent'
+      ? 'sent'
+      : dispatch.status === 'queued_no_provider'
+        ? 'queued_no_provider'
+        : 'failed'
+  const provider = dispatch.provider !== 'none' ? dispatch.provider : undefined
+  const error = dispatch.error
 
   const log: NotificationLog = {
     id: `notif_${randomUUID().slice(0, 12)}`,

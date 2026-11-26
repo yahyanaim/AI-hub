@@ -1,5 +1,6 @@
 import 'server-only'
 import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
+import { sendTransactionalEmail } from '@/lib/server/email'
 import {
   CATEGORY_SPECS,
   computeRoadmapStats,
@@ -13,7 +14,7 @@ import { buildGoogleCalendarEventUrl, buildRoadmapIcs } from '@/lib/roadmap/ics-
 
 export interface RoadmapEmailDispatchResult {
   sent: boolean
-  status: 'sent' | 'queued_no_provider' | 'no_email' | 'failed' | 'idempotent_skip'
+  status: 'sent' | 'queued_no_provider' | 'quota_exceeded' | 'no_email' | 'failed' | 'idempotent_skip'
   recipientEmail?: string
   provider?: string
   eventCount?: number
@@ -360,78 +361,37 @@ export async function sendRoadmapCalendarEmail(
     reminderMinutes: opts.reminderMinutes ?? 15,
   })
 
-  const resendKey = process.env.RESEND_API_KEY?.trim()
-  const fromAddress =
-    process.env.ROADMAP_EMAIL_FROM?.trim() ||
-    process.env.MENTORING_EMAIL_FROM?.trim() ||
-    'AIHubTools Calendar <calendar@aihubtools.ma>'
-
-  if (!resendKey) {
-    return {
-      sent: false,
-      status: 'queued_no_provider',
-      recipientEmail: email,
-      eventCount: rendered.eventCount,
-    }
-  }
-
-  try {
-    const res = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${resendKey}`,
-        'Content-Type': 'application/json',
+  const dispatch = await sendTransactionalEmail({
+    to: email,
+    subject: rendered.subject,
+    html: rendered.html,
+    text: rendered.text,
+    category: 'calendar_reminder',
+    replyTo: 'support@aihubtools.ma',
+    fromOverride: process.env.ROADMAP_EMAIL_FROM?.trim() || undefined,
+    attachments: [
+      {
+        filename: rendered.icsFilename,
+        content: rendered.icsContent,
+        contentType: 'text/calendar; charset=utf-8; method=PUBLISH',
       },
-      body: JSON.stringify({
-        from: fromAddress,
-        to: [email],
-        reply_to: 'support@aihubtools.ma',
-        subject: rendered.subject,
-        html: rendered.html,
-        text: rendered.text,
-        attachments: [
-          {
-            filename: rendered.icsFilename,
-            content: Buffer.from(rendered.icsContent, 'utf8').toString('base64'),
-            content_type: 'text/calendar; charset=utf-8; method=PUBLISH',
-          },
-        ],
-      }),
-      signal: AbortSignal.timeout(6000),
-    })
+    ],
+  })
 
-    if (!res.ok) {
-      return {
-        sent: false,
-        status: 'failed',
-        recipientEmail: email,
-        provider: 'resend',
-        eventCount: rendered.eventCount,
-        error: `Resend HTTP ${res.status}`,
-      }
-    }
-
+  if (dispatch.sent) {
     if (isRedisConfigured()) {
       await redisCommand(['set', idempotencyKey, '1', 'EX', String(60 * 60 * 24 * 30)]).catch(() => null)
     } else {
       memSentIds.add(idempotencyKey)
     }
+  }
 
-    return {
-      sent: true,
-      status: 'sent',
-      recipientEmail: email,
-      provider: 'resend',
-      eventCount: rendered.eventCount,
-    }
-  } catch (err) {
-    return {
-      sent: false,
-      status: 'failed',
-      recipientEmail: email,
-      provider: 'resend',
-      eventCount: rendered.eventCount,
-      error: err instanceof Error ? err.message : 'Network error',
-    }
+  return {
+    sent: dispatch.sent,
+    status: dispatch.status,
+    recipientEmail: email,
+    provider: dispatch.provider,
+    eventCount: rendered.eventCount,
+    ...(dispatch.error ? { error: dispatch.error } : {}),
   }
 }

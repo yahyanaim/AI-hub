@@ -1,7 +1,17 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getAdminFromRequest, isCrossSiteRequest } from '@/lib/server/auth'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
-import { authenticateUser, isValidEmail, normalizeUsername, registerUser } from '@/lib/server/user-auth'
+import {
+  authenticateUser,
+  createEmailVerificationCode,
+  isValidEmail,
+  normalizeUsername,
+  registerUser,
+} from '@/lib/server/user-auth'
+import {
+  renderEmailVerificationTemplate,
+  sendTransactionalEmail,
+} from '@/lib/server/email'
 import { attachUserCookie, UserSessionSecretError } from '@/lib/server/user-session'
 import {
   attachVisitorCookie,
@@ -87,8 +97,32 @@ export async function POST(req: NextRequest) {
     return errRes
   }
 
+  let verificationSent = false
+  if (mode === 'signup') {
+    const vCode = await createEmailVerificationCode(result.user.username).catch(() => null)
+    if (vCode && vCode.ok) {
+      const tpl = renderEmailVerificationTemplate({
+        username: vCode.username,
+        displayName: vCode.displayName,
+        code: vCode.code,
+      })
+      const dispatch = await sendTransactionalEmail({
+        to: vCode.email,
+        subject: tpl.subject,
+        html: tpl.html,
+        text: tpl.text,
+        category: 'verification',
+        criticalAuth: true,
+      }).catch(() => null)
+      verificationSent = Boolean(dispatch?.sent)
+    }
+  }
+
   try {
-    const res = NextResponse.json({ ok: true, user: result.user }, { headers: NO_STORE_HEADERS })
+    const res = NextResponse.json(
+      { ok: true, user: result.user, ...(mode === 'signup' ? { verificationSent } : {}) },
+      { headers: NO_STORE_HEADERS }
+    )
     attachVisitorCookie(res, identity)
     attachUserCookie(res, result.user.username, result.user.displayName)
     return res

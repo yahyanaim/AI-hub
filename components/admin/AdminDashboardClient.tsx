@@ -335,6 +335,52 @@ export function AdminDashboardClient({
   const [userActionBusy, setUserActionBusy] = useState(false)
   const [userActionFeedback, setUserActionFeedback] = useState<{ text: string; ok: boolean } | null>(null)
   const [confirmDeleteUsername, setConfirmDeleteUsername] = useState<string | null>(null)
+  const [testEmailTo, setTestEmailTo] = useState('')
+  const [testEmailBusy, setTestEmailBusy] = useState(false)
+  const [testEmailFeedback, setTestEmailFeedback] = useState<{ text: string; ok: boolean } | null>(null)
+
+  const handleSendAdminTestEmail = useCallback(async () => {
+    const to = testEmailTo.trim()
+    if (!to || testEmailBusy) return
+    setTestEmailBusy(true)
+    setTestEmailFeedback(null)
+    try {
+      const res = await fetch('/api/admin/email-test', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ to }),
+      })
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        error?: string
+        result?: { sent?: boolean; status?: string; provider?: string; error?: string }
+        emailService?: AdminDashboardPayload['emailService']
+      }
+      if (json.emailService) {
+        setData((prev) => (prev ? { ...prev, emailService: json.emailService } : prev))
+      }
+      if (res.ok && json.ok) {
+        setTestEmailFeedback({
+          text: `Test email sent to ${to} via ${json.result?.provider || 'provider'}.`,
+          ok: true,
+        })
+      } else {
+        setTestEmailFeedback({
+          text:
+            json.error ||
+            json.result?.error ||
+            (json.result?.status === 'queued_no_provider'
+              ? 'No email API key configured in Vercel env (set SENDGRID_API_KEY, RESEND_API_KEY, or BREVO_API_KEY).'
+              : 'Failed to send test email.'),
+          ok: false,
+        })
+      }
+    } catch {
+      setTestEmailFeedback({ text: 'Network error while sending test email.', ok: false })
+    } finally {
+      setTestEmailBusy(false)
+    }
+  }, [testEmailTo, testEmailBusy])
   const [copiedUserId, setCopiedUserId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -3013,10 +3059,22 @@ export function AdminDashboardClient({
                                           </td>
                                           <td className="px-4 py-3.5">
                                             {u.email ? (
-                                              <span className="inline-flex max-w-[200px] items-center gap-1.5 truncate text-xs font-medium text-slate-700 dark:text-slate-200" title={u.email}>
-                                                <FacetedGlyph kind="mail" className="h-3.5 w-3.5 shrink-0 text-brand-orange/80" />
-                                                <span className="truncate">{u.email}</span>
-                                              </span>
+                                              <div className="flex flex-col items-start gap-1">
+                                                <span className="inline-flex max-w-[200px] items-center gap-1.5 truncate text-xs font-medium text-slate-700 dark:text-slate-200" title={u.email}>
+                                                  <FacetedGlyph kind="mail" className="h-3.5 w-3.5 shrink-0 text-brand-orange/80" />
+                                                  <span className="truncate">{u.email}</span>
+                                                </span>
+                                                <span
+                                                  className={cn(
+                                                    'inline-flex items-center rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold',
+                                                    u.emailVerified
+                                                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                                                      : 'bg-slate-200/70 text-slate-600 dark:bg-white/10 dark:text-slate-400'
+                                                  )}
+                                                >
+                                                  {u.emailVerified ? 'Verified' : 'Unverified'}
+                                                </span>
+                                              </div>
                                             ) : (
                                               <span className="inline-flex items-center rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
                                                 Missing
@@ -3716,6 +3774,86 @@ export function AdminDashboardClient({
                           onPageChange={setPromoPage}
                         />
                       </div>
+
+                      {/* Synchronized Interactive Career Roadmap Calendars Panel */}
+                      {data.roadmapsStats && (
+                        <div className="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div>
+                              <h3 className="font-heading text-sm font-semibold text-slate-900 dark:text-white">
+                                Interactive Career Roadmap Calendars
+                              </h3>
+                              <p className="text-xs text-slate-500 dark:text-slate-400">
+                                Live sync with /chat Career Advisor schedules, progress tracking, and Google Calendar reminders.
+                              </p>
+                            </div>
+                            <span className="inline-flex items-center rounded-full bg-brand-orange/12 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-brand-orange">
+                              {formatNumber(data.roadmapsStats.totalCalendars)} calendars · {data.roadmapsStats.completionPct}% avg completion
+                            </span>
+                          </div>
+
+                          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+                            <KpiCard
+                              label="Saved Calendars"
+                              value={formatNumber(data.roadmapsStats.totalCalendars)}
+                              sub={`Across ${formatNumber(data.roadmapsStats.usersWithCalendars)} learners`}
+                              icon="calendar"
+                              tone="orange"
+                            />
+                            <KpiCard
+                              label="Scheduled Sessions"
+                              value={formatNumber(data.roadmapsStats.totalSessions)}
+                              sub="Course-grounded blocks"
+                              icon="clock"
+                            />
+                            <KpiCard
+                              label="Completed Sessions"
+                              value={formatNumber(data.roadmapsStats.completedSessions)}
+                              sub="Logged by learners"
+                              icon="check"
+                              tone="emerald"
+                            />
+                            <KpiCard
+                              label="Avg Completion Rate"
+                              value={`${data.roadmapsStats.completionPct}%`}
+                              sub="Across active schedules"
+                              icon="activity"
+                            />
+                          </div>
+
+                          <div className="mt-4 space-y-2 text-xs">
+                            {data.roadmapsStats.recentCalendars.length === 0 ? (
+                              <p className="rounded-xl border border-dashed border-slate-200 p-5 text-center text-slate-400 dark:border-white/10">
+                                No learner calendars saved yet.
+                              </p>
+                            ) : (
+                              data.roadmapsStats.recentCalendars.map((rm) => (
+                                <div
+                                  key={rm.id}
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 bg-slate-50/70 px-3.5 py-2.5 dark:border-white/10 dark:bg-white/[0.03]"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="truncate font-semibold text-slate-900 dark:text-white">
+                                      {rm.title}
+                                    </p>
+                                    <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                                      @{rm.owner} · {rm.careerObjective} · {rm.weeksCount}w · {rm.completedSessions}/{rm.studySessions} lessons
+                                    </p>
+                                  </div>
+                                  <div className="flex shrink-0 items-center gap-2">
+                                    <span className="rounded-full bg-brand-orange/12 px-2 py-0.5 font-mono text-[10.5px] font-semibold text-brand-orange">
+                                      {rm.completionPct}%
+                                    </span>
+                                    <span className="font-mono text-[10.5px] text-slate-400">
+                                      {rm.updatedAt.slice(0, 10)}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      )}
                     </div>
                   </div>
                 )}
@@ -3782,6 +3920,148 @@ export function AdminDashboardClient({
                         tone={data.infrastructure.aiProvider.configured ? 'emerald' : 'rose'}
                       />
                     </div>
+
+                    {/* Synchronized Twilio SendGrid / Transactional Email Service Panel */}
+                    {data.emailService && (
+                      <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                              Transactional Email &amp; Notifications (Twilio SendGrid)
+                            </h3>
+                            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                              Powers Email Verification, Forgot Password / Username recovery, Google Calendar reminders (.ics), and Mentoring voucher alerts.
+                            </p>
+                          </div>
+                          <span
+                            className={cn(
+                              'inline-flex rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase',
+                              data.emailService.configured
+                                ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                                : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                            )}
+                          >
+                            {data.emailService.configured
+                              ? `Active · ${data.emailService.provider}`
+                              : 'Not Configured'}
+                          </span>
+                        </div>
+
+                        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+                          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                            <div className="flex items-center justify-between text-xs">
+                              <span className="font-semibold text-slate-700 dark:text-slate-200">
+                                Daily Free-Tier Guardrail
+                              </span>
+                              <span className="font-mono font-bold text-brand-orange">
+                                {data.emailService.dailyUsed} / {data.emailService.dailyLimit} today
+                              </span>
+                            </div>
+                            <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
+                              <div
+                                className="h-full rounded-full bg-brand-orange transition-[width] duration-300"
+                                style={{
+                                  width: `${Math.min(
+                                    100,
+                                    Math.round((data.emailService.dailyUsed / Math.max(1, data.emailService.dailyLimit)) * 100)
+                                  )}%`,
+                                }}
+                              />
+                            </div>
+                            <p className="mt-2 text-left text-[11px] text-slate-500 dark:text-slate-400">
+                              {data.emailService.freeTierNote}
+                            </p>
+                            <p className="mt-1 text-left font-mono text-[11px] text-slate-600 dark:text-slate-300">
+                              From: {data.emailService.fromAddress}
+                            </p>
+                          </div>
+
+                          <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">
+                            <p className="text-left text-xs font-semibold text-slate-700 dark:text-slate-200">
+                              Send Live Test Email
+                            </p>
+                            <div className="mt-2 flex gap-2">
+                              <input
+                                type="email"
+                                value={testEmailTo}
+                                onChange={(e) => setTestEmailTo(e.target.value)}
+                                placeholder="admin@aihubtools.ma"
+                                className="h-9 min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-900 outline-none focus:border-brand-orange dark:border-white/15 dark:bg-[#0E1118] dark:text-white"
+                              />
+                              <button
+                                type="button"
+                                disabled={testEmailBusy || !testEmailTo.trim()}
+                                onClick={() => void handleSendAdminTestEmail()}
+                                className="btn-primary h-9 shrink-0 rounded-lg px-3.5 text-xs font-semibold disabled:opacity-50"
+                              >
+                                {testEmailBusy ? 'Sending…' : 'Send Test'}
+                              </button>
+                            </div>
+                            {testEmailFeedback && (
+                              <p
+                                className={cn(
+                                  'mt-2 text-left text-[11px] font-medium',
+                                  testEmailFeedback.ok
+                                    ? 'text-emerald-600 dark:text-emerald-400'
+                                    : 'text-rose-600 dark:text-rose-400'
+                                )}
+                              >
+                                {testEmailFeedback.text}
+                              </p>
+                            )}
+                          </div>
+                        </div>
+
+                        <div className="mt-4">
+                          <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                            Recent Email Activity ({data.emailService.recentLogs.length})
+                          </h4>
+                          <div className="mt-2 space-y-1.5 text-xs">
+                            {data.emailService.recentLogs.length === 0 ? (
+                              <p className="rounded-xl border border-dashed border-slate-200 p-4 text-center text-slate-400 dark:border-white/10">
+                                No transactional emails dispatched yet.
+                              </p>
+                            ) : (
+                              data.emailService.recentLogs.slice(0, 10).map((log) => (
+                                <div
+                                  key={log.id}
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 px-3 py-2 dark:border-white/10"
+                                >
+                                  <div className="flex min-w-0 items-center gap-2">
+                                    <span className="rounded-md bg-slate-100 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase text-slate-700 dark:bg-white/10 dark:text-slate-200">
+                                      {log.category.replace('_', ' ')}
+                                    </span>
+                                    <span className="truncate font-medium text-slate-800 dark:text-slate-100">
+                                      {log.to}
+                                    </span>
+                                    <span className="hidden truncate text-[11px] text-slate-400 sm:inline">
+                                      · {log.subject}
+                                    </span>
+                                  </div>
+                                  <div className="flex shrink-0 items-center gap-2">
+                                    <span
+                                      className={cn(
+                                        'rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                                        log.status === 'sent'
+                                          ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                                          : log.status === 'queued_no_provider'
+                                            ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                                            : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                                      )}
+                                    >
+                                      {log.status}
+                                    </span>
+                                    <span className="font-mono text-[10px] text-slate-400">
+                                      {log.createdAt.slice(0, 16).replace('T', ' ')}
+                                    </span>
+                                  </div>
+                                </div>
+                              ))
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    )}
 
                     <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                       <div className="flex flex-wrap items-center justify-between gap-2">

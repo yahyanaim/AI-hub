@@ -1,5 +1,5 @@
 import 'server-only'
-import { randomBytes, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
+import { randomBytes, randomInt, scrypt as scryptCallback, timingSafeEqual } from 'node:crypto'
 import { promisify } from 'node:util'
 import {
   indexUserAccount,
@@ -46,6 +46,8 @@ type StoredUser = {
   username: string
   displayName: string
   email?: string
+  emailVerified?: boolean
+  emailVerifiedAt?: string
   salt: string
   passwordHash: string
   createdAt: string
@@ -519,6 +521,8 @@ export type SafeUserSummary = {
   username: string
   displayName: string
   email?: string
+  emailVerified?: boolean
+  emailVerifiedAt?: string
   createdAt: string
   cvUsedThisMonth: number
   cvMonthlyLimit: number
@@ -594,6 +598,9 @@ export async function listSafeUsersPage(opts?: {
       all.slice((page - 1) * limit, page * limit).map(async (u) => ({
         username: u.username,
         displayName: u.displayName,
+        email: resolveStoredUserEmail(u),
+        emailVerified: Boolean(u.emailVerified),
+        emailVerifiedAt: u.emailVerifiedAt,
         createdAt: u.createdAt,
         cvUsedThisMonth: 0,
         cvMonthlyLimit: cvLimit,
@@ -754,6 +761,8 @@ export async function listSafeUsersPage(opts?: {
             username: uname,
             displayName,
             email: resolveStoredUserEmail(parsed),
+            emailVerified: Boolean(parsed.emailVerified),
+            emailVerifiedAt: parsed.emailVerifiedAt,
             createdAt,
             cvUsedThisMonth: cvUsed,
             cvMonthlyLimit: effectiveLimit,
@@ -977,9 +986,328 @@ export async function deleteUserByAdmin(
   return { ok: true, username: uname }
 }
 
+const AUTH_VERIFY_PREFIX = 'aihunt:auth:verify:'
+const AUTH_RESET_PREFIX = 'aihunt:auth:reset:'
+const OTP_TTL_SECONDS = 15 * 60 // 15 minutes
+const OTP_MAX_ATTEMPTS = 5
+
+type StoredOtpRecord = {
+  codeHash: string
+  email: string
+  attempts: number
+  expiresAt: number
+}
+
+const memVerifyCodes = new Map<string, StoredOtpRecord>()
+const memResetCodes = new Map<string, StoredOtpRecord>()
+
+function hashOtpCode(scope: 'verify' | 'reset', username: string, code: string): string {
+  return hmacIdentifier('usr', `otp:${scope}:${username}:${code}`)
+}
+
+function timingSafeHexEqual(a: string, b: string): boolean {
+  const ba = Buffer.from(a, 'utf8')
+  const bb = Buffer.from(b, 'utf8')
+  return ba.length === bb.length && timingSafeEqual(ba, bb)
+}
+
+async function readStoredUser(username: string): Promise<StoredUser | null> {
+  const uname = normalizeUsername(username)
+  if (!uname || uname.length < 2) return null
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string>(['GET', `${USER_KEY_PREFIX}${uname}`])
+    if (!res.ok || typeof res.result !== 'string') return null
+    try {
+      return JSON.parse(res.result) as StoredUser
+    } catch {
+      return null
+    }
+  }
+  return memUsers.get(uname) ?? null
+}
+
+async function saveStoredUser(user: StoredUser): Promise<boolean> {
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string>([
+      'SET',
+      `${USER_KEY_PREFIX}${user.username}`,
+      JSON.stringify(user),
+    ])
+    return res.ok && res.result === 'OK'
+  }
+  memUsers.set(user.username, user)
+  return true
+}
+
+export async function findUsernameByEmail(rawEmail: string): Promise<string | null> {
+  const email = normalizeEmail(rawEmail)
+  if (!isValidEmail(email)) return null
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string>(['GET', `${EMAIL_INDEX_PREFIX}${email}`])
+    if (res.ok && typeof res.result === 'string' && res.result.trim()) {
+      return normalizeUsername(res.result)
+    }
+    return null
+  }
+  const direct = memEmails.get(email)
+  if (direct) return direct
+  for (const [uname, u] of memUsers) {
+    if (resolveStoredUserEmail(u) === email) return uname
+  }
+  return null
+}
+
+export async function getUserEmailStatus(username: string): Promise<{
+  email?: string
+  emailVerified: boolean
+  emailVerifiedAt?: string
+}> {
+  const user = await readStoredUser(username)
+  if (!user) return { emailVerified: false }
+  return {
+    email: resolveStoredUserEmail(user),
+    emailVerified: Boolean(user.emailVerified),
+    emailVerifiedAt: user.emailVerifiedAt,
+  }
+}
+
+export async function createEmailVerificationCode(
+  username: string
+): Promise<
+  | { ok: true; username: string; displayName: string; email: string; code: string }
+  | { ok: false; error: string; status: number }
+> {
+  const user = await readStoredUser(username)
+  if (!user || user.disabled) {
+    return { ok: false, error: 'Account not found.', status: 404 }
+  }
+  const email = resolveStoredUserEmail(user)
+  if (!email) {
+    return { ok: false, error: 'Add an email address to your account first.', status: 400 }
+  }
+  if (user.emailVerified) {
+    return { ok: false, error: 'Your email address is already verified.', status: 409 }
+  }
+  const code = String(randomInt(100000, 1000000))
+  const rec: StoredOtpRecord = {
+    codeHash: hashOtpCode('verify', user.username, code),
+    email,
+    attempts: 0,
+    expiresAt: Date.now() + OTP_TTL_SECONDS * 1000,
+  }
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string>([
+      'SET',
+      `${AUTH_VERIFY_PREFIX}${user.username}`,
+      JSON.stringify(rec),
+      'EX',
+      String(OTP_TTL_SECONDS),
+    ])
+    if (!res.ok) return { ok: false, error: 'Verification service temporarily unavailable.', status: 503 }
+  } else {
+    memVerifyCodes.set(user.username, rec)
+  }
+  return { ok: true, username: user.username, displayName: user.displayName, email, code }
+}
+
+export async function verifyEmailCode(
+  username: string,
+  rawCode: string
+): Promise<{ ok: true; email: string } | { ok: false; error: string; status: number }> {
+  const uname = normalizeUsername(username)
+  const code = rawCode.trim().replace(/\s+/g, '')
+  if (!/^\d{6}$/.test(code)) {
+    return { ok: false, error: 'Enter the 6-digit verification code from your email.', status: 400 }
+  }
+
+  let rec: StoredOtpRecord | null = null
+  const key = `${AUTH_VERIFY_PREFIX}${uname}`
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string>(['GET', key])
+    if (res.ok && typeof res.result === 'string') {
+      try {
+        rec = JSON.parse(res.result) as StoredOtpRecord
+      } catch {
+        rec = null
+      }
+    }
+  } else {
+    rec = memVerifyCodes.get(uname) ?? null
+  }
+
+  if (!rec || Date.now() > rec.expiresAt) {
+    return { ok: false, error: 'Verification code expired or not found. Request a new code.', status: 400 }
+  }
+  if (rec.attempts >= OTP_MAX_ATTEMPTS) {
+    return { ok: false, error: 'Too many invalid attempts. Request a new verification code.', status: 429 }
+  }
+
+  const candidateHash = hashOtpCode('verify', uname, code)
+  if (!timingSafeHexEqual(candidateHash, rec.codeHash)) {
+    rec.attempts += 1
+    if (isRedisConfigured()) {
+      const ttlLeft = Math.max(30, Math.ceil((rec.expiresAt - Date.now()) / 1000))
+      await redisCommandResult(['SET', key, JSON.stringify(rec), 'EX', String(ttlLeft)]).catch(() => null)
+    } else {
+      memVerifyCodes.set(uname, rec)
+    }
+    return { ok: false, error: 'Invalid verification code. Please try again.', status: 400 }
+  }
+
+  const user = await readStoredUser(uname)
+  if (!user || user.disabled) {
+    return { ok: false, error: 'Account not found.', status: 404 }
+  }
+  const updated: StoredUser = {
+    ...user,
+    email: rec.email,
+    emailVerified: true,
+    emailVerifiedAt: new Date().toISOString(),
+  }
+  const saved = await saveStoredUser(updated)
+  if (!saved) {
+    return { ok: false, error: 'Could not save verification status.', status: 503 }
+  }
+  if (isRedisConfigured()) {
+    await redisCommandResult(['DEL', key]).catch(() => null)
+  } else {
+    memVerifyCodes.delete(uname)
+  }
+  return { ok: true, email: rec.email }
+}
+
+export async function createAccountRecoveryCode(
+  rawIdentifier: string
+): Promise<{ username: string; displayName: string; email: string; code: string } | null> {
+  const trimmed = rawIdentifier.trim()
+  if (!trimmed) return null
+
+  let uname: string | null = null
+  if (trimmed.includes('@')) {
+    uname = await findUsernameByEmail(trimmed)
+  } else {
+    uname = normalizeUsername(trimmed)
+  }
+  if (!uname || uname.length < 2) return null
+
+  const user = await readStoredUser(uname)
+  if (!user || user.disabled) return null
+  const email = resolveStoredUserEmail(user)
+  if (!email) return null
+
+  const code = String(randomInt(100000, 1000000))
+  const rec: StoredOtpRecord = {
+    codeHash: hashOtpCode('reset', user.username, code),
+    email,
+    attempts: 0,
+    expiresAt: Date.now() + OTP_TTL_SECONDS * 1000,
+  }
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string>([
+      'SET',
+      `${AUTH_RESET_PREFIX}${user.username}`,
+      JSON.stringify(rec),
+      'EX',
+      String(OTP_TTL_SECONDS),
+    ])
+    if (!res.ok) return null
+  } else {
+    memResetCodes.set(user.username, rec)
+  }
+  return { username: user.username, displayName: user.displayName, email, code }
+}
+
+export async function resetPasswordWithRecoveryCode(
+  rawIdentifier: string,
+  rawCode: string,
+  newPassword: string
+): Promise<{ ok: true; username: string } | { ok: false; error: string; status: number }> {
+  const pwdCheck = validateStrongPassword(newPassword)
+  if (!pwdCheck.ok) {
+    return { ok: false, error: pwdCheck.error, status: 400 }
+  }
+  const code = rawCode.trim().replace(/\s+/g, '')
+  if (!/^\d{6}$/.test(code)) {
+    return { ok: false, error: 'Enter the 6-digit recovery code sent to your email.', status: 400 }
+  }
+
+  const trimmed = rawIdentifier.trim()
+  const uname = trimmed.includes('@')
+    ? await findUsernameByEmail(trimmed)
+    : normalizeUsername(trimmed)
+  if (!uname || uname.length < 2) {
+    return { ok: false, error: 'Invalid or expired recovery code.', status: 400 }
+  }
+
+  const key = `${AUTH_RESET_PREFIX}${uname}`
+  let rec: StoredOtpRecord | null = null
+  if (isRedisConfigured()) {
+    const res = await redisCommandResult<string>(['GET', key])
+    if (res.ok && typeof res.result === 'string') {
+      try {
+        rec = JSON.parse(res.result) as StoredOtpRecord
+      } catch {
+        rec = null
+      }
+    }
+  } else {
+    rec = memResetCodes.get(uname) ?? null
+  }
+
+  if (!rec || Date.now() > rec.expiresAt) {
+    return { ok: false, error: 'Recovery code expired or not found. Request a new code.', status: 400 }
+  }
+  if (rec.attempts >= OTP_MAX_ATTEMPTS) {
+    return { ok: false, error: 'Too many invalid attempts. Request a new recovery code.', status: 429 }
+  }
+
+  const candidateHash = hashOtpCode('reset', uname, code)
+  if (!timingSafeHexEqual(candidateHash, rec.codeHash)) {
+    rec.attempts += 1
+    if (isRedisConfigured()) {
+      const ttlLeft = Math.max(30, Math.ceil((rec.expiresAt - Date.now()) / 1000))
+      await redisCommandResult(['SET', key, JSON.stringify(rec), 'EX', String(ttlLeft)]).catch(() => null)
+    } else {
+      memResetCodes.set(uname, rec)
+    }
+    return { ok: false, error: 'Invalid recovery code. Please check your email and try again.', status: 400 }
+  }
+
+  const user = await readStoredUser(uname)
+  if (!user || user.disabled) {
+    return { ok: false, error: 'Account unavailable.', status: 404 }
+  }
+
+  const salt = randomBytes(16).toString('hex')
+  const derived = await scryptAsync(newPassword, salt, 64, SCRYPT_OPTIONS)
+  const updated: StoredUser = {
+    ...user,
+    salt,
+    passwordHash: derived.toString('hex'),
+    emailVerified: true,
+    emailVerifiedAt: user.emailVerifiedAt || new Date().toISOString(),
+  }
+  const saved = await saveStoredUser(updated)
+  if (!saved) {
+    return { ok: false, error: 'Could not update password. Please try again.', status: 503 }
+  }
+
+  if (isRedisConfigured()) {
+    await redisCommandResult(['DEL', key]).catch(() => null)
+  } else {
+    memResetCodes.delete(uname)
+  }
+  await revokeUserSessions(uname)
+  await unrevokeUserSessions(uname)
+
+  return { ok: true, username: uname }
+}
+
 export function __resetMemUsersForTests() {
   memUsers.clear()
   memEmails.clear()
   memDeviceAccounts.clear()
+  memVerifyCodes.clear()
+  memResetCodes.clear()
   memAdminRecoveryUsed = false
 }

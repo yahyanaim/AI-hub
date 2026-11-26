@@ -2,6 +2,7 @@ import 'server-only'
 import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
 import {
   ROADMAP_LIMITS,
+  computeRoadmapStats,
   sanitizeMultilineText,
   validateAndSanitizeRoadmap,
   type RoadmapCalendar,
@@ -10,6 +11,7 @@ import {
 import { detectScheduleConflicts } from '@/lib/roadmap/scheduler'
 
 const REDIS_PREFIX = 'aihunt:roadmaps:v1:'
+const OWNERS_SET_KEY = 'aihunt:roadmaps:owners:v1'
 const TTL_SECONDS = 60 * 60 * 24 * 180 // 180 days
 
 const memStore = new Map<string, RoadmapCalendar[]>()
@@ -64,6 +66,13 @@ async function writeUserRoadmaps(username: string, list: RoadmapCalendar[]): Pro
 
   const serialized = JSON.stringify(trimmed)
   const res = await redisCommand<string>(['set', redisKey(owner), serialized, 'EX', String(TTL_SECONDS)])
+  if (res !== null) {
+    if (trimmed.length > 0) {
+      await redisCommand(['sadd', OWNERS_SET_KEY, owner]).catch(() => null)
+    } else {
+      await redisCommand(['srem', OWNERS_SET_KEY, owner]).catch(() => null)
+    }
+  }
   return res !== null
 }
 
@@ -207,4 +216,79 @@ export async function deleteUserRoadmap(
   }
   const ok = await writeUserRoadmaps(username, nextList)
   return { ok, deleted: ok }
+}
+
+export interface AdminRoadmapsSnapshot {
+  totalCalendars: number
+  usersWithCalendars: number
+  totalSessions: number
+  completedSessions: number
+  completionPct: number
+  recentCalendars: Array<{
+    id: string
+    owner: string
+    title: string
+    careerObjective: string
+    weeksCount: number
+    studySessions: number
+    completedSessions: number
+    completionPct: number
+    updatedAt: string
+  }>
+}
+
+export async function getAdminRoadmapsSnapshot(): Promise<AdminRoadmapsSnapshot> {
+  let owners: string[] = []
+  if (!isRedisConfigured()) {
+    owners = Array.from(memStore.keys())
+  } else {
+    const rawOwners = await redisCommand<string[]>(['smembers', OWNERS_SET_KEY])
+    owners = Array.isArray(rawOwners) ? rawOwners.slice(0, 120) : []
+  }
+
+  let totalCalendars = 0
+  let usersWithCalendars = 0
+  let totalSessions = 0
+  let completedSessions = 0
+  const recent: AdminRoadmapsSnapshot['recentCalendars'] = []
+
+  const batches = await Promise.all(
+    owners.map(async (owner) => ({
+      owner,
+      list: await listUserRoadmaps(owner),
+    }))
+  )
+
+  for (const { owner, list } of batches) {
+    if (list.length === 0) continue
+    usersWithCalendars++
+    for (const rm of list) {
+      totalCalendars++
+      const stats = computeRoadmapStats(rm)
+      totalSessions += stats.studySessions
+      completedSessions += stats.completedSessions
+      recent.push({
+        id: rm.id,
+        owner,
+        title: rm.title,
+        careerObjective: rm.careerObjective,
+        weeksCount: rm.weeks.length,
+        studySessions: stats.studySessions,
+        completedSessions: stats.completedSessions,
+        completionPct: stats.completionPct,
+        updatedAt: rm.updatedAt,
+      })
+    }
+  }
+
+  recent.sort((a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt))
+
+  return {
+    totalCalendars,
+    usersWithCalendars,
+    totalSessions,
+    completedSessions,
+    completionPct: totalSessions > 0 ? Math.round((completedSessions / totalSessions) * 100) : 0,
+    recentCalendars: recent.slice(0, 12),
+  }
 }

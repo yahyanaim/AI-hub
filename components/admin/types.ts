@@ -69,6 +69,8 @@ export type SafeUserSummary = {
   username: string
   displayName: string
   email?: string
+  emailVerified?: boolean
+  emailVerifiedAt?: string
   createdAt: string
   cvUsedThisMonth: number
   cvMonthlyLimit: number
@@ -247,6 +249,42 @@ export type AdminDashboardPayload = {
     maxPayloadBytes: number
     totalStoredBytes: number
     compressionSavedPct: number
+  }
+  emailService?: {
+    provider: 'sendgrid' | 'resend' | 'brevo' | 'none'
+    configured: boolean
+    fromAddress: string
+    dailyUsed: number
+    dailyLimit: number
+    freeTierNote: string
+    recentLogs: Array<{
+      id: string
+      category: 'verification' | 'password_reset' | 'calendar_reminder' | 'mentoring' | 'admin_test'
+      to: string
+      subject: string
+      provider: 'sendgrid' | 'resend' | 'brevo' | 'none'
+      status: 'sent' | 'queued_no_provider' | 'quota_exceeded' | 'failed'
+      error?: string
+      createdAt: string
+    }>
+  }
+  roadmapsStats?: {
+    totalCalendars: number
+    usersWithCalendars: number
+    totalSessions: number
+    completedSessions: number
+    completionPct: number
+    recentCalendars: Array<{
+      id: string
+      owner: string
+      title: string
+      careerObjective: string
+      weeksCount: number
+      studySessions: number
+      completedSessions: number
+      completionPct: number
+      updatedAt: string
+    }>
   }
   auditLogs?: Array<{
     id: string

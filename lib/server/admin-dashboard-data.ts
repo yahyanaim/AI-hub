@@ -29,6 +29,8 @@ import { getBudgetConfig, isAiEmergencyDisabled } from '@/lib/server/budget-conf
 import { CHAT_LOCK_KEY } from '@/lib/server/chat-lock'
 import { getCloudinaryUsage } from '@/lib/server/cloudinary'
 import { listCvCreditRequests } from '@/lib/server/cv-credit-requests'
+import { getEmailServiceSnapshot } from '@/lib/server/email'
+import { getAdminRoadmapsSnapshot } from '@/lib/server/roadmap-store'
 import { isPromoBannerEnabled, listPromoCodes } from '@/lib/server/promo'
 import { nextUtcMonthResetIso, utcDayKey, utcMonthKey } from '@/lib/server/quota'
 import { isFailClosedMode, isRedisConfigured, redisPipeline, SIGNUP_COUNT_KEY } from '@/lib/server/redis'
@@ -537,6 +539,11 @@ export async function buildAdminDashboardPayload(opts?: {
   const compressionSavedPct =
     syncRawBytes > 0 ? Math.max(0, Math.round(((syncRawBytes - syncStoredBytes) / syncRawBytes) * 100)) : 0
 
+  const [emailService, roadmapsStats] = await Promise.all([
+    getEmailServiceSnapshot().catch(() => undefined),
+    getAdminRoadmapsSnapshot().catch(() => undefined),
+  ])
+
   const payload: AdminDashboardPayload = {
     generatedAt: now.toISOString(),
     range: {
@@ -652,6 +659,8 @@ export async function buildAdminDashboardPayload(opts?: {
       totalStoredBytes: syncStoredBytes,
       compressionSavedPct,
     },
+    emailService,
+    roadmapsStats,
     auditLogs,
   }
 

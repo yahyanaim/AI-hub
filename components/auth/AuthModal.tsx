@@ -8,33 +8,47 @@ import { useApp } from '@/lib/store'
 
 export function AuthModal() {
   const { authModalOpen, setAuthModalOpen, signIn, resolvePendingAction } = useApp()
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'verify'>('login')
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [showPassword, setShowPassword] = useState(false)
   const [nameError, setNameError] = useState<string | null>(null)
+  const [infoNotice, setInfoNotice] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
+  // Account recovery (Forgot password / username) state
+  const [recoveryIdentifier, setRecoveryIdentifier] = useState('')
+  const [recoveryStep, setRecoveryStep] = useState<'request' | 'reset'>('request')
+  const [otpCode, setOtpCode] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+
   const isEmailValid = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email.trim())
+  const activePwd = mode === 'forgot' ? newPassword : password
   const pwdChecks = {
-    length: password.length >= 8,
-    upper: /[A-Z]/.test(password),
-    lower: /[a-z]/.test(password),
-    number: /[0-9]/.test(password),
-    special: /[^A-Za-z0-9]/.test(password),
+    length: activePwd.length >= 8,
+    upper: /[A-Z]/.test(activePwd),
+    lower: /[a-z]/.test(activePwd),
+    number: /[0-9]/.test(activePwd),
+    special: /[^A-Za-z0-9]/.test(activePwd),
   }
   const pwdScore = Object.values(pwdChecks).filter(Boolean).length
   const isStrongPassword = pwdScore === 5
 
   useEffect(() => {
     if (authModalOpen) {
+      setMode('login')
       setUsername('')
       setEmail('')
       setPassword('')
       setShowPassword(false)
       setNameError(null)
+      setInfoNotice(null)
       setSubmitting(false)
+      setRecoveryIdentifier('')
+      setRecoveryStep('request')
+      setOtpCode('')
+      setNewPassword('')
     }
   }, [authModalOpen])
 
@@ -52,6 +66,11 @@ export function AuthModal() {
   }, [authModalOpen, setAuthModalOpen])
 
   if (!authModalOpen) return null
+
+  const finishAuthAndClose = () => {
+    setAuthModalOpen(false)
+    setTimeout(() => resolvePendingAction(), 0)
+  }
 
   const handleSignIn = async () => {
     if (submitting) return
@@ -87,6 +106,7 @@ export function AuthModal() {
       return
     }
     setNameError(null)
+    setInfoNotice(null)
     setSubmitting(true)
     try {
       const res = await fetch('/api/auth/login', {
@@ -101,6 +121,7 @@ export function AuthModal() {
       })
       const data = (await res.json().catch(() => ({}))) as {
         user?: { username: string; displayName?: string }
+        verificationSent?: boolean
         error?: string
         code?: string
       }
@@ -117,8 +138,140 @@ export function AuthModal() {
         displayName: data.user.displayName,
       })
       window.dispatchEvent(new Event('aihunt-auth-changed'))
-      setAuthModalOpen(false)
-      setTimeout(() => resolvePendingAction(), 0)
+
+      if (mode === 'signup' && data.verificationSent) {
+        setOtpCode('')
+        setInfoNotice(`We sent a 6-digit verification code to ${email.trim()}.`)
+        setMode('verify')
+        return
+      }
+      finishAuthAndClose()
+    } catch {
+      setNameError('Network error, please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleRequestRecovery = async () => {
+    if (submitting || recoveryIdentifier.trim().length < 2) return
+    setSubmitting(true)
+    setNameError(null)
+    setInfoNotice(null)
+    try {
+      const res = await fetch('/api/auth/forgot', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: recoveryIdentifier.trim() }),
+      })
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        message?: string
+        error?: string
+      }
+      if (!res.ok) {
+        setNameError(data.error || 'Could not start account recovery.')
+        return
+      }
+      setInfoNotice(data.message || 'Check your inbox for your 6-digit recovery code and username.')
+      setRecoveryStep('reset')
+    } catch {
+      setNameError('Network error, please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleConfirmReset = async () => {
+    if (submitting) return
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setNameError('Enter the 6-digit code from your email.')
+      return
+    }
+    if (!isStrongPassword) {
+      setNameError('Use a strong password: 8+ chars with uppercase, lowercase, number, and special character.')
+      return
+    }
+    setSubmitting(true)
+    setNameError(null)
+    setInfoNotice(null)
+    try {
+      const res = await fetch('/api/auth/reset-password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: recoveryIdentifier.trim(),
+          code: otpCode.trim(),
+          newPassword,
+        }),
+      })
+      const data = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        username?: string
+        message?: string
+        error?: string
+      }
+      if (!res.ok) {
+        setNameError(data.error || 'Could not reset password.')
+        return
+      }
+      if (data.username) setUsername(data.username)
+      setPassword('')
+      setNewPassword('')
+      setOtpCode('')
+      setRecoveryStep('request')
+      setMode('login')
+      setInfoNotice('Password updated! Sign in with your new password.')
+    } catch {
+      setNameError('Network error, please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleConfirmVerification = async () => {
+    if (submitting) return
+    if (!/^\d{6}$/.test(otpCode.trim())) {
+      setNameError('Enter the 6-digit verification code.')
+      return
+    }
+    setSubmitting(true)
+    setNameError(null)
+    try {
+      const res = await fetch('/api/auth/verify-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'confirm', code: otpCode.trim() }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+      if (!res.ok) {
+        setNameError(data.error || 'Verification failed.')
+        return
+      }
+      finishAuthAndClose()
+    } catch {
+      setNameError('Network error, please try again.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const handleResendVerification = async () => {
+    if (submitting) return
+    setSubmitting(true)
+    setNameError(null)
+    try {
+      const res = await fetch('/api/auth/verify-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send' }),
+      })
+      const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+      if (!res.ok) {
+        setNameError(data.error || 'Could not resend code.')
+        return
+      }
+      setInfoNotice('A new 6-digit verification code was sent to your email.')
     } catch {
       setNameError('Network error, please try again.')
     } finally {
@@ -141,7 +294,7 @@ export function AuthModal() {
         <div className="pointer-events-none absolute -left-20 -top-20 h-60 w-60 rounded-full bg-brand-orange/10 blur-[100px]" />
         <button
           onClick={() => setAuthModalOpen(false)}
-          className="absolute right-3 top-3 z-10 rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition-colors"
+          className="absolute right-3 top-3 z-10 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
           aria-label="Close"
         >
           <FacetedGlyph kind="close" className="h-4 w-4" />
@@ -153,156 +306,324 @@ export function AuthModal() {
               <Image src="/logo.png" alt="AI Hunt" width={36} height={36} className="object-contain" />
             </div>
             <h2 className="font-heading text-xl font-bold text-foreground">
-              Join AI Hunt
+              {mode === 'forgot'
+                ? 'Recover Your Account'
+                : mode === 'verify'
+                  ? 'Verify Your Email'
+                  : 'Join AI Hunt'}
             </h2>
-            <p className="mt-1 text-sm text-muted-foreground">
-              Sign in to upvote, bookmark, and submit.
+            <p className="mt-1 text-center text-sm text-muted-foreground">
+              {mode === 'forgot'
+                ? 'Get your @username and a 6-digit password reset code via email.'
+                : mode === 'verify'
+                  ? 'Confirm your email for calendar reminders and voucher alerts.'
+                  : 'Sign in to upvote, bookmark, and submit.'}
             </p>
           </div>
 
-          <div className="mb-4 flex rounded-lg border border-border bg-muted/40 p-1 text-xs font-medium">
-            <button
-              type="button"
-              onClick={() => { setMode('login'); setNameError(null) }}
-              className={`flex-1 rounded-md py-1.5 transition-colors ${
-                mode === 'login' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              onClick={() => { setMode('signup'); setNameError(null) }}
-              className={`flex-1 rounded-md py-1.5 transition-colors ${
-                mode === 'signup' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              Create account
-            </button>
-          </div>
-
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              void handleSignIn()
-            }}
-            className="space-y-3"
-          >
-            <label htmlFor="auth-username" className="sr-only">Username</label>
-            <input
-              id="auth-username"
-              value={username}
-              onChange={(e) => { setUsername(e.target.value); setNameError(null) }}
-              placeholder={mode === 'signup' ? 'Username (your @profile handle)' : 'Username'}
-              maxLength={32}
-              autoComplete="username"
-              className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-input"
-              autoFocus
-            />
-            {mode === 'signup' && (
-              <>
-                <label htmlFor="auth-email" className="sr-only">Email</label>
-                <input
-                  id="auth-email"
-                  type="email"
-                  value={email}
-                  onChange={(e) => { setEmail(e.target.value); setNameError(null) }}
-                  placeholder="Email address (you@example.com)"
-                  maxLength={120}
-                  autoComplete="email"
-                  required
-                  className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-input"
-                />
-              </>
-            )}
-            <label htmlFor="auth-password" className="sr-only">Password</label>
-            <div className="relative">
-              <input
-                id="auth-password"
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => { setPassword(e.target.value); setNameError(null) }}
-                placeholder={mode === 'signup' ? 'Strong password (8+ chars)' : 'Password'}
-                maxLength={128}
-                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 pr-14 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:border-input"
-              />
+          {(mode === 'login' || mode === 'signup') && (
+            <div className="mb-4 flex rounded-lg border border-border bg-muted/40 p-1 text-xs font-medium">
               <button
                 type="button"
-                onClick={() => setShowPassword((prev) => !prev)}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
-                aria-label={showPassword ? 'Hide password' : 'Show password'}
+                onClick={() => { setMode('login'); setNameError(null); setInfoNotice(null) }}
+                className={`flex-1 rounded-md py-1.5 transition-colors ${
+                  mode === 'login' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                }`}
               >
-                {showPassword ? 'Hide' : 'Show'}
+                Sign in
+              </button>
+              <button
+                type="button"
+                onClick={() => { setMode('signup'); setNameError(null); setInfoNotice(null) }}
+                className={`flex-1 rounded-md py-1.5 transition-colors ${
+                  mode === 'signup' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                Create account
               </button>
             </div>
-            {mode === 'signup' && (
-              <div className="rounded-lg border border-border/70 bg-muted/30 p-2.5 text-[11px]">
-                <div className="mb-1.5 flex items-center justify-between">
-                  <span className="font-medium text-muted-foreground">Password strength</span>
-                  <span
-                    className={
-                      pwdScore === 5
-                        ? 'font-semibold text-emerald-600 dark:text-emerald-400'
-                        : pwdScore >= 3
-                          ? 'font-semibold text-amber-600 dark:text-amber-400'
-                          : 'font-semibold text-muted-foreground'
-                    }
-                  >
-                    {pwdScore === 0 ? 'Required' : pwdScore <= 2 ? 'Weak' : pwdScore <= 4 ? 'Medium' : 'Strong'}
-                  </span>
-                </div>
-                <div className="mb-2 grid grid-cols-5 gap-1">
-                  {[1, 2, 3, 4, 5].map((bar) => (
-                    <span
-                      key={bar}
-                      className={`h-1 rounded-full transition-colors ${
-                        pwdScore >= bar
-                          ? pwdScore === 5
-                            ? 'bg-emerald-500'
-                            : pwdScore >= 3
-                              ? 'bg-amber-500'
-                              : 'bg-rose-500'
-                          : 'bg-border'
-                      }`}
-                    />
-                  ))}
-                </div>
-                <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px]">
-                  <span className={pwdChecks.length ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
-                    {pwdChecks.length ? '✓' : '•'} 8+ characters
-                  </span>
-                  <span className={pwdChecks.upper ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
-                    {pwdChecks.upper ? '✓' : '•'} Uppercase (A–Z)
-                  </span>
-                  <span className={pwdChecks.lower ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
-                    {pwdChecks.lower ? '✓' : '•'} Lowercase (a–z)
-                  </span>
-                  <span className={pwdChecks.number ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
-                    {pwdChecks.number ? '✓' : '•'} Number (0–9)
-                  </span>
-                  <span className={`col-span-2 ${pwdChecks.special ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
-                    {pwdChecks.special ? '✓' : '•'} Special character (!@#$%^&*)
-                  </span>
-                </div>
-              </div>
-            )}
-            {nameError && (
-              <p className="text-xs text-red-500" role="alert">{nameError}</p>
-            )}
-            <button
-              type="submit"
-              disabled={
-                !username.trim() ||
-                (mode === 'signup' ? !isEmailValid || !isStrongPassword : password.length < 6) ||
-                submitting
-              }
-              className="btn-primary w-full"
+          )}
+
+          {infoNotice && (
+            <div className="mb-3 rounded-xl border border-emerald-500/35 bg-emerald-500/10 px-3 py-2 text-left text-xs font-medium text-emerald-700 dark:text-emerald-300">
+              {infoNotice}
+            </div>
+          )}
+
+          {/* MODE: LOGIN / SIGNUP */}
+          {(mode === 'login' || mode === 'signup') && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void handleSignIn()
+              }}
+              className="space-y-3"
             >
-              <FacetedGlyph onAccent kind="sparkles" className="h-4 w-4" />
-              {submitting ? 'Please wait...' : mode === 'signup' ? 'Create account' : 'Sign in'}
-            </button>
-          </form>
+              <label htmlFor="auth-username" className="sr-only">Username</label>
+              <input
+                id="auth-username"
+                value={username}
+                onChange={(e) => { setUsername(e.target.value); setNameError(null) }}
+                placeholder={mode === 'signup' ? 'Username (your @profile handle)' : 'Username'}
+                maxLength={32}
+                autoComplete="username"
+                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                autoFocus
+              />
+              {mode === 'signup' && (
+                <>
+                  <label htmlFor="auth-email" className="sr-only">Email</label>
+                  <input
+                    id="auth-email"
+                    type="email"
+                    value={email}
+                    onChange={(e) => { setEmail(e.target.value); setNameError(null) }}
+                    placeholder="Email address (you@example.com)"
+                    maxLength={120}
+                    autoComplete="email"
+                    required
+                    className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                </>
+              )}
+              <label htmlFor="auth-password" className="sr-only">Password</label>
+              <div className="relative">
+                <input
+                  id="auth-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => { setPassword(e.target.value); setNameError(null) }}
+                  placeholder={mode === 'signup' ? 'Strong password (8+ chars)' : 'Password'}
+                  maxLength={128}
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                  className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 pr-14 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  {showPassword ? 'Hide' : 'Show'}
+                </button>
+              </div>
+
+              {mode === 'login' && (
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setMode('forgot')
+                      setRecoveryStep('request')
+                      setRecoveryIdentifier(username.trim())
+                      setNameError(null)
+                      setInfoNotice(null)
+                    }}
+                    className="text-xs font-medium text-brand-orange hover:underline"
+                  >
+                    Forgot password or username?
+                  </button>
+                </div>
+              )}
+
+              {mode === 'signup' && (
+                <div className="rounded-lg border border-border/70 bg-muted/30 p-2.5 text-[11px]">
+                  <div className="mb-1.5 flex items-center justify-between">
+                    <span className="font-medium text-muted-foreground">Password strength</span>
+                    <span
+                      className={
+                        pwdScore === 5
+                          ? 'font-semibold text-emerald-600 dark:text-emerald-400'
+                          : pwdScore >= 3
+                            ? 'font-semibold text-amber-600 dark:text-amber-400'
+                            : 'font-semibold text-muted-foreground'
+                      }
+                    >
+                      {pwdScore === 0 ? 'Required' : pwdScore <= 2 ? 'Weak' : pwdScore <= 4 ? 'Medium' : 'Strong'}
+                    </span>
+                  </div>
+                  <div className="mb-2 grid grid-cols-5 gap-1">
+                    {[1, 2, 3, 4, 5].map((bar) => (
+                      <span
+                        key={bar}
+                        className={`h-1 rounded-full transition-colors ${
+                          pwdScore >= bar
+                            ? pwdScore === 5
+                              ? 'bg-emerald-500'
+                              : pwdScore >= 3
+                                ? 'bg-amber-500'
+                                : 'bg-rose-500'
+                            : 'bg-border'
+                        }`}
+                      />
+                    ))}
+                  </div>
+                  <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px]">
+                    <span className={pwdChecks.length ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+                      {pwdChecks.length ? '✓' : '•'} 8+ characters
+                    </span>
+                    <span className={pwdChecks.upper ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+                      {pwdChecks.upper ? '✓' : '•'} Uppercase (A–Z)
+                    </span>
+                    <span className={pwdChecks.lower ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+                      {pwdChecks.lower ? '✓' : '•'} Lowercase (a–z)
+                    </span>
+                    <span className={pwdChecks.number ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+                      {pwdChecks.number ? '✓' : '•'} Number (0–9)
+                    </span>
+                    <span className={`col-span-2 ${pwdChecks.special ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+                      {pwdChecks.special ? '✓' : '•'} Special character (!@#$%^&*)
+                    </span>
+                  </div>
+                </div>
+              )}
+
+              {nameError && (
+                <p className="text-left text-xs text-red-500" role="alert">{nameError}</p>
+              )}
+              <button
+                type="submit"
+                disabled={
+                  !username.trim() ||
+                  (mode === 'signup' ? !isEmailValid || !isStrongPassword : password.length < 6) ||
+                  submitting
+                }
+                className="btn-primary w-full"
+              >
+                <FacetedGlyph onAccent kind="sparkles" className="h-4 w-4" />
+                {submitting ? 'Please wait...' : mode === 'signup' ? 'Create account' : 'Sign in'}
+              </button>
+            </form>
+          )}
+
+          {/* MODE: FORGOT PASSWORD / ACCOUNT RECOVERY */}
+          {mode === 'forgot' && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                if (recoveryStep === 'request') void handleRequestRecovery()
+                else void handleConfirmReset()
+              }}
+              className="space-y-3"
+            >
+              <input
+                type="text"
+                value={recoveryIdentifier}
+                onChange={(e) => { setRecoveryIdentifier(e.target.value); setNameError(null) }}
+                placeholder="Your email address or username"
+                maxLength={120}
+                disabled={recoveryStep === 'reset'}
+                className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-60"
+                autoFocus
+              />
+
+              {recoveryStep === 'reset' && (
+                <>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    maxLength={6}
+                    value={otpCode}
+                    onChange={(e) => { setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setNameError(null) }}
+                    placeholder="6-digit recovery code from email"
+                    className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 font-mono text-sm tracking-[0.2em] text-foreground placeholder:font-sans placeholder:tracking-normal placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  />
+                  <div className="relative">
+                    <input
+                      type={showPassword ? 'text' : 'password'}
+                      value={newPassword}
+                      onChange={(e) => { setNewPassword(e.target.value); setNameError(null) }}
+                      placeholder="New strong password (8+ chars)"
+                      maxLength={128}
+                      className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 pr-14 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
+                    >
+                      {showPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                </>
+              )}
+
+              {nameError && <p className="text-left text-xs text-red-500" role="alert">{nameError}</p>}
+
+              <button
+                type="submit"
+                disabled={
+                  submitting ||
+                  recoveryIdentifier.trim().length < 2 ||
+                  (recoveryStep === 'reset' && (otpCode.length !== 6 || !isStrongPassword))
+                }
+                className="btn-primary w-full"
+              >
+                {submitting
+                  ? 'Please wait...'
+                  : recoveryStep === 'request'
+                    ? 'Send Recovery Code'
+                    : 'Reset Password'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => { setMode('login'); setNameError(null); setInfoNotice(null) }}
+                className="w-full py-1 text-center text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                ← Back to Sign in
+              </button>
+            </form>
+          )}
+
+          {/* MODE: EMAIL VERIFICATION (6-DIGIT OTP) */}
+          {mode === 'verify' && (
+            <form
+              onSubmit={(e) => {
+                e.preventDefault()
+                void handleConfirmVerification()
+              }}
+              className="space-y-3"
+            >
+              <input
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                value={otpCode}
+                onChange={(e) => { setOtpCode(e.target.value.replace(/\D/g, '').slice(0, 6)); setNameError(null) }}
+                placeholder="Enter 6-digit code"
+                autoFocus
+                className="flex h-11 w-full rounded-lg border border-input bg-background px-3 py-2 text-center font-mono text-lg font-bold tracking-[0.3em] text-foreground placeholder:font-sans placeholder:text-sm placeholder:font-normal placeholder:tracking-normal placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+              {nameError && <p className="text-left text-xs text-red-500" role="alert">{nameError}</p>}
+
+              <button
+                type="submit"
+                disabled={submitting || otpCode.length !== 6}
+                className="btn-primary w-full"
+              >
+                {submitting ? 'Verifying...' : 'Verify Email'}
+              </button>
+
+              <div className="flex items-center justify-between pt-1 text-xs">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void handleResendVerification()}
+                  className="font-medium text-brand-orange hover:underline disabled:opacity-50"
+                >
+                  Resend code
+                </button>
+                <button
+                  type="button"
+                  onClick={finishAuthAndClose}
+                  className="text-muted-foreground hover:text-foreground"
+                >
+                  Skip for now →
+                </button>
+              </div>
+            </form>
+          )}
 
           <p className="mt-5 text-center text-xs text-muted-foreground">
             Your account &amp; AI quota stay synced across browsers.
