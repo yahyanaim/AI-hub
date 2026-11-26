@@ -43,8 +43,8 @@ export function OfferCard({ offer, className, lang }: { offer: Offer; className?
         <OfferLogo offer={offer} size={56} />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5">
-            <h3 className="min-w-0 flex-1 truncate font-heading text-base font-bold text-foreground transition-colors group-hover:text-brand-orange">
-              <HoverTranslate en={offer.name} ar={offer.nameAr} className="truncate font-heading" />
+            <h3 className="min-w-0 flex-1 line-clamp-2 font-heading text-base font-bold leading-snug text-foreground transition-colors group-hover:text-brand-orange sm:truncate">
+              <HoverTranslate en={offer.name} ar={offer.nameAr} className="line-clamp-2 font-heading sm:truncate" />
             </h3>
           </div>
           <p className="mt-0.5 h-8 overflow-hidden text-xs leading-4 text-muted-foreground">

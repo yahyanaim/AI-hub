@@ -42,10 +42,10 @@ export function SectionHeading({
       {href && (
         <Link
           href={href}
-          className="group flex shrink-0 items-center gap-1 text-sm font-medium text-muted-foreground hover:text-accent"
+          className="liquid-glass-btn group inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-all hover:text-brand-orange sm:text-sm"
         >
           {hrefLabel}
-          <FacetedGlyph kind="arrow" className="h-4 w-4 transition-transform group-hover:translate-x-0.5" />
+          <FacetedGlyph kind="arrow" className="h-3.5 w-3.5 transition-transform group-hover:translate-x-0.5" />
         </Link>
       )}
     </div>

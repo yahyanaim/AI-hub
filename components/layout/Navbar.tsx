@@ -64,7 +64,7 @@ export function Navbar() {
   }, [toolsOpen])
 
   return (
-    <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5 sm:pt-4">
+    <header className="sticky top-0 z-40 bg-gradient-to-b from-background/90 via-background/55 to-transparent px-3 pb-1 pt-3 sm:px-5 sm:pt-4">
       <div className="liquid-glass-nav mx-auto flex w-full max-w-7xl items-center gap-4 rounded-[22px] px-4 py-2">
         {/* Left side: Logo */}
         <div className="flex items-center gap-2.5">
@@ -73,8 +73,8 @@ export function Navbar() {
             className="group inline-flex items-center gap-2.5 text-base font-semibold tracking-tight text-foreground"
             aria-label="AI Hunt home"
           >
-            <span className="flex size-14 items-center justify-center overflow-hidden bg-transparent transition-transform group-hover:scale-105">
-              <Image src="/logo.png" alt="AI Hunt" width={56} height={56} priority className="h-full w-full object-contain" />
+            <span className="flex h-11 w-20 items-center justify-center overflow-hidden rounded-xl bg-transparent transition-transform group-hover:scale-105 dark:bg-white/95 dark:px-2 dark:py-1 dark:shadow-sm sm:h-12 sm:w-24">
+              <Image src="/logo.png" alt="AI Hunt" width={88} height={44} priority className="h-full w-full object-contain" />
             </span>
           </Link>
 
@@ -87,7 +87,7 @@ export function Navbar() {
                 aria-haspopup="menu"
                 aria-expanded={toolsOpen}
                 className={cn(
-                  'flex items-center gap-1 rounded-full px-3.5 py-1.5 text-sm transition-all',
+                  'flex items-center gap-1 rounded-full px-3.5 py-2 text-sm transition-all',
                   toolsActive
                     ? 'liquid-glass-pill-active font-semibold text-foreground'
                     : 'text-muted-foreground hover:bg-white/50 hover:text-foreground dark:hover:bg-white/10'
@@ -138,7 +138,7 @@ export function Navbar() {
                   key={link.href}
                   href={link.href}
                   className={cn(
-                    'flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-sm transition-all',
+                    'flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm transition-all',
                     active
                       ? 'liquid-glass-pill-active font-semibold text-foreground'
                       : 'text-muted-foreground hover:bg-white/50 hover:text-foreground dark:hover:bg-white/10'

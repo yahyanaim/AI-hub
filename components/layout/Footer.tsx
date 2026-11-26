@@ -107,7 +107,7 @@ export function Footer() {
                 Discover AI tools, dev tools, courses and many resources for developers to level up your skills.
               </p>
 
-              <div className="mt-3.5 max-w-sm">
+              <div className="mt-3.5 max-w-md">
                 <p className="mb-1.5 text-left text-[11px] font-semibold uppercase tracking-wider text-white/90">
                   Stay in the loop, one short email, no spam
                 </p>

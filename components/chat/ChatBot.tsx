@@ -1,10 +1,13 @@
 'use client'
 
 import { useEffect } from 'react'
+import { useApp } from '@/lib/store'
 
 // Floating launcher: every click takes the visitor to the standalone ChatGPT-style
 // advisor at /chat, opened in a new window/tab — there is no inline panel anymore.
 export function ChatBot() {
+  const { detailModalCourseId, detailModalToolId, detailModalRepoId, authModalOpen } = useApp()
+
   useEffect(() => {
     // External entry point: pages like /find-by-goal dispatch
     // `new CustomEvent('ai-hunt:ask', { detail: { question } })`. The question
@@ -17,11 +20,17 @@ export function ChatBot() {
     return () => window.removeEventListener('ai-hunt:ask', onAsk)
   }, [])
 
+  // Hide the floating launcher while a side drawer or modal is open so it never covers footer CTAs
+  if (detailModalCourseId || detailModalToolId || detailModalRepoId || authModalOpen) {
+    return null
+  }
+
   return (
-    <div className="fixed bottom-6 right-6 z-50 flex items-center gap-2">
+    <div className="fixed bottom-4 right-4 z-30 flex items-center sm:bottom-6 sm:right-6">
       <button
+        type="button"
         onClick={() => window.open('/chat', '_blank', 'noopener')}
-        className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-transparent transition-all duration-200 hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/60"
+        className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-transparent transition-all duration-200 hover:scale-110 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange/60 sm:h-14 sm:w-14"
         aria-label="Open the AI Career Advisor"
         title="Open the AI Career Advisor"
       >
@@ -29,15 +38,8 @@ export function ChatBot() {
         <img
           src="/chatbot-mascot.svg"
           alt=""
-          className="h-14 w-14 object-contain drop-shadow-[0_10px_20px_rgba(15,23,42,0.22)]"
+          className="h-12 w-12 object-contain drop-shadow-[0_10px_20px_rgba(15,23,42,0.22)] sm:h-14 sm:w-14"
         />
-      </button>
-      <button
-        onClick={() => window.open('/chat', '_blank', 'noopener')}
-        className="liquid-glass-btn-accent flex items-center gap-1 rounded-full px-3.5 py-2 text-xs font-semibold sm:hidden"
-        aria-label="Open the AI Career Advisor"
-      >
-        AI Career Advisor
       </button>
     </div>
   )

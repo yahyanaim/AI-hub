@@ -139,7 +139,7 @@ export function ChipFilter({
             aria-pressed={isActive}
             onClick={() => onChange(opt.value)}
             className={cn(
-              'shrink-0 rounded-xl px-3.5 py-2 text-[13px] font-medium leading-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 focus-visible:ring-offset-background',
+              'min-h-[36px] shrink-0 rounded-xl px-3.5 py-2 text-[13px] font-medium leading-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 focus-visible:ring-offset-background',
               isActive
                 ? 'bg-brand-navy text-white shadow-md ring-1 ring-white/20 dark:bg-brand-orange dark:text-brand-navy dark:font-semibold'
                 : 'liquid-glass-chip text-foreground/85 hover:text-foreground dark:text-slate-200'
@@ -154,7 +154,7 @@ export function ChipFilter({
           type="button"
           onClick={() => setExpanded(true)}
           aria-expanded={false}
-          className="shrink-0 rounded-lg bg-muted/85 px-3 py-2 text-[13px] font-semibold leading-none text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:bg-white/[0.07] dark:text-slate-100 dark:hover:bg-white/[0.13]"
+          className="min-h-[36px] shrink-0 rounded-xl bg-muted/85 px-3.5 py-2 text-[13px] font-semibold leading-none text-foreground transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:bg-white/[0.07] dark:text-slate-100 dark:hover:bg-white/[0.13]"
         >
           +{hiddenCount}
         </button>
@@ -164,7 +164,7 @@ export function ChipFilter({
           type="button"
           onClick={() => setExpanded(false)}
           aria-expanded={true}
-          className="shrink-0 rounded-lg bg-muted/60 px-3 py-2 text-[13px] font-medium leading-none text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:bg-white/[0.05] dark:hover:bg-white/[0.11]"
+          className="min-h-[36px] shrink-0 rounded-xl bg-muted/60 px-3.5 py-2 text-[13px] font-medium leading-none text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange focus-visible:ring-offset-2 focus-visible:ring-offset-background dark:bg-white/[0.05] dark:hover:bg-white/[0.11]"
         >
           Show less
         </button>

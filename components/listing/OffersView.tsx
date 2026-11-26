@@ -35,7 +35,12 @@ export function OffersView({
   return (
     <>
       <div className="container-page pt-2 text-center text-xs text-muted-foreground">
-        مرّر فوق أي نص للترجمة للعربية · Hover any text to see Arabic · انقر على الجوال للتبديل
+        <span className="hidden md:inline">
+          مرّر فوق أي نص للترجمة للعربية · Hover any text to see Arabic
+        </span>
+        <span className="md:hidden">
+          انقر على النص للترجمة للعربية · Tap text for Arabic
+        </span>
       </div>
         {/* Server-rendered crawl links: cards open modals on plain click, so
             this invisible nav is what ships real item URLs to non-JS crawlers. */}

@@ -56,12 +56,12 @@ export function NewsletterForm({
             placeholder="you@example.com"
             disabled={status === 'loading' || status === 'done'}
             aria-label="Email address"
-            className="h-9 min-w-0 flex-1 bg-transparent px-3 text-sm text-white placeholder:text-white/70 focus:outline-none disabled:opacity-60 forced-colors:text-[FieldText]"
+            className="h-9 min-w-0 flex-1 bg-transparent px-2.5 text-[13px] text-white placeholder:text-white/75 focus:outline-none disabled:opacity-60 forced-colors:text-[FieldText]"
           />
           <button
             type="submit"
             disabled={status === 'loading' || status === 'done'}
-            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-white/25 bg-[#0B1220]/85 px-3.5 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-md transition-all hover:bg-[#1E293B]/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98] disabled:opacity-60"
+            className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border border-white/25 bg-[#0B1220]/85 px-3 text-xs font-semibold text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.22)] backdrop-blur-md transition-all hover:bg-[#1E293B]/95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white active:scale-[0.98] disabled:opacity-60"
           >
             {status === 'loading' ? (
               <FacetedGlyph onAccent kind="spinner" className="h-3.5 w-3.5 animate-spin" />

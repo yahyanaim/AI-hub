@@ -353,7 +353,7 @@ export function HeroIsometricHub({
         type="button"
         onClick={() => setPaused((p) => !p)}
         aria-label={paused ? 'Play hero animation' : 'Pause hero animation'}
-        className="absolute bottom-1 right-1 z-30 inline-flex h-7 w-7 items-center justify-center rounded-full border border-border/70 bg-background/80 text-muted-foreground backdrop-blur-sm transition-colors hover:bg-background hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
+        className="liquid-glass-btn absolute bottom-1 right-1 z-30 inline-flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground transition-all hover:text-brand-orange focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
       >
         {paused ? (
           <svg viewBox="0 0 16 16" className="h-3 w-3 fill-current" aria-hidden="true">

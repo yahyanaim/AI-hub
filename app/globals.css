@@ -105,9 +105,9 @@ body {
   font-family: var(--font-arabic), sans-serif;
 }
 
-/* Justify all paragraphs by default (explicit text-center/left utilities still win) */
+/* Left-aligned natural reading rhythm across desktop & narrow mobile drawers/cards */
 p {
-  text-align: justify;
+  text-align: start;
 }
 
 /* Document pane (roadmap artifact) — editor-grade typography.

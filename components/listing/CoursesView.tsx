@@ -111,21 +111,19 @@ export function CoursesView({
         />
       </div>
 
-      {/* Right docked push spacer + fixed inspector panel on desktop (lg+):
-          the spacer pushes the courses grid to the left so zero cards are covered,
-          while the fixed aside stays locked in the viewport unaffected by page scroll. */}
+      {/* Right docked sticky inspector panel on desktop (lg+) — sits cleanly under the sticky navbar */}
       <div
         className={cn(
           'hidden shrink-0 transition-[width,opacity] duration-300 ease-out lg:block',
           selectedCourse
-            ? 'w-[416px] opacity-100 xl:w-[456px]'
+            ? 'w-[416px] pr-4 pt-8 pb-4 opacity-100 xl:w-[456px]'
             : 'pointer-events-none w-0 overflow-hidden opacity-0'
         )}
       >
         {selectedCourse && (
           <aside
             aria-label={`${selectedCourse.name} details`}
-            className="fixed right-4 top-[7.5rem] z-30 h-[calc(100dvh-8.5rem)] w-[400px] xl:w-[440px]"
+            className="sticky top-[6.25rem] z-30 h-[calc(100dvh-7.25rem)] w-[400px] xl:w-[440px]"
           >
             <CourseDetailPanel course={selectedCourse} onClose={closeDetailModalForCourse} />
           </aside>

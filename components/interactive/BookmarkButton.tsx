@@ -59,7 +59,7 @@ export function BookmarkButton({
       type="button"
       onClick={handleClick}
       className={cn(
-        'rounded-xl p-1.5 text-muted-foreground transition-transform duration-150 hover:text-brand-orange active:scale-90',
+        'inline-flex h-9 w-9 items-center justify-center rounded-xl text-muted-foreground transition-transform duration-150 hover:text-brand-orange active:scale-90',
         active ? 'liquid-glass-action-active text-brand-orange' : 'liquid-glass-action',
         className
       )}

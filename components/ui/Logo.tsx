@@ -13,7 +13,8 @@ interface LogoProps {
 export function Logo({ src, name, size = 48, className }: LogoProps) {
   const initial = (name?.[0] ?? '?').toUpperCase()
   const [failed, setFailed] = useState(false)
-  const showFallback = !src || src.includes('placeholder') || failed
+  const cleanSrc = typeof src === 'string' ? src.trim() : ''
+  const showFallback = !cleanSrc || cleanSrc.includes('placeholder') || failed
   if (showFallback) {
     return (
       <div
@@ -37,7 +38,7 @@ export function Logo({ src, name, size = 48, className }: LogoProps) {
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- remote favicons from arbitrary allowlisted hosts; optimization not worth the config churn */}
       <img
-        src={src}
+        src={cleanSrc}
         alt={`${name} logo`}
         width={size}
         height={size}

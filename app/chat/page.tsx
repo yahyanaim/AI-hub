@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect, useCallback } from 'react'
 import dynamic from 'next/dynamic'
+import Link from 'next/link'
 import NextImage from 'next/image'
 import { motion, AnimatePresence } from 'framer-motion'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
@@ -2643,7 +2644,14 @@ export default function ChatPage() {
     }
 
     return (
-      <div className="flex h-dvh items-center justify-center bg-transparent px-4">
+      <div className="relative flex min-h-dvh items-center justify-center bg-transparent px-4 py-16">
+        <Link
+          href="/"
+          className="liquid-glass-btn fixed left-4 top-4 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-foreground transition-all hover:text-brand-orange"
+        >
+          <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
+          Back to AIHubTools
+        </Link>
         <div className="liquid-glass-modal w-full max-w-sm rounded-3xl p-6">
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-orange/10">
             <FacetedGlyph kind="message" className="h-6 w-6 text-brand-orange" />
@@ -2654,11 +2662,11 @@ export default function ChatPage() {
           <p className="mt-2 text-center text-sm text-muted-foreground">
             Your account &amp; monthly quota stay synced across every browser.
           </p>
-          <div className="mt-4 flex rounded-lg border border-border bg-muted/40 p-1 text-xs font-medium">
+          <div className="mt-4 flex rounded-xl border border-border bg-muted/40 p-1 text-xs font-semibold">
             <button
               type="button"
               onClick={() => { setSignupMode('login'); setSignupError(null) }}
-              className={`flex-1 rounded-md py-1.5 transition-colors ${
+              className={`min-h-[38px] flex-1 rounded-lg py-2 transition-colors ${
                 signupMode === 'login' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
@@ -2667,7 +2675,7 @@ export default function ChatPage() {
             <button
               type="button"
               onClick={() => { setSignupMode('signup'); setSignupError(null) }}
-              className={`flex-1 rounded-md py-1.5 transition-colors ${
+              className={`min-h-[38px] flex-1 rounded-lg py-2 transition-colors ${
                 signupMode === 'signup' ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground hover:text-foreground'
               }`}
             >
