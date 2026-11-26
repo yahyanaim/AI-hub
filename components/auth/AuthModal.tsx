@@ -74,23 +74,29 @@ export function AuthModal() {
 
   const handleSignIn = async () => {
     if (submitting) return
-    const name = username
-    if (!name.trim()) {
-      setNameError('Enter a username first.')
+    const name = username.trim()
+    if (!name) {
+      setNameError(mode === 'signup' ? 'Enter a username first.' : 'Enter your username or email first.')
       return
     }
-    const clean = name.trim().toLowerCase().replace(/[^a-z0-9_]/g, '')
-    if (clean.length < 2) {
-      setNameError('Use at least 2 letters, numbers or underscores.')
-      return
-    }
+    const clean = name.toLowerCase().replace(/[^a-z0-9_]/g, '')
     if (mode === 'signup') {
       if (name.includes('@')) {
         setNameError('Enter a username (not an email) — it will be your @profile handle.')
         return
       }
+      if (clean.length < 2 || clean.length > 24) {
+        setNameError('Username must be 2–24 letters, numbers, or underscores.')
+        return
+      }
       if (!isEmailValid) {
         setNameError('Enter a valid email address.')
+        return
+      }
+    } else {
+      const loginIsEmail = name.includes('@') && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(name)
+      if (!loginIsEmail && clean.length < 2) {
+        setNameError('Enter a valid username or email address.')
         return
       }
     }
@@ -113,7 +119,7 @@ export function AuthModal() {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          username: name.trim(),
+          username: name,
           ...(mode === 'signup' ? { email: email.trim() } : {}),
           password,
           mode,
@@ -126,9 +132,6 @@ export function AuthModal() {
         code?: string
       }
       if (!res.ok || !data.user?.username) {
-        if (data.code === 'account-not-migrated') {
-          setMode('signup')
-        }
         setNameError(data.error || 'Authentication failed.')
         return
       }
@@ -363,13 +366,15 @@ export function AuthModal() {
               }}
               className="space-y-3"
             >
-              <label htmlFor="auth-username" className="sr-only">Username</label>
+              <label htmlFor="auth-username" className="sr-only">
+                {mode === 'signup' ? 'Username' : 'Username or email'}
+              </label>
               <input
                 id="auth-username"
                 value={username}
                 onChange={(e) => { setUsername(e.target.value); setNameError(null) }}
-                placeholder={mode === 'signup' ? 'Username (your @profile handle)' : 'Username'}
-                maxLength={32}
+                placeholder={mode === 'signup' ? 'Username (your @profile handle)' : 'Username or email'}
+                maxLength={mode === 'signup' ? 24 : 120}
                 autoComplete="username"
                 className="flex h-10 w-full rounded-lg border border-input bg-background px-3 py-2 text-sm text-foreground placeholder:text-muted-foreground focus-visible:border-input focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                 autoFocus
@@ -547,6 +552,56 @@ export function AuthModal() {
                       className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded px-1.5 py-0.5 text-[11px] font-medium text-muted-foreground hover:text-foreground"
                     >
                       {showPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                  <div className="rounded-lg border border-border/70 bg-muted/30 p-2.5 text-[11px]">
+                    <div className="mb-1.5 flex items-center justify-between">
+                      <span className="font-medium text-muted-foreground">Password strength</span>
+                      <span
+                        className={
+                          pwdScore === 5
+                            ? 'font-semibold text-emerald-600 dark:text-emerald-400'
+                            : pwdScore >= 3
+                              ? 'font-semibold text-amber-600 dark:text-amber-400'
+                              : 'font-semibold text-muted-foreground'
+                        }
+                      >
+                        {pwdScore === 0 ? 'Required' : pwdScore <= 2 ? 'Weak' : pwdScore <= 4 ? 'Medium' : 'Strong'}
+                      </span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[10px]">
+                      <span className={pwdChecks.length ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+                        {pwdChecks.length ? '✓' : '•'} 8+ characters
+                      </span>
+                      <span className={pwdChecks.upper ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+                        {pwdChecks.upper ? '✓' : '•'} Uppercase (A–Z)
+                      </span>
+                      <span className={pwdChecks.lower ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+                        {pwdChecks.lower ? '✓' : '•'} Lowercase (a–z)
+                      </span>
+                      <span className={pwdChecks.number ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}>
+                        {pwdChecks.number ? '✓' : '•'} Number (0–9)
+                      </span>
+                      <span className={`col-span-2 ${pwdChecks.special ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`}>
+                        {pwdChecks.special ? '✓' : '•'} Special character (!@#$%^&*)
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex items-center justify-between text-xs">
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={() => void handleRequestRecovery()}
+                      className="font-medium text-brand-orange hover:underline disabled:opacity-50"
+                    >
+                      Resend code
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => { setRecoveryStep('request'); setOtpCode(''); setNameError(null) }}
+                      className="text-muted-foreground hover:text-foreground"
+                    >
+                      Change email/username
                     </button>
                   </div>
                 </>

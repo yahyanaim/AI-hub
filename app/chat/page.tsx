@@ -167,6 +167,7 @@ export default function ChatPage() {
   const [displayName, setDisplayName] = useState('')
   const [accountChecked, setAccountChecked] = useState(false)
   const [signupName, setSignupName] = useState('')
+  const [signupEmail, setSignupEmail] = useState('')
   const [signupPassword, setSignupPassword] = useState('')
   const [signupMode, setSignupMode] = useState<'login' | 'signup'>('login')
   const [signupBusy, setSignupBusy] = useState(false)
@@ -2572,15 +2573,41 @@ export default function ChatPage() {
     const submitChatAuth = async (e: React.FormEvent) => {
       e.preventDefault()
       if (signupBusy) return
-      const clean = signupName.trim().toLowerCase().replace(/[^a-z0-9_]/g, '')
-      if (clean.length < 2) {
-        setSignupError('Use at least 2 letters, numbers or underscores.')
-        return
-      }
-      const minPwdLen = signupMode === 'signup' ? 8 : 6
-      if (signupPassword.length < minPwdLen) {
-        setSignupError(`Password must be at least ${minPwdLen} characters.`)
-        return
+      const trimmedName = signupName.trim()
+      const clean = trimmedName.toLowerCase().replace(/[^a-z0-9_]/g, '')
+      if (signupMode === 'signup') {
+        if (trimmedName.includes('@')) {
+          setSignupError('Enter a username (not an email) for your @profile handle.')
+          return
+        }
+        if (clean.length < 2 || clean.length > 24) {
+          setSignupError('Username must be 2–24 letters, numbers, or underscores.')
+          return
+        }
+        if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(signupEmail.trim())) {
+          setSignupError('Please enter a valid email address.')
+          return
+        }
+        const strongPwd =
+          signupPassword.length >= 8 &&
+          /[A-Z]/.test(signupPassword) &&
+          /[a-z]/.test(signupPassword) &&
+          /[0-9]/.test(signupPassword) &&
+          /[^A-Za-z0-9]/.test(signupPassword)
+        if (!strongPwd) {
+          setSignupError('Use 8+ chars with uppercase, lowercase, number, and special character.')
+          return
+        }
+      } else {
+        const isEmail = trimmedName.includes('@') && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(trimmedName)
+        if (!isEmail && clean.length < 2) {
+          setSignupError('Enter a valid username or email address.')
+          return
+        }
+        if (signupPassword.length < 6) {
+          setSignupError('Password must be at least 6 characters.')
+          return
+        }
       }
       setSignupError(null)
       setSignupBusy(true)
@@ -2589,25 +2616,24 @@ export default function ChatPage() {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
-            username: signupName.trim(),
+            username: trimmedName,
+            ...(signupMode === 'signup' ? { email: signupEmail.trim() } : {}),
             password: signupPassword,
             mode: signupMode,
           }),
         })
         const data = (await res.json().catch(() => ({}))) as {
-          user?: { username: string; displayName?: string }
+          user?: { username: string; displayName?: string; avatarUrl?: string }
           error?: string
-          code?: string
         }
         if (!res.ok || !data.user?.username) {
-          if (data.code === 'account-not-migrated') {
-            setSignupMode('signup')
-          }
           setSignupError(data.error || 'Authentication failed.')
           return
         }
         invalidateAuthMeCache()
         signIn(data.user.username)
+        if (data.user.avatarUrl) setAvatarUrl(data.user.avatarUrl)
+        if (data.user.displayName) setDisplayName(data.user.displayName)
         window.dispatchEvent(new Event('aihunt-auth-changed'))
       } catch {
         setSignupError('Network error, please try again.')
@@ -2655,10 +2681,26 @@ export default function ChatPage() {
                 setSignupName(e.target.value)
                 setSignupError(null)
               }}
-              placeholder="Username (e.g. aimar_dev)"
+              placeholder={signupMode === 'signup' ? 'Username (e.g. aimar_dev)' : 'Username or email'}
+              maxLength={signupMode === 'signup' ? 24 : 120}
               autoComplete="username"
               className="w-full rounded-xl border border-input bg-card px-4 py-2.5 text-sm outline-none focus:border-brand-orange/60"
             />
+            {signupMode === 'signup' && (
+              <input
+                type="email"
+                value={signupEmail}
+                onChange={(e) => {
+                  setSignupEmail(e.target.value)
+                  setSignupError(null)
+                }}
+                placeholder="Email address (you@example.com)"
+                maxLength={120}
+                autoComplete="email"
+                required
+                className="w-full rounded-xl border border-input bg-card px-4 py-2.5 text-sm outline-none focus:border-brand-orange/60"
+              />
+            )}
             <input
               type="password"
               value={signupPassword}
@@ -2666,14 +2708,19 @@ export default function ChatPage() {
                 setSignupPassword(e.target.value)
                 setSignupError(null)
               }}
-              placeholder={signupMode === 'signup' ? 'Password (min. 8 characters)' : 'Password'}
+              placeholder={signupMode === 'signup' ? 'Strong password (8+ chars, A-z, 0-9, !@#)' : 'Password'}
               autoComplete={signupMode === 'signup' ? 'new-password' : 'current-password'}
               className="w-full rounded-xl border border-input bg-card px-4 py-2.5 text-sm outline-none focus:border-brand-orange/60"
             />
             {signupError && <p className="text-center text-xs text-red-500">{signupError}</p>}
             <button
               type="submit"
-              disabled={signupBusy || !signupName.trim() || signupPassword.length < (signupMode === 'signup' ? 8 : 6)}
+              disabled={
+                signupBusy ||
+                !signupName.trim() ||
+                (signupMode === 'signup' && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(signupEmail.trim())) ||
+                signupPassword.length < (signupMode === 'signup' ? 8 : 6)
+              }
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-orange px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-orange-600 disabled:opacity-50"
             >
               {signupBusy ? 'Please wait...' : signupMode === 'signup' ? 'Create account' : 'Sign in'}

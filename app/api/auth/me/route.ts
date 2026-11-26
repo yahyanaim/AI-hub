@@ -19,7 +19,7 @@ export async function GET(req: Request) {
         { headers: { 'Cache-Control': 'no-store' } }
       )
     }
-    if (isUserSessionRevokedLocal(session.username)) {
+    if (isUserSessionRevokedLocal(session.username, session.iat)) {
       const res = NextResponse.json(
         { user: null },
         { headers: { 'Cache-Control': 'no-store' } }

@@ -15,7 +15,11 @@ import {
   utcMonthKey,
 } from '@/lib/server/quota'
 import { deleteAllUserPortfolios } from '@/lib/server/portfolio-storage'
-import { revokeUserSessions, unrevokeUserSessions } from '@/lib/server/user-session'
+import {
+  revokeUserSessions,
+  revokeUserSessionsBeforeNow,
+  unrevokeUserSessions,
+} from '@/lib/server/user-session'
 import { hmacIdentifier } from '@/lib/server/visitor'
 import {
   isFailClosedMode,
@@ -34,6 +38,38 @@ const scryptAsync = promisify(scryptCallback) as (
 const SCRYPT_OPTIONS = { N: 16384, r: 8, p: 1 } as const
 const MIN_SIGNUP_PASSWORD_LENGTH = 8
 const MIN_LEGACY_LOGIN_PASSWORD_LENGTH = 6
+const MAX_SIGNUP_USERNAME_LENGTH = 24
+
+const RESERVED_USERNAMES = new Set([
+  'admin',
+  'administrator',
+  'root',
+  'support',
+  'help',
+  'api',
+  'login',
+  'logout',
+  'register',
+  'signup',
+  'profile',
+  'settings',
+  'mentoring',
+  'my-mentoring',
+  'my_mentoring',
+  'chat',
+  'tools',
+  'courses',
+  'offers',
+  'submit',
+  'search',
+  'guides',
+  'aihubtools',
+  'system',
+])
+
+export function isReservedUsername(username: string): boolean {
+  return RESERVED_USERNAMES.has(normalizeUsername(username))
+}
 
 const USER_KEY_PREFIX = 'aihunt:user:'
 const EMAIL_INDEX_PREFIX = 'aihunt:email:'
@@ -202,8 +238,25 @@ export async function registerUser(
   deviceHash?: string,
   options?: { bypassDeviceLimit?: boolean; email?: string }
 ): Promise<AuthUserResult> {
+  if (typeof options?.email === 'string' && options.email.trim() && rawUsername.includes('@')) {
+    return {
+      ok: false,
+      status: 400,
+      error: 'Enter a username (not an email address) for your @profile handle.',
+    }
+  }
   const v = validateCredentials(rawUsername, password, MIN_SIGNUP_PASSWORD_LENGTH)
   if (!v.ok) return { ok: false, status: 400, error: v.error }
+  if (v.username.length > MAX_SIGNUP_USERNAME_LENGTH) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Username must be 2–${MAX_SIGNUP_USERNAME_LENGTH} characters (letters, numbers, or underscores).`,
+    }
+  }
+  if (isReservedUsername(v.username)) {
+    return { ok: false, status: 400, error: 'This username is reserved. Please pick another one.' }
+  }
   const strong = validateStrongPassword(password)
   if (!strong.ok) return { ok: false, status: 400, error: strong.error }
 
@@ -235,11 +288,17 @@ export async function registerUser(
         error: 'Authentication service temporarily unavailable.',
       }
     }
-    if (deviceHash && !options?.bypassDeviceLimit && memDeviceAccounts.has(deviceHash)) {
-      return {
-        ok: false,
-        status: 409,
-        error: 'Only one account can be created per device. Please sign in to your existing account.',
+    if (deviceHash && !options?.bypassDeviceLimit) {
+      const boundUsername = memDeviceAccounts.get(deviceHash)
+      if (boundUsername && memUsers.has(boundUsername)) {
+        return {
+          ok: false,
+          status: 409,
+          error: 'Only one account can be created per device. Please sign in to your existing account.',
+        }
+      }
+      if (boundUsername && !memUsers.has(boundUsername)) {
+        memDeviceAccounts.delete(deviceHash)
       }
     }
     if (memUsers.has(v.username)) {
@@ -255,6 +314,7 @@ export async function registerUser(
     }
     memUsers.set(v.username, record)
     if (deviceHash && !options?.bypassDeviceLimit) memDeviceAccounts.set(deviceHash, v.username)
+    await unrevokeUserSessions(record.username)
     void recordAdminMetric('signups')
     return { ok: true, user: { username: record.username, displayName: record.displayName } }
   }
@@ -268,10 +328,20 @@ export async function registerUser(
       return { ok: false, status: 503, error: 'Authentication service temporarily unavailable.' }
     }
     if (existingDevice.result) {
-      return {
-        ok: false,
-        status: 409,
-        error: 'Only one account can be created per device. Please sign in to your existing account.',
+      // Verify the bound account still exists (if an admin deleted it, release the stale device lock)
+      const boundUser = await redisCommandResult<string>([
+        'get',
+        `${USER_KEY_PREFIX}${existingDevice.result}`,
+      ])
+      if (boundUser.ok && boundUser.result) {
+        return {
+          ok: false,
+          status: 409,
+          error: 'Only one account can be created per device. Please sign in to your existing account.',
+        }
+      }
+      if (boundUser.ok && !boundUser.result) {
+        await redisCommandResult(['del', `${DEVICE_ACCOUNT_PREFIX}${deviceHash}`]).catch(() => {})
       }
     }
   }
@@ -331,48 +401,84 @@ export async function registerUser(
 }
 
 export async function authenticateUser(
-  rawUsername: string,
+  rawIdentifier: string,
   password: string
 ): Promise<AuthUserResult> {
-  const v = validateCredentials(rawUsername, password, MIN_LEGACY_LOGIN_PASSWORD_LENGTH)
-  if (!v.ok) return { ok: false, status: 400, error: v.error }
+  const trimmed = rawIdentifier.trim()
+  if (
+    typeof password !== 'string' ||
+    password.length < MIN_LEGACY_LOGIN_PASSWORD_LENGTH ||
+    password.length > 128
+  ) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Password must be ${MIN_LEGACY_LOGIN_PASSWORD_LENGTH}–128 characters.`,
+    }
+  }
 
-  let record: StoredUser | null = null
-  if (!isRedisConfigured()) {
-    if (isFailClosedMode()) {
-      return {
-        ok: false,
-        status: 503,
-        error: 'Authentication service temporarily unavailable.',
+  if (!isRedisConfigured() && isFailClosedMode()) {
+    return {
+      ok: false,
+      status: 503,
+      error: 'Authentication service temporarily unavailable.',
+    }
+  }
+
+  // Support signing in with EITHER email address OR @username
+  let lookupUsername: string | null = null
+  if (trimmed.includes('@') && isValidEmail(trimmed)) {
+    lookupUsername = await findUsernameByEmail(trimmed)
+    if (!lookupUsername) {
+      // Legacy fallback: accounts registered before separate email fields where username was normalized from email
+      const legacyU = normalizeUsername(trimmed)
+      if (legacyU.length >= 2 && legacyU.length <= 32) {
+        lookupUsername = legacyU
       }
     }
-    record = memUsers.get(v.username) ?? null
   } else {
-    const res = await redisCommandResult<string>(['get', `${USER_KEY_PREFIX}${v.username}`])
-    if (!res.ok) {
-      return { ok: false, status: 503, error: 'Authentication service temporarily unavailable.' }
+    const cleanU = normalizeUsername(trimmed)
+    if (cleanU.length < 2 || cleanU.length > 32) {
+      return {
+        ok: false,
+        status: 400,
+        error: 'Enter a valid username (2–32 characters) or email address.',
+      }
     }
-    if (res.result) {
-      try {
-        record = JSON.parse(res.result) as StoredUser
-      } catch {
-        record = null
+    lookupUsername = cleanU
+  }
+
+  let record: StoredUser | null = null
+  if (lookupUsername) {
+    if (!isRedisConfigured()) {
+      record = memUsers.get(lookupUsername) ?? null
+    } else {
+      const res = await redisCommandResult<string>(['get', `${USER_KEY_PREFIX}${lookupUsername}`])
+      if (!res.ok) {
+        return { ok: false, status: 503, error: 'Authentication service temporarily unavailable.' }
+      }
+      if (res.result) {
+        try {
+          record = JSON.parse(res.result) as StoredUser
+        } catch {
+          record = null
+        }
       }
     }
   }
 
   if (!record) {
+    void recordAdminMetric('auth_fail')
     return {
       ok: false,
-      status: 404,
-      code: 'account-not-migrated',
-      error: 'No password set for this account yet. Switch to "Create account" to set your password.',
+      status: 401,
+      error: 'Invalid username/email or password.',
     }
   }
 
   if (!(await verifyPassword(password, record.salt, record.passwordHash))) {
     void recordAdminMetric('auth_fail')
-    return { ok: false, status: 401, error: 'Invalid username or password.' }
+    return { ok: false, status: 401, error: 'Invalid username/email or password.' }
   }
 
   if (record.disabled) {
@@ -382,17 +488,20 @@ export async function authenticateUser(
   // If user logged in with an email address (or their displayName is an email) and record.email
   // was not yet populated, auto-backfill record.email so they are never asked to add it again.
   if (!record.email) {
-    const inferredEmail = isValidEmail(rawUsername)
-      ? normalizeEmail(rawUsername)
+    const inferredEmail = isValidEmail(trimmed)
+      ? normalizeEmail(trimmed)
       : isValidEmail(record.displayName)
         ? normalizeEmail(record.displayName)
         : undefined
     if (inferredEmail) {
-      const updated: StoredUser = { ...record, email: inferredEmail }
-      if (isRedisConfigured()) {
-        void redisCommandResult(['SET', `${USER_KEY_PREFIX}${record.username}`, JSON.stringify(updated)])
-      } else {
-        memUsers.set(record.username, updated)
+      const claim = await claimUniqueEmail(inferredEmail, record.username)
+      if (claim.ok) {
+        const updated: StoredUser = { ...record, email: inferredEmail }
+        if (isRedisConfigured()) {
+          void redisCommandResult(['SET', `${USER_KEY_PREFIX}${record.username}`, JSON.stringify(updated)])
+        } else {
+          memUsers.set(record.username, updated)
+        }
       }
     }
   }
@@ -850,59 +959,67 @@ export async function updateUserByAdmin(input: {
 }): Promise<{ ok: true; username: string; displayName: string; email?: string; disabled: boolean } | { ok: false; error: string }> {
   const uname = normalizeUsername(input.username)
   const nextDisplayName = typeof input.displayName === 'string' ? input.displayName.trim().slice(0, 60) : undefined
-  const nextEmail = typeof input.email === 'string' ? input.email.trim().slice(0, 120) : undefined
+  const rawNextEmail = typeof input.email === 'string' ? input.email.trim().slice(0, 120) : undefined
   if (!uname || uname.length < 2) {
     return { ok: false, error: 'Invalid username.' }
   }
   if (nextDisplayName !== undefined && !nextDisplayName) {
     return { ok: false, error: 'Display name is required.' }
   }
-
-  if (isRedisConfigured()) {
-    const key = `${USER_KEY_PREFIX}${uname}`
-    const res = await redisCommandResult<string>(['GET', key])
-    if (!res.ok || typeof res.result !== 'string') {
-      return { ok: false, error: 'User not found.' }
-    }
-    try {
-      const parsed = JSON.parse(res.result) as StoredUser
-      const updated: StoredUser = {
-        ...parsed,
-        displayName: nextDisplayName ?? parsed.displayName,
-        email: nextEmail !== undefined ? nextEmail || undefined : parsed.email,
-        disabled: typeof input.disabled === 'boolean' ? input.disabled : parsed.disabled,
-      }
-      const saveRes = await redisCommandResult(['SET', key, JSON.stringify(updated)])
-      if (!saveRes.ok) {
-        return { ok: false, error: 'Failed to update user.' }
-      }
-      if (typeof input.disabled === 'boolean') {
-        if (input.disabled) await revokeUserSessions(uname)
-        else await unrevokeUserSessions(uname)
-      }
-      return {
-        ok: true,
-        username: uname,
-        displayName: updated.displayName,
-        email: updated.email,
-        disabled: Boolean(updated.disabled),
-      }
-    } catch {
-      return { ok: false, error: 'Corrupted user record.' }
-    }
+  const normalizedNextEmail =
+    rawNextEmail === undefined
+      ? undefined
+      : rawNextEmail === ''
+        ? ''
+        : isValidEmail(rawNextEmail)
+          ? normalizeEmail(rawNextEmail)
+          : null
+  if (normalizedNextEmail === null) {
+    return { ok: false, error: 'Please enter a valid email address.' }
   }
 
-  const mem = memUsers.get(uname)
-  if (!mem) {
+  const parsed = await readStoredUser(uname)
+  if (!parsed) {
     return { ok: false, error: 'User not found.' }
   }
-  const updated: StoredUser = {
-    ...mem,
-    displayName: nextDisplayName ?? mem.displayName,
-    email: nextEmail !== undefined ? nextEmail || undefined : mem.email,
-    disabled: typeof input.disabled === 'boolean' ? input.disabled : mem.disabled,
+
+  const prevEmail = resolveStoredUserEmail(parsed)
+  const emailChanged =
+    normalizedNextEmail !== undefined &&
+    (normalizedNextEmail || undefined) !== prevEmail
+
+  if (emailChanged && normalizedNextEmail) {
+    const emailClaim = await claimUniqueEmail(normalizedNextEmail, uname)
+    if (!emailClaim.ok) {
+      return { ok: false, error: emailClaim.error }
+    }
   }
-  memUsers.set(uname, updated)
+
+  const updated: StoredUser = {
+    ...parsed,
+    displayName: nextDisplayName ?? parsed.displayName,
+    email: normalizedNextEmail !== undefined ? normalizedNextEmail || undefined : parsed.email,
+    ...(emailChanged ? { emailVerified: false, emailVerifiedAt: undefined } : {}),
+    disabled: typeof input.disabled === 'boolean' ? input.disabled : parsed.disabled,
+  }
+  const saved = await saveStoredUser(updated)
+  if (!saved) {
+    if (emailChanged && normalizedNextEmail) {
+      await releaseEmailClaim(normalizedNextEmail, uname)
+    }
+    return { ok: false, error: 'Failed to update user.' }
+  }
+
+  if (emailChanged && prevEmail) {
+    await releaseEmailClaim(prevEmail, uname)
+  }
+  if (emailChanged) {
+    if (isRedisConfigured()) {
+      await redisCommandResult(['DEL', `${AUTH_VERIFY_PREFIX}${uname}`]).catch(() => null)
+    } else {
+      memVerifyCodes.delete(uname)
+    }
+  }
   if (typeof input.disabled === 'boolean') {
     if (input.disabled) await revokeUserSessions(uname)
     else await unrevokeUserSessions(uname)
@@ -958,18 +1075,26 @@ export async function updateOwnUserEmail(
         return { ok: false, error: 'This account is disabled.' }
       }
       const prevEmail = resolveStoredUserEmail(parsed)
+      const emailChanged = prevEmail !== email
       const emailClaim = await claimUniqueEmail(email, uname)
       if (!emailClaim.ok) {
         return { ok: false, error: emailClaim.error }
       }
-      const updated: StoredUser = { ...parsed, email }
+      const updated: StoredUser = {
+        ...parsed,
+        email,
+        ...(emailChanged ? { emailVerified: false, emailVerifiedAt: undefined } : {}),
+      }
       const saveRes = await redisCommandResult(['SET', key, JSON.stringify(updated)])
       if (!saveRes.ok) {
-        if (prevEmail !== email) await releaseEmailClaim(email, uname)
+        if (emailChanged) await releaseEmailClaim(email, uname)
         return { ok: false, error: 'Failed to save email. Please try again.' }
       }
-      if (prevEmail && prevEmail !== email) {
+      if (prevEmail && emailChanged) {
         await releaseEmailClaim(prevEmail, uname)
+      }
+      if (emailChanged) {
+        await redisCommandResult(['DEL', `${AUTH_VERIFY_PREFIX}${uname}`]).catch(() => null)
       }
       return { ok: true, email }
     } catch {
@@ -979,6 +1104,7 @@ export async function updateOwnUserEmail(
 
   const mem = memUsers.get(uname)
   const prevEmail = resolveStoredUserEmail(mem)
+  const emailChanged = prevEmail !== email
   const emailClaim = await claimUniqueEmail(email, uname)
   if (!emailClaim.ok) {
     return { ok: false, error: emailClaim.error }
@@ -989,15 +1115,23 @@ export async function updateOwnUserEmail(
       username: uname,
       displayName: uname,
       email,
+      emailVerified: false,
       salt: '',
       passwordHash: '',
       createdAt: new Date().toISOString(),
     })
     return { ok: true, email }
   }
-  memUsers.set(uname, { ...mem, email })
-  if (prevEmail && prevEmail !== email) {
+  memUsers.set(uname, {
+    ...mem,
+    email,
+    ...(emailChanged ? { emailVerified: false, emailVerifiedAt: undefined } : {}),
+  })
+  if (prevEmail && emailChanged) {
     await releaseEmailClaim(prevEmail, uname)
+  }
+  if (emailChanged) {
+    memVerifyCodes.delete(uname)
   }
   return { ok: true, email }
 }
@@ -1017,6 +1151,7 @@ export async function deleteUserByAdmin(
   if (isRedisConfigured()) {
     const key = `${USER_KEY_PREFIX}${uname}`
     const devHash = hmacIdentifier('usr', uname)
+    const month = utcMonthKey()
     await redisPipeline([
       ['DEL', key],
       ['ZREM', USERS_INDEX_KEY, uname],
@@ -1024,6 +1159,10 @@ export async function deleteUserByAdmin(
       ['DEL', promoPortfolioCreditKey(uname)],
       ['DEL', cvBonusQuotaKey(devHash)],
       ['DEL', cvPromoBonusQuotaKey(devHash)],
+      ['DEL', `aihunt:user:profile:v1:${uname}`],
+      ['DEL', `${AUTH_VERIFY_PREFIX}${uname}`],
+      ['DEL', `${AUTH_RESET_PREFIX}${uname}`],
+      ['DEL', `aihunt:email:user:v1:${month}:${uname}`],
     ])
     await releaseEmailClaim(existingEmail, uname)
     return { ok: true, username: uname }
@@ -1033,6 +1172,11 @@ export async function deleteUserByAdmin(
     return { ok: false, error: 'User not found.' }
   }
   memUsers.delete(uname)
+  memVerifyCodes.delete(uname)
+  memResetCodes.delete(uname)
+  for (const [dHash, boundUser] of memDeviceAccounts.entries()) {
+    if (boundUser === uname) memDeviceAccounts.delete(dHash)
+  }
   await releaseEmailClaim(existingEmail, uname)
   return { ok: true, username: uname }
 }
@@ -1348,8 +1492,8 @@ export async function resetPasswordWithRecoveryCode(
   } else {
     memResetCodes.delete(uname)
   }
-  await revokeUserSessions(uname)
-  await unrevokeUserSessions(uname)
+  // Invalidate every existing session issued BEFORE this reset, while allowing immediate new logins
+  await revokeUserSessionsBeforeNow(uname)
 
   return { ok: true, username: uname }
 }
@@ -1366,32 +1510,14 @@ export async function renameUserAccount(
   if (!oldU || oldU.length < 2) {
     return { ok: false, status: 400, error: 'Invalid current account.' }
   }
-  if (!newU || newU.length < 2 || newU.length > 24) {
-    return { ok: false, status: 400, error: 'Username must be 2–24 characters (letters, numbers, underscores).' }
+  if (!newU || newU.length < 2 || newU.length > MAX_SIGNUP_USERNAME_LENGTH) {
+    return {
+      ok: false,
+      status: 400,
+      error: `Username must be 2–${MAX_SIGNUP_USERNAME_LENGTH} characters (letters, numbers, underscores).`,
+    }
   }
-  const RESERVED = new Set([
-    'admin',
-    'administrator',
-    'root',
-    'support',
-    'api',
-    'login',
-    'logout',
-    'register',
-    'signup',
-    'profile',
-    'settings',
-    'mentoring',
-    'my-mentoring',
-    'chat',
-    'tools',
-    'courses',
-    'offers',
-    'submit',
-    'search',
-    'guides',
-  ])
-  if (RESERVED.has(newU)) {
+  if (isReservedUsername(newU)) {
     return { ok: false, status: 400, error: 'This username is reserved. Please pick another one.' }
   }
 
@@ -1442,6 +1568,8 @@ export async function renameUserAccount(
       ['ZREM', USERS_INDEX_KEY, oldU],
       ['ZADD', USERS_INDEX_KEY, score, newU],
       ['DEL', oldKey],
+      ['DEL', `${AUTH_VERIFY_PREFIX}${oldU}`],
+      ['DEL', `${AUTH_RESET_PREFIX}${oldU}`],
     ]
     for (let i = 0; i < migrateKeys.length; i++) {
       const v = vals[i]?.result
@@ -1458,11 +1586,20 @@ export async function renameUserAccount(
   } else {
     memUsers.set(newU, migratedUser)
     memUsers.delete(oldU)
+    memVerifyCodes.delete(oldU)
+    memResetCodes.delete(oldU)
+    for (const [dHash, boundUser] of memDeviceAccounts.entries()) {
+      if (boundUser === oldU) memDeviceAccounts.set(dHash, newU)
+    }
     const email = resolveStoredUserEmail(existing)
     if (email) {
       memEmails.set(email.toLowerCase(), newU)
     }
   }
+
+  // Invalidate any stale cookies carrying the old username and ensure the new handle is active
+  await revokeUserSessions(oldU)
+  await unrevokeUserSessions(newU)
 
   return { ok: true, username: newU, displayName: migratedUser.displayName }
 }
