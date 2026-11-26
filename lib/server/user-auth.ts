@@ -1160,6 +1160,8 @@ export async function deleteUserByAdmin(
       ['DEL', cvBonusQuotaKey(devHash)],
       ['DEL', cvPromoBonusQuotaKey(devHash)],
       ['DEL', `aihunt:user:profile:v1:${uname}`],
+      ['DEL', `aihunt:roadmaps:v1:${uname}`],
+      ['SREM', 'aihunt:roadmaps:owners:v1', uname],
       ['DEL', `${AUTH_VERIFY_PREFIX}${uname}`],
       ['DEL', `${AUTH_RESET_PREFIX}${uname}`],
       ['DEL', `aihunt:email:user:v1:${month}:${uname}`],

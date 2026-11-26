@@ -243,6 +243,7 @@ export function ProfileView({ username }: { username: string }) {
     currentUser,
     updateCurrentUser,
     renameCurrentUser,
+    signOut,
   } = useApp()
 
   const [tab, setTab] = useState<Tab>('submitted')
@@ -277,6 +278,13 @@ export function ProfileView({ username }: { username: string }) {
   const [verifyStep, setVerifyStep] = useState<'idle' | 'sent'>('idle')
   const [verifyCode, setVerifyCode] = useState('')
   const [verifyBusy, setVerifyBusy] = useState(false)
+
+  // Danger Zone — Permanent Account Deletion
+  const [deletePanelOpen, setDeletePanelOpen] = useState(false)
+  const [deletePassword, setDeletePassword] = useState('')
+  const [deleteConfirm, setDeleteConfirm] = useState('')
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
 
   const avatarInputRef = useRef<HTMLInputElement>(null)
 
@@ -575,6 +583,43 @@ export function ProfileView({ username }: { username: string }) {
       setSettingsFeedback({ type: 'ok', text: 'Email verified successfully!' })
     } finally {
       setVerifyBusy(false)
+    }
+  }
+
+  const handleDeleteAccount = async () => {
+    if (deleteBusy) return
+    if (deleteConfirm.trim().toUpperCase() !== 'DELETE') {
+      setDeleteError('Type DELETE to confirm permanent account deletion.')
+      return
+    }
+    if (!deletePassword) {
+      setDeleteError('Enter your current password to continue.')
+      return
+    }
+    setDeleteBusy(true)
+    setDeleteError(null)
+    try {
+      const res = await fetch('/api/auth/account', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          password: deletePassword,
+          confirm: deleteConfirm.trim().toUpperCase(),
+        }),
+      })
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+      if (!res.ok) {
+        setDeleteError(json.error || 'Could not delete account.')
+        return
+      }
+      invalidateAuthMeCache()
+      setSettingsOpen(false)
+      await signOut()
+      router.push('/')
+    } catch {
+      setDeleteError('Network error while deleting account. Please try again.')
+    } finally {
+      setDeleteBusy(false)
     }
   }
 
@@ -1213,7 +1258,13 @@ export function ProfileView({ username }: { username: string }) {
               <div className="flex items-center justify-end gap-2 border-t border-white/60 pt-3.5 dark:border-white/10">
                 <button
                   type="button"
-                  onClick={() => setSettingsOpen(false)}
+                  onClick={() => {
+                    setSettingsOpen(false)
+                    setDeletePanelOpen(false)
+                    setDeletePassword('')
+                    setDeleteConfirm('')
+                    setDeleteError(null)
+                  }}
                   className="liquid-glass-btn h-9 rounded-full px-4 text-xs font-semibold"
                 >
                   Cancel
@@ -1225,6 +1276,98 @@ export function ProfileView({ username }: { username: string }) {
                 >
                   {savingSettings ? 'Saving…' : 'Save Changes'}
                 </button>
+              </div>
+
+              {/* Danger Zone — Permanent Self-Service Account Deletion */}
+              <div className="rounded-2xl border border-rose-500/25 bg-rose-500/[0.04] p-4 dark:border-rose-400/20 dark:bg-rose-500/[0.07]">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-left text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
+                      Danger Zone
+                    </p>
+                    <p className="mt-0.5 text-left text-[11px] text-muted-foreground">
+                      Permanently delete your account, profile, portfolios, and learning calendars.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeletePanelOpen((v) => !v)
+                      setDeleteError(null)
+                    }}
+                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-3 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/20 dark:text-rose-300"
+                  >
+                    {deletePanelOpen ? 'Cancel Deletion' : 'Delete Account'}
+                  </button>
+                </div>
+
+                {deletePanelOpen && (
+                  <div className="mt-3.5 space-y-2.5 border-t border-rose-500/20 pt-3.5">
+                    <p className="text-left text-xs leading-relaxed text-rose-700 dark:text-rose-300">
+                      This action is <strong>permanent and irreversible</strong>. Enter your current
+                      password and type <code className="rounded bg-rose-500/15 px-1.5 py-0.5 font-mono font-bold">DELETE</code> to confirm.
+                    </p>
+                    <div className="grid gap-2.5 sm:grid-cols-2">
+                      <div>
+                        <label
+                          htmlFor="delete-account-password"
+                          className="mb-1 block text-[11px] font-medium text-foreground"
+                        >
+                          Current Password
+                        </label>
+                        <input
+                          id="delete-account-password"
+                          type="password"
+                          autoComplete="current-password"
+                          value={deletePassword}
+                          onChange={(e) => {
+                            setDeletePassword(e.target.value)
+                            setDeleteError(null)
+                          }}
+                          placeholder="Your password"
+                          className="h-9 w-full rounded-xl border border-rose-500/30 bg-background px-3 text-xs text-foreground outline-none focus:border-rose-500"
+                        />
+                      </div>
+                      <div>
+                        <label
+                          htmlFor="delete-account-confirm"
+                          className="mb-1 block text-[11px] font-medium text-foreground"
+                        >
+                          Type DELETE
+                        </label>
+                        <input
+                          id="delete-account-confirm"
+                          type="text"
+                          value={deleteConfirm}
+                          onChange={(e) => {
+                            setDeleteConfirm(e.target.value)
+                            setDeleteError(null)
+                          }}
+                          placeholder="DELETE"
+                          className="h-9 w-full rounded-xl border border-rose-500/30 bg-background px-3 font-mono text-xs uppercase text-foreground outline-none focus:border-rose-500"
+                        />
+                      </div>
+                    </div>
+                    {deleteError && (
+                      <p
+                        role="alert"
+                        className="rounded-xl bg-rose-500/15 px-3 py-2 text-left text-xs font-medium text-rose-700 dark:text-rose-300"
+                      >
+                        {deleteError}
+                      </p>
+                    )}
+                    <div className="flex justify-end">
+                      <button
+                        type="button"
+                        disabled={deleteBusy || !deletePassword || deleteConfirm.trim().toUpperCase() !== 'DELETE'}
+                        onClick={() => void handleDeleteAccount()}
+                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-rose-600 px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+                      >
+                        {deleteBusy ? 'Deleting account…' : 'Permanently Delete My Account'}
+                      </button>
+                    </div>
+                  </div>
+                )}
               </div>
             </form>
           </div>

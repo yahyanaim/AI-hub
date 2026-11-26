@@ -1238,24 +1238,48 @@ export default function ChatPage() {
     const text = (typeof override === 'string' ? override : input).trim()
     if ((!text && !cvText) || loading || chatLocked) return
 
-    // Direct calendar generation request in chat (e.g. "give me a calendar for Full-Stack Developer" / "make my learning calendar")
-    const asksForCalendar =
+    // Direct learning-path / roadmap / calendar generation request in chat
+    // e.g. "make me a learning path for Python", "create a roadmap for AI Engineer",
+    // "give me a calendar for Full-Stack Developer", "خطة تعلم بايثون", "parcours d'apprentissage"
+    const isCvOrPortfolioAsk = /\b(ats|cv|resume|curriculum\s+vitae|portfolio)\b/i.test(text)
+    const asksForLearningCalendar =
       !cvText &&
-      /\b(calendar|weekly\s+schedule|learning\s+schedule|study\s+schedule|emploi\s+du\s+temps|calendrier)\b/i.test(text) &&
-      /\b(create|make|build|generate|give|show|turn|convert|build\s+me|want|need|do\s+it)\b/i.test(text)
-    if (asksForCalendar) {
+      !isCvOrPortfolioAsk &&
+      ((/\b(calendar|weekly\s+schedule|learning\s+schedule|study\s+schedule|learning\s+path|study\s+plan|career\s+roadmap|roadmap|curriculum|emploi\s+du\s+temps|calendrier|parcours\s+d['’]apprentissage|plan\s+d['’]apprentissage)\b/i.test(text) &&
+        /\b(create|make|build|generate|give|show|turn|convert|want|need|do\s+it|plan|design|prepare|cr[eé]e|fais|donne|g[eé]n[eè]re)\b/i.test(text)) ||
+        /(خطة\s+تعلم|مسار\s+تعليمي|مسار\s+تعلم|جدول\s+تعلم|خارطة\s+طريق)/i.test(text))
+    if (asksForLearningCalendar) {
       const latestDoc = docs[0]
       const inferredFromText = text
-        .replace(/^.*?\b(?:for|to\s+become|about|on)\b\s*/i, '')
-        .replace(/\b(please|for\s+me|calendar|schedule|roadmap)\b/gi, '')
+        .replace(/^.*?\b(?:for|to\s+become|to\s+learn|about|on|in|pour\s+devenir|pour\s+apprendre|pour|en)\b\s*/i, '')
+        .replace(/^.*?(?:خطة\s+تعلم|مسار\s+تعليمي|مسار\s+تعلم|جدول\s+تعلم|خارطة\s+طريق)\s*(?:في|لـ|لتعلم)?\s*/i, '')
+        .replace(/\b(please|for\s+me|calendar|weekly\s+schedule|learning\s+schedule|study\s+schedule|learning\s+path|study\s+plan|career\s+roadmap|roadmap|schedule|s['’]il\s+te\s+pla[iî]t|من\s+فضلك)\b/gi, '')
+        .replace(/\b\d+(?:\.\d+)?\s*(?:h|hr|hrs|hour|hours)\s*(?:\/|per|a)?\s*day\b/gi, '')
+        .replace(/\b\d+\s*[- ]?\s*(?:weeks?|months?)\b/gi, '')
+        .replace(/^[\s,:—–-]+|[\s,:—–-]+$/g, '')
         .trim()
       const inferredCareer =
-        (inferredFromText.length >= 3 ? inferredFromText : '') ||
+        (inferredFromText.length >= 2 ? inferredFromText : '') ||
         (latestDoc && !/ats|cv|resume/i.test(latestDoc.title)
           ? latestDoc.title.replace(/—.*$/, '').replace(/roadmap/i, '').trim()
           : '')
       if (inferredCareer) {
+        const isSeedCal = activeIdRef.current === 'greet'
+        const calSid = isSeedCal ? `c${Date.now()}` : activeIdRef.current
+        const calPlaceholder: ChatSession = {
+          id: calSid,
+          title: isSeedCal ? text.slice(0, 48) : active.title,
+          messages: [...messages, { role: 'user', content: text }, { role: 'assistant', content: '' }],
+          updatedAt: Date.now(),
+        }
+        setSessions((prev) =>
+          isSeedCal
+            ? [calPlaceholder, ...prev.filter((p) => p.id !== 'greet')]
+            : prev.map((p) => (p.id === calSid ? calPlaceholder : p))
+        )
+        if (isSeedCal) setActiveId(calSid)
         setInput('')
+        if (isMobile) inputRef.current?.blur()
         setLoading(true)
         try {
           const detectedTz = (() => {
@@ -1282,16 +1306,61 @@ export default function ChatPage() {
               targetWeeks,
               timezone: detectedTz,
               pricingPreference: /\bpaid\b/i.test(text) ? 'any' : 'free',
-              conversationSummary: latestDoc?.body.slice(0, 1500) || text,
+              conversationSummary: latestDoc?.body.slice(0, 3500) || text,
             }),
           })
           const json = (await res.json().catch(() => null)) as { ok?: boolean; roadmap?: RoadmapCalendar } | null
           if (res.ok && json?.roadmap) {
-            handleCalendarGenerated(json.roadmap)
+            const generated = json.roadmap
+            const lessonCount = generated.sessions.filter((s) => s.category !== 'rest').length
+            const replyText = `Your personalized **${generated.title}** is ready with **${lessonCount} scheduled lessons** grounded in verified AIHubTools courses! Click any lesson block in the calendar to view its syllabus, exercises, and course link.\n\n[[roadmap-calendar:${generated.id}]]`
+            setRoadmaps((prev) => [generated, ...prev.filter((r) => r.id !== generated.id)])
+            setSessions((prev) =>
+              prev.map((s) =>
+                s.id === calSid
+                  ? {
+                      ...s,
+                      messages: [...s.messages.slice(0, -1), { role: 'assistant', content: replyText }],
+                      updatedAt: Date.now(),
+                    }
+                  : s
+              )
+            )
+            openRoadmapPanel(generated.id)
             return
           }
+          const errMsg =
+            (json as { error?: string } | null)?.error ||
+            "Let's customize your target hours and days in the calendar builder to generate your learning calendar."
+          setSessions((prev) =>
+            prev.map((s) =>
+              s.id === calSid
+                ? {
+                    ...s,
+                    messages: [...s.messages.slice(0, -1), { role: 'assistant', content: errMsg }],
+                    updatedAt: Date.now(),
+                  }
+                : s
+            )
+          )
         } catch {
-          // fall through to builder modal
+          setSessions((prev) =>
+            prev.map((s) =>
+              s.id === calSid
+                ? {
+                    ...s,
+                    messages: [
+                      ...s.messages.slice(0, -1),
+                      {
+                        role: 'assistant',
+                        content: "Let's customize your target hours and days in the calendar builder to generate your learning calendar.",
+                      },
+                    ],
+                    updatedAt: Date.now(),
+                  }
+                : s
+            )
+          )
         } finally {
           setLoading(false)
         }
@@ -1472,7 +1541,7 @@ export default function ChatPage() {
                 targetWeeks,
                 timezone: detectedTz,
                 pricingPreference: 'free',
-                conversationSummary: docBody.slice(0, 2000),
+                conversationSummary: docBody.slice(0, 4500),
                 fast: true,
               }),
             })
@@ -2888,7 +2957,20 @@ export default function ChatPage() {
                           ) : (
                             <>
                               <Markdown className="text-[15px] sm:text-sm">{renderedAssistantText}</Markdown>
-                              {docBody && (
+                              {linkedRoadmap && (
+                                <RoadmapCalendarArtifact
+                                  roadmap={linkedRoadmap}
+                                  isActive={openRoadmapId === linkedRoadmap.id}
+                                  onOpen={() => openRoadmapPanel(linkedRoadmap.id)}
+                                  onExportPdf={() => {
+                                    void import('@/lib/roadmap/pdf-export').then(async (m) => {
+                                      const res = await m.generateWeeklyCalendarPdf(linkedRoadmap, 0)
+                                      m.downloadPdfResult(res)
+                                    })
+                                  }}
+                                />
+                              )}
+                              {docBody && (!linkedRoadmap || /ats|cv|resume/i.test(docTitleFrom(docBody))) && (
                                 <div className="mt-3 space-y-2">
                                   <button
                                     onClick={() => {
@@ -2920,18 +3002,23 @@ export default function ChatPage() {
                                   )}
                                 </div>
                               )}
-                              {linkedRoadmap && (
-                                <RoadmapCalendarArtifact
-                                  roadmap={linkedRoadmap}
-                                  isActive={openRoadmapId === linkedRoadmap.id}
-                                  onOpen={() => openRoadmapPanel(linkedRoadmap.id)}
-                                  onExportPdf={() => {
-                                    void import('@/lib/roadmap/pdf-export').then(async (m) => {
-                                      const res = await m.generateWeeklyCalendarPdf(linkedRoadmap, 0)
-                                      m.downloadPdfResult(res)
-                                    })
-                                  }}
-                                />
+                              {docBody && linkedRoadmap && !/ats|cv|resume/i.test(docTitleFrom(docBody)) && (
+                                <div className="mt-2">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      const id = ensureDoc(docBody)
+                                      setOpenPortfolio(null)
+                                      setOpenRoadmapId(null)
+                                      setOpenDocId(id)
+                                      if (isMobile) setSidebarOpen(false)
+                                    }}
+                                    className="inline-flex items-center gap-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-brand-orange"
+                                  >
+                                    <FacetedGlyph kind="file" className="h-3.5 w-3.5" />
+                                    View full roadmap notes (PDF)
+                                  </button>
+                                </div>
                               )}
                               {portfolioCard && (
                                 <button

@@ -440,11 +440,6 @@ const COURSE_OVERFLOW_ART: Record<string, { light: string; dark: string; alt: st
     dark: '/illustrations/overflow/iso-48-star-dark.svg',
     alt: 'Recommended course isometric illustration',
   },
-  kids: {
-    light: '/illustrations/overflow/iso-48-star-light.svg',
-    dark: '/illustrations/overflow/iso-48-star-dark.svg',
-    alt: 'Kids learning course isometric illustration',
-  },
   fullstack: {
     light: '/illustrations/overflow/iso-48-code-light.svg',
     dark: '/illustrations/overflow/iso-48-code-dark.svg',

@@ -54,6 +54,14 @@ function inferProviderFromUrl(url: string, name: string): string {
     if (host.includes('portswigger.net')) return 'PortSwigger'
     if (host.includes('docker.com')) return 'Docker'
     if (host.includes('kubernetes.io')) return 'Kubernetes'
+    if (host.includes('netacad.com') || host.includes('skillsforall.com')) return 'Cisco Networking Academy'
+    if (host.includes('archive.org')) return 'Internet Archive'
+    if (host.includes('openstax.org')) return 'OpenStax'
+    if (host.includes('khanacademy.org')) return 'Khan Academy'
+    if (host.includes('web.dev')) return 'Google web.dev'
+    if (host.includes('oracle.com')) return 'Oracle University'
+    if (host.includes('ibm.com')) return 'IBM SkillsBuild'
+    if (host.includes('classcentral.com')) return 'Class Central'
     const first = host.split('.')[0]
     if (first && first.length >= 2) {
       return first.charAt(0).toUpperCase() + first.slice(1)
@@ -323,9 +331,13 @@ export function courseToResourceLinks(course: GroundedCourse): LearningResourceL
 export function buildRelevantCatalogPromptSlice(query: string, pricingPref: 'free' | 'paid' | 'any' = 'any'): string {
   const top = matchCatalogCourses(query, { pricingPreference: pricingPref, limit: 14 })
   return top
-    .map(
-      (c) =>
-        `- id:${c.id} | "${c.name}" | provider:${c.provider} | category:${c.category} | ${c.difficulty} | ${c.pricing} | duration:${c.duration} | topics:${c.topics.slice(0, 5).join(', ')}`
-    )
+    .map((c) => {
+      const lessonList = c.modules
+        .slice(0, 5)
+        .map((m) => m.title)
+        .filter(Boolean)
+        .join('; ')
+      return `- id:${c.id} | "${c.name}" | provider:${c.provider} | category:${c.category} | ${c.difficulty} | ${c.pricing} | duration:${c.duration} | topics:${c.topics.slice(0, 5).join(', ')}${lessonList ? ` | lessons:${lessonList}` : ''}`
+    })
     .join('\n')
 }

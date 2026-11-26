@@ -119,6 +119,11 @@ export function SessionDetailDrawer({
               <h3 className="mt-2 font-heading text-base font-bold leading-snug tracking-tight text-foreground">
                 {session.title}
               </h3>
+              {session.subtitle && session.subtitle.toLowerCase() !== session.title.toLowerCase() && (
+                <p className="mt-0.5 text-left text-xs font-medium text-foreground/80">
+                  {session.subtitle}
+                </p>
+              )}
               <p className="mt-1 text-left text-xs text-muted-foreground">
                 {session.date} · {formatTime12h(session.startTime)} – {formatTime12h(session.endTime)} (
                 {formatDurationCompact(session.durationMinutes)}) · {timezone}

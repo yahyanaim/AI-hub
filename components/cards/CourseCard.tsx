@@ -45,9 +45,6 @@ export function CourseCard({ course, className }: { course: Course; className?: 
               {course.name}
             </h3>
           </div>
-          <p className="mt-0.5 h-8 overflow-hidden line-clamp-2 text-xs leading-4 text-muted-foreground">
-            {course.tagline}
-          </p>
           <div className="mt-1.5 flex h-5 items-center gap-2 overflow-hidden whitespace-nowrap text-xs text-muted-foreground">
             <span className="flex items-center gap-1">
               <FacetedGlyph kind="clock" className="h-3.5 w-3.5" />
@@ -69,8 +66,8 @@ export function CourseCard({ course, className }: { course: Course; className?: 
         </div>
       </div>
 
-      <p className="mb-3 h-[2.85rem] overflow-hidden line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-        {course.description}
+      <p className="mb-3 h-[2.25rem] overflow-hidden line-clamp-2 text-left text-xs leading-[1.125rem] text-muted-foreground">
+        {course.tagline || course.description}
       </p>
 
       {(() => {

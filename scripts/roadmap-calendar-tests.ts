@@ -15,6 +15,7 @@ import {
 } from '@/lib/roadmap/course-grounding'
 import {
   detectScheduleConflicts,
+  extractLessonsFromRoadmapMarkdown,
   scheduleRoadmapBlueprint,
   synthesizeCatalogBlueprint,
   topologicalOrderTasks,
@@ -372,6 +373,41 @@ async function main() {
     assert.ok(rendered.html.includes('&lt;script&gt;alert(1)&lt;/script&gt;'))
     assert.ok(rendered.icsFilename.endsWith('.ics'))
     assert.ok(rendered.icsContent.includes('BEGIN:VALARM'))
+  })
+
+  // 12. AI Markdown Roadmap Lesson Extraction & Zero Provider Duplication
+  await runTest('12. AI markdown roadmap preserves specific lesson titles + verified course links without provider duplication', () => {
+    const sampleRoadmapMd = `# Data Engineer — 8-Week Roadmap
+## Phase 1: Python & SQL Foundations
+- **Lesson 1: Python Data Structures & File I/O** — master dicts, generators, and CSV parsing
+- **Lesson 2: SQL Joins, CTEs & Window Functions** — write analytical queries over real datasets
+- **Lab 3: Data Cleaning with Pandas DataFrames** — handle nulls, schema drift, and merges
+## Phase 2: Pipelines & Orchestration
+- **Lesson 4: Designing Idempotent ETL Pipelines** — build reproducible batch ingestion jobs
+- **Project 5: End-to-End Analytics Warehouse** — load API data into Postgres and test quality`
+
+    const parsedLessons = extractLessonsFromRoadmapMarkdown(sampleRoadmapMd)
+    assert.ok(parsedLessons.length >= 5, `Expected >=5 parsed lessons, got ${parsedLessons.length}`)
+    assert.ok(parsedLessons.some((l) => l.title.includes('SQL Joins, CTEs & Window Functions')))
+
+    const bp = synthesizeCatalogBlueprint({
+      careerObjective: 'Data Engineer',
+      prefs: DEFAULT_PREFS,
+      roadmapTextHint: sampleRoadmapMd,
+    })
+    const rm = scheduleRoadmapBlueprint(bp, DEFAULT_PREFS)
+    const studySessions = rm.sessions.filter((s) => s.category !== 'rest')
+    assert.ok(studySessions.some((s) => s.title.includes('Python Data Structures & File I/O')))
+    assert.ok(studySessions.some((s) => s.title.includes('SQL Joins, CTEs & Window Functions')))
+    for (const s of studySessions) {
+      assert.ok(s.courseUrl && isVerifiedCatalogUrl(s.courseUrl), `Session "${s.title}" must still carry verified courseUrl`)
+      if (s.courseProvider && s.subtitle) {
+        assert.ok(
+          !s.subtitle.toLowerCase().startsWith(`${s.courseProvider.toLowerCase()} ·`),
+          `Subtitle "${s.subtitle}" must not duplicate provider "${s.courseProvider}"`
+        )
+      }
+    }
   })
 
   console.log(`\nResults: ${passed} passed, ${failed} failed\n`)

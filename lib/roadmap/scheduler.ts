@@ -427,6 +427,11 @@ export function scheduleRoadmapBlueprint(
             const grounded = resolveCourseForTask(task, blueprint.careerObjective, prefs.pricingPreference)
             const resources = courseToResourceLinks(grounded)
 
+            const rawSubtitle = sanitizePlainText(task.subtitle, 90)
+            const cleanSubtitle = rawSubtitle
+              .replace(new RegExp(`^${grounded.provider.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[·•\\-:]\\s*`, 'i'), '')
+              .trim()
+
             const session: LearningSession = {
               id: task.id,
               phaseId: task.phaseId,
@@ -438,8 +443,9 @@ export function scheduleRoadmapBlueprint(
               durationMinutes: duration,
               title: sanitizePlainText(task.title, 110),
               subtitle:
-                sanitizePlainText(task.subtitle, 90) ||
-                `${grounded.provider} · ${task.topics.slice(0, 2).join(', ') || grounded.category}`,
+                cleanSubtitle ||
+                task.topics.slice(0, 2).join(', ') ||
+                grounded.name,
               category: task.category,
               priority: task.priority,
               cognitiveLoad: cogLoad,
@@ -647,11 +653,148 @@ export function scheduleRoadmapBlueprint(
   }
 }
 
+interface ParsedRoadmapLesson {
+  phaseTitle: string
+  title: string
+  subtitle?: string
+  courseHint?: string
+  category?: ActivityCategory
+}
+
+/**
+ * Extracts structured phases and concrete lesson titles from an AI-generated
+ * markdown roadmap so the scheduled calendar mirrors the actual lessons the AI
+ * wrote instead of falling back to generic course names.
+ */
+export function extractLessonsFromRoadmapMarkdown(markdown?: string): ParsedRoadmapLesson[] {
+  if (!markdown || markdown.trim().length < 40) return []
+  const lines = markdown.split(/\r?\n/)
+  const lessons: ParsedRoadmapLesson[] = []
+  let currentPhase = 'Foundations & Core Mental Models'
+  const seenTitles = new Set<string>()
+
+  const cleanMd = (raw: string) =>
+    raw
+      .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1')
+      .replace(/[`*_~]/g, '')
+      .replace(/\s+/g, ' ')
+      .trim()
+
+  const extractCourseRef = (raw: string): string | undefined => {
+    const slugMatch = raw.match(/\/courses\/[a-z0-9-]+\/([a-z0-9-]+)/i)
+    if (slugMatch?.[1]) return slugMatch[1]
+    const linkTitle = raw.match(/\[([^\]]+)\]\((https?:\/\/[^)]+)\)/)
+    if (linkTitle?.[1]) return linkTitle[1]
+    return undefined
+  }
+
+  const inferCategory = (text: string): ActivityCategory | undefined => {
+    const lower = text.toLowerCase()
+    if (/\b(quiz|exam|test|checkpoint|assessment|eval)\b/.test(lower)) return 'assessment'
+    if (/\b(review|revise|revision|recap|spaced)\b/.test(lower)) return 'revision'
+    if (/\b(project|capstone|portfolio|deploy|ship|build\s+a)\b/.test(lower)) return 'project'
+    if (/\b(lab|code|coding|implement|script|api|algorithm|debug)\b/.test(lower)) return 'coding'
+    if (/\b(practice|exercise|drill|challenge|hands-on|workshop)\b/.test(lower)) return 'practice'
+    if (/\b(read|docs|documentation|article|guide|book)\b/.test(lower)) return 'reading'
+    if (/\b(video|watch|lecture|talk)\b/.test(lower)) return 'video'
+    return undefined
+  }
+
+  // Skip meta/non-lesson sections like Current State Analysis or Community links
+  let skipSection = false
+  for (const rawLine of lines) {
+    const line = rawLine.trim()
+    if (!line) continue
+
+    const h2 = line.match(/^##\s+(.+)$/)
+    if (h2?.[1]) {
+      const heading = cleanMd(h2[1]).replace(/^\d+\.\s*/, '')
+      skipSection = /current state|community|networking|readiness|contact|summary|overview/i.test(heading)
+      if (!skipSection && /phase|stage|month|week|module|foundation|core|advanced|project|skill|curriculum|learning/i.test(heading)) {
+        currentPhase = heading.slice(0, 85)
+      }
+      continue
+    }
+
+    const h3 = line.match(/^###\s+(.+)$/)
+    if (h3?.[1]) {
+      const sub = cleanMd(h3[1]).replace(/^\d+\.\s*/, '')
+      if (/phase|stage|month|week\s+\d+/i.test(sub)) {
+        currentPhase = sub.slice(0, 85)
+        skipSection = false
+      } else if (!skipSection && sub.length >= 6 && sub.length <= 105) {
+        const key = sub.toLowerCase()
+        if (!seenTitles.has(key)) {
+          seenTitles.add(key)
+          lessons.push({
+            phaseTitle: currentPhase,
+            title: sub,
+            courseHint: extractCourseRef(h3[1]),
+            category: inferCategory(sub),
+          })
+        }
+      }
+      continue
+    }
+
+    if (skipSection) continue
+
+    const bullet = line.match(/^(?:[-*•]|\d+[.)])\s+(.+)$/)
+    if (!bullet?.[1]) continue
+    const rawItem = bullet[1].trim()
+    if (rawItem.length < 8) continue
+
+    const courseHint = extractCourseRef(rawItem)
+    // Prefer bold prefix as crisp lesson title + remainder as subtitle
+    const boldMatch = rawItem.match(/^\*\*([^*]{4,95})\*\*\s*(?:[:—–-]\s*(.*))?$/)
+    let title = ''
+    let subtitle: string | undefined
+    if (boldMatch?.[1]) {
+      title = cleanMd(boldMatch[1])
+      const rest = boldMatch[2] ? cleanMd(boldMatch[2]) : ''
+      if (rest.length >= 4) subtitle = rest.slice(0, 80)
+    } else {
+      const cleaned = cleanMd(rawItem)
+      const splitIdx = cleaned.search(/\s+[:—–-]\s+/)
+      if (splitIdx >= 6 && splitIdx <= 80) {
+        title = cleaned.slice(0, splitIdx).trim()
+        subtitle = cleaned.slice(splitIdx + 3).trim().slice(0, 80)
+      } else {
+        title = cleaned.slice(0, 96)
+      }
+    }
+
+    // Filter out non-lesson metadata bullets (e.g. "Duration: 4 weeks", "Goal: ...")
+    if (
+      title.length < 5 ||
+      /^(duration|timeline|goal|level|hours|budget|pricing|note|tip|deliverable|prerequisite|platform)\s*:/i.test(title)
+    ) {
+      continue
+    }
+
+    const key = title.toLowerCase()
+    if (seenTitles.has(key)) continue
+    seenTitles.add(key)
+    lessons.push({
+      phaseTitle: currentPhase,
+      title,
+      subtitle,
+      courseHint,
+      category: inferCategory(`${title} ${subtitle ?? ''}`),
+    })
+
+    if (lessons.length >= 48) break
+  }
+
+  return lessons
+}
+
 /**
  * Deterministic catalog-grounded blueprint synthesizer.
  * Creates a complete, rich, multi-phase curriculum blueprint from real SEED_COURSES
- * matched to the user's career objective and preferences — used both as an instant
- * reliable fallback when LLM JSON fails and for direct roadmap-to-calendar conversion.
+ * matched to the user's career objective and preferences — preserving concrete
+ * lesson titles from an AI-generated roadmap when provided, or expanding real
+ * course modules & topics into unique lesson-by-lesson sessions.
  */
 export function synthesizeCatalogBlueprint(input: {
   careerObjective: string
@@ -707,65 +850,146 @@ export function synthesizeCatalogBlueprint(input: {
     'assessment',
   ]
 
+  // Build an expanded pool of UNIQUE lesson items from matched catalog courses
+  // (combining module titles + individual module topics so sessions never repeat raw course names)
+  interface LessonSeed {
+    title: string
+    subtitle: string
+    topics: string[]
+    course: GroundedCourse
+    preferredCat?: ActivityCategory
+  }
+  const parsedMarkdownLessons = extractLessonsFromRoadmapMarkdown(input.roadmapTextHint)
+  const lessonPool: LessonSeed[] = []
+
+  if (parsedMarkdownLessons.length >= 4) {
+    for (let idx = 0; idx < parsedMarkdownLessons.length; idx++) {
+      const ml = parsedMarkdownLessons[idx]!
+      const hintedCourse =
+        (ml.courseHint ? getGroundedCourseBySlugOrPath(ml.courseHint) : null) ??
+        matchCatalogCourses(`${ml.title} ${ml.courseHint ?? ''} ${careerObjective}`, {
+          pricingPreference: prefs.pricingPreference,
+          limit: 1,
+        })[0] ??
+        matchedCourses[idx % Math.max(1, matchedCourses.length)] ??
+        matchedCourses[0]!
+      const hasLessonPrefix = /^(lesson|module|unit|lab|coding lab|quiz|checkpoint|project|mini project|portfolio|revision|docs|reading)\b/i.test(ml.title)
+      const numberedTitle = hasLessonPrefix ? ml.title : `Lesson ${idx + 1}: ${ml.title}`
+      lessonPool.push({
+        title: numberedTitle.slice(0, 100),
+        subtitle: ml.subtitle || hintedCourse.name,
+        topics: hintedCourse.topics.slice(0, 3),
+        course: hintedCourse,
+        preferredCat: ml.category,
+      })
+    }
+  } else {
+    let lessonNum = 1
+    for (const course of matchedCourses) {
+      if (course.modules.length > 0) {
+        for (const mod of course.modules) {
+          const cleanModTitle = mod.title.replace(/^Module\s+\d+\s*[:—–-]\s*/i, '').trim()
+          // Primary module lesson
+          lessonPool.push({
+            title: `Lesson ${lessonNum++}: ${cleanModTitle}`,
+            subtitle: mod.topics.slice(0, 2).join(', ') || course.name,
+            topics: mod.topics.length > 0 ? mod.topics : course.topics.slice(0, 3),
+            course,
+          })
+          // Add distinct hands-on drill lessons for key topics within each module
+          for (const topic of mod.topics.slice(0, 2)) {
+            if (topic.toLowerCase() === cleanModTitle.toLowerCase()) continue
+            lessonPool.push({
+              title: `Lab ${lessonNum++}: ${topic} (${cleanModTitle.split(/[:—–-]/)[0]?.trim() || course.category})`,
+              subtitle: `Hands-on practice in ${topic}`,
+              topics: [topic, ...mod.topics.filter((t) => t !== topic).slice(0, 2)],
+              course,
+              preferredCat: 'coding',
+            })
+          }
+        }
+      } else {
+        for (const topic of course.topics.slice(0, 4)) {
+          lessonPool.push({
+            title: `Lesson ${lessonNum++}: ${topic}`,
+            subtitle: course.name,
+            topics: [topic, ...course.topics.filter((t) => t !== topic).slice(0, 2)],
+            course,
+          })
+        }
+      }
+    }
+  }
+
+  const effectiveTotalTasks =
+    parsedMarkdownLessons.length >= 4
+      ? Math.max(parsedMarkdownLessons.length, Math.min(totalTasksTarget, parsedMarkdownLessons.length + Math.ceil(parsedMarkdownLessons.length / 4)))
+      : totalTasksTarget
+
   let prevTaskId: string | null = null
-  for (let i = 0; i < totalTasksTarget; i++) {
-    const phaseIdx = Math.min(phaseDefs.length - 1, Math.floor((i / totalTasksTarget) * phaseDefs.length))
+  for (let i = 0; i < effectiveTotalTasks; i++) {
+    const phaseIdx = Math.min(phaseDefs.length - 1, Math.floor((i / effectiveTotalTasks) * phaseDefs.length))
     const phase = phaseDefs[phaseIdx]!
-    const course = matchedCourses[phaseIdx % Math.max(1, matchedCourses.length)] ?? matchedCourses[0]!
-    const mod =
-      course.modules.length > 0
-        ? course.modules[i % course.modules.length]!
-        : { title: `${course.name} — Module ${(i % 4) + 1}`, topics: course.topics.slice(0, 3), duration: '1 week', url: course.officialUrl }
+    const seed =
+      lessonPool[i % Math.max(1, lessonPool.length)] ?? {
+        title: `Lesson ${i + 1}: Core ${careerObjective} Concepts`,
+        subtitle: matchedCourses[0]?.name || careerObjective,
+        topics: matchedCourses[0]?.topics.slice(0, 3) ?? [careerObjective],
+        course: matchedCourses[0]!,
+      }
+    const course = seed.course
+    const cycleNum = Math.floor(i / Math.max(1, lessonPool.length))
 
     const cat: ActivityCategory =
-      i === totalTasksTarget - 1
+      i === effectiveTotalTasks - 1
         ? 'project'
         : i > 0 && i % 6 === 5
           ? 'revision'
           : i > 0 && i % 8 === 7
             ? 'assessment'
-            : categoryCycle[i % categoryCycle.length]!
+            : seed.preferredCat ?? categoryCycle[i % categoryCycle.length]!
 
     const isCapstone = phaseIdx === 2 && (cat === 'project' || cat === 'coding')
     const taskId = `task-${i + 1}`
+    const baseLessonTitle = seed.title.replace(/^(Lesson|Lab)\s+\d+:\s*/i, '').trim()
     const titlePrefix =
       cat === 'revision'
-        ? `Spaced Revision: ${mod.title}`
+        ? `Revision: ${baseLessonTitle}`
         : cat === 'assessment'
-          ? `Checkpoint Quiz: ${mod.title}`
+          ? `Checkpoint Quiz: ${baseLessonTitle}`
           : cat === 'project'
             ? isCapstone
-              ? `Portfolio Build: ${mod.title}`
-              : `Mini Project: ${mod.title}`
-            : cat === 'coding'
-              ? `Coding Lab: ${mod.title}`
-              : cat === 'reading'
-                ? `Docs & Reading: ${mod.title}`
-                : mod.title
+              ? `Portfolio Build: ${baseLessonTitle}`
+              : `Mini Project: ${baseLessonTitle}`
+            : cat === 'reading'
+              ? `Docs & Guide: ${baseLessonTitle}`
+              : cycleNum > 0
+                ? `Applied Drill: ${baseLessonTitle}`
+                : seed.title
 
     tasks.push({
       id: taskId,
       phaseId: phase.id,
       title: titlePrefix.slice(0, 100),
-      subtitle: `${course.provider} · ${mod.topics.slice(0, 2).join(', ') || course.category}`,
+      subtitle: seed.subtitle.slice(0, 85),
       category: cat,
       priority: cat === 'project' || cat === 'assessment' ? 'high' : phaseIdx === 0 && i < 3 ? 'critical' : 'medium',
       durationMinutes: cat === 'revision' ? Math.min(60, sessionBlockMin) : cat === 'project' ? Math.min(150, sessionBlockMin + 30) : sessionBlockMin,
       dependencies: prevTaskId && i % 3 !== 0 ? [prevTaskId] : [],
       objectives: [
-        `Understand and apply ${mod.topics.slice(0, 3).join(', ') || mod.title}`,
-        `Complete ${course.name} milestones with practical notes`,
+        `Complete lesson "${baseLessonTitle}" and practice ${seed.topics.slice(0, 3).join(', ') || baseLessonTitle}`,
+        `Follow along with ${course.name} and record concise notes`,
       ],
-      topics: mod.topics.length > 0 ? mod.topics : course.topics.slice(0, 4),
+      topics: seed.topics.length > 0 ? seed.topics : course.topics.slice(0, 4),
       courseId: course.id,
-      prerequisites: prevTaskId ? [`Complete previous module in ${phase.title}`] : ['Basic computer literacy'],
+      prerequisites: prevTaskId ? [`Complete previous lesson in ${phase.title}`] : ['Basic computer literacy'],
       exercises: [
         cat === 'project'
-          ? `Build and push a working feature covering ${mod.topics.slice(0, 2).join(' & ') || mod.title} to GitHub.`
-          : `Solve 3 guided exercises on ${mod.topics[0] || mod.title} without copying solutions.`,
+          ? `Build and push a working feature covering ${seed.topics.slice(0, 2).join(' & ') || baseLessonTitle} to GitHub.`
+          : `Solve 3 guided exercises on ${seed.topics[0] || baseLessonTitle} without copying solutions.`,
       ],
       outcomes: [
-        `Demonstrable skill in ${mod.topics[0] || mod.title} ready for portfolio or interviews.`,
+        `Demonstrable skill in ${seed.topics[0] || baseLessonTitle} ready for portfolio or interviews.`,
       ],
     })
     prevTaskId = taskId

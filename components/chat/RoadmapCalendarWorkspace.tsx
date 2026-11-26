@@ -343,17 +343,31 @@ export function RoadmapCalendarWorkspace({
             {formatTime12h(session.startTime)}, {formatDurationCompact(session.durationMinutes)}
           </p>
 
-          {!compact && heightPx >= 76 && (
-            <p className={cn('mt-1 line-clamp-2 text-left text-[9.5px] leading-[1.3] opacity-90', spec.mutedTextClass)}>
-              {session.courseProvider ? `${session.courseProvider} · ` : ''}
-              {session.subtitle || session.topics.slice(0, 2).join(', ')}
-            </p>
-          )}
+          {!compact && heightPx >= 76 && (() => {
+            const rawSub = (session.subtitle || session.topics.slice(0, 2).join(', ')).trim()
+            const provider = (session.courseProvider || '').trim()
+            const dedupSub = provider
+              ? rawSub.replace(new RegExp(`^${provider.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[·•\\-:]\\s*`, 'i'), '').trim()
+              : rawSub
+            const lineText =
+              session.courseTitle && session.courseTitle.toLowerCase() !== session.title.toLowerCase()
+                ? session.courseTitle
+                : provider && dedupSub && !dedupSub.toLowerCase().startsWith(provider.toLowerCase())
+                  ? `${provider} · ${dedupSub}`
+                  : dedupSub || provider
+            return lineText ? (
+              <p className={cn('mt-1 line-clamp-2 text-left text-[9.5px] leading-[1.3] opacity-90', spec.mutedTextClass)}>
+                {lineText}
+              </p>
+            ) : null
+          })()}
         </div>
 
-        {heightPx >= 106 && session.courseUrl && (
-          <div className={cn('mt-1 flex items-center gap-1 truncate text-[9px] font-semibold opacity-95', spec.mutedTextClass)}>
-            <span className="truncate">{session.courseTitle || 'Open course'}</span>
+        {heightPx >= 106 && session.courseUrl && session.subtitle && (
+          <div className={cn('mt-1 flex items-center gap-1 truncate text-[9px] font-semibold opacity-85', spec.mutedTextClass)}>
+            <span className="truncate">
+              {session.courseProvider ? `${session.courseProvider}` : 'Open course'}
+            </span>
           </div>
         )}
       </button>

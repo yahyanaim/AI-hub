@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { SITE_URL } from '@/lib/site'
 import { SEED_TOOLS, SEED_DEV_TOOLS, SEED_REPOS, SEED_COURSES, SEED_OFFERS } from '@/lib/seed'
 import { safeJsonLd } from '@/lib/json-ld'
@@ -9,13 +10,13 @@ const totalEntries =
   SEED_TOOLS.length + SEED_DEV_TOOLS.length + SEED_REPOS.length + SEED_COURSES.length + SEED_OFFERS.length
 
 export const metadata: Metadata = {
-  title: { absolute: 'About AIHubTools - Who runs this directory and how ranking works' },
+  title: { absolute: 'About AIHubTools — Curated AI Directory, Career Advisor & Learning Hub' },
   description:
-    'AIHubTools is a free, community-driven directory of AI tools, dev tools, courses and offers, built Morocco-first by Yahia Naim. Learn how tools are ranked and reviewed.',
+    'AIHubTools is a Morocco-first global hub for curated AI tools, dev tools, structured courses, student offers, an AI Career Advisor with interactive learning calendars, and mentoring scholarships.',
   openGraph: {
     title: 'About AIHubTools',
     description:
-      'Free community-driven directory of AI tools, dev tools, courses and offers. Morocco-first, curated by Yahia Naim.',
+      'Discover curated AI tools, dev tools, courses, interactive learning calendars, ATS CV tools, and mentoring programs built by Yahia Naim (2NCODE SARL).',
     url: `${baseUrl}/about`,
     siteName: 'AIHubTools',
     type: 'website',
@@ -25,13 +26,55 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'About AIHubTools',
-    description: 'Who runs AIHubTools, how ranking works, and how to contact us.',
+    description:
+      'Curated AI & developer directory, AI Career Advisor, Interactive Learning Calendars, and Mentoring Scholarships.',
     images: [`${baseUrl}/og.png`],
   },
   alternates: { canonical: `${baseUrl}/about` },
 }
 
+const PILLARS = [
+  {
+    icon: 'sparkles' as const,
+    title: 'Curated Resource Directory',
+    href: '/tools',
+    cta: 'Explore directory',
+    description: `${totalEntries.toLocaleString()}+ hand-reviewed AI tools, developer stacks, open-source editing tools, structured courses, and verified student offers — zero paid placements.`,
+  },
+  {
+    icon: 'calendar' as const,
+    title: 'AI Career Advisor & Learning Calendar',
+    href: '/chat',
+    cta: 'Open Career Advisor',
+    description:
+      'Turn any career goal into a lesson-by-lesson interactive weekly calendar grounded in verified courses, complete with progress tracking and Google Calendar / .ics export.',
+  },
+  {
+    icon: 'file' as const,
+    title: 'ATS CV Review & Portfolio Studio',
+    href: '/chat',
+    cta: 'Build CV & Portfolio',
+    description:
+      'Analyze your resume for ATS compatibility, rewrite bullets with measurable impact, and generate a clean hosted developer portfolio linked to your profile.',
+  },
+  {
+    icon: 'award' as const,
+    title: 'Mentoring & Certification Scholarships',
+    href: '/courses',
+    cta: 'Browse learning tracks',
+    description:
+      'Guided learning tracks and partner certification scholarship programs (including Cisco Networking Academy & Coursera access pathways) designed for students and career switchers.',
+  },
+] as const
+
 export default function AboutPage() {
+  const stats = [
+    { label: 'AI Tools', value: SEED_TOOLS.length.toLocaleString() },
+    { label: 'Dev Tools', value: SEED_DEV_TOOLS.length.toLocaleString() },
+    { label: 'Editing Tools', value: SEED_REPOS.length.toLocaleString() },
+    { label: 'Courses & Offers', value: (SEED_COURSES.length + SEED_OFFERS.length).toLocaleString() },
+  ]
+
   return (
     <>
       <script
@@ -43,114 +86,182 @@ export default function AboutPage() {
             '@type': 'AboutPage',
             name: 'About AIHubTools',
             description:
-              'Who runs the AIHubTools directory, how tools are ranked, and how to contact the curator.',
+              'Curated AI tools, developer resources, interactive learning calendars, and mentoring built Morocco-first by Yahia Naim (2NCODE SARL).',
             url: `${baseUrl}/about`,
             about: {
               '@type': 'Organization',
               name: 'AIHubTools',
+              legalName: '2NCODE SARL',
               url: baseUrl,
               founder: { '@type': 'Person', name: 'Yahia Naim' },
             },
           }),
         }}
       />
-      <div className="container-page py-12">
-        <div className="mx-auto max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            About
-          </p>
-          <h1 className="mt-3 font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-            About AIHubTools
-          </h1>
-          <p className="mt-4 leading-relaxed text-muted-foreground">
-            AIHubTools is a free, community-driven directory to discover AI tools, developer
-            tools, open-source repos, coding courses, and offers. It is built
-            Morocco-first, for developers and students in Morocco and worldwide -
-            currently listing {totalEntries.toLocaleString()} curated resources.
-          </p>
 
-          <h2 className="mt-10 font-heading text-xl font-bold">Who runs it</h2>
-          <p className="mt-3 leading-relaxed text-muted-foreground">
-            AIHubTools is curated by <strong className="text-foreground">Yahia Naim</strong>,
-            a developer building open resources for the Moroccan tech community. New
-            submissions are reviewed before going live, and the catalogue is updated
-            in the open on{' '}
-            <a
-              href="https://github.com/yahyanaim/AI-hub"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-brand-orange hover:underline"
+      <div className="container-page py-8 sm:py-12">
+        <div className="mx-auto max-w-4xl">
+          <div className="mb-6">
+            <Link
+              href="/"
+              className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
             >
-              GitHub
-            </a>
-            .
-          </p>
-
-          <h2 className="mt-10 font-heading text-xl font-bold">How ranking works</h2>
-          <p className="mt-3 leading-relaxed text-muted-foreground">
-            There is no paid placement on AIHubTools. What you see ranked is decided by:
-          </p>
-          <ul className="mt-3 list-disc space-y-2 pl-6 leading-relaxed text-muted-foreground">
-            <li>
-              <strong className="text-foreground">Community upvotes and bookmarks</strong>{' '}
-, the most useful resources rise to the top of each section.
-            </li>
-            <li>
-              <strong className="text-foreground">Curation review</strong>, every
-              submission is checked for quality, correct categorization, and working
-              links before it appears.
-            </li>
-            <li>
-              <strong className="text-foreground">Freshness</strong>, listings carry
-              published and updated dates, and stale entries are pruned.
-            </li>
-          </ul>
-          <p className="mt-3 leading-relaxed text-muted-foreground">
-            Your votes are stored only in your own browser, no account, no tracking,
-            no data collection.
-          </p>
-
-          <h2 className="mt-10 font-heading text-xl font-bold">What you will find</h2>
-          <ul className="mt-3 list-disc space-y-2 pl-6 leading-relaxed text-muted-foreground">
-            <li>
-              <Link href="/tools" className="font-medium text-brand-orange hover:underline">AI tools</Link>{' '}
-              for coding, writing, image, video, and productivity.
-            </li>
-            <li>
-              <Link href="/dev-tools" className="font-medium text-brand-orange hover:underline">Developer tools</Link>{' '}
-, IDEs, CI/CD, testing, databases, and APIs.
-            </li>
-            <li>
-              <Link href="/courses" className="font-medium text-brand-orange hover:underline">Coding courses</Link>{' '}
-              and roadmaps from beginner to advanced, including AI engineering.
-            </li>
-            <li>
-              <Link href="/offers" className="font-medium text-brand-orange hover:underline">Offers</Link>{' '}
-, fellowships, programs, and deals with step-by-step claim guides.
-            </li>
-          </ul>
-
-          <h2 className="mt-10 font-heading text-xl font-bold">Contact</h2>
-          <p className="mt-3 leading-relaxed text-muted-foreground">
-            Questions, corrections, or partnership ideas? Reach out through the{' '}
-            <Link href="/support" className="font-medium text-brand-orange hover:underline">
-              support page
+              <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
+              Back to AIHubTools
             </Link>
-            , or open an issue on{' '}
-            <a
-              href="https://github.com/yahyanaim/AI-hub"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-medium text-brand-orange hover:underline"
-            >
-              GitHub
-            </a>
-            . To add a resource, use the{' '}
-            <Link href="/submit" className="font-medium text-brand-orange hover:underline">
-              submit page
-            </Link>
-            .
-          </p>
+          </div>
+
+          {/* Hero */}
+          <header className="liquid-glass-card rounded-3xl p-6 sm:p-9">
+            <div className="inline-flex items-center gap-2 rounded-full border border-brand-orange/30 bg-brand-orange/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-brand-orange">
+              <FacetedGlyph kind="sparkles" className="h-3.5 w-3.5" />
+              About AIHubTools
+            </div>
+            <h1 className="mt-3 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+              One unified platform to discover AI tools, learn faster, and launch your tech career.
+            </h1>
+            <p className="mt-4 max-w-2xl text-left text-sm leading-relaxed text-muted-foreground sm:text-base">
+              Built Morocco-first for students, developers, and creators worldwide, AIHubTools brings
+              together <strong className="text-foreground">{totalEntries.toLocaleString()}+</strong>{' '}
+              curated resources with an AI Career Advisor, lesson-by-lesson Interactive Learning
+              Calendars, ATS CV &amp; Portfolio tools, and verified certification pathways.
+            </p>
+
+            {/* Live Catalog Stats */}
+            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              {stats.map((s) => (
+                <div
+                  key={s.label}
+                  className="rounded-2xl border border-border/60 bg-background/60 px-4 py-3 backdrop-blur-sm"
+                >
+                  <p className="text-left font-heading text-xl font-bold text-foreground sm:text-2xl">
+                    {s.value}
+                  </p>
+                  <p className="mt-0.5 text-left text-xs text-muted-foreground">{s.label}</p>
+                </div>
+              ))}
+            </div>
+          </header>
+
+          {/* What We Build */}
+          <section className="mt-8">
+            <h2 className="font-heading text-xl font-bold tracking-tight text-foreground">
+              What you can do on AIHubTools
+            </h2>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {PILLARS.map((item) => (
+                <article
+                  key={item.title}
+                  className="liquid-glass-card flex flex-col justify-between rounded-2xl p-5"
+                >
+                  <div>
+                    <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-orange/12 text-brand-orange">
+                      <FacetedGlyph kind={item.icon} className="h-5 w-5" />
+                    </div>
+                    <h3 className="mt-3.5 font-heading text-base font-bold text-foreground">
+                      {item.title}
+                    </h3>
+                    <p className="mt-2 text-left text-xs leading-relaxed text-muted-foreground sm:text-sm">
+                      {item.description}
+                    </p>
+                  </div>
+                  <div className="mt-4 pt-2">
+                    <Link
+                      href={item.href}
+                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand-orange hover:underline"
+                    >
+                      {item.cta}
+                      <FacetedGlyph kind="arrow" className="h-3 w-3" />
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </section>
+
+          {/* Ranking & Curation + Founder */}
+          <div className="mt-8 grid gap-4 md:grid-cols-2">
+            <section className="liquid-glass-card rounded-2xl p-6">
+              <h2 className="font-heading text-lg font-bold tracking-tight text-foreground">
+                How curation &amp; ranking work
+              </h2>
+              <p className="mt-2.5 text-left text-sm leading-relaxed text-muted-foreground">
+                There is <strong className="text-foreground">no paid placement</strong> on
+                AIHubTools. Rankings reflect genuine utility:
+              </p>
+              <ul className="mt-3 list-disc space-y-2 pl-5 text-left text-sm leading-relaxed text-muted-foreground">
+                <li>
+                  <strong className="text-foreground">Community signal:</strong> Upvotes and
+                  bookmarks from verified members elevate the most useful tools and courses.
+                </li>
+                <li>
+                  <strong className="text-foreground">Human review:</strong> Every submission is
+                  checked for accuracy, working URLs, and clean categorization.
+                </li>
+                <li>
+                  <strong className="text-foreground">Freshness:</strong> Listings carry verified
+                  update timestamps and broken or outdated links are pruned.
+                </li>
+              </ul>
+            </section>
+
+            <section className="liquid-glass-card rounded-2xl p-6">
+              <h2 className="font-heading text-lg font-bold tracking-tight text-foreground">
+                Who runs AIHubTools
+              </h2>
+              <p className="mt-2.5 text-left text-sm leading-relaxed text-muted-foreground">
+                AIHubTools is founded and curated by{' '}
+                <strong className="text-foreground">Yahia Naim</strong> under{' '}
+                <strong className="text-foreground">2NCODE SARL</strong>, with a mission to make
+                high-quality AI tooling, structured engineering roadmaps, and certification
+                opportunities accessible to learners in Morocco and globally.
+              </p>
+              <p className="mt-3 text-left text-sm leading-relaxed text-muted-foreground">
+                Accounts are optional for browsing the directory and unlock cloud-synced profiles,
+                interactive learning calendars, ATS CV reviews, and portfolio hosting — with full
+                privacy controls and instant self-service account deletion.
+              </p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                <Link
+                  href="/submit"
+                  className="btn-primary inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
+                >
+                  Submit a Resource
+                </Link>
+                <Link
+                  href="/support"
+                  className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-foreground hover:text-brand-orange"
+                >
+                  Contact Support
+                </Link>
+                <a
+                  href="https://github.com/yahyanaim/AI-hub"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-foreground hover:text-brand-orange"
+                >
+                  GitHub
+                  <FacetedGlyph kind="external" className="h-3 w-3" />
+                </a>
+              </div>
+            </section>
+          </div>
+
+          {/* Legal & Trust Footer Bar */}
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-muted/30 px-5 py-4 text-xs text-muted-foreground">
+            <span>Transparency &amp; User Control</span>
+            <div className="flex flex-wrap items-center gap-4">
+              <Link href="/privacy" className="font-semibold text-foreground hover:text-brand-orange">
+                Privacy Policy
+              </Link>
+              <Link href="/terms" className="font-semibold text-foreground hover:text-brand-orange">
+                Terms of Service
+              </Link>
+              <Link href="/find-by-goal" className="font-semibold text-brand-orange hover:underline">
+                Find by Goal →
+              </Link>
+            </div>
+          </div>
         </div>
       </div>
     </>

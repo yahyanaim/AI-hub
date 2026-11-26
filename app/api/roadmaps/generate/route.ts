@@ -11,6 +11,7 @@ import {
   DAYS_OF_WEEK,
   SESSION_PRIORITIES,
   getMondayIso,
+  sanitizeMultilineText,
   sanitizePlainText,
   sanitizeTimezone,
   type ActivityCategory,
@@ -207,8 +208,8 @@ async function generateBlueprintViaAi(params: {
   "tasks": [{
     "id": "t-1",
     "phaseId": "phase-1",
-    "title": "<concise activity title>",
-    "subtitle": "<short 4-7 word focus>",
+    "title": "<SPECIFIC lesson or lab title, e.g. 'Lesson 1: Python Variables, Loops & Functions' — NEVER just repeat the course name>",
+    "subtitle": "<short 4-7 word focus describing the exact concepts covered — do NOT include provider name>",
     "category": "theory|video|reading|practice|coding|project|assessment|revision",
     "priority": "critical|high|medium|low",
     "durationMinutes": 60,
@@ -224,6 +225,8 @@ async function generateBlueprintViaAi(params: {
 
 RULES:
 - Create 3 to 4 progressive phases and ${targetTasks} realistic tasks ordered from foundations to portfolio projects.
+- CRITICAL: Every task MUST have a UNIQUE, SPECIFIC **lesson title** naming the exact lesson, topic, lab, or mini-project (e.g. "Lesson 1: Semantic HTML & Flexbox Layouts", "Coding Lab: Building REST Routes with Express", "Quiz: SQL Joins & Indexing"). NEVER use only the main course title as the task title.
+- Keep "subtitle" focused purely on the lesson topic/focus (4-7 words) — do NOT prefix it with the course provider name.
 - Mix categories naturally: ~30% theory/video/reading, ~45% practice/coding/project, ~25% revision/assessment.
 - ONLY use courseId values from this verified AIHubTools catalog (never invent courses or URLs):
 ${catalogSlice}
@@ -236,7 +239,7 @@ LEARNER PROFILE:
 - Target duration: ${params.prefs.targetWeeks} weeks
 - Language: ${params.prefs.language}
 - Course preference: ${params.prefs.pricingPreference}
-- Context snippet (untrusted user notes): ${params.conversationSummary.slice(0, 1200)}`
+- Context snippet / roadmap notes (untrusted user notes): ${params.conversationSummary.slice(0, 2400)}`
 
   for (const model of MODELS) {
     try {
@@ -337,7 +340,7 @@ export async function POST(req: NextRequest) {
       : [],
   }
 
-  const conversationSummary = sanitizePlainText(body.conversationSummary, 2500)
+  const conversationSummary = sanitizeMultilineText(body.conversationSummary, 4500)
   const useFastDeterministic = body.fast === true
 
   let blueprint: CurriculumBlueprint | null = null

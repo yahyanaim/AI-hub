@@ -186,6 +186,16 @@ export function Footer() {
                     Support
                   </Link>
                 </li>
+                <li>
+                  <Link href="/privacy" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                    Privacy Policy
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/terms" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                    Terms of Service
+                  </Link>
+                </li>
               </ul>
             </div>
           </div>
@@ -195,9 +205,15 @@ export function Footer() {
             <span className="flex items-center gap-1.5">
               Made with <FacetedGlyph kind="heart" onAccent className="h-3.5 w-3.5" /> by Yahia Naim
             </span>
-            <p className="text-left text-white/95">
-              &copy; {new Date().getFullYear()} AIHubTools. Built for the AI community.
-            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-left text-white/95">
+              <Link href="/privacy" className="hover:underline">
+                Privacy
+              </Link>
+              <Link href="/terms" className="hover:underline">
+                Terms
+              </Link>
+              <span>&copy; {new Date().getFullYear()} AIHubTools. Built for the AI community.</span>
+            </div>
           </div>
         </div>
       </div>
