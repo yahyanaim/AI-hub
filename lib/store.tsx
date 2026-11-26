@@ -316,7 +316,18 @@ interface AppContextValue {
   setOffersLang: (lang: OffersLang) => void
 
   // auth
-  signIn: (username: string, options?: { skipSignupPing?: boolean; displayName?: string }) => void
+  signIn: (
+    username: string,
+    options?: {
+      skipSignupPing?: boolean
+      displayName?: string
+      avatarUrl?: string
+      emailVerified?: boolean
+    }
+  ) => void
+  updateCurrentUser: (
+    patch: Partial<Pick<User, 'displayName' | 'avatarUrl' | 'bio' | 'website' | 'emailVerified'>>
+  ) => void
   signOut: () => Promise<void> | void
   getUser: (id: string) => User | undefined
   getUserByUsername: (username: string) => User | undefined
@@ -1110,60 +1121,123 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  const signIn = useCallback((username: string, options?: { skipSignupPing?: boolean; displayName?: string }) => {
-    authGenerationRef.current += 1
-    const raw = username.trim().slice(0, MAX_USERNAME_LENGTH)
-    const clean = raw.toLowerCase().replace(/[^a-z0-9_]/g, '')
-    // Reject empty/short handles (e.g. '___' sanitizes to '') and cap the
-    // local user list so fake accounts can't grow localStorage unboundedly.
-    if (clean.length < MIN_USERNAME_LENGTH) return
-    // Marker for cross-tab clients that need the plain username (e.g. the
-    // standalone AI advisor at /chat) without re-implementing the store.
-    try {
-      localStorage.setItem('ai-hunt-username', clean)
-    } catch {}
-    // New-account detection happens outside the updater (stateRef mirrors the
-    // latest state) so the analytics ping fires exactly once per signup.
-    const isNewSignup = !stateRef.current.users.find(
-      (u) => u.username.toLowerCase() === clean
-    )
-    setState((prev) => {
-      const existing = prev.users.find(
+  const signIn = useCallback(
+    (
+      username: string,
+      options?: {
+        skipSignupPing?: boolean
+        displayName?: string
+        avatarUrl?: string
+        emailVerified?: boolean
+      }
+    ) => {
+      authGenerationRef.current += 1
+      const raw = username.trim().slice(0, MAX_USERNAME_LENGTH)
+      const clean = raw.toLowerCase().replace(/[^a-z0-9_]/g, '')
+      // Reject empty/short handles (e.g. '___' sanitizes to '') and cap the
+      // local user list so fake accounts can't grow localStorage unboundedly.
+      if (clean.length < MIN_USERNAME_LENGTH) return
+      // Marker for cross-tab clients that need the plain username (e.g. the
+      // standalone AI advisor at /chat) without re-implementing the store.
+      try {
+        localStorage.setItem('ai-hunt-username', clean)
+      } catch {}
+      // New-account detection happens outside the updater (stateRef mirrors the
+      // latest state) so the analytics ping fires exactly once per signup.
+      const isNewSignup = !stateRef.current.users.find(
         (u) => u.username.toLowerCase() === clean
       )
-      if (existing) {
-        const nextDisplay = options?.displayName?.trim()
-        if (nextDisplay && (!existing.displayName || existing.displayName === clean)) {
-          return {
-            ...prev,
-            users: prev.users.map((u) =>
-              u.id === existing.id ? { ...u, displayName: nextDisplay } : u
-            ),
-            currentUserId: existing.id,
+      setState((prev) => {
+        const existing = prev.users.find(
+          (u) => u.username.toLowerCase() === clean
+        )
+        if (existing) {
+          const nextDisplay = options?.displayName?.trim()
+          const nextAvatar = options?.avatarUrl
+          const nextVerified = options?.emailVerified
+          const needsUpdate =
+            (nextDisplay && (!existing.displayName || existing.displayName === clean)) ||
+            (nextAvatar !== undefined && nextAvatar !== existing.avatarUrl) ||
+            (nextVerified !== undefined && nextVerified !== existing.emailVerified)
+          if (needsUpdate) {
+            return {
+              ...prev,
+              users: prev.users.map((u) =>
+                u.id === existing.id
+                  ? {
+                      ...u,
+                      ...(nextDisplay && (!u.displayName || u.displayName === clean)
+                        ? { displayName: nextDisplay }
+                        : {}),
+                      ...(nextAvatar !== undefined ? { avatarUrl: nextAvatar } : {}),
+                      ...(nextVerified !== undefined ? { emailVerified: nextVerified } : {}),
+                    }
+                  : u
+              ),
+              currentUserId: existing.id,
+            }
           }
+          return { ...prev, currentUserId: existing.id }
         }
-        return { ...prev, currentUserId: existing.id }
-      }
-      if (prev.users.length >= MAX_USERS_STORED) return prev
-      const newUser: User = {
-        id: uuid(),
-        username: clean,
-        displayName: options?.displayName?.trim() || raw,
-        avatarUrl: '',
-        bio: '',
-        upvotedItems: [],
-        bookmarkedItems: [],
-        submittedTools: [],
-        submittedDevTools: [],
-        submittedRepos: [],
-        submittedPrompts: [],
-        karma: 0,
-        createdAt: new Date().toISOString(),
-      }
-      return { ...prev, users: [...prev.users, newUser], currentUserId: newUser.id }
-    })
-    if (isNewSignup && !options?.skipSignupPing) void pingSignupCount(clean)
-  }, [pingSignupCount])
+        if (prev.users.length >= MAX_USERS_STORED) return prev
+        const newUser: User = {
+          id: uuid(),
+          username: clean,
+          displayName: options?.displayName?.trim() || raw,
+          avatarUrl: options?.avatarUrl || '',
+          bio: '',
+          upvotedItems: [],
+          bookmarkedItems: [],
+          submittedTools: [],
+          submittedDevTools: [],
+          submittedRepos: [],
+          submittedPrompts: [],
+          karma: 0,
+          createdAt: new Date().toISOString(),
+          emailVerified: options?.emailVerified ?? false,
+        }
+        return { ...prev, users: [...prev.users, newUser], currentUserId: newUser.id }
+      })
+      if (isNewSignup && !options?.skipSignupPing) void pingSignupCount(clean)
+    },
+    [pingSignupCount]
+  )
+
+  const updateCurrentUser = useCallback(
+    (patch: Partial<Pick<User, 'displayName' | 'avatarUrl' | 'bio' | 'website' | 'emailVerified'>>) => {
+      setState((prev) => {
+        if (!prev.currentUserId) return prev
+        let changed = false
+        const nextUsers = prev.users.map((u) => {
+          if (u.id !== prev.currentUserId) return u
+          const updated: User = { ...u }
+          if ('displayName' in patch && patch.displayName !== undefined && patch.displayName !== u.displayName) {
+            updated.displayName = patch.displayName
+            changed = true
+          }
+          if ('avatarUrl' in patch && patch.avatarUrl !== u.avatarUrl) {
+            updated.avatarUrl = patch.avatarUrl
+            changed = true
+          }
+          if ('bio' in patch && patch.bio !== u.bio) {
+            updated.bio = patch.bio
+            changed = true
+          }
+          if ('website' in patch && patch.website !== u.website) {
+            updated.website = patch.website
+            changed = true
+          }
+          if ('emailVerified' in patch && patch.emailVerified !== u.emailVerified) {
+            updated.emailVerified = patch.emailVerified
+            changed = true
+          }
+          return changed ? updated : u
+        })
+        return changed ? { ...prev, users: nextUsers } : prev
+      })
+    },
+    []
+  )
 
   const signOut = useCallback(async () => {
     authGenerationRef.current += 1
@@ -1211,7 +1285,19 @@ export function AppProvider({ children }: { children: ReactNode }) {
           const serverUser = d.user.username.toLowerCase()
           const cur = stateRef.current.users.find((u) => u.id === stateRef.current.currentUserId)
           if (!cur || cur.username.toLowerCase() !== serverUser) {
-            signIn(serverUser, { skipSignupPing: true, displayName: d.user.displayName })
+            signIn(serverUser, {
+              skipSignupPing: true,
+              displayName: d.user.displayName,
+              avatarUrl: d.user.avatarUrl,
+              emailVerified: d.user.emailVerified,
+            })
+          } else {
+            // Sync cross-device profile photo & email verification state into local store
+            updateCurrentUser({
+              ...(d.user.displayName ? { displayName: d.user.displayName } : {}),
+              ...(d.user.avatarUrl !== undefined ? { avatarUrl: d.user.avatarUrl } : {}),
+              ...(d.user.emailVerified !== undefined ? { emailVerified: d.user.emailVerified } : {}),
+            })
           }
         } else if (stateRef.current.currentUserId) {
           try {
@@ -1224,7 +1310,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     return () => {
       alive = false
     }
-  }, [signIn])
+  }, [signIn, updateCurrentUser])
 
   const getUser = useCallback(
     (id: string) => state.users.find((u) => u.id === id),
@@ -1683,6 +1769,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       offersLang,
       setOffersLang,
       signIn,
+      updateCurrentUser,
       signOut,
       getUser,
       getUserByUsername,
@@ -1735,6 +1822,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       currentUser,
       offersLang,
       signIn,
+      updateCurrentUser,
       signOut,
       getUser,
       getUserByUsername,

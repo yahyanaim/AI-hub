@@ -1,7 +1,12 @@
 'use client'
 
 export type AuthMeResponse = {
-  user: { username: string; displayName?: string } | null
+  user: {
+    username: string
+    displayName?: string
+    avatarUrl?: string
+    emailVerified?: boolean
+  } | null
 } | null
 
 const CACHE_TTL_MS = 10_000

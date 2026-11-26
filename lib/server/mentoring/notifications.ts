@@ -1,6 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { escapeEmailHtml, sendTransactionalEmail } from '@/lib/server/email'
+import { escapeEmailHtml, renderEmailBrandHeaderRow, sendTransactionalEmail } from '@/lib/server/email'
 import type { NotificationLog } from '@/types/mentoring'
 
 export interface NotificationPayload {
@@ -186,23 +186,10 @@ function renderMentoringHtmlEmail(
     <tr>
       <td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:580px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
-          <tr>
-            <td style="background-color:#0f172a;padding:20px 24px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td style="font-size:15px;font-weight:700;color:#ffffff;">
-                    <span style="display:inline-block;width:10px;height:10px;border-radius:999px;background-color:#FF6B00;margin-right:8px;"></span>
-                    AIHubTools Mentoring &amp; Vouchers
-                  </td>
-                  <td align="right">
-                    <span style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:${meta.bg};color:${meta.color};font-size:11px;font-weight:700;">
-                      ${escapeEmailHtml(meta.label)}
-                    </span>
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
+          ${renderEmailBrandHeaderRow(
+            'Mentoring & Vouchers',
+            `<span style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:${meta.bg};color:${meta.color};font-size:11px;font-weight:700;">${escapeEmailHtml(meta.label)}</span>`
+          )}
           <tr>
             <td style="padding:26px 24px;">
               <h1 style="margin:0 0 14px 0;font-size:20px;font-weight:700;color:#0f172a;">${escapeEmailHtml(meta.headline)}</h1>

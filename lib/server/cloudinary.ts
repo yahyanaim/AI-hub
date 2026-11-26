@@ -172,10 +172,11 @@ export async function cloudinaryUploadImage(
   const cfg = getCloudinaryConfig()
   if (!cfg) return null
 
-  try {
+  const attemptUpload = async (transformation: string): Promise<string | null> => {
     const timestamp = String(Math.floor(Date.now() / 1000))
-    const transformation = 'c_fill,g_face,w_320,h_320,q_auto,f_auto'
+    const format = 'webp'
     const signParams: Record<string, string> = {
+      format,
       invalidate: 'true',
       overwrite: 'true',
       public_id: publicId,
@@ -191,6 +192,7 @@ export async function cloudinaryUploadImage(
     form.append('public_id', publicId)
     form.append('overwrite', 'true')
     form.append('invalidate', 'true')
+    form.append('format', format)
     form.append('transformation', transformation)
     form.append('signature', signature)
 
@@ -201,7 +203,17 @@ export async function cloudinaryUploadImage(
     })
     if (!res.ok) return null
     const json = (await res.json()) as { secure_url?: string }
-    return typeof json.secure_url === 'string' ? json.secure_url : null
+    if (typeof json.secure_url !== 'string') return null
+    // Deliver with automatic quality/format compression for all browsers/devices
+    return json.secure_url.replace('/image/upload/', '/image/upload/q_auto:good,f_auto/')
+  }
+
+  try {
+    // Prefer face-aware square crop + WebP compression; fall back to standard square crop for logos/illustrations
+    return (
+      (await attemptUpload('c_fill,g_face,w_400,h_400,q_auto:good')) ??
+      (await attemptUpload('c_fill,w_400,h_400,q_auto:good'))
+    )
   } catch {
     return null
   }

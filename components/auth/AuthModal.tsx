@@ -7,7 +7,7 @@ import Image from 'next/image'
 import { useApp } from '@/lib/store'
 
 export function AuthModal() {
-  const { authModalOpen, setAuthModalOpen, signIn, resolvePendingAction } = useApp()
+  const { authModalOpen, setAuthModalOpen, signIn, updateCurrentUser, resolvePendingAction } = useApp()
   const [mode, setMode] = useState<'login' | 'signup' | 'forgot' | 'verify'>('login')
   const [username, setUsername] = useState('')
   const [email, setEmail] = useState('')
@@ -120,7 +120,7 @@ export function AuthModal() {
         }),
       })
       const data = (await res.json().catch(() => ({}))) as {
-        user?: { username: string; displayName?: string }
+        user?: { username: string; displayName?: string; avatarUrl?: string; emailVerified?: boolean }
         verificationSent?: boolean
         error?: string
         code?: string
@@ -136,6 +136,8 @@ export function AuthModal() {
       signIn(data.user.username, {
         skipSignupPing: true,
         displayName: data.user.displayName,
+        avatarUrl: data.user.avatarUrl,
+        emailVerified: data.user.emailVerified,
       })
       window.dispatchEvent(new Event('aihunt-auth-changed'))
 
@@ -248,6 +250,8 @@ export function AuthModal() {
         setNameError(data.error || 'Verification failed.')
         return
       }
+      updateCurrentUser({ emailVerified: true })
+      invalidateAuthMeCache()
       finishAuthAndClose()
     } catch {
       setNameError('Network error, please try again.')

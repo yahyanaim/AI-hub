@@ -167,11 +167,13 @@ export function renderGoogleCalendarStyleEmail(
             <td style="padding:14px 24px;border-bottom:1px solid #e8eaed;background-color:#ffffff;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td style="font-size:13px;font-weight:600;color:#5f6368;">
-                    <span style="display:inline-block;width:9px;height:9px;border-radius:999px;background-color:#FF6B00;margin-right:8px;vertical-align:middle;"></span>
+                  <td width="34" valign="middle" style="padding-right:10px;">
+                    <img src="${escapeHtml(baseUrl)}/logo.png" alt="AIHubTools" width="28" height="28" style="display:block;width:28px;height:28px;border-radius:7px;object-fit:contain;" />
+                  </td>
+                  <td valign="middle" style="font-size:13px;font-weight:600;color:#5f6368;">
                     AIHubTools Learning Calendar &middot; Reminder
                   </td>
-                  <td align="right">
+                  <td align="right" valign="middle">
                     <span style="display:inline-block;padding:3px 10px;border-radius:999px;background-color:#e8f0fe;color:#1967d2;font-size:11px;font-weight:600;">
                       ${ics.eventCount} sessions scheduled
                     </span>

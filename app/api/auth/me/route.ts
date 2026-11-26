@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
-import { getStoredUserDisplayName } from '@/lib/server/user-auth'
+import { getStoredUserDisplayName, getUserEmailStatus } from '@/lib/server/user-auth'
+import { getUserProfile } from '@/lib/server/user-profile'
 import {
   clearUserCookie,
   getUserSessionFromRequest,
@@ -18,8 +19,6 @@ export async function GET(req: Request) {
         { headers: { 'Cache-Control': 'no-store' } }
       )
     }
-    // Keep /api/auth/me at 0 Redis commands for signed cookies (authoritative
-    // Redis revocation runs on all data/mutation endpoints & clears the cookie).
     if (isUserSessionRevokedLocal(session.username)) {
       const res = NextResponse.json(
         { user: null },
@@ -28,14 +27,18 @@ export async function GET(req: Request) {
       clearUserCookie(res)
       return res
     }
-    // Signed HttpOnly cookie carries displayName for new sessions (0 Redis cmds);
-    // fall back to Redis lookup only for legacy cookies issued prior to this field.
-    const displayName = session.displayName ?? (await getStoredUserDisplayName(session.username))
+    const [displayName, profile, emailStatus] = await Promise.all([
+      session.displayName ? Promise.resolve(session.displayName) : getStoredUserDisplayName(session.username),
+      getUserProfile(session.username).catch(() => null),
+      getUserEmailStatus(session.username).catch(() => ({ emailVerified: false })),
+    ])
     return NextResponse.json(
       {
         user: {
           username: session.username,
           displayName: displayName ?? session.username,
+          avatarUrl: profile?.avatarUrl,
+          emailVerified: Boolean(emailStatus.emailVerified),
         },
       },
       { headers: { 'Cache-Control': 'no-store' } }

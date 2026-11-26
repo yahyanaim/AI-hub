@@ -4,6 +4,7 @@ import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import {
   escapeEmailHtml,
   getEmailServiceSnapshot,
+  renderEmailBrandHeaderRow,
   sendTransactionalEmail,
 } from '@/lib/server/email'
 
@@ -33,7 +34,7 @@ export async function POST(req: NextRequest) {
     to,
     subject: 'AIHubTools Admin · Email Delivery Test',
     text: `Hello,\n\nThis is a live test email from AIHubTools Admin Dashboard verifying transactional email delivery.\n\nSent at: ${new Date().toISOString()}`,
-    html: `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:520px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px;background:#ffffff;color:#0f172a;"><div style="font-size:13px;font-weight:700;color:#FF6B00;margin-bottom:8px;">AIHubTools · Email Health Check</div><h2 style="margin:0 0 8px 0;font-size:18px;">Email Delivery Verified</h2><p style="margin:0;font-size:14px;color:#475569;line-height:1.6;">Your transactional email provider is connected and ready for verification codes, account recovery, Google Calendar reminders, and mentoring notifications.</p><p style="margin:12px 0 0 0;font-size:12px;color:#94a3b8;">Sent to ${escapeEmailHtml(to)} at ${escapeEmailHtml(new Date().toISOString())}</p></div>`,
+    html: `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8" /></head><body style="margin:0;padding:24px 12px;background:#f4f6f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#0f172a;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td align="center"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">${renderEmailBrandHeaderRow('Email Health Check')}<tr><td style="padding:24px;"><h2 style="margin:0 0 8px 0;font-size:18px;color:#0f172a;">Email Delivery Verified</h2><p style="margin:0;font-size:14px;color:#475569;line-height:1.6;">Your transactional email provider is connected and ready for verification codes, account recovery, Google Calendar reminders, and mentoring notifications.</p><p style="margin:14px 0 0 0;font-size:12px;color:#94a3b8;">Sent to ${escapeEmailHtml(to)} at ${escapeEmailHtml(new Date().toISOString())}</p></td></tr></table></td></tr></table></body></html>`,
     category: 'admin_test',
   })
 

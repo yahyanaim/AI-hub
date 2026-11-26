@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Briefcase, Camera, Github, Globe, GraduationCap, Link2, Linkedin, MapPin, Twitter } from 'lucide-react'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp } from '@/lib/store'
+import { invalidateAuthMeCache } from '@/lib/client/auth-me'
 import { Avatar } from '@/components/ui/Avatar'
 import { ToolCard } from '@/components/cards/ToolCard'
 import { DevToolCard } from '@/components/cards/DevToolCard'
@@ -55,6 +56,72 @@ const SVG_HEAT_STOPS: Array<{ top: string; bottom: string; stroke: string }> = [
 
 function prettyUrlLabel(url: string): string {
   return url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
+}
+
+/**
+ * Center-crops and compresses an uploaded image client-side to a <= 480x480 WebP (or JPEG fallback)
+ * before sending it to Cloudinary so uploads are fast and lightweight across all devices.
+ */
+async function compressAvatarFile(file: File): Promise<File> {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return file
+  return new Promise((resolve) => {
+    const img = new Image()
+    const objectUrl = URL.createObjectURL(file)
+    img.onload = () => {
+      try {
+        URL.revokeObjectURL(objectUrl)
+        const srcW = img.naturalWidth || img.width
+        const srcH = img.naturalHeight || img.height
+        if (!srcW || !srcH) {
+          resolve(file)
+          return
+        }
+        const side = Math.min(srcW, srcH)
+        const sx = Math.floor((srcW - side) / 2)
+        const sy = Math.floor((srcH - side) / 2)
+        const targetSize = Math.min(480, side)
+
+        const canvas = document.createElement('canvas')
+        canvas.width = targetSize
+        canvas.height = targetSize
+        const ctx = canvas.getContext('2d')
+        if (!ctx) {
+          resolve(file)
+          return
+        }
+        ctx.imageSmoothingEnabled = true
+        ctx.imageSmoothingQuality = 'high'
+        ctx.drawImage(img, sx, sy, side, side, 0, 0, targetSize, targetSize)
+
+        const tryExport = (mime: 'image/webp' | 'image/jpeg', quality: number, fallback: boolean) => {
+          canvas.toBlob(
+            (blob) => {
+              if (!blob || blob.size === 0) {
+                if (fallback) {
+                  tryExport('image/jpeg', 0.82, false)
+                } else {
+                  resolve(file)
+                }
+                return
+              }
+              const ext = mime === 'image/webp' ? 'webp' : 'jpg'
+              resolve(new File([blob], `avatar.${ext}`, { type: mime }))
+            },
+            mime,
+            quality
+          )
+        }
+        tryExport('image/webp', 0.82, true)
+      } catch {
+        resolve(file)
+      }
+    }
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl)
+      resolve(file)
+    }
+    img.src = objectUrl
+  })
 }
 
 /** GitHub-style contribution heatmap rendered as a Liquid Glass profile banner. */
@@ -172,11 +239,13 @@ export function ProfileView({ username }: { username: string }) {
     courses,
     offers,
     currentUser,
+    updateCurrentUser,
   } = useApp()
 
   const [tab, setTab] = useState<Tab>('submitted')
   const [accountEmail, setAccountEmail] = useState<string | null>(null)
   const [emailVerified, setEmailVerified] = useState(false)
+  const [profileEmailVerified, setProfileEmailVerified] = useState(false)
   const [emailLoaded, setEmailLoaded] = useState(false)
 
   // Rich Facebook-style profile fields loaded from Redis
@@ -210,20 +279,31 @@ export function ProfileView({ username }: { username: string }) {
   const user = getUserByUsername(username)
   const isOwnAccount = Boolean(user && currentUser?.id === user.id)
 
-  // Load public rich profile metadata (avatar, bio, intro details, links)
+  // Load public rich profile metadata (avatar, bio, intro details, links) & verification badge status
   useEffect(() => {
     let active = true
     fetch(`/api/profile/${encodeURIComponent(username)}`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((d: { profile?: RichProfileState | null } | null) => {
-        if (!active || !d?.profile) return
-        setRichProfile(d.profile)
+      .then((d: { profile?: RichProfileState | null; emailVerified?: boolean } | null) => {
+        if (!active || !d) return
+        if (d.profile) {
+          setRichProfile(d.profile)
+        }
+        const verified = Boolean(d.emailVerified)
+        setProfileEmailVerified(verified)
+        if (isOwnAccount) {
+          setEmailVerified((prev) => prev || verified)
+          updateCurrentUser({
+            ...(d.profile?.avatarUrl !== undefined ? { avatarUrl: d.profile.avatarUrl } : {}),
+            emailVerified: verified,
+          })
+        }
       })
       .catch(() => null)
     return () => {
       active = false
     }
-  }, [username])
+  }, [username, isOwnAccount, updateCurrentUser])
 
   // Load own email & verification status
   useEffect(() => {
@@ -302,15 +382,16 @@ export function ProfileView({ username }: { username: string }) {
 
   const handleAvatarUpload = async (file: File) => {
     if (uploadingAvatar) return
-    if (file.size > 2 * 1024 * 1024) {
-      setSettingsFeedback({ type: 'err', text: 'Photo must be smaller than 2 MB (JPG, PNG, or WebP).' })
+    if (file.size > 10 * 1024 * 1024) {
+      setSettingsFeedback({ type: 'err', text: 'Photo must be smaller than 10 MB (JPG, PNG, or WebP).' })
       return
     }
     setUploadingAvatar(true)
     setSettingsFeedback(null)
     try {
+      const compressed = await compressAvatarFile(file)
       const fd = new FormData()
-      fd.append('avatar', file)
+      fd.append('avatar', compressed)
       const res = await fetch('/api/profile/avatar', { method: 'POST', body: fd })
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean
@@ -323,7 +404,9 @@ export function ProfileView({ username }: { username: string }) {
         return
       }
       setRichProfile((prev) => ({ ...prev, ...(json.profile ?? {}), avatarUrl: json.avatarUrl }))
-      setSettingsFeedback({ type: 'ok', text: 'Profile photo updated!' })
+      updateCurrentUser({ avatarUrl: json.avatarUrl })
+      invalidateAuthMeCache()
+      setSettingsFeedback({ type: 'ok', text: 'Profile photo compressed & synced across devices!' })
     } catch {
       setSettingsFeedback({ type: 'err', text: 'Network error while uploading photo.' })
     } finally {
@@ -353,6 +436,9 @@ export function ProfileView({ username }: { username: string }) {
         setAccountEmail(emailJson.email)
         setEmailInput(emailJson.email)
         setEmailVerified(false)
+        setProfileEmailVerified(false)
+        updateCurrentUser({ emailVerified: false })
+        invalidateAuthMeCache()
       }
 
       // 2. Save Bio, Intro & Links
@@ -382,6 +468,11 @@ export function ProfileView({ username }: { username: string }) {
         return
       }
       setRichProfile(profJson.profile)
+      updateCurrentUser({
+        bio: profJson.profile.bio ?? '',
+        website: profJson.profile.website ?? '',
+        ...(profJson.profile.avatarUrl !== undefined ? { avatarUrl: profJson.profile.avatarUrl } : {}),
+      })
       setSettingsOpen(false)
       setSettingsFeedback({ type: 'ok', text: 'Profile & settings saved!' })
       setTimeout(() => setSettingsFeedback(null), 3500)
@@ -435,6 +526,9 @@ export function ProfileView({ username }: { username: string }) {
         return
       }
       setEmailVerified(true)
+      setProfileEmailVerified(true)
+      updateCurrentUser({ emailVerified: true })
+      invalidateAuthMeCache()
       setVerifyStep('idle')
       setVerifyCode('')
       setSettingsFeedback({ type: 'ok', text: 'Email verified successfully!' })
@@ -572,18 +666,13 @@ export function ProfileView({ username }: { username: string }) {
 
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-heading text-2xl font-bold leading-tight">{user.displayName}</h1>
-            {(user.signupNumber == null || user.signupNumber <= 1000) && (
+            {(profileEmailVerified || (isOwn && emailVerified) || Boolean(user.emailVerified)) && (
               <span
-                title={user.signupNumber ? `Verified, member #${user.signupNumber}` : 'Verified, early member'}
+                title="Verified account"
+                aria-label="Verified account"
                 className="inline-flex"
               >
                 <FacetedGlyph kind="check-circle" className="h-5 w-5" />
-              </span>
-            )}
-            {isOwn && emailVerified && (
-              <span className="liquid-glass-badge inline-flex items-center gap-1 rounded-full border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300">
-                <FacetedGlyph kind="check" className="h-3 w-3" />
-                Email Verified
               </span>
             )}
           </div>
@@ -815,7 +904,7 @@ export function ProfileView({ username }: { username: string }) {
                   <Avatar name={user.displayName} src={effectiveAvatar} size={56} className="rounded-full ring-2 ring-brand-orange/40" />
                   <div>
                     <p className="text-left text-xs font-bold text-foreground">Profile Photo</p>
-                    <p className="text-left text-[11px] text-muted-foreground">JPG, PNG, or WebP · Max 2 MB</p>
+                    <p className="text-left text-[11px] text-muted-foreground">Auto-compressed WebP · Synced via Cloudinary</p>
                   </div>
                 </div>
                 <button

@@ -6,7 +6,7 @@ import { cloudinaryUploadImage, isCloudinaryConfigured } from '@/lib/server/clou
 import { updateUserProfile } from '@/lib/server/user-profile'
 
 const NO_STORE = { 'Cache-Control': 'no-store' }
-const MAX_AVATAR_BYTES = 2 * 1024 * 1024 // 2 MB
+const MAX_AVATAR_BYTES = 5 * 1024 * 1024 // 5 MB raw cap (client compresses to ~30 KB WebP before upload)
 
 function detectImageMime(buf: Buffer): 'image/jpeg' | 'image/png' | 'image/webp' | null {
   if (buf.length < 12) return null
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: 'Please select an image file.' }, { status: 400, headers: NO_STORE })
   }
   if (file.size === 0 || file.size > MAX_AVATAR_BYTES) {
-    return NextResponse.json({ error: 'Image must be smaller than 2 MB.' }, { status: 400, headers: NO_STORE })
+    return NextResponse.json({ error: 'Image must be smaller than 5 MB.' }, { status: 400, headers: NO_STORE })
   }
 
   const buf = Buffer.from(await file.arrayBuffer())
@@ -72,14 +72,17 @@ export async function POST(req: NextRequest) {
   let avatarUrl: string | null = null
   if (isCloudinaryConfigured()) {
     const uploaded = await cloudinaryUploadImage(`aihunt/avatars/${session.username}`, buf, mime)
-    if (uploaded) {
-      avatarUrl = `${uploaded}${uploaded.includes('?') ? '&' : '?'}v=${Date.now()}`
+    if (!uploaded) {
+      return NextResponse.json(
+        { error: 'Could not store photo in Cloudinary right now. Please try again.' },
+        { status: 502, headers: NO_STORE }
+      )
     }
-  }
-  if (!avatarUrl) {
+    avatarUrl = `${uploaded}${uploaded.includes('?') ? '&' : '?'}v=${Date.now()}`
+  } else {
     if (buf.length > 85_000) {
       return NextResponse.json(
-        { error: 'Image storage unavailable for files over 85 KB. Please try a smaller image.' },
+        { error: 'Cloudinary storage is not configured in this environment. Please use an image under 85 KB.' },
         { status: 503, headers: NO_STORE }
       )
     }

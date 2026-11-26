@@ -4,10 +4,12 @@ import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import {
   authenticateUser,
   createEmailVerificationCode,
+  getUserEmailStatus,
   isValidEmail,
   normalizeUsername,
   registerUser,
 } from '@/lib/server/user-auth'
+import { getUserProfile } from '@/lib/server/user-profile'
 import {
   renderEmailVerificationTemplate,
   sendTransactionalEmail,
@@ -118,9 +120,22 @@ export async function POST(req: NextRequest) {
     }
   }
 
+  const [profile, emailStatus] = await Promise.all([
+    getUserProfile(result.user.username).catch(() => null),
+    getUserEmailStatus(result.user.username).catch(() => ({ emailVerified: false })),
+  ])
+
   try {
     const res = NextResponse.json(
-      { ok: true, user: result.user, ...(mode === 'signup' ? { verificationSent } : {}) },
+      {
+        ok: true,
+        user: {
+          ...result.user,
+          avatarUrl: profile?.avatarUrl,
+          emailVerified: Boolean(emailStatus.emailVerified),
+        },
+        ...(mode === 'signup' ? { verificationSent } : {}),
+      },
       { headers: NO_STORE_HEADERS }
     )
     attachVisitorCookie(res, identity)

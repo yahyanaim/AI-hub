@@ -947,10 +947,29 @@ export function VoucherGuideDrawer({
   const [mounted, setMounted] = useState(false)
   const [rendered, setRendered] = useState<VoucherDrawerSelection | null>(null)
   const [drawerOpen, setDrawerOpen] = useState(false)
+  const [topOffsetPx, setTopOffsetPx] = useState(104)
 
   useEffect(() => {
     setMounted(true)
   }, [])
+
+  // Keep the floating drawer cleanly positioned under the sticky navbar (even when PromoBanner is visible)
+  useEffect(() => {
+    if (!selection) return
+    const syncTop = () => {
+      const header = document.querySelector('header')
+      if (!header) return
+      const bottom = Math.round(header.getBoundingClientRect().bottom)
+      setTopOffsetPx(Math.max(92, Math.min(180, bottom + 10)))
+    }
+    syncTop()
+    window.addEventListener('scroll', syncTop, { passive: true })
+    window.addEventListener('resize', syncTop)
+    return () => {
+      window.removeEventListener('scroll', syncTop)
+      window.removeEventListener('resize', syncTop)
+    }
+  }, [selection])
 
   useEffect(() => {
     let raf1 = 0
@@ -988,8 +1007,9 @@ export function VoucherGuideDrawer({
   return createPortal(
     <aside
       aria-label="Voucher details drawer"
+      style={{ top: `${topOffsetPx}px` }}
       className={cn(
-        'fixed bottom-3 right-3 top-[5.85rem] z-40 w-[min(440px,calc(100vw-1.5rem))] transition-[transform,opacity] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden',
+        'fixed bottom-3 right-3 z-30 w-[min(440px,calc(100vw-1.5rem))] transition-[transform,opacity] duration-[220ms] ease-[cubic-bezier(0.22,1,0.36,1)] lg:hidden',
         drawerOpen ? 'translate-x-0 opacity-100' : 'pointer-events-none translate-x-6 opacity-0'
       )}
     >

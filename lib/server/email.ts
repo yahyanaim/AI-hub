@@ -351,6 +351,33 @@ export async function sendTransactionalEmail(input: SendEmailInput): Promise<Sen
   }
 }
 
+export function getEmailBaseUrl(): string {
+  return (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.aihubtools.ma').replace(/\/$/, '')
+}
+
+export function getEmailLogoUrl(): string {
+  return `${getEmailBaseUrl()}/logo.png`
+}
+
+export function renderEmailBrandHeaderRow(subtitle: string, rightHtml = ''): string {
+  const logoUrl = escapeEmailHtml(getEmailLogoUrl())
+  return `<tr>
+            <td style="background-color:#0f172a;padding:18px 24px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td width="40" valign="middle" style="padding-right:12px;">
+                    <img src="${logoUrl}" alt="AIHubTools" width="32" height="32" style="display:block;width:32px;height:32px;border-radius:8px;background-color:#ffffff;padding:3px;object-fit:contain;" />
+                  </td>
+                  <td valign="middle" style="font-size:15px;font-weight:700;color:#ffffff;letter-spacing:-0.01em;">
+                    AIHubTools <span style="color:#94a3b8;font-weight:500;">&middot;</span> <span style="color:#FF6B00;">${escapeEmailHtml(subtitle)}</span>
+                  </td>
+                  ${rightHtml ? `<td align="right" valign="middle">${rightHtml}</td>` : ''}
+                </tr>
+              </table>
+            </td>
+          </tr>`
+}
+
 /**
  * Branded AIHubTools Email Verification template (6-digit OTP code, 15-min validity).
  */
@@ -372,14 +399,7 @@ export function renderEmailVerificationTemplate(opts: {
     <tr>
       <td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
-          <tr>
-            <td style="background-color:#0f172a;padding:20px 24px;">
-              <div style="font-size:15px;font-weight:700;color:#ffffff;letter-spacing:-0.01em;">
-                <span style="display:inline-block;width:10px;height:10px;border-radius:999px;background-color:#FF6B00;margin-right:8px;"></span>
-                AIHubTools · Email Verification
-              </div>
-            </td>
-          </tr>
+          ${renderEmailBrandHeaderRow('Email Verification')}
           <tr>
             <td style="padding:26px 24px;">
               <h1 style="margin:0 0 8px 0;font-size:20px;font-weight:700;color:#0f172a;">Verify your email address</h1>
@@ -428,14 +448,7 @@ export function renderAccountRecoveryTemplate(opts: {
     <tr>
       <td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
-          <tr>
-            <td style="background-color:#0f172a;padding:20px 24px;">
-              <div style="font-size:15px;font-weight:700;color:#ffffff;letter-spacing:-0.01em;">
-                <span style="display:inline-block;width:10px;height:10px;border-radius:999px;background-color:#FF6B00;margin-right:8px;"></span>
-                AIHubTools · Account Recovery
-              </div>
-            </td>
-          </tr>
+          ${renderEmailBrandHeaderRow('Account Recovery')}
           <tr>
             <td style="padding:26px 24px;">
               <h1 style="margin:0 0 8px 0;font-size:20px;font-weight:700;color:#0f172a;">Reset your password</h1>
@@ -491,21 +504,10 @@ export function renderSecurityOtpTemplate(opts: {
     <tr>
       <td align="center">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
-          <tr>
-            <td style="background-color:#0f172a;padding:20px 24px;">
-              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
-                <tr>
-                  <td style="font-size:15px;font-weight:700;color:#ffffff;">
-                    <span style="display:inline-block;width:10px;height:10px;border-radius:999px;background-color:#FF6B00;margin-right:8px;"></span>
-                    AIHubTools · Security Code
-                  </td>
-                  <td align="right" style="font-size:11px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:0.06em;">
-                    One-Time OTP
-                  </td>
-                </tr>
-              </table>
-            </td>
-          </tr>
+          ${renderEmailBrandHeaderRow(
+            'Security Code',
+            '<span style="font-size:11px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:0.06em;">One-Time OTP</span>'
+          )}
           <tr>
             <td style="padding:26px 24px;">
               <h1 style="margin:0 0 8px 0;font-size:20px;font-weight:700;color:#0f172a;">Your one-time verification code</h1>

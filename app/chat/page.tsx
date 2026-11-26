@@ -396,6 +396,8 @@ export default function ChatPage() {
         if (!alive) return
         if (d?.user?.username) {
           signIn(d.user.username)
+          if (d.user.avatarUrl) setAvatarUrl(d.user.avatarUrl)
+          if (d.user.displayName) setDisplayName(d.user.displayName)
         } else {
           try {
             localStorage.removeItem(USERNAME_KEY)

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import Image from 'next/image'
 import { cn } from '@/lib/utils'
 import { FruitAvatar } from '@/components/ui/FruitAvatar'
@@ -14,6 +14,9 @@ interface AvatarProps {
 
 export function Avatar({ name, src, size = 32, className }: AvatarProps) {
   const [failed, setFailed] = useState(false)
+  useEffect(() => {
+    setFailed(false)
+  }, [src])
   if (src && !failed) {
     return (
       <Image
