@@ -185,9 +185,8 @@ export default function AboutPage() {
                 How curation &amp; ranking work
               </h2>
               <p className="mt-2.5 text-left text-sm leading-relaxed text-muted-foreground">
-                Organic rankings on AIHubTools are <strong className="text-foreground">never for sale</strong>.
-                Clearly labeled partner sponsorships help keep the platform independent while
-                community rankings stay 100% unbiased:
+                There is <strong className="text-foreground">no paid placement</strong> on
+                AIHubTools. Rankings reflect genuine utility:
               </p>
               <ul className="mt-3 list-disc space-y-2 pl-5 text-left text-sm leading-relaxed text-muted-foreground">
                 <li>

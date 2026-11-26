@@ -263,7 +263,7 @@ export type AdminDashboardPayload = {
     freeTierNote: string
     recentLogs: Array<{
       id: string
-      category: 'verification' | 'password_reset' | 'calendar_reminder' | 'mentoring' | 'sponsor_inquiry' | 'admin_test'
+      category: 'verification' | 'password_reset' | 'calendar_reminder' | 'mentoring' | 'admin_test'
       to: string
       subject: string
       provider: 'resend' | 'none'

@@ -9,7 +9,6 @@ import { RepoCard } from '@/components/cards/RepoCard'
 import { HeroSection } from './HeroSection'
 import { Sidebar } from './Sidebar'
 import { FaqSection } from './FaqSection'
-import { PartnerSpotlightSlot } from '@/components/sponsor/PartnerSpotlightSlot'
 import { SectionHeading } from '@/components/ui/SectionHeading'
 
 interface HomeCounts {
@@ -57,13 +56,6 @@ export function HomeView({
     () => [...r].sort((a, b) => b.upvotes - a.upvotes).slice(0, 4),
     [r]
   )
-
-  const totalResources =
-    (tools.length ? tools.length : initialCounts.tools) +
-    (devTools.length ? devTools.length : initialCounts.devTools) +
-    (repos.length ? repos.length : initialCounts.repos) +
-    (courses.length ? courses.length : initialCounts.courses) +
-    (offers.length ? offers.length : initialCounts.offers)
 
   return (
     <div className="container-page space-y-10 pb-8 pt-10 md:pt-14">
@@ -143,9 +135,6 @@ export function HomeView({
 
       {/* FAQ */}
       <FaqSection />
-
-      {/* Editorial Partnership Announcement (replaces the old SupportReminder banner on /) */}
-      <PartnerSpotlightSlot totalResources={totalResources} />
     </div>
   )
 }

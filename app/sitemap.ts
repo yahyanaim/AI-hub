@@ -50,7 +50,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${baseUrl}/courses`, lastModified: coursesMod, changeFrequency: 'daily' as const, priority: 0.9 },
     { url: `${baseUrl}/offers`, lastModified: offersMod, changeFrequency: 'daily' as const, priority: 0.9 },
     { url: `${baseUrl}/support`, changeFrequency: 'monthly' as const, priority: 0.5 },
-    { url: `${baseUrl}/sponsor`, changeFrequency: 'monthly' as const, priority: 0.6 },
     { url: `${baseUrl}/about`, changeFrequency: 'monthly' as const, priority: 0.6 },
     { url: `${baseUrl}/privacy`, changeFrequency: 'yearly' as const, priority: 0.4 },
     { url: `${baseUrl}/terms`, changeFrequency: 'yearly' as const, priority: 0.4 },
