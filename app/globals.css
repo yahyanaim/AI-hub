@@ -1696,7 +1696,7 @@ body {
 }
 
 /* Admin Secondary / Bordered Buttons */
-.admin-liquid-glass :is(button, a).border:not(.bg-brand-orange):not([class*='bg-emerald']):not([class*='bg-rose']):not([class*='bg-amber']):not([class*='bg-red']) {
+.admin-liquid-glass :is(button, a).border:not(.bg-brand-orange):not([class*='bg-brand-orange']):not([class*='bg-emerald']):not([class*='bg-rose']):not([class*='bg-amber']):not([class*='bg-red']) {
   background: linear-gradient(
     145deg,
     rgba(255, 255, 255, 0.74) 0%,
@@ -1712,7 +1712,7 @@ body {
   transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.admin-liquid-glass :is(button, a).border:not(.bg-brand-orange):not([class*='bg-emerald']):not([class*='bg-rose']):not([class*='bg-amber']):not([class*='bg-red']):hover:not(:disabled) {
+.admin-liquid-glass :is(button, a).border:not(.bg-brand-orange):not([class*='bg-brand-orange']):not([class*='bg-emerald']):not([class*='bg-rose']):not([class*='bg-amber']):not([class*='bg-red']):hover:not(:disabled) {
   transform: translateY(-1px);
   background: linear-gradient(
     145deg,
@@ -1722,7 +1722,7 @@ body {
   border-color: rgba(255, 107, 0, 0.4);
 }
 
-.dark .admin-liquid-glass :is(button, a).border:not(.bg-brand-orange):not([class*='bg-emerald']):not([class*='bg-rose']):not([class*='bg-amber']):not([class*='bg-red']) {
+.dark .admin-liquid-glass :is(button, a).border:not(.bg-brand-orange):not([class*='bg-brand-orange']):not([class*='bg-emerald']):not([class*='bg-rose']):not([class*='bg-amber']):not([class*='bg-red']) {
   background: linear-gradient(
     145deg,
     rgba(255, 255, 255, 0.11) 0%,
@@ -1734,7 +1734,7 @@ body {
     inset 0 1px 0 rgba(255, 255, 255, 0.18);
 }
 
-.dark .admin-liquid-glass :is(button, a).border:not(.bg-brand-orange):not([class*='bg-emerald']):not([class*='bg-rose']):not([class*='bg-amber']):not([class*='bg-red']):hover:not(:disabled) {
+.dark .admin-liquid-glass :is(button, a).border:not(.bg-brand-orange):not([class*='bg-brand-orange']):not([class*='bg-emerald']):not([class*='bg-rose']):not([class*='bg-amber']):not([class*='bg-red']):hover:not(:disabled) {
   background: linear-gradient(
     145deg,
     rgba(255, 255, 255, 0.18) 0%,

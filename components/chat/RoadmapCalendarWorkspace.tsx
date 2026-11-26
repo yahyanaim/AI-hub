@@ -1,6 +1,7 @@
 'use client'
 
 import { useMemo, useState } from 'react'
+import Image from 'next/image'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { SessionDetailDrawer } from '@/components/chat/SessionDetailDrawer'
 import {
@@ -367,8 +368,14 @@ export function RoadmapCalendarWorkspace({
         style={{ paddingTop: 'max(0.65rem, env(safe-area-inset-top))' }}
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="liquid-glass-chip inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-brand-navy/95 text-brand-orange shadow-sm">
-            <FacetedGlyph kind="calendar" onAccent className="h-4 w-4" />
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white p-1.5 shadow-sm dark:border-white/15 dark:bg-white">
+            <Image
+              src="/logo.png"
+              alt="AIHubTools"
+              width={24}
+              height={24}
+              className="h-full w-full object-contain"
+            />
           </span>
           <div className="min-w-0">
             <h2 className="truncate font-heading text-sm font-bold tracking-tight text-foreground">

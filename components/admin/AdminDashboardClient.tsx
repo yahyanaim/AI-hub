@@ -1355,7 +1355,7 @@ export function AdminDashboardClient({
                         'mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50',
                         sentVerifyUsers[renderedUser.username]
                           ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
-                          : 'border-brand-orange/35 bg-brand-orange/10 text-brand-orange hover:bg-brand-orange hover:text-white'
+                          : 'border-brand-orange/35 bg-brand-orange/10 text-brand-orange hover:border-brand-orange/60 hover:bg-brand-orange/20'
                       )}
                     >
                       <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
@@ -1370,18 +1370,8 @@ export function AdminDashboardClient({
 
                 {/* User's Rich Profile Information (Bio, Headline, Workplace, Education, Location, Links) */}
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-xs font-semibold text-slate-900 dark:text-white">
-                      Profile Information
-                    </span>
-                    <a
-                      href={`/profile/${encodeURIComponent(renderedUser.username)}`}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[11px] font-semibold text-brand-orange hover:underline"
-                    >
-                      View Profile &rarr;
-                    </a>
+                  <div className="text-xs font-semibold text-slate-900 dark:text-white">
+                    Profile Information
                   </div>
                   {inspectedProfileLoading ? (
                     <p className="mt-2 text-[11px] text-slate-400">Loading profile details…</p>
@@ -3438,7 +3428,7 @@ export function AdminDashboardClient({
                                                         'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors disabled:opacity-50',
                                                         sentVerifyUsers[u.username]
                                                           ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
-                                                          : 'border-brand-orange/35 bg-brand-orange/10 text-brand-orange hover:bg-brand-orange hover:text-white'
+                                                          : 'border-brand-orange/35 bg-brand-orange/10 text-brand-orange hover:border-brand-orange/60 hover:bg-brand-orange/20'
                                                       )}
                                                     >
                                                       <FacetedGlyph kind="mail" className="h-2.5 w-2.5" />
@@ -3481,7 +3471,7 @@ export function AdminDashboardClient({
                                           <td className="px-4 py-3.5 tabular-nums">
                                             <div className="flex items-center gap-1.5">
                                               <p className="font-semibold text-slate-900 dark:text-white">
-                                                {formatNumber(portfoliosCount)} created
+                                                {formatNumber(portfoliosCount)}
                                               </p>
                                               {portfolioCredits > 0 && (
                                                 <span className="rounded-full bg-emerald-500/12 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
@@ -3489,7 +3479,7 @@ export function AdminDashboardClient({
                                                 </span>
                                               )}
                                             </div>
-                                            <p className="text-[11px] text-slate-400">Cloudinary portfolios</p>
+                                            <p className="text-[11px] text-slate-400">Portfolios created</p>
                                           </td>
                                           <td className="px-4 py-3.5 text-right">
                                             <span
