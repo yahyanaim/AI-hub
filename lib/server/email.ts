@@ -1,9 +1,9 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
-import { utcDayKey } from '@/lib/server/quota'
+import { utcDayKey, utcMonthKey } from '@/lib/server/quota'
 
-export type EmailProviderName = 'sendgrid' | 'resend' | 'brevo' | 'none'
+export type EmailProviderName = 'resend' | 'none'
 
 export type EmailCategory =
   | 'verification'
@@ -29,7 +29,7 @@ export interface SendEmailInput {
   replyTo?: string
   fromOverride?: string
   attachments?: EmailAttachment[]
-  /** Set true to bypass the daily free-tier cap check (only for critical auth recovery) */
+  /** Set true to allow critical auth emails inside the last 5-email daily buffer */
   criticalAuth?: boolean
 }
 
@@ -50,6 +50,8 @@ export interface SendEmailResult {
   provider: EmailProviderName
   dailyUsed: number
   dailyLimit: number
+  monthlyUsed: number
+  monthlyLimit: number
   error?: string
 }
 
@@ -59,27 +61,28 @@ export interface EmailServiceSnapshot {
   fromAddress: string
   dailyUsed: number
   dailyLimit: number
+  monthlyUsed: number
+  monthlyLimit: number
   freeTierNote: string
   recentLogs: EmailLogEntry[]
 }
 
 const EMAIL_DAILY_KEY_PREFIX = 'aihunt:email:daily:'
+const EMAIL_MONTHLY_KEY_PREFIX = 'aihunt:email:monthly:'
 const EMAIL_LOGS_KEY = 'aihunt:email:logs:v1'
 const MAX_LOGS = 40
 
 const memDailyCounts = new Map<string, number>()
+const memMonthlyCounts = new Map<string, number>()
 const memEmailLogs: EmailLogEntry[] = []
 
 export function getConfiguredEmailProvider(): EmailProviderName {
-  if (process.env.SENDGRID_API_KEY?.trim()) return 'sendgrid'
-  if (process.env.RESEND_API_KEY?.trim()) return 'resend'
-  if (process.env.BREVO_API_KEY?.trim()) return 'brevo'
-  return 'none'
+  return process.env.RESEND_API_KEY?.trim() ? 'resend' : 'none'
 }
 
 export function getDefaultFromAddress(): { email: string; name: string; formatted: string } {
   const raw =
-    process.env.SENDGRID_FROM_EMAIL?.trim() ||
+    process.env.RESEND_FROM_EMAIL?.trim() ||
     process.env.EMAIL_FROM?.trim() ||
     process.env.ROADMAP_EMAIL_FROM?.trim() ||
     process.env.MENTORING_EMAIL_FROM?.trim() ||
@@ -97,9 +100,13 @@ export function getDefaultFromAddress(): { email: string; name: string; formatte
 export function getEmailDailyLimit(): number {
   const envVal = Number.parseInt(process.env.EMAIL_DAILY_LIMIT || '', 10)
   if (Number.isFinite(envVal) && envVal >= 10 && envVal <= 10_000) return envVal
-  const provider = getConfiguredEmailProvider()
-  if (provider === 'brevo') return 300
-  return 100 // SendGrid 100/day free trial & Resend 100/day free tier
+  return 100 // Resend permanent free tier: 100 emails/day
+}
+
+export function getEmailMonthlyLimit(): number {
+  const envVal = Number.parseInt(process.env.EMAIL_MONTHLY_LIMIT || '', 10)
+  if (Number.isFinite(envVal) && envVal >= 100 && envVal <= 100_000) return envVal
+  return 3000 // Resend permanent free tier: 3,000 emails/month
 }
 
 async function getDailyEmailCount(day: string): Promise<number> {
@@ -109,16 +116,35 @@ async function getDailyEmailCount(day: string): Promise<number> {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-async function incrementDailyEmailCount(day: string): Promise<number> {
+async function getMonthlyEmailCount(month: string): Promise<number> {
+  if (!isRedisConfigured()) return memMonthlyCounts.get(month) ?? 0
+  const raw = await redisCommand<string>(['get', `${EMAIL_MONTHLY_KEY_PREFIX}${month}`])
+  const parsed = Number.parseInt(String(raw ?? '0'), 10)
+  return Number.isFinite(parsed) ? parsed : 0
+}
+
+async function incrementEmailCounts(day: string, month: string): Promise<{ daily: number; monthly: number }> {
   if (!isRedisConfigured()) {
-    const next = (memDailyCounts.get(day) ?? 0) + 1
-    memDailyCounts.set(day, next)
-    return next
+    const daily = (memDailyCounts.get(day) ?? 0) + 1
+    const monthly = (memMonthlyCounts.get(month) ?? 0) + 1
+    memDailyCounts.set(day, daily)
+    memMonthlyCounts.set(month, monthly)
+    return { daily, monthly }
   }
-  const key = `${EMAIL_DAILY_KEY_PREFIX}${day}`
-  const count = await redisCommand<number>(['incr', key])
-  await redisCommand(['expire', key, String(60 * 60 * 48)]).catch(() => null)
-  return typeof count === 'number' ? count : 1
+  const dayKey = `${EMAIL_DAILY_KEY_PREFIX}${day}`
+  const monthKey = `${EMAIL_MONTHLY_KEY_PREFIX}${month}`
+  const [dailyRaw, monthlyRaw] = await Promise.all([
+    redisCommand<number>(['incr', dayKey]),
+    redisCommand<number>(['incr', monthKey]),
+  ])
+  await Promise.all([
+    redisCommand(['expire', dayKey, String(60 * 60 * 48)]).catch(() => null),
+    redisCommand(['expire', monthKey, String(60 * 60 * 24 * 35)]).catch(() => null),
+  ])
+  return {
+    daily: typeof dailyRaw === 'number' ? dailyRaw : 1,
+    monthly: typeof monthlyRaw === 'number' ? monthlyRaw : 1,
+  }
 }
 
 async function recordEmailLog(entry: EmailLogEntry): Promise<void> {
@@ -153,28 +179,29 @@ export async function getRecentEmailLogs(limit = 25): Promise<EmailLogEntry[]> {
 export async function getEmailServiceSnapshot(): Promise<EmailServiceSnapshot> {
   const provider = getConfiguredEmailProvider()
   const day = utcDayKey()
-  const [dailyUsed, recentLogs] = await Promise.all([
+  const month = utcMonthKey()
+  const [dailyUsed, monthlyUsed, recentLogs] = await Promise.all([
     getDailyEmailCount(day),
+    getMonthlyEmailCount(month),
     getRecentEmailLogs(25),
   ])
   const dailyLimit = getEmailDailyLimit()
+  const monthlyLimit = getEmailMonthlyLimit()
   const from = getDefaultFromAddress()
 
   const freeTierNote =
-    provider === 'sendgrid'
-      ? 'Twilio SendGrid active (100 emails/day free trial guardrail enforced).'
-      : provider === 'resend'
-        ? 'Resend active (100 emails/day · 3,000/mo permanent free tier guardrail enforced).'
-        : provider === 'brevo'
-          ? 'Brevo active (300 emails/day permanent free tier guardrail enforced).'
-          : 'No email API key set. Add SENDGRID_API_KEY (or RESEND_API_KEY / BREVO_API_KEY) + SENDGRID_FROM_EMAIL in Vercel env.'
+    provider === 'resend'
+      ? 'Resend Permanent Free Tier active (100 emails/day · 3,000/month guardrail enforced, zero watermarks).'
+      : 'Add RESEND_API_KEY and RESEND_FROM_EMAIL (e.g. AIHubTools <noreply@aihubtools.ma>) in Vercel Environment Variables to activate live sending.'
 
   return {
     provider,
-    configured: provider !== 'none',
+    configured: provider === 'resend',
     fromAddress: from.formatted,
     dailyUsed,
     dailyLimit,
+    monthlyUsed,
+    monthlyLimit,
     freeTierNote,
     recentLogs,
   }
@@ -190,26 +217,24 @@ export function escapeEmailHtml(raw: string): string {
 }
 
 /**
- * Unified transactional email dispatcher:
- * - Priority 1: Twilio SendGrid v3 REST API (`SENDGRID_API_KEY`)
- * - Priority 2: Resend API (`RESEND_API_KEY`)
- * - Priority 3: Brevo API (`BREVO_API_KEY`)
- * - Enforces daily free-tier cap (100/day default) and logs every attempt for Admin Dashboard sync.
+ * Unified Resend transactional email dispatcher:
+ * - Uses Resend REST API (`POST https://api.resend.com/emails`) with zero extra dependencies.
+ * - Enforces Resend permanent free-tier guardrails (100/day & 3,000/month) while reserving
+ *   a 5-email daily buffer for critical verification & password reset emails.
+ * - Logs every attempt to Redis for live Admin Dashboard synchronization.
  */
 export async function sendTransactionalEmail(input: SendEmailInput): Promise<SendEmailResult> {
   const to = input.to.trim().toLowerCase()
   const provider = getConfiguredEmailProvider()
   const day = utcDayKey()
+  const month = utcMonthKey()
   const dailyLimit = getEmailDailyLimit()
-  const currentUsed = await getDailyEmailCount(day)
-  const from = input.fromOverride
-    ? (() => {
-        const m = input.fromOverride.match(/^(.*?)<([^>]+)>$/)
-        return m
-          ? { name: m[1]!.trim() || 'AIHubTools', email: m[2]!.trim(), formatted: input.fromOverride }
-          : { name: 'AIHubTools', email: input.fromOverride, formatted: input.fromOverride }
-      })()
-    : getDefaultFromAddress()
+  const monthlyLimit = getEmailMonthlyLimit()
+  const [currentDaily, currentMonthly] = await Promise.all([
+    getDailyEmailCount(day),
+    getMonthlyEmailCount(month),
+  ])
+  const from = input.fromOverride?.trim() || getDefaultFromAddress().formatted
 
   if (provider === 'none') {
     await recordEmailLog({
@@ -221,118 +246,86 @@ export async function sendTransactionalEmail(input: SendEmailInput): Promise<Sen
       status: 'queued_no_provider',
       createdAt: new Date().toISOString(),
     })
-    return { sent: false, status: 'queued_no_provider', provider: 'none', dailyUsed: currentUsed, dailyLimit }
+    return {
+      sent: false,
+      status: 'queued_no_provider',
+      provider: 'none',
+      dailyUsed: currentDaily,
+      dailyLimit,
+      monthlyUsed: currentMonthly,
+      monthlyLimit,
+    }
   }
 
-  // Enforce daily free-tier safety guardrail (leave 5-email headroom for critical auth)
-  const effectiveCap = input.criticalAuth ? dailyLimit : Math.max(1, dailyLimit - 5)
-  if (currentUsed >= effectiveCap) {
-    const errMsg = `Daily free-tier email cap reached (${currentUsed}/${dailyLimit}).`
+  const effectiveDailyCap = input.criticalAuth ? dailyLimit : Math.max(1, dailyLimit - 5)
+  const effectiveMonthlyCap = input.criticalAuth ? monthlyLimit : Math.max(10, monthlyLimit - 20)
+  if (currentDaily >= effectiveDailyCap || currentMonthly >= effectiveMonthlyCap) {
+    const errMsg =
+      currentMonthly >= effectiveMonthlyCap
+        ? `Monthly free-tier email cap reached (${currentMonthly}/${monthlyLimit}).`
+        : `Daily free-tier email cap reached (${currentDaily}/${dailyLimit}).`
     await recordEmailLog({
       id: `em_${randomUUID().slice(0, 10)}`,
       category: input.category,
       to,
       subject: input.subject.slice(0, 120),
-      provider,
+      provider: 'resend',
       status: 'quota_exceeded',
       error: errMsg,
       createdAt: new Date().toISOString(),
     })
-    return { sent: false, status: 'quota_exceeded', provider, dailyUsed: currentUsed, dailyLimit, error: errMsg }
+    return {
+      sent: false,
+      status: 'quota_exceeded',
+      provider: 'resend',
+      dailyUsed: currentDaily,
+      dailyLimit,
+      monthlyUsed: currentMonthly,
+      monthlyLimit,
+      error: errMsg,
+    }
   }
 
   let ok = false
   let error: string | undefined
 
   try {
-    if (provider === 'sendgrid') {
-      const apiKey = process.env.SENDGRID_API_KEY!.trim()
-      const sgAttachments = (input.attachments ?? []).map((att) => ({
-        content: att.isBase64 ? att.content : Buffer.from(att.content, 'utf8').toString('base64'),
-        filename: att.filename,
-        type: att.contentType,
-        disposition: 'attachment',
-      }))
-      const payload: Record<string, unknown> = {
-        personalizations: [{ to: [{ email: to }] }],
-        from: { email: from.email, name: from.name },
-        ...(input.replyTo ? { reply_to: { email: input.replyTo } } : {}),
+    const apiKey = process.env.RESEND_API_KEY!.trim()
+    const rsAttachments = (input.attachments ?? []).map((att) => ({
+      filename: att.filename,
+      content: att.isBase64 ? att.content : Buffer.from(att.content, 'utf8').toString('base64'),
+      content_type: att.contentType,
+    }))
+    const res = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        from,
+        to: [to],
+        ...(input.replyTo ? { reply_to: input.replyTo } : {}),
         subject: input.subject,
-        content: [
-          { type: 'text/plain', value: input.text },
-          { type: 'text/html', value: input.html },
-        ],
-        ...(sgAttachments.length > 0 ? { attachments: sgAttachments } : {}),
-      }
-      const res = await fetch('https://api.sendgrid.com/v3/mail/send', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-        signal: AbortSignal.timeout(7000),
-      })
-      ok = res.ok // SendGrid returns 202 Accepted
-      if (!ok) error = `SendGrid HTTP ${res.status}`
-    } else if (provider === 'resend') {
-      const apiKey = process.env.RESEND_API_KEY!.trim()
-      const rsAttachments = (input.attachments ?? []).map((att) => ({
-        filename: att.filename,
-        content: att.isBase64 ? att.content : Buffer.from(att.content, 'utf8').toString('base64'),
-        content_type: att.contentType,
-      }))
-      const res = await fetch('https://api.resend.com/emails', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${apiKey}`,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          from: from.formatted,
-          to: [to],
-          ...(input.replyTo ? { reply_to: input.replyTo } : {}),
-          subject: input.subject,
-          html: input.html,
-          text: input.text,
-          ...(rsAttachments.length > 0 ? { attachments: rsAttachments } : {}),
-        }),
-        signal: AbortSignal.timeout(7000),
-      })
-      ok = res.ok
-      if (!ok) error = `Resend HTTP ${res.status}`
-    } else if (provider === 'brevo') {
-      const apiKey = process.env.BREVO_API_KEY!.trim()
-      const brAttachments = (input.attachments ?? []).map((att) => ({
-        name: att.filename,
-        content: att.isBase64 ? att.content : Buffer.from(att.content, 'utf8').toString('base64'),
-      }))
-      const res = await fetch('https://api.brevo.com/v3/smtp/email', {
-        method: 'POST',
-        headers: {
-          'api-key': apiKey,
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          sender: { name: from.name, email: from.email },
-          to: [{ email: to }],
-          ...(input.replyTo ? { replyTo: { email: input.replyTo } } : {}),
-          subject: input.subject,
-          htmlContent: input.html,
-          textContent: input.text,
-          ...(brAttachments.length > 0 ? { attachment: brAttachments } : {}),
-        }),
-        signal: AbortSignal.timeout(7000),
-      })
-      ok = res.ok
-      if (!ok) error = `Brevo HTTP ${res.status}`
+        html: input.html,
+        text: input.text,
+        ...(rsAttachments.length > 0 ? { attachments: rsAttachments } : {}),
+      }),
+      signal: AbortSignal.timeout(7000),
+    })
+    ok = res.ok
+    if (!ok) {
+      const errBody = await res.text().catch(() => '')
+      error = `Resend HTTP ${res.status}${errBody ? `: ${errBody.slice(0, 120)}` : ''}`
     }
   } catch (err) {
     ok = false
     error = err instanceof Error ? err.message : 'Network error'
   }
 
-  const dailyUsed = ok ? await incrementDailyEmailCount(day) : currentUsed
+  const nextCounts = ok
+    ? await incrementEmailCounts(day, month)
+    : { daily: currentDaily, monthly: currentMonthly }
   const status: EmailLogEntry['status'] = ok ? 'sent' : 'failed'
 
   await recordEmailLog({
@@ -340,13 +333,22 @@ export async function sendTransactionalEmail(input: SendEmailInput): Promise<Sen
     category: input.category,
     to,
     subject: input.subject.slice(0, 120),
-    provider,
+    provider: 'resend',
     status,
     ...(error ? { error } : {}),
     createdAt: new Date().toISOString(),
   })
 
-  return { sent: ok, status, provider, dailyUsed, dailyLimit, ...(error ? { error } : {}) }
+  return {
+    sent: ok,
+    status,
+    provider: 'resend',
+    dailyUsed: nextCounts.daily,
+    dailyLimit,
+    monthlyUsed: nextCounts.monthly,
+    monthlyLimit,
+    ...(error ? { error } : {}),
+  }
 }
 
 /**

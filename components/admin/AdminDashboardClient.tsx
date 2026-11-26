@@ -370,7 +370,7 @@ export function AdminDashboardClient({
             json.error ||
             json.result?.error ||
             (json.result?.status === 'queued_no_provider'
-              ? 'No email API key configured in Vercel env (set SENDGRID_API_KEY, RESEND_API_KEY, or BREVO_API_KEY).'
+              ? 'RESEND_API_KEY is not configured in Vercel env yet.'
               : 'Failed to send test email.'),
           ok: false,
         })
@@ -3921,13 +3921,13 @@ export function AdminDashboardClient({
                       />
                     </div>
 
-                    {/* Synchronized Twilio SendGrid / Transactional Email Service Panel */}
+                    {/* Synchronized Resend Permanent Free-Tier Email Service Panel */}
                     {data.emailService && (
                       <div className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
                             <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
-                              Transactional Email &amp; Notifications (Twilio SendGrid)
+                              Transactional Email &amp; Notifications (Resend Free Tier)
                             </h3>
                             <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
                               Powers Email Verification, Forgot Password / Username recovery, Google Calendar reminders (.ics), and Mentoring voucher alerts.
@@ -3942,7 +3942,7 @@ export function AdminDashboardClient({
                             )}
                           >
                             {data.emailService.configured
-                              ? `Active · ${data.emailService.provider}`
+                              ? 'Active · Resend'
                               : 'Not Configured'}
                           </span>
                         </div>
@@ -3951,10 +3951,10 @@ export function AdminDashboardClient({
                           <div className="rounded-xl border border-slate-200/70 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]">
                             <div className="flex items-center justify-between text-xs">
                               <span className="font-semibold text-slate-700 dark:text-slate-200">
-                                Daily Free-Tier Guardrail
+                                Resend Free Tier Guardrails
                               </span>
                               <span className="font-mono font-bold text-brand-orange">
-                                {data.emailService.dailyUsed} / {data.emailService.dailyLimit} today
+                                {data.emailService.dailyUsed}/{data.emailService.dailyLimit} day · {data.emailService.monthlyUsed ?? 0}/{data.emailService.monthlyLimit ?? 3000} mo
                               </span>
                             </div>
                             <div className="mt-2 h-2.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">

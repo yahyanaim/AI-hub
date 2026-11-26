@@ -251,18 +251,20 @@ export type AdminDashboardPayload = {
     compressionSavedPct: number
   }
   emailService?: {
-    provider: 'sendgrid' | 'resend' | 'brevo' | 'none'
+    provider: 'resend' | 'none'
     configured: boolean
     fromAddress: string
     dailyUsed: number
     dailyLimit: number
+    monthlyUsed?: number
+    monthlyLimit?: number
     freeTierNote: string
     recentLogs: Array<{
       id: string
       category: 'verification' | 'password_reset' | 'calendar_reminder' | 'mentoring' | 'admin_test'
       to: string
       subject: string
-      provider: 'sendgrid' | 'resend' | 'brevo' | 'none'
+      provider: 'resend' | 'none'
       status: 'sent' | 'queued_no_provider' | 'quota_exceeded' | 'failed'
       error?: string
       createdAt: string
