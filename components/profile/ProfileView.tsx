@@ -973,155 +973,199 @@ export function ProfileView({ username }: { username: string }) {
         )}
       </div>
 
-      {/* Rich Edit Profile & Account Settings Modal (Photo + Facebook Intro + Links + Email Verification) */}
+      {/* Rich Edit Profile & Account Settings Modal — Vercel/Linear/Stripe SaaS Layout + Apple Liquid Glass */}
       {isOwn && settingsOpen && (
         <div
           role="dialog"
           aria-modal="true"
           aria-label="Edit Profile & Account Settings"
-          className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6"
+          className="fixed inset-0 z-50 flex items-center justify-center px-3 py-4 sm:px-4 sm:py-6"
         >
           <div
             className="absolute inset-0 bg-black/50 backdrop-blur-sm animate-fade-in"
-            onClick={() => setSettingsOpen(false)}
+            onClick={() => {
+              setSettingsOpen(false)
+              setDeletePanelOpen(false)
+              setDeletePassword('')
+              setDeleteConfirm('')
+              setDeleteError(null)
+            }}
           />
-          <div className="liquid-glass-modal relative flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl animate-slide-up">
-            {/* Header */}
-            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/60 bg-gradient-to-b from-white/50 to-transparent px-6 py-4 dark:border-white/10 dark:from-white/[0.04]">
-              <div>
-                <h2 className="font-heading text-base font-bold text-foreground">
+          <div className="liquid-glass-modal relative flex max-h-[90dvh] w-full max-w-xl flex-col overflow-hidden rounded-3xl animate-slide-up">
+            {/* Sticky Modal Header */}
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-white/60 bg-gradient-to-b from-white/60 to-transparent px-5 py-4 sm:px-6 dark:border-white/10 dark:from-white/[0.04]">
+              <div className="min-w-0">
+                <h2 className="font-heading text-base font-bold tracking-tight text-foreground">
                   Edit Profile &amp; Settings
                 </h2>
-                <p className="text-left text-[11px] text-muted-foreground">
-                  Update your photo, Facebook-style intro, links, and account email.
+                <p className="mt-0.5 text-left text-[11.5px] text-muted-foreground">
+                  Manage your avatar, public intro, social links, email verification, and account security.
                 </p>
               </div>
               <button
                 type="button"
-                onClick={() => setSettingsOpen(false)}
+                onClick={() => {
+                  setSettingsOpen(false)
+                  setDeletePanelOpen(false)
+                  setDeletePassword('')
+                  setDeleteConfirm('')
+                  setDeleteError(null)
+                }}
                 aria-label="Close"
-                className="liquid-glass-control inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+                className="liquid-glass-control inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:text-foreground"
               >
                 <FacetedGlyph kind="close" className="h-4 w-4" />
               </button>
             </div>
 
-            <form onSubmit={handleSaveProfileSettings} className="flex-1 space-y-4 overflow-y-auto px-6 py-5 text-xs">
-              {/* Profile Photo Upload Row */}
-              <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/75 bg-white/50 p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
-                <div className="flex items-center gap-3">
-                  <Avatar name={user.displayName} src={effectiveAvatar} size={56} className="rounded-full ring-2 ring-brand-orange/40" />
-                  <div>
-                    <p className="text-left text-xs font-bold text-foreground">Profile Photo</p>
-                    <p className="text-left text-[11px] text-muted-foreground">Auto-compressed WebP · Synced via Cloudinary</p>
+            <form
+              id="profile-settings-form"
+              onSubmit={handleSaveProfileSettings}
+              className="flex-1 space-y-5 overflow-y-auto px-5 py-5 text-xs sm:px-6"
+            >
+              {/* Section 1: Profile Photo (Vercel / Linear split card with hover-to-edit avatar) */}
+              <section className="rounded-2xl border border-white/75 bg-white/55 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+                <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="flex min-w-0 items-center gap-3.5">
+                    <button
+                      type="button"
+                      disabled={uploadingAvatar}
+                      onClick={() => avatarInputRef.current?.click()}
+                      aria-label="Upload new profile photo"
+                      className="group relative h-[68px] w-[68px] shrink-0 overflow-hidden rounded-full ring-2 ring-brand-orange/40 transition-all hover:ring-brand-orange focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
+                    >
+                      <Avatar
+                        name={user.displayName}
+                        src={effectiveAvatar}
+                        size={68}
+                        className="h-full w-full rounded-full"
+                      />
+                      <span className="absolute inset-0 flex flex-col items-center justify-center bg-slate-950/55 text-[10px] font-semibold text-white opacity-0 transition-opacity group-hover:opacity-100">
+                        <Camera className="mb-0.5 h-3.5 w-3.5" />
+                        Edit
+                      </span>
+                    </button>
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-left font-heading text-xs font-bold text-foreground">
+                        Profile Photo
+                      </p>
+                      <p className="text-left text-[11px] leading-relaxed text-muted-foreground">
+                        PNG, JPG or WebP · Auto-compressed &amp; synced across devices.
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={uploadingAvatar}
+                    onClick={() => avatarInputRef.current?.click()}
+                    className="liquid-glass-btn inline-flex h-9 shrink-0 items-center justify-center gap-1.5 self-start whitespace-nowrap rounded-full px-4 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange disabled:opacity-50 sm:self-center"
+                  >
+                    <Camera className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                    <span>{uploadingAvatar ? 'Uploading…' : 'Change Photo'}</span>
+                  </button>
+                </div>
+              </section>
+
+              {/* Section 2: Username & Public Intro */}
+              <section className="space-y-4 rounded-2xl border border-white/75 bg-white/55 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="profile-username-input"
+                    className="block text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground"
+                  >
+                    Username
+                  </label>
+                  <div className="flex items-center overflow-hidden rounded-xl border border-input bg-background focus-within:border-brand-orange">
+                    <span className="pl-3 pr-1 text-xs font-semibold text-muted-foreground">@</span>
+                    <input
+                      id="profile-username-input"
+                      type="text"
+                      minLength={2}
+                      maxLength={24}
+                      value={usernameInput}
+                      onChange={(e) =>
+                        setUsernameInput(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))
+                      }
+                      placeholder="your_username"
+                      className="h-9 min-w-0 flex-1 bg-transparent pr-3 text-xs font-medium text-foreground outline-none"
+                    />
+                  </div>
+                  <p className="text-left text-[10.5px] text-muted-foreground">
+                    2–24 lowercase letters, numbers, or underscores. Updates your profile URL automatically.
+                  </p>
+                </div>
+
+                <div className="space-y-3 border-t border-border/50 pt-3.5">
+                  <p className="text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Intro &amp; Bio
+                  </p>
+                  <label className="block font-semibold text-foreground">
+                    Bio
+                    <textarea
+                      rows={2}
+                      maxLength={240}
+                      value={bioInput}
+                      onChange={(e) => setBioInput(e.target.value)}
+                      placeholder="Tell people a bit about what you build or learn..."
+                      className="mt-1.5 w-full resize-none rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground outline-none focus:border-brand-orange"
+                    />
+                  </label>
+
+                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    <label className="block font-semibold text-foreground">
+                      Role / Headline
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={headlineInput}
+                        onChange={(e) => setHeadlineInput(e.target.value)}
+                        placeholder="e.g. AI & Full-Stack Engineer"
+                        className="mt-1.5 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                      />
+                    </label>
+                    <label className="block font-semibold text-foreground">
+                      Works at
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={workplaceInput}
+                        onChange={(e) => setWorkplaceInput(e.target.value)}
+                        placeholder="Company or Freelance"
+                        className="mt-1.5 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                      />
+                    </label>
+                    <label className="block font-semibold text-foreground">
+                      Studied at
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={educationInput}
+                        onChange={(e) => setEducationInput(e.target.value)}
+                        placeholder="University / School"
+                        className="mt-1.5 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                      />
+                    </label>
+                    <label className="block font-semibold text-foreground">
+                      Lives in
+                      <input
+                        type="text"
+                        maxLength={80}
+                        value={locationInput}
+                        onChange={(e) => setLocationInput(e.target.value)}
+                        placeholder="Casablanca, Morocco"
+                        className="mt-1.5 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                      />
+                    </label>
                   </div>
                 </div>
-                <button
-                  type="button"
-                  disabled={uploadingAvatar}
-                  onClick={() => avatarInputRef.current?.click()}
-                  className="liquid-glass-chip inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-foreground hover:text-brand-orange disabled:opacity-50"
-                >
-                  <Camera className="h-3.5 w-3.5 text-brand-orange" />
-                  {uploadingAvatar ? 'Uploading…' : 'Change Photo'}
-                </button>
-              </div>
+              </section>
 
-              {/* Change Username */}
-              <div className="space-y-1.5">
+              {/* Section 3: Social & Website Links */}
+              <section className="space-y-3 rounded-2xl border border-white/75 bg-white/55 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
                 <p className="text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Username
+                  Social &amp; Portfolio Links
                 </p>
-                <div className="flex items-center overflow-hidden rounded-xl border border-input bg-background focus-within:border-brand-orange">
-                  <span className="pl-3 pr-1 text-xs font-semibold text-muted-foreground">@</span>
-                  <input
-                    type="text"
-                    minLength={2}
-                    maxLength={24}
-                    value={usernameInput}
-                    onChange={(e) =>
-                      setUsernameInput(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))
-                    }
-                    placeholder="your_username"
-                    className="h-9 min-w-0 flex-1 bg-transparent pr-3 text-xs font-medium text-foreground outline-none"
-                  />
-                </div>
-                <p className="text-left text-[10.5px] text-muted-foreground">
-                  2–24 characters (lowercase letters, numbers, underscores). Your profile link updates automatically.
-                </p>
-              </div>
-
-              {/* Bio & Intro */}
-              <div className="space-y-3">
-                <p className="text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Intro &amp; Bio
-                </p>
-                <label className="block font-semibold text-foreground">
-                  Bio
-                  <textarea
-                    rows={2}
-                    maxLength={240}
-                    value={bioInput}
-                    onChange={(e) => setBioInput(e.target.value)}
-                    placeholder="Tell people a bit about what you build or learn..."
-                    className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground outline-none focus:border-brand-orange"
-                  />
-                </label>
-
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-                  <label className="block font-semibold text-foreground">
-                    Role / Headline
-                    <input
-                      type="text"
-                      maxLength={80}
-                      value={headlineInput}
-                      onChange={(e) => setHeadlineInput(e.target.value)}
-                      placeholder="e.g. AI & Full-Stack Engineer"
-                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
-                    />
-                  </label>
-                  <label className="block font-semibold text-foreground">
-                    Works at
-                    <input
-                      type="text"
-                      maxLength={80}
-                      value={workplaceInput}
-                      onChange={(e) => setWorkplaceInput(e.target.value)}
-                      placeholder="Company or Freelance"
-                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
-                    />
-                  </label>
-                  <label className="block font-semibold text-foreground">
-                    Studied at
-                    <input
-                      type="text"
-                      maxLength={80}
-                      value={educationInput}
-                      onChange={(e) => setEducationInput(e.target.value)}
-                      placeholder="University / School"
-                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
-                    />
-                  </label>
-                  <label className="block font-semibold text-foreground">
-                    Lives in
-                    <input
-                      type="text"
-                      maxLength={80}
-                      value={locationInput}
-                      onChange={(e) => setLocationInput(e.target.value)}
-                      placeholder="Casablanca, Morocco"
-                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
-                    />
-                  </label>
-                </div>
-              </div>
-
-              {/* Social & Website Links */}
-              <div className="space-y-2.5 border-t border-white/60 pt-3.5 dark:border-white/10">
-                <p className="text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-                  Links
-                </p>
-                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                   <label className="block font-semibold text-foreground">
                     Website
                     <input
@@ -1129,7 +1173,7 @@ export function ProfileView({ username }: { username: string }) {
                       value={websiteInput}
                       onChange={(e) => setWebsiteInput(e.target.value)}
                       placeholder="https://yoursite.com"
-                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                      className="mt-1.5 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
                     />
                   </label>
                   <label className="block font-semibold text-foreground">
@@ -1139,7 +1183,7 @@ export function ProfileView({ username }: { username: string }) {
                       value={portfolioInput}
                       onChange={(e) => setPortfolioInput(e.target.value)}
                       placeholder="https://aihubtools.ma/p/..."
-                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                      className="mt-1.5 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
                     />
                   </label>
                   <label className="block font-semibold text-foreground">
@@ -1149,7 +1193,7 @@ export function ProfileView({ username }: { username: string }) {
                       value={githubInput}
                       onChange={(e) => setGithubInput(e.target.value)}
                       placeholder="username or github.com/..."
-                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                      className="mt-1.5 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
                     />
                   </label>
                   <label className="block font-semibold text-foreground">
@@ -1159,7 +1203,7 @@ export function ProfileView({ username }: { username: string }) {
                       value={linkedinInput}
                       onChange={(e) => setLinkedinInput(e.target.value)}
                       placeholder="linkedin.com/in/..."
-                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                      className="mt-1.5 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
                     />
                   </label>
                   <label className="block font-semibold text-foreground sm:col-span-2">
@@ -1169,14 +1213,14 @@ export function ProfileView({ username }: { username: string }) {
                       value={twitterInput}
                       onChange={(e) => setTwitterInput(e.target.value)}
                       placeholder="@handle or x.com/..."
-                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                      className="mt-1.5 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
                     />
                   </label>
                 </div>
-              </div>
+              </section>
 
-              {/* Account Email & Live Resend Verification */}
-              <div className="space-y-2.5 border-t border-white/60 pt-3.5 dark:border-white/10">
+              {/* Section 4: Account Email & Verification */}
+              <section className="space-y-3 rounded-2xl border border-white/75 bg-white/55 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
                     Account Email &amp; Verification
@@ -1184,7 +1228,7 @@ export function ProfileView({ username }: { username: string }) {
                   {accountEmail && (
                     <span
                       className={cn(
-                        'rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                        'rounded-full px-2.5 py-0.5 text-[10px] font-semibold',
                         emailVerified
                           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                           : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
@@ -1194,7 +1238,7 @@ export function ProfileView({ username }: { username: string }) {
                     </span>
                   )}
                 </div>
-                <div className="flex gap-2">
+                <div className="flex flex-col gap-2 sm:flex-row">
                   <input
                     id="profile-account-email"
                     type="email"
@@ -1211,7 +1255,7 @@ export function ProfileView({ username }: { username: string }) {
                       type="button"
                       disabled={verifyBusy}
                       onClick={() => void handleSendVerificationOtp()}
-                      className="liquid-glass-chip h-9 shrink-0 rounded-xl px-3 text-xs font-semibold text-brand-orange hover:border-brand-orange/50 disabled:opacity-50"
+                      className="liquid-glass-btn h-9 shrink-0 whitespace-nowrap rounded-xl px-4 text-xs font-semibold text-brand-orange hover:border-brand-orange/50 disabled:opacity-50"
                     >
                       {verifyBusy ? 'Sending…' : verifyStep === 'sent' ? 'Resend OTP' : 'Verify Email'}
                     </button>
@@ -1219,7 +1263,7 @@ export function ProfileView({ username }: { username: string }) {
                 </div>
 
                 {verifyStep === 'sent' && !emailVerified && (
-                  <div className="flex gap-2">
+                  <div className="flex flex-col gap-2 sm:flex-row">
                     <input
                       type="text"
                       inputMode="numeric"
@@ -1233,85 +1277,75 @@ export function ProfileView({ username }: { username: string }) {
                       type="button"
                       disabled={verifyBusy || verifyCode.length !== 6}
                       onClick={() => void handleConfirmVerificationOtp()}
-                      className="btn-primary h-9 shrink-0 rounded-xl px-4 text-xs font-semibold disabled:opacity-50"
+                      className="btn-primary h-9 shrink-0 whitespace-nowrap rounded-xl px-4 text-xs font-semibold disabled:opacity-50"
                     >
-                      Confirm
+                      Confirm Code
                     </button>
                   </div>
                 )}
-              </div>
+              </section>
 
               {settingsFeedback && (
                 <p
                   role="alert"
                   className={cn(
-                    'rounded-xl px-3 py-2 text-left text-xs font-medium',
+                    'rounded-2xl border px-4 py-2.5 text-left text-xs font-medium',
                     settingsFeedback.type === 'ok'
-                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                      : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                      ? 'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                      : 'border-rose-500/30 bg-rose-500/12 text-rose-600 dark:text-rose-400'
                   )}
                 >
                   {settingsFeedback.text}
                 </p>
               )}
 
-              <div className="flex items-center justify-end gap-2 border-t border-white/60 pt-3.5 dark:border-white/10">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setSettingsOpen(false)
-                    setDeletePanelOpen(false)
-                    setDeletePassword('')
-                    setDeleteConfirm('')
-                    setDeleteError(null)
-                  }}
-                  className="liquid-glass-btn h-9 rounded-full px-4 text-xs font-semibold"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={savingSettings}
-                  className="btn-primary h-9 rounded-full px-5 text-xs font-semibold disabled:opacity-50"
-                >
-                  {savingSettings ? 'Saving…' : 'Save Changes'}
-                </button>
-              </div>
-
-              {/* Danger Zone — Permanent Self-Service Account Deletion */}
-              <div className="rounded-2xl border border-rose-500/25 bg-rose-500/[0.04] p-4 dark:border-rose-400/20 dark:bg-rose-500/[0.07]">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <p className="text-left text-[11px] font-bold uppercase tracking-wider text-rose-600 dark:text-rose-400">
-                      Danger Zone
-                    </p>
-                    <p className="mt-0.5 text-left text-[11px] text-muted-foreground">
-                      Permanently delete your account, profile, portfolios, and learning calendars.
-                    </p>
+              {/* Section 5: Danger Zone (Vercel / Stripe two-zone destructive card isolated at bottom) */}
+              <section className="overflow-hidden rounded-2xl border border-rose-500/30 bg-white/60 dark:border-rose-500/25 dark:bg-rose-950/15">
+                <div className="p-4">
+                  <div className="flex items-center gap-2">
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-rose-500/15 text-rose-600 dark:text-rose-400">
+                      <FacetedGlyph kind="alert" className="h-3.5 w-3.5" />
+                    </span>
+                    <h3 className="font-heading text-xs font-bold tracking-tight text-rose-700 dark:text-rose-300">
+                      Delete Account
+                    </h3>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setDeletePanelOpen((v) => !v)
-                      setDeleteError(null)
-                    }}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full border border-rose-500/40 bg-rose-500/10 px-3 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-500/20 dark:text-rose-300"
-                  >
-                    {deletePanelOpen ? 'Cancel Deletion' : 'Delete Account'}
-                  </button>
+                  <p className="mt-1.5 text-left text-[11.5px] leading-relaxed text-muted-foreground">
+                    Permanently remove your AIHubTools account, profile, generated portfolios, and
+                    learning calendars. This action cannot be undone.
+                  </p>
                 </div>
 
-                {deletePanelOpen && (
-                  <div className="mt-3.5 space-y-2.5 border-t border-rose-500/20 pt-3.5">
-                    <p className="text-left text-xs leading-relaxed text-rose-700 dark:text-rose-300">
-                      This action is <strong>permanent and irreversible</strong>. Enter your current
-                      password and type <code className="rounded bg-rose-500/15 px-1.5 py-0.5 font-mono font-bold">DELETE</code> to confirm.
+                {!deletePanelOpen ? (
+                  <div className="flex flex-col gap-2.5 border-t border-rose-500/20 bg-rose-500/[0.06] px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
+                    <span className="text-left text-[11px] font-medium text-rose-700/80 dark:text-rose-300/80">
+                      Requires password &amp; confirmation phrase
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setDeletePanelOpen(true)
+                        setDeleteError(null)
+                      }}
+                      className="inline-flex h-8 shrink-0 items-center justify-center self-start whitespace-nowrap rounded-full bg-rose-600 px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-rose-700 sm:self-center"
+                    >
+                      Delete Account…
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-3 border-t border-rose-500/20 bg-rose-500/[0.05] p-4">
+                    <p className="text-left text-[11.5px] leading-relaxed text-rose-700 dark:text-rose-300">
+                      Enter your current password and type{' '}
+                      <code className="rounded bg-rose-500/15 px-1.5 py-0.5 font-mono text-[11px] font-bold">
+                        DELETE
+                      </code>{' '}
+                      below to permanently erase your account.
                     </p>
-                    <div className="grid gap-2.5 sm:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                       <div>
                         <label
                           htmlFor="delete-account-password"
-                          className="mb-1 block text-[11px] font-medium text-foreground"
+                          className="mb-1.5 block text-[11px] font-semibold text-foreground"
                         >
                           Current Password
                         </label>
@@ -1324,16 +1358,16 @@ export function ProfileView({ username }: { username: string }) {
                             setDeletePassword(e.target.value)
                             setDeleteError(null)
                           }}
-                          placeholder="Your password"
-                          className="h-9 w-full rounded-xl border border-rose-500/30 bg-background px-3 text-xs text-foreground outline-none focus:border-rose-500"
+                          placeholder="Enter password"
+                          className="h-9 w-full rounded-xl border border-rose-500/35 bg-background px-3 text-xs text-foreground outline-none focus:border-rose-500"
                         />
                       </div>
                       <div>
                         <label
                           htmlFor="delete-account-confirm"
-                          className="mb-1 block text-[11px] font-medium text-foreground"
+                          className="mb-1.5 block text-[11px] font-semibold text-foreground"
                         >
-                          Type DELETE
+                          Confirm Phrase
                         </label>
                         <input
                           id="delete-account-confirm"
@@ -1344,32 +1378,69 @@ export function ProfileView({ username }: { username: string }) {
                             setDeleteError(null)
                           }}
                           placeholder="DELETE"
-                          className="h-9 w-full rounded-xl border border-rose-500/30 bg-background px-3 font-mono text-xs uppercase text-foreground outline-none focus:border-rose-500"
+                          className="h-9 w-full rounded-xl border border-rose-500/35 bg-background px-3 font-mono text-xs uppercase text-foreground outline-none focus:border-rose-500"
                         />
                       </div>
                     </div>
                     {deleteError && (
                       <p
                         role="alert"
-                        className="rounded-xl bg-rose-500/15 px-3 py-2 text-left text-xs font-medium text-rose-700 dark:text-rose-300"
+                        className="rounded-xl border border-rose-500/25 bg-rose-500/15 px-3 py-2 text-left text-xs font-medium text-rose-700 dark:text-rose-300"
                       >
                         {deleteError}
                       </p>
                     )}
-                    <div className="flex justify-end">
+                    <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDeletePanelOpen(false)
+                          setDeletePassword('')
+                          setDeleteConfirm('')
+                          setDeleteError(null)
+                        }}
+                        className="liquid-glass-btn h-8 rounded-full px-3.5 text-xs font-semibold text-foreground"
+                      >
+                        Cancel
+                      </button>
                       <button
                         type="button"
                         disabled={deleteBusy || !deletePassword || deleteConfirm.trim().toUpperCase() !== 'DELETE'}
                         onClick={() => void handleDeleteAccount()}
-                        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-rose-600 px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-full bg-rose-600 px-4 text-xs font-semibold text-white shadow-sm transition-colors hover:bg-rose-700 disabled:cursor-not-allowed disabled:opacity-45"
                       >
-                        {deleteBusy ? 'Deleting account…' : 'Permanently Delete My Account'}
+                        {deleteBusy ? 'Deleting…' : 'Permanently Delete'}
                       </button>
                     </div>
                   </div>
                 )}
-              </div>
+              </section>
             </form>
+
+            {/* Pinned Sticky Modal Footer */}
+            <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-white/60 bg-gradient-to-t from-white/70 to-white/40 px-5 py-3.5 backdrop-blur-md sm:px-6 dark:border-white/10 dark:from-white/[0.05] dark:to-white/[0.02]">
+              <button
+                type="button"
+                onClick={() => {
+                  setSettingsOpen(false)
+                  setDeletePanelOpen(false)
+                  setDeletePassword('')
+                  setDeleteConfirm('')
+                  setDeleteError(null)
+                }}
+                className="liquid-glass-btn h-9 rounded-full px-4 text-xs font-semibold"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                form="profile-settings-form"
+                disabled={savingSettings}
+                className="btn-primary h-9 rounded-full px-5 text-xs font-semibold disabled:opacity-50"
+              >
+                {savingSettings ? 'Saving…' : 'Save Changes'}
+              </button>
+            </div>
           </div>
         </div>
       )}

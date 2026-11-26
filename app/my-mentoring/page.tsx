@@ -650,9 +650,10 @@ export default function MyMentoringPage() {
                     <button
                       type="button"
                       onClick={() => setActiveTab('open')}
-                      className="text-xs font-semibold text-brand-orange hover:underline"
+                      className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
                     >
-                      View open programs ({openPrograms.length}) →
+                      View open programs ({openPrograms.length})
+                      <FacetedGlyph kind="arrow" className="h-3 w-3" />
                     </button>
                   )}
                 </div>

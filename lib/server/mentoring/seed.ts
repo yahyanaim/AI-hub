@@ -217,7 +217,7 @@ export const DEFAULT_APPLICATION_FIELDS: FormField[] = [
     key: 'data_consent',
     type: 'checkbox',
     label:
-      'I agree to the program terms and consent to 2NCODE SARL / AIHubTools processing my application data in accordance with Morocco Law 09-08 and GDPR.',
+      'I agree to the program terms and consent to AIHubTools processing my application data in accordance with Morocco Law 09-08 and GDPR.',
     required: true,
     order: 16,
     section: 'Consent',
@@ -263,7 +263,7 @@ export function buildSeedMentoringData(): {
     slug: 'cisco',
     logoUrl: '/logos/cisco.png',
     description:
-      'Proposed educational partnership through 2NCODE SARL to deliver networking, cybersecurity, and automation certification scholarships for Moroccan learners.',
+      'Proposed educational partnership through AIHubTools to deliver networking, cybersecurity, and automation certification scholarships for Moroccan learners.',
     officialWebsite: 'https://www.netacad.com',
     country: 'United States / Morocco',
     contactName: 'Partnership Desk (Draft)',
@@ -277,7 +277,7 @@ export function buildSeedMentoringData(): {
       'Cisco DevNet / Network Automation',
     ],
     internalNotes:
-      'UNPUBLISHED EXAMPLE: Proposed 200-learner Morocco cohort via 2NCODE SARL. Do not publish until official Cisco approval and voucher allocation agreement are signed.',
+      'UNPUBLISHED EXAMPLE: Proposed 200-learner Morocco cohort via AIHubTools. Do not publish until official Cisco approval and voucher allocation agreement are signed.',
     isPublic: false,
     companyMatchSlugs: ['cisco', 'networking', 'cybersecurity'],
     createdAt: now,

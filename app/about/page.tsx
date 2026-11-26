@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: 'About AIHubTools',
     description:
-      'Discover curated AI tools, dev tools, courses, interactive learning calendars, ATS CV tools, and mentoring programs built by Yahia Naim (2NCODE SARL).',
+      'Discover curated AI tools, dev tools, courses, interactive learning calendars, ATS CV tools, and mentoring programs built by Yahia Naim.',
     url: `${baseUrl}/about`,
     siteName: 'AIHubTools',
     type: 'website',
@@ -86,12 +86,11 @@ export default function AboutPage() {
             '@type': 'AboutPage',
             name: 'About AIHubTools',
             description:
-              'Curated AI tools, developer resources, interactive learning calendars, and mentoring built Morocco-first by Yahia Naim (2NCODE SARL).',
+              'Curated AI tools, developer resources, interactive learning calendars, and mentoring built Morocco-first by Yahia Naim.',
             url: `${baseUrl}/about`,
             about: {
               '@type': 'Organization',
               name: 'AIHubTools',
-              legalName: '2NCODE SARL',
               url: baseUrl,
               founder: { '@type': 'Person', name: 'Yahia Naim' },
             },
@@ -168,7 +167,7 @@ export default function AboutPage() {
                   <div className="mt-4 pt-2">
                     <Link
                       href={item.href}
-                      className="inline-flex items-center gap-1 text-xs font-semibold text-brand-orange hover:underline"
+                      className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
                     >
                       {item.cta}
                       <FacetedGlyph kind="arrow" className="h-3 w-3" />
@@ -211,8 +210,7 @@ export default function AboutPage() {
               </h2>
               <p className="mt-2.5 text-left text-sm leading-relaxed text-muted-foreground">
                 AIHubTools is founded and curated by{' '}
-                <strong className="text-foreground">Yahia Naim</strong> under{' '}
-                <strong className="text-foreground">2NCODE SARL</strong>, with a mission to make
+                <strong className="text-foreground">Yahia Naim</strong>, with a mission to make
                 high-quality AI tooling, structured engineering roadmaps, and certification
                 opportunities accessible to learners in Morocco and globally.
               </p>
@@ -227,21 +225,14 @@ export default function AboutPage() {
                   className="btn-primary inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold"
                 >
                   Submit a Resource
-                </Link>
-                <Link
-                  href="/support"
-                  className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-foreground hover:text-brand-orange"
-                >
-                  Contact Support
+                  <FacetedGlyph kind="arrow" onAccent className="h-3 w-3" />
                 </Link>
                 <a
-                  href="https://github.com/yahyanaim/AI-hub"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-foreground hover:text-brand-orange"
+                  href="mailto:yahyanaim2001@gmail.com?subject=AIHubTools%20Support"
+                  className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
                 >
-                  GitHub
-                  <FacetedGlyph kind="external" className="h-3 w-3" />
+                  <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
+                  Contact Support (yahyanaim2001@gmail.com)
                 </a>
               </div>
             </section>
@@ -250,15 +241,27 @@ export default function AboutPage() {
           {/* Legal & Trust Footer Bar */}
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-muted/30 px-5 py-4 text-xs text-muted-foreground">
             <span>Transparency &amp; User Control</span>
-            <div className="flex flex-wrap items-center gap-4">
-              <Link href="/privacy" className="font-semibold text-foreground hover:text-brand-orange">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/privacy"
+                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
+              >
                 Privacy Policy
+                <FacetedGlyph kind="arrow" className="h-3 w-3" />
               </Link>
-              <Link href="/terms" className="font-semibold text-foreground hover:text-brand-orange">
+              <Link
+                href="/terms"
+                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
+              >
                 Terms of Service
+                <FacetedGlyph kind="arrow" className="h-3 w-3" />
               </Link>
-              <Link href="/find-by-goal" className="font-semibold text-brand-orange hover:underline">
-                Find by Goal →
+              <Link
+                href="/find-by-goal"
+                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
+              >
+                Find by Goal
+                <FacetedGlyph kind="arrow" className="h-3 w-3" />
               </Link>
             </div>
           </div>

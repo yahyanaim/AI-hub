@@ -29,7 +29,7 @@ const SECTIONS = [
     id: 'overview',
     title: '1. Who We Are',
     paragraphs: [
-      'AIHubTools (aihubtools.ma) is an educational technology and AI discovery platform founded by Yahia Naim and operated by 2NCODE SARL. We respect your privacy and collect only the data strictly needed to power your account, personalized learning tools, and platform security.',
+      'AIHubTools (aihubtools.ma) is an educational technology and AI discovery platform founded by Yahia Naim. We respect your privacy and collect only the data strictly needed to power your account, personalized learning tools, and platform security.',
       'This Privacy Policy applies to all AIHubTools web pages, the AI Career Advisor, Interactive Learning Calendars, Portfolio Studio, and Mentoring & Certification Scholarship programs.',
     ],
   },
@@ -80,7 +80,7 @@ const SECTIONS = [
     id: 'contact',
     title: '6. Contact & Privacy Requests',
     paragraphs: [
-      'If you have questions about this Privacy Policy, need help with a data request, or want to report a security concern, please reach out via our Support page or email us at contact@aihubtools.ma.',
+      'If you have questions about this Privacy Policy, need help with a data request, or want to report a security concern, email us directly at yahyanaim2001@gmail.com.',
     ],
   },
 ] as const
@@ -163,13 +163,21 @@ export default function PrivacyPolicyPage() {
 
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-muted/30 px-5 py-4 text-xs text-muted-foreground">
             <span>Looking for platform usage rules?</span>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link href="/terms" className="font-semibold text-brand-orange hover:underline">
-                Read Terms of Service →
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/terms"
+                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
+              >
+                Read Terms of Service
+                <FacetedGlyph kind="arrow" className="h-3 w-3" />
               </Link>
-              <Link href="/support" className="font-semibold text-foreground hover:text-brand-orange">
+              <a
+                href="mailto:yahyanaim2001@gmail.com?subject=AIHubTools%20Privacy%20Support"
+                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
+              >
+                <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
                 Contact Support
-              </Link>
+              </a>
             </div>
           </div>
         </div>

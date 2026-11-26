@@ -29,7 +29,7 @@ const SECTIONS = [
     id: 'acceptance',
     title: '1. Acceptance of Terms',
     paragraphs: [
-      'By accessing or using AIHubTools (aihubtools.ma), operated by 2NCODE SARL and founded by Yahia Naim, you agree to these Terms of Service and our Privacy Policy. If you do not agree with any part of these terms, please discontinue using the platform.',
+      'By accessing or using AIHubTools (aihubtools.ma), founded by Yahia Naim, you agree to these Terms of Service and our Privacy Policy. If you do not agree with any part of these terms, please discontinue using the platform.',
     ],
   },
   {
@@ -68,7 +68,7 @@ const SECTIONS = [
     id: 'ip',
     title: '6. Intellectual Property & User Submissions',
     paragraphs: [
-      'All AIHubTools branding, UI design, original copy, and curated metadata belong to AIHubTools / 2NCODE SARL. Third-party trademarks and logos belong to their respective owners.',
+      'All AIHubTools branding, UI design, original copy, and curated metadata belong to AIHubTools. Third-party trademarks and logos belong to their respective owners.',
       'You retain ownership of the profile content, CVs, and portfolio data you create on AIHubTools. When you submit a public tool or resource to the directory, you grant AIHubTools a non-exclusive license to display and curate that listing.',
     ],
   },
@@ -76,14 +76,14 @@ const SECTIONS = [
     id: 'liability',
     title: '7. Disclaimer & Limitation of Liability',
     paragraphs: [
-      'AIHubTools is provided "as is" and "as available" without warranties of uninterrupted uptime or error-free operation. To the maximum extent permitted by applicable law, AIHubTools and 2NCODE SARL shall not be liable for indirect, incidental, or consequential damages resulting from your use of the platform or third-party resources.',
+      'AIHubTools is provided "as is" and "as available" without warranties of uninterrupted uptime or error-free operation. To the maximum extent permitted by applicable law, AIHubTools shall not be liable for indirect, incidental, or consequential damages resulting from your use of the platform or third-party resources.',
     ],
   },
   {
     id: 'changes',
     title: '8. Updates & Contact',
     paragraphs: [
-      'We may update these Terms of Service as AIHubTools grows. Continued use of the platform after updates take effect constitutes acceptance of the revised terms. For questions, contact us through the Support page or at contact@aihubtools.ma.',
+      'We may update these Terms of Service as AIHubTools grows. Continued use of the platform after updates take effect constitutes acceptance of the revised terms. For questions, email us directly at yahyanaim2001@gmail.com.',
     ],
   },
 ] as const
@@ -166,13 +166,21 @@ export default function TermsOfServicePage() {
 
           <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-muted/30 px-5 py-4 text-xs text-muted-foreground">
             <span>Want to see how we protect your data?</span>
-            <div className="flex flex-wrap items-center gap-3">
-              <Link href="/privacy" className="font-semibold text-brand-orange hover:underline">
-                Read Privacy Policy →
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Link
+                href="/privacy"
+                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
+              >
+                Read Privacy Policy
+                <FacetedGlyph kind="arrow" className="h-3 w-3" />
               </Link>
-              <Link href="/support" className="font-semibold text-foreground hover:text-brand-orange">
+              <a
+                href="mailto:yahyanaim2001@gmail.com?subject=AIHubTools%20Terms%20Support"
+                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
+              >
+                <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
                 Contact Support
-              </Link>
+              </a>
             </div>
           </div>
         </div>

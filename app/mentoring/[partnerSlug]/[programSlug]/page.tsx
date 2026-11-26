@@ -58,7 +58,7 @@ export default async function ProgramDetailPage({
     description: program.description,
     provider: {
       '@type': 'Organization',
-      name: `${partner.name} & AIHubTools (2NCODE SARL)`,
+      name: `${partner.name} & AIHubTools`,
       url: SITE_URL,
     },
     timeToComplete: program.durationLabel,

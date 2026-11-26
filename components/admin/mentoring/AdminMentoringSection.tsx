@@ -812,7 +812,7 @@ export function AdminMentoringSection() {
                 title: 'Partners',
                 value: analytics.totals.partners,
                 badge: { label: `${analytics.totals.activePartners} active`, className: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300' },
-                footer: { icon: 'folder', text: '2NCODE SARL educational alliances' },
+                footer: { icon: 'folder', text: 'AIHubTools educational alliances' },
               },
               {
                 key: 'programs',

@@ -17,7 +17,7 @@ const TEMPLATES: Record<
 > = {
   application_confirmation: {
     subject: 'Application Received: {{programTitle}} ({{referenceCode}})',
-    body: 'Hello {{recipientName}},\n\nWe have received your application for {{programTitle}} (Track: {{trackName}}). Your reference code is {{referenceCode}}.\n\nOur review team will evaluate applications based on program criteria and notify you of the next steps.\n\nBest regards,\nAIHubTools Mentoring & Scholarships (2NCODE SARL)',
+    body: 'Hello {{recipientName}},\n\nWe have received your application for {{programTitle}} (Track: {{trackName}}). Your reference code is {{referenceCode}}.\n\nOur review team will evaluate applications based on program criteria and notify you of the next steps.\n\nBest regards,\nAIHubTools Mentoring & Scholarships',
   },
   shortlisted: {
     subject: 'You Have Been Shortlisted: {{programTitle}}',

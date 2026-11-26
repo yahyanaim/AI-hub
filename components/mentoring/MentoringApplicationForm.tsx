@@ -469,7 +469,7 @@ export function MentoringApplicationForm({
       {/* Liquid Glass Submit Footer */}
       <div className="liquid-glass-card flex flex-wrap items-center justify-between gap-4 rounded-3xl px-6 py-4">
         <p className="text-[11px] text-slate-500 dark:text-slate-400">
-          Protected under Morocco Law 09-08 &amp; GDPR · AIHubTools / 2NCODE SARL
+          Protected under Morocco Law 09-08 &amp; GDPR · AIHubTools
         </p>
         <button
           type="submit"
