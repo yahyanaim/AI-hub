@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { extractText, getDocumentProxy } from 'unpdf'
 import { isCrossSiteRequest } from '@/lib/server/auth'
+import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
 import { getBudgetConfig, isAiEmergencyDisabled } from '@/lib/server/budget-config'
 import { recordAdminMetric, recordAdminMetricWithActiveVisitor } from '@/lib/server/admin-metrics'
 import { checkExpensiveAiBotGuard } from '@/lib/server/bot-guard'
@@ -27,6 +28,13 @@ const MAX_MULTIPART_BYTES = 4_500_000
 const MAX_TEXT_CHARS = 12_000
 
 export async function GET(request: Request) {
+  const userSession = await getActiveUserSessionFromRequest(request)
+  if (!userSession) {
+    return NextResponse.json(
+      { error: 'Please sign in first.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    )
+  }
   let identity: VisitorIdentity
   try {
     identity = resolveVisitorIdentity(request)
@@ -73,6 +81,13 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   if (isCrossSiteRequest(request)) {
     return NextResponse.json({ error: 'Forbidden cross-site request.' }, { status: 403 })
+  }
+  const userSession = await getActiveUserSessionFromRequest(request)
+  if (!userSession) {
+    return NextResponse.json(
+      { error: 'Please sign in to upload a CV.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    )
   }
   let identity: VisitorIdentity
   try {

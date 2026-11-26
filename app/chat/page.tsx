@@ -10,6 +10,7 @@ import { cn } from '@/lib/utils'
 import { Markdown } from '@/components/ui/Markdown'
 import { Avatar } from '@/components/ui/Avatar'
 import { AtsCvPreview, exportAtsPdf, normalizeAtsBody, stripMd, triggerPdfDownload } from '@/lib/chat/ats-cv'
+import { detectLearningCalendarIntent, stripClientUiTokens } from '@/lib/chat/intent'
 import { fetchAuthMe, invalidateAuthMeCache } from '@/lib/client/auth-me'
 import { getTurnstileHeaders } from '@/lib/client/turnstile'
 import { RoadmapCalendarArtifact } from '@/components/chat/RoadmapCalendarArtifact'
@@ -58,7 +59,7 @@ const GREETING =
 
 const STATE_KEY = 'ai-hunt-state-v4'
 const USERNAME_KEY = 'ai-hunt-username'
-const MAX_CONTEXT_MESSAGES = 40
+const MAX_CONTEXT_MESSAGES = 20
 
 function greeting(): ChatSession {
   return { id: 'greet', title: 'New chat', messages: [{ role: 'assistant', content: GREETING }], updatedAt: Date.now() }
@@ -276,6 +277,8 @@ export default function ChatPage() {
   const cvInputRef = useRef<HTMLInputElement>(null)
   const photoInputRef = useRef<HTMLInputElement>(null)
   const bottomRef = useRef<HTMLDivElement>(null)
+  const activeAbortRef = useRef<AbortController | null>(null)
+  const activeReqIdRef = useRef(0)
   const [syncStatus, setSyncStatus] = useState<'idle' | 'syncing' | 'saved' | 'offline' | 'failed'>('idle')
   const docsRef = useRef<ChatDoc[]>([])
   const pdfRef = useRef<HTMLDivElement>(null)
@@ -916,23 +919,58 @@ export default function ChatPage() {
   }
 
   // ---- Session management -------------------------------------------------
+  const resetInputBox = () => {
+    setInput('')
+    if (inputRef.current) inputRef.current.style.height = 'auto'
+  }
+
+  const stopGenerating = useCallback(() => {
+    if (activeAbortRef.current) {
+      activeAbortRef.current.abort()
+      activeAbortRef.current = null
+    }
+    activeReqIdRef.current += 1
+    setLoading(false)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      activeAbortRef.current?.abort()
+    }
+  }, [])
+
   const newChat = () => {
+    stopGenerating()
     const s = greeting()
     setSessions((prev) => [s, ...prev.filter((p) => p.id !== 'greet')])
     setActiveId(s.id)
     setError('')
-    setInput('')
+    setChatReschedulePreview(null)
+    setCvName(null)
+    setCvText('')
+    setCvError(null)
+    setJobOfferOpen(false)
+    setJobOfferText('')
+    resetInputBox()
     if (isMobile) setSidebarOpen(false)
     inputRef.current?.focus()
   }
 
   const selectChat = (id: string) => {
+    if (id !== activeIdRef.current) {
+      stopGenerating()
+      setChatReschedulePreview(null)
+    }
     setActiveId(id)
     setError('')
     if (isMobile) setSidebarOpen(false)
   }
 
   const deleteChat = (id: string) => {
+    if (activeIdRef.current === id) {
+      stopGenerating()
+      setChatReschedulePreview(null)
+    }
     setSessions((prev) => {
       const remaining = prev.filter((s) => s.id !== id)
       if (activeIdRef.current === id) setActiveId(remaining[remaining.length - 1]?.id ?? 'greet')
@@ -949,20 +987,20 @@ export default function ChatPage() {
   useEffect(() => {
     let alive = true
     const refreshQuota = () => {
-      fetch('/api/chat/cv', { cache: 'no-store' })
-        .then((r) => (r.ok ? r.json() : null))
-        .then((d) => {
-          if (!alive || !d) return
-          if (typeof d.chatLocked === 'boolean') {
-            setChatLocked(d.chatLocked)
-          }
-          if (typeof d.remaining === 'number' && typeof d.limit === 'number' && typeof d.resetAt === 'string') {
-            setCvQuota({ limit: d.limit, remaining: d.remaining, resetAt: d.resetAt })
-          }
-        })
-        .catch(() => {})
-
       if (username) {
+        fetch('/api/chat/cv', { cache: 'no-store' })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((d) => {
+            if (!alive || !d) return
+            if (typeof d.chatLocked === 'boolean') {
+              setChatLocked(d.chatLocked)
+            }
+            if (typeof d.remaining === 'number' && typeof d.limit === 'number' && typeof d.resetAt === 'string') {
+              setCvQuota({ limit: d.limit, remaining: d.remaining, resetAt: d.resetAt })
+            }
+          })
+          .catch(() => {})
+
         fetch('/api/portfolio', { cache: 'no-store' })
           .then((r) => (r.ok ? r.json() : null))
           .then((d: { ok?: boolean; credits?: number; portfolios?: PortfolioMeta[] } | null) => {
@@ -1053,32 +1091,29 @@ export default function ChatPage() {
     }
     setCvBusy(true)
     try {
-      let text: string
-      if (lower.endsWith('.pdf')) {
-        const form = new FormData()
-        form.append('file', file)
-        const turnstileHeaders = await getTurnstileHeaders({ action: 'cv' })
-        const res = await fetch('/api/chat/cv', { method: 'POST', headers: turnstileHeaders, body: form })
-        const data = await res.json().catch(() => ({}))
-        if (data?.quota && typeof data.quota.remaining === 'number' && typeof data.quota.limit === 'number') {
-          setCvQuota({
-            limit: data.quota.limit,
-            remaining: data.quota.remaining,
-            resetAt: data.quota.resetAt || cvQuota?.resetAt || '',
-          })
-        }
-        if (!res.ok) {
-          if (res.status === 423) setChatLocked(true)
-          if (res.status === 429 || (typeof data?.quota?.remaining === 'number' && data.quota.remaining <= 0)) {
-            autoPromptedCreditModalRef.current = true
-            openCreditModal()
-          }
-          throw new Error(data.error || `HTTP ${res.status}`)
-        }
-        text = data.text as string
-      } else {
-        text = await file.text()
+      // Route ALL CV formats (.pdf, .txt, .md) through /api/chat/cv so server-side
+      // authentication, monthly quota, Turnstile bot guard, and 40-char validation apply uniformly.
+      const form = new FormData()
+      form.append('file', file)
+      const turnstileHeaders = await getTurnstileHeaders({ action: 'cv' })
+      const res = await fetch('/api/chat/cv', { method: 'POST', headers: turnstileHeaders, body: form })
+      const data = await res.json().catch(() => ({}))
+      if (data?.quota && typeof data.quota.remaining === 'number' && typeof data.quota.limit === 'number') {
+        setCvQuota({
+          limit: data.quota.limit,
+          remaining: data.quota.remaining,
+          resetAt: data.quota.resetAt || cvQuota?.resetAt || '',
+        })
       }
+      if (!res.ok) {
+        if (res.status === 423) setChatLocked(true)
+        if (res.status === 429 || (typeof data?.quota?.remaining === 'number' && data.quota.remaining <= 0)) {
+          autoPromptedCreditModalRef.current = true
+          openCreditModal()
+        }
+        throw new Error(data.error || `HTTP ${res.status}`)
+      }
+      const text = data.text as string
       setCvName(file.name)
       setCvText(text)
       inputRef.current?.focus()
@@ -1159,7 +1194,7 @@ export default function ChatPage() {
     sessionId: string,
     patchData: { status?: SessionStatus; notes?: string }
   ) => {
-    // Optimistic local update for instant UI responsiveness
+    const previousRoadmaps = roadmaps
     const nowIso = new Date().toISOString()
     setRoadmaps((prev) =>
       prev.map((rm) =>
@@ -1193,16 +1228,23 @@ export default function ChatPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ sessionId, ...patchData }),
       })
-      const json = (await res.json().catch(() => null)) as { ok?: boolean; roadmap?: RoadmapCalendar } | null
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; roadmap?: RoadmapCalendar } | null
       if (res.ok && json?.roadmap) {
         setRoadmaps((prev) => prev.map((r) => (r.id === roadmapId ? json.roadmap! : r)))
+      } else {
+        setRoadmaps(previousRoadmaps)
+        setError(json?.error || 'Could not save calendar progress. Please try again.')
       }
+    } catch {
+      setRoadmaps(previousRoadmaps)
+      setError('Network error saving calendar progress.')
     } finally {
       setRoadmapSaving(false)
     }
   }
 
   const replaceRoadmap = async (nextRoadmap: RoadmapCalendar) => {
+    const previousRoadmaps = roadmaps
     setRoadmaps((prev) => prev.map((r) => (r.id === nextRoadmap.id ? nextRoadmap : r)))
     setRoadmapSaving(true)
     try {
@@ -1211,25 +1253,40 @@ export default function ChatPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ roadmap: nextRoadmap }),
       })
-      const json = (await res.json().catch(() => null)) as { ok?: boolean; roadmap?: RoadmapCalendar } | null
+      const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; roadmap?: RoadmapCalendar } | null
       if (res.ok && json?.roadmap) {
         setRoadmaps((prev) => prev.map((r) => (r.id === nextRoadmap.id ? json.roadmap! : r)))
+      } else {
+        setRoadmaps(previousRoadmaps)
+        setError(json?.error || 'Could not save schedule changes. Please try again.')
       }
+    } catch {
+      setRoadmaps(previousRoadmaps)
+      setError('Network error saving schedule changes.')
     } finally {
       setRoadmapSaving(false)
     }
   }
 
   const deleteSavedRoadmap = async (roadmapId: string) => {
+    const previousRoadmaps = roadmaps
     setRoadmaps((prev) => prev.filter((r) => r.id !== roadmapId))
     if (openRoadmapId === roadmapId) {
       setOpenRoadmapId(null)
       setRoadmapFullscreen(false)
     }
+    if (chatReschedulePreview?.roadmapId === roadmapId) {
+      setChatReschedulePreview(null)
+    }
     try {
-      await fetch(`/api/roadmaps/${encodeURIComponent(roadmapId)}`, { method: 'DELETE' })
+      const res = await fetch(`/api/roadmaps/${encodeURIComponent(roadmapId)}`, { method: 'DELETE' })
+      if (!res.ok) {
+        setRoadmaps(previousRoadmaps)
+        setError('Could not delete learning calendar. Please try again.')
+      }
     } catch {
-      // ignore network error
+      setRoadmaps(previousRoadmaps)
+      setError('Network error deleting learning calendar.')
     }
   }
 
@@ -1239,33 +1296,22 @@ export default function ChatPage() {
     if ((!text && !cvText) || loading || chatLocked) return
 
     // Direct learning-path / roadmap / calendar generation request in chat
-    // e.g. "make me a learning path for Python", "create a roadmap for AI Engineer",
-    // "give me a calendar for Full-Stack Developer", "خطة تعلم بايثون", "parcours d'apprentissage"
-    const isCvOrPortfolioAsk = /\b(ats|cv|resume|curriculum\s+vitae|portfolio)\b/i.test(text)
-    const asksForLearningCalendar =
-      !cvText &&
-      !isCvOrPortfolioAsk &&
-      ((/\b(calendar|weekly\s+schedule|learning\s+schedule|study\s+schedule|learning\s+path|study\s+plan|career\s+roadmap|roadmap|curriculum|emploi\s+du\s+temps|calendrier|parcours\s+d['’]apprentissage|plan\s+d['’]apprentissage)\b/i.test(text) &&
-        /\b(create|make|build|generate|give|show|turn|convert|want|need|do\s+it|plan|design|prepare|cr[eé]e|fais|donne|g[eé]n[eè]re)\b/i.test(text)) ||
-        /(خطة\s+تعلم|مسار\s+تعليمي|مسار\s+تعلم|جدول\s+تعلم|خارطة\s+طريق)/i.test(text))
-    if (asksForLearningCalendar) {
+    const learningIntent = detectLearningCalendarIntent(text)
+    if (learningIntent.matched) {
       const latestDoc = docs[0]
-      const inferredFromText = text
-        .replace(/^.*?\b(?:for|to\s+become|to\s+learn|about|on|in|pour\s+devenir|pour\s+apprendre|pour|en)\b\s*/i, '')
-        .replace(/^.*?(?:خطة\s+تعلم|مسار\s+تعليمي|مسار\s+تعلم|جدول\s+تعلم|خارطة\s+طريق)\s*(?:في|لـ|لتعلم)?\s*/i, '')
-        .replace(/\b(please|for\s+me|calendar|weekly\s+schedule|learning\s+schedule|study\s+schedule|learning\s+path|study\s+plan|career\s+roadmap|roadmap|schedule|s['’]il\s+te\s+pla[iî]t|من\s+فضلك)\b/gi, '')
-        .replace(/\b\d+(?:\.\d+)?\s*(?:h|hr|hrs|hour|hours)\s*(?:\/|per|a)?\s*day\b/gi, '')
-        .replace(/\b\d+\s*[- ]?\s*(?:weeks?|months?)\b/gi, '')
-        .replace(/^[\s,:—–-]+|[\s,:—–-]+$/g, '')
-        .trim()
       const inferredCareer =
-        (inferredFromText.length >= 2 ? inferredFromText : '') ||
+        learningIntent.careerObjective ||
         (latestDoc && !/ats|cv|resume/i.test(latestDoc.title)
           ? latestDoc.title.replace(/—.*$/, '').replace(/roadmap/i, '').trim()
           : '')
       if (inferredCareer) {
         const isSeedCal = activeIdRef.current === 'greet'
         const calSid = isSeedCal ? `c${Date.now()}` : activeIdRef.current
+        const calReqId = ++activeReqIdRef.current
+        const calAbort = new AbortController()
+        activeAbortRef.current?.abort()
+        activeAbortRef.current = calAbort
+
         const calPlaceholder: ChatSession = {
           id: calSid,
           title: isSeedCal ? text.slice(0, 48) : active.title,
@@ -1278,7 +1324,7 @@ export default function ChatPage() {
             : prev.map((p) => (p.id === calSid ? calPlaceholder : p))
         )
         if (isSeedCal) setActiveId(calSid)
-        setInput('')
+        resetInputBox()
         if (isMobile) inputRef.current?.blur()
         setLoading(true)
         try {
@@ -1297,19 +1343,24 @@ export default function ChatPage() {
             : monthsMatch?.[1]
               ? Math.max(4, Math.min(24, (Number.parseInt(monthsMatch[1], 10) || 2) * 4))
               : 8
+          const summaryParts = [latestDoc?.body.slice(0, 2000), cvText ? `CV background:\n${cvText.slice(0, 1500)}` : '', text]
+            .filter(Boolean)
+            .join('\n\n')
           const res = await fetch('/api/roadmaps/generate', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
+            signal: calAbort.signal,
             body: JSON.stringify({
               careerObjective: inferredCareer.slice(0, 120),
               hoursPerDay: hrsMatch?.[1] ? Math.max(0.5, Math.min(8, Number.parseFloat(hrsMatch[1]) || 2)) : 2,
               targetWeeks,
               timezone: detectedTz,
               pricingPreference: /\bpaid\b/i.test(text) ? 'any' : 'free',
-              conversationSummary: latestDoc?.body.slice(0, 3500) || text,
+              conversationSummary: summaryParts.slice(0, 4500),
             }),
           })
-          const json = (await res.json().catch(() => null)) as { ok?: boolean; roadmap?: RoadmapCalendar } | null
+          if (activeReqIdRef.current !== calReqId) return
+          const json = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; roadmap?: RoadmapCalendar } | null
           if (res.ok && json?.roadmap) {
             const generated = json.roadmap
             const lessonCount = generated.sessions.filter((s) => s.category !== 'rest').length
@@ -1326,11 +1377,11 @@ export default function ChatPage() {
                   : s
               )
             )
-            openRoadmapPanel(generated.id)
+            if (activeIdRef.current === calSid) openRoadmapPanel(generated.id)
             return
           }
           const errMsg =
-            (json as { error?: string } | null)?.error ||
+            json?.error ||
             "Let's customize your target hours and days in the calendar builder to generate your learning calendar."
           setSessions((prev) =>
             prev.map((s) =>
@@ -1343,7 +1394,17 @@ export default function ChatPage() {
                 : s
             )
           )
-        } catch {
+        } catch (err: any) {
+          if (err?.name === 'AbortError' || activeReqIdRef.current !== calReqId) {
+            setSessions((prev) =>
+              prev.map((s) =>
+                s.id === calSid && s.messages[s.messages.length - 1]?.content === ''
+                  ? { ...s, messages: [...s.messages.slice(0, -1), { role: 'assistant', content: '_Stopped generating._' }] }
+                  : s
+              )
+            )
+            return
+          }
           setSessions((prev) =>
             prev.map((s) =>
               s.id === calSid
@@ -1362,10 +1423,13 @@ export default function ChatPage() {
             )
           )
         } finally {
-          setLoading(false)
+          if (activeReqIdRef.current === calReqId) {
+            activeAbortRef.current = null
+            setLoading(false)
+          }
         }
       }
-      setInput('')
+      resetInputBox()
       openRoadmapBuilderFromContext(inferredCareer || undefined, latestDoc?.body)
       return
     }
@@ -1391,13 +1455,18 @@ export default function ChatPage() {
         })
         if (isSeed) setActiveId(sid)
         setChatReschedulePreview({ roadmapId: targetRoadmapForReschedule.id, preview })
-        setInput('')
+        resetInputBox()
         return
       }
     }
 
     const isSeed = activeIdRef.current === 'greet'
     const sid = isSeed ? `c${Date.now()}` : activeIdRef.current
+    const reqId = ++activeReqIdRef.current
+    const abortController = new AbortController()
+    activeAbortRef.current?.abort()
+    activeAbortRef.current = abortController
+
     const title = isSeed ? (text || 'CV analysis').slice(0, 48) : active.title
     const withUser: Message[] = [...messages, { role: 'user', content: text || 'Please analyse the CV I attached.' }]
 
@@ -1412,7 +1481,8 @@ export default function ChatPage() {
     )
     if (isSeed) setActiveId(sid)
 
-    const patch = (content: string, sig?: string) =>
+    const patch = (content: string, sig?: string) => {
+      if (activeReqIdRef.current !== reqId) return
       setSessions((prev) =>
         prev.map((s) =>
           s.id === sid
@@ -1423,8 +1493,9 @@ export default function ChatPage() {
             : s
         )
       )
+    }
 
-    setInput('')
+    resetInputBox()
     if (isMobile) inputRef.current?.blur()
     setLoading(true)
 
@@ -1433,14 +1504,18 @@ export default function ChatPage() {
       const res = await fetch('/api/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', ...turnstileHeaders },
+        signal: abortController.signal,
         body: JSON.stringify({
           cv: cvText || undefined,
           messages: withUser
-            .map(({ role, content, sig }) => ({
-              role,
-              content: content.length > 18_000 ? content.slice(0, 18_000) : content,
-              ...(role === 'assistant' && sig ? { sig } : {}),
-            }))
+            .map(({ role, content, sig }) => {
+              const normalized = role === 'assistant' ? stripClientUiTokens(content) : content
+              return {
+                role,
+                content: normalized.length > 18_000 ? normalized.slice(0, 18_000) : normalized,
+                ...(role === 'assistant' && sig ? { sig } : {}),
+              }
+            })
             .slice(-MAX_CONTEXT_MESSAGES),
         }),
       })
@@ -1459,6 +1534,10 @@ export default function ChatPage() {
       while (true) {
         const { done, value } = await reader.read()
         if (done) break
+        if (activeReqIdRef.current !== reqId) {
+          try { await reader.cancel() } catch {}
+          break
+        }
         buffer += decoder.decode(value, { stream: true })
         const lines = buffer.split('\n')
         buffer = lines.pop() || ''
@@ -1492,14 +1571,19 @@ export default function ChatPage() {
       try {
         reply = await runOnce()
       } catch (firstErr: any) {
+        if (firstErr?.name === 'AbortError' || activeReqIdRef.current !== reqId) throw firstErr
         const em = String(firstErr?.message || '')
-        // Only retry transient network/empty errors; if the server already
-        // exhausted its multi-model fallback chain, don't double the wait.
-        if (em.includes('temporarily unavailable') || em.includes('auth failed') || em.includes('rate limited')) {
+        if (
+          em.includes('temporarily unavailable') ||
+          em.includes('auth failed') ||
+          em.includes('rate limited') ||
+          em.includes('sign in')
+        ) {
           throw firstErr
         }
         reply = await runOnce()
       }
+      if (activeReqIdRef.current !== reqId) return
       assistantMsg = reply.text
       if (reply.sig) patch(reply.text, reply.sig)
       // A complete roadmap in this reply becomes a document AND automatically generates an Interactive Calendar artifact
@@ -1509,7 +1593,7 @@ export default function ChatPage() {
         const docTitle = docTitleFrom(docBody)
         const isCvDoc = /ats|cv|resume/i.test(docTitle)
         if (isCvDoc) {
-          setOpenDocId(docId)
+          if (activeIdRef.current === sid) setOpenDocId(docId)
         } else {
           // Automatically generate the OR-scheduled Interactive Learning Calendar grounded in verified courses
           try {
@@ -1535,6 +1619,7 @@ export default function ChatPage() {
             const calRes = await fetch('/api/roadmaps/generate', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
+              signal: abortController.signal,
               body: JSON.stringify({
                 careerObjective: careerGoal.slice(0, 120),
                 hoursPerDay: hrsMatch?.[1] ? Math.max(0.5, Math.min(8, Number.parseFloat(hrsMatch[1]) || 2)) : 2,
@@ -1545,31 +1630,41 @@ export default function ChatPage() {
                 fast: true,
               }),
             })
+            if (activeReqIdRef.current !== reqId) return
             const calJson = (await calRes.json().catch(() => null)) as { ok?: boolean; roadmap?: RoadmapCalendar } | null
             if (calRes.ok && calJson?.roadmap) {
               const generatedCal = calJson.roadmap
               setRoadmaps((prev) => [generatedCal, ...prev.filter((r) => r.id !== generatedCal.id)])
               // Append calendar token into the assistant message so the interactive preview artifact appears inline!
               patch(`${assistantMsg}\n\n[[roadmap-calendar:${generatedCal.id}]]`, reply.sig)
-              openRoadmapPanel(generatedCal.id)
-            } else {
+              if (activeIdRef.current === sid) openRoadmapPanel(generatedCal.id)
+            } else if (activeIdRef.current === sid) {
               setOpenDocId(docId)
             }
           } catch {
-            setOpenDocId(docId)
+            if (activeIdRef.current === sid) setOpenDocId(docId)
           }
         }
       }
-      if (cvText && cvQuota && cvQuota.remaining <= 0 && !autoPromptedCreditModalRef.current) {
-        autoPromptedCreditModalRef.current = true
-        openCreditModal()
-      }
     } catch (err: any) {
+      if (err?.name === 'AbortError' || activeReqIdRef.current !== reqId) {
+        setSessions((prev) =>
+          prev.map((s) =>
+            s.id === sid && s.messages[s.messages.length - 1]?.content === ''
+              ? { ...s, messages: [...s.messages.slice(0, -1), { role: 'assistant', content: '_Stopped generating._' }] }
+              : s
+          )
+        )
+        return
+      }
       const msg = err?.message || 'Something went wrong. Please try again.'
       setError(msg)
       patch(`Sorry, I encountered an error: ${msg}`)
     } finally {
-      setLoading(false)
+      if (activeReqIdRef.current === reqId) {
+        activeAbortRef.current = null
+        setLoading(false)
+      }
     }
   }
 
@@ -2062,7 +2157,11 @@ export default function ChatPage() {
         setOpenPortfolio({ meta: data.portfolio, html: data.html })
         setPortfolioCodeDraft(data.html)
         setPortfolios((prev) => prev.map((p) => (p.id === data.portfolio!.id ? data.portfolio! : p)))
+      } else {
+        setCvError(data?.error || 'Could not save portfolio changes. Please try again.')
       }
+    } catch {
+      setCvError('Network error saving portfolio changes.')
     } finally {
       setPortfolioCodeSaving(false)
     }
@@ -2124,13 +2223,8 @@ export default function ChatPage() {
     if (!cvQuota) return
     if (cvQuota.remaining > 0) {
       autoPromptedCreditModalRef.current = false
-      return
     }
-    if (!chatLocked && !cvText && !loading && !autoPromptedCreditModalRef.current) {
-      autoPromptedCreditModalRef.current = true
-      openCreditModal()
-    }
-  }, [cvQuota, cvText, loading, chatLocked, openCreditModal])
+  }, [cvQuota])
 
   const handleReceiptFileChange = async (file: File | null) => {
     setReceiptModalError(null)
@@ -2380,14 +2474,27 @@ export default function ChatPage() {
         disabled={loading || chatLocked}
         className="max-h-40 min-h-[1.5rem] flex-1 resize-none border-0 bg-transparent text-base text-foreground outline-none ring-0 focus:border-0 focus:outline-none focus:ring-0 placeholder:text-muted-foreground disabled:opacity-60 sm:text-sm"
       />
-      <button
-        onClick={() => sendMessage()}
-        disabled={(!input.trim() && !cvText) || loading || chatLocked}
-        className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-orange text-white transition-colors hover:bg-orange-600 disabled:opacity-30"
-        aria-label="Send"
-      >
-        {loading ? <FacetedGlyph onAccent kind="spinner" className="h-4 w-4 animate-spin" /> : <FacetedGlyph onAccent kind="send" className="h-4 w-4" />}
-      </button>
+      {loading ? (
+        <button
+          type="button"
+          onClick={stopGenerating}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-rose-600 text-white shadow-sm transition-colors hover:bg-rose-700"
+          aria-label="Stop generating"
+          title="Stop generating"
+        >
+          <span className="h-3 w-3 rounded-[2px] bg-white" />
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => sendMessage()}
+          disabled={(!input.trim() && !cvText) || chatLocked}
+          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-orange text-white transition-colors hover:bg-orange-600 disabled:opacity-30"
+          aria-label="Send"
+        >
+          <FacetedGlyph onAccent kind="send" className="h-4 w-4" />
+        </button>
+      )}
     </div>
   )
   const sidebarToggle = () => {

@@ -1,5 +1,7 @@
 import { NextResponse } from 'next/server'
 import { isCrossSiteRequest } from '@/lib/server/auth'
+import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
+import { detectAtsCvIntent } from '@/lib/chat/intent'
 import { ATS_CV_SYSTEM_PROMPT, PROMPT_LEAK_INDEX, SYSTEM_PROMPT } from '@/lib/server/chat-prompts'
 import { PromptLeakGuard, PROMPT_LEAK_REFUSAL, MODEL_IDENTITY_REPLY } from '@/lib/server/prompt-leak-guard'
 import { buildModelConversation, signAssistantReply, stripLinks, type IncomingTurn } from '@/lib/server/chat-context'
@@ -140,6 +142,13 @@ export const maxDuration = 300
 export async function POST(request: Request) {
   if (isCrossSiteRequest(request)) {
     return NextResponse.json({ error: 'Forbidden cross-site request.' }, { status: 403 })
+  }
+  const userSession = await getActiveUserSessionFromRequest(request)
+  if (!userSession) {
+    return NextResponse.json(
+      { error: 'Please sign in to use the AI Career Advisor.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    )
   }
   let identity: VisitorIdentity
   try {
@@ -309,28 +318,21 @@ export async function POST(request: Request) {
     // burn 6k-11k thinking tokens reconciling Phase 0 vs ATS CV instructions).
     const lastUserMsg =
       [...conversation].reverse().find((m: { role: string }) => m.role === 'user')?.content || ''
-    const isAtsRequest =
-      /\b(ats|resume|cv|curriculum|réécri|rewrit|template|format.*cv|make.*cv|build.*cv)\b/i.test(
-        String(lastUserMsg)
-      ) ||
-      (Boolean(cv) && conversation.length <= 4 && /\b(ats|cv|resume|analyse|analyze)\b/i.test(String(lastUserMsg)))
+    const isAtsRequest = detectAtsCvIntent(String(lastUserMsg), {
+      hasCv: Boolean(cv),
+      messageCount: conversation.length,
+    })
 
     const activeBasePrompt = isAtsRequest ? ATS_CV_SYSTEM_PROMPT : SYSTEM_PROMPT
     const effectiveConversation = isAtsRequest ? conversation.slice(-4) : conversation
 
-    // Only the app's own rules carry system authority. The CV and GitHub
-    // snapshot ride in an <untrusted_context> block of the latest user turn,
-    // and unsigned "assistant" turns are demoted to quoted text.
-    // ATS CV generation keeps its original layout: the CV follows the template
-    // rules inside the system prompt. It is the user's own text, and moving it
-    // out degraded the template output. The GitHub snapshot (third-party text)
-    // stays in the untrusted block either way.
-    const systemMessageContent =
-      isAtsRequest && cv
-        ? `${activeBasePrompt}\n\n## Attached CV (session-only, not stored)\nThe user attached their CV as parsed text. Use every work experience and every education/formation entry from it:\n\n${cv}`
-        : activeBasePrompt
+    // Only the app's own rules carry system authority. Both the attached CV and
+    // the GitHub snapshot ALWAYS ride inside <untrusted_context> in the user turn
+    // (never concatenated into role:'system'), and unsigned assistant turns are
+    // demoted to quoted <earlier_reply> text.
+    const systemMessageContent = activeBasePrompt
     const modelConversation = buildModelConversation(effectiveConversation, {
-      cv: isAtsRequest ? undefined : cv,
+      cv,
       githubSnapshot: ghSnapshot,
     })
 
@@ -413,15 +415,18 @@ export async function POST(request: Request) {
     // accidentally drafted the entire document inside delta.reasoning_content and
     // hit max_tokens before emitting delta.content.
     function salvageFromReasoning(reasoningText: string): string {
+      const lead = isAtsRequest
+        ? 'Here is your tailored 1-page ATS CV:'
+        : 'Here is your personalized career roadmap:'
       const fenced = reasoningText.match(/```roadmap\s*\n([\s\S]*?)```/i)
       if (fenced?.[1] && fenced[1].trim().length > 120) {
-        return `Here is your tailored 1-page ATS CV:\n\n\`\`\`roadmap\n${fenced[1].trim()}\n\`\`\``
+        return `${lead}\n\n\`\`\`roadmap\n${fenced[1].trim()}\n\`\`\``
       }
       const openFenceIdx = reasoningText.lastIndexOf('```roadmap')
       if (openFenceIdx !== -1) {
         const body = reasoningText.slice(openFenceIdx + 10).trim()
         if (body.length > 200 && /^#\s+/m.test(body)) {
-          return `Here is your tailored 1-page ATS CV:\n\n\`\`\`roadmap\n${body.replace(/```$/, '').trim()}\n\`\`\``
+          return `${lead}\n\n\`\`\`roadmap\n${body.replace(/```$/, '').trim()}\n\`\`\``
         }
       }
       return ''

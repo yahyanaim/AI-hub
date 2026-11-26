@@ -383,11 +383,6 @@ export async function POST(req: NextRequest) {
   const wantsEmail = body.emailReminders !== false
   if (wantsEmail) {
     const accountEmail = await getStoredUserEmail(user.username).catch(() => null)
-    const fallbackBodyEmail =
-      typeof body.reminderEmail === 'string' && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(body.reminderEmail.trim())
-        ? body.reminderEmail.trim().toLowerCase()
-        : null
-    const targetEmail = accountEmail || fallbackBodyEmail
     const reminderMinutes =
       typeof body.reminderMinutes === 'number' && Number.isFinite(body.reminderMinutes)
         ? Math.max(5, Math.min(120, Math.round(body.reminderMinutes)))
@@ -396,7 +391,7 @@ export async function POST(req: NextRequest) {
     emailNotification = await sendRoadmapCalendarEmail(saved.roadmap, {
       username: user.username,
       displayName: user.displayName,
-      recipientEmail: targetEmail,
+      recipientEmail: accountEmail,
       reminderMinutes,
     })
   }
