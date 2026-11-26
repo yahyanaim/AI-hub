@@ -439,6 +439,65 @@ export function AdminDashboardClient({
       setUserActionBusy(false)
     }
   }, [])
+  const [sendingVerifyUser, setSendingVerifyUser] = useState<string | null>(null)
+  const [sentVerifyUsers, setSentVerifyUsers] = useState<Record<string, boolean>>({})
+  const [verifyUserNotice, setVerifyUserNotice] = useState<{
+    username: string
+    text: string
+    ok: boolean
+  } | null>(null)
+
+  const handleSendVerifyEmail = useCallback(
+    async (target: { username: string; email?: string }) => {
+      if (!target.email || sendingVerifyUser) return
+      setSendingVerifyUser(target.username)
+      setVerifyUserNotice(null)
+      try {
+        const res = await fetch('/api/admin/users/verify-email', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: target.username }),
+        })
+        const json = (await res.json().catch(() => ({}))) as {
+          ok?: boolean
+          sent?: boolean
+          status?: string
+          email?: string
+          error?: string
+          emailService?: AdminDashboardPayload['emailService']
+        }
+        if (json.emailService) {
+          setData((prev) => (prev ? { ...prev, emailService: json.emailService } : prev))
+        }
+        if (res.ok && json.ok) {
+          setSentVerifyUsers((prev) => ({ ...prev, [target.username]: true }))
+          const msg = `Verification email sent to ${json.email || target.email} (@${target.username}).`
+          setVerifyUserNotice({ username: target.username, text: msg, ok: true })
+          setUserActionFeedback((prev) =>
+            inspectedUser?.username === target.username ? { text: msg, ok: true } : prev
+          )
+        } else {
+          const errMsg =
+            json.error ||
+            (json.status === 'queued_no_provider'
+              ? 'RESEND_API_KEY is not configured in Vercel environment.'
+              : json.status === 'skipped_quota'
+              ? 'Daily/monthly Resend free-tier email cap reached.'
+              : `Could not send verification email to @${target.username}.`)
+          setVerifyUserNotice({ username: target.username, text: errMsg, ok: false })
+          setUserActionFeedback((prev) =>
+            inspectedUser?.username === target.username ? { text: errMsg, ok: false } : prev
+          )
+        }
+      } catch {
+        const errMsg = `Network error sending verification email to @${target.username}.`
+        setVerifyUserNotice({ username: target.username, text: errMsg, ok: false })
+      } finally {
+        setSendingVerifyUser(null)
+      }
+    },
+    [sendingVerifyUser, inspectedUser]
+  )
   const [creditRequests, setCreditRequests] = useState<
     Array<{
       id: string
@@ -1186,6 +1245,55 @@ export function AdminDashboardClient({
                       ? 'Quota Reached'
                       : 'Active'}
                   </span>
+                </div>
+
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400">
+                      Email Verification
+                    </span>
+                    {renderedUser.email ? (
+                      <span
+                        className={cn(
+                          'inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                          renderedUser.emailVerified
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                        )}
+                      >
+                        {renderedUser.emailVerified ? 'Verified' : 'Unverified'}
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center rounded-full bg-slate-200/80 px-2 py-0.5 text-[10px] font-semibold text-slate-600 dark:bg-white/10 dark:text-slate-400">
+                        No email
+                      </span>
+                    )}
+                  </div>
+                  {renderedUser.email && (
+                    <p className="mt-1 truncate text-xs font-medium text-slate-800 dark:text-slate-200" title={renderedUser.email}>
+                      {renderedUser.email}
+                    </p>
+                  )}
+                  {renderedUser.email && !renderedUser.emailVerified && !renderedUser.disabled && (
+                    <button
+                      type="button"
+                      disabled={sendingVerifyUser === renderedUser.username}
+                      onClick={() => void handleSendVerifyEmail(renderedUser)}
+                      className={cn(
+                        'mt-2.5 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors disabled:opacity-50',
+                        sentVerifyUsers[renderedUser.username]
+                          ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
+                          : 'border-brand-orange/35 bg-brand-orange/10 text-brand-orange hover:bg-brand-orange hover:text-white'
+                      )}
+                    >
+                      <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
+                      {sendingVerifyUser === renderedUser.username
+                        ? 'Sending verification email…'
+                        : sentVerifyUsers[renderedUser.username]
+                        ? 'Verification Sent ✓ (Resend)'
+                        : 'Send Verification Email'}
+                    </button>
+                  )}
                 </div>
 
                 <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.02]">
@@ -2941,6 +3049,30 @@ export function AdminDashboardClient({
                               </div>
                             </div>
 
+                            {verifyUserNotice && (
+                              <div
+                                className={cn(
+                                  'flex items-center justify-between gap-3 border-b px-6 py-2.5 text-xs font-medium',
+                                  verifyUserNotice.ok
+                                    ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                                    : 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-300'
+                                )}
+                              >
+                                <span className="flex items-center gap-2">
+                                  <FacetedGlyph kind="mail" className="h-3.5 w-3.5 shrink-0" />
+                                  {verifyUserNotice.text}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() => setVerifyUserNotice(null)}
+                                  className="shrink-0 rounded-md px-1.5 py-0.5 text-[11px] opacity-75 hover:opacity-100"
+                                  aria-label="Dismiss notice"
+                                >
+                                  ✕
+                                </button>
+                              </div>
+                            )}
+
                             <div className="overflow-x-auto">
                               <table className="w-full text-left text-xs">
                                 <thead className="border-b border-slate-100 text-[11px] font-semibold uppercase tracking-wider text-slate-400 dark:border-white/10">
@@ -3064,16 +3196,42 @@ export function AdminDashboardClient({
                                                   <FacetedGlyph kind="mail" className="h-3.5 w-3.5 shrink-0 text-brand-orange/80" />
                                                   <span className="truncate">{u.email}</span>
                                                 </span>
-                                                <span
-                                                  className={cn(
-                                                    'inline-flex items-center rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold',
-                                                    u.emailVerified
-                                                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
-                                                      : 'bg-slate-200/70 text-slate-600 dark:bg-white/10 dark:text-slate-400'
+                                                <div className="flex flex-wrap items-center gap-1.5">
+                                                  <span
+                                                    className={cn(
+                                                      'inline-flex items-center rounded-full px-1.5 py-0.5 text-[9.5px] font-semibold',
+                                                      u.emailVerified
+                                                        ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400'
+                                                        : 'bg-slate-200/70 text-slate-600 dark:bg-white/10 dark:text-slate-400'
+                                                    )}
+                                                  >
+                                                    {u.emailVerified ? 'Verified' : 'Unverified'}
+                                                  </span>
+                                                  {!u.emailVerified && !u.disabled && (
+                                                    <button
+                                                      type="button"
+                                                      disabled={sendingVerifyUser === u.username}
+                                                      onClick={(e) => {
+                                                        e.stopPropagation()
+                                                        void handleSendVerifyEmail(u)
+                                                      }}
+                                                      title={`Send verification code email to ${u.email}`}
+                                                      className={cn(
+                                                        'inline-flex items-center gap-1 rounded-full border px-2 py-0.5 text-[10px] font-semibold transition-colors disabled:opacity-50',
+                                                        sentVerifyUsers[u.username]
+                                                          ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 hover:bg-emerald-500/20 dark:text-emerald-300'
+                                                          : 'border-brand-orange/35 bg-brand-orange/10 text-brand-orange hover:bg-brand-orange hover:text-white'
+                                                      )}
+                                                    >
+                                                      <FacetedGlyph kind="mail" className="h-2.5 w-2.5" />
+                                                      {sendingVerifyUser === u.username
+                                                        ? 'Sending…'
+                                                        : sentVerifyUsers[u.username]
+                                                        ? 'Sent ✓'
+                                                        : 'Send Verify'}
+                                                    </button>
                                                   )}
-                                                >
-                                                  {u.emailVerified ? 'Verified' : 'Unverified'}
-                                                </span>
+                                                </div>
                                               </div>
                                             ) : (
                                               <span className="inline-flex items-center rounded-full bg-amber-500/12 px-2 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
