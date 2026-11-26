@@ -802,9 +802,10 @@ export function SubmitForm() {
         {/* Nav buttons */}
         <div className="mt-8 flex items-center justify-between">
           <button
+            type="button"
             onClick={() => setStep((s) => Math.max(0, s - 1) as Step)}
             disabled={step === 0}
-            className="btn-ghost"
+            className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-sm font-semibold text-foreground transition-all hover:text-brand-orange disabled:pointer-events-none disabled:opacity-40"
           >
             <FacetedGlyph kind="chevron-left" className="h-4 w-4" />
             Back

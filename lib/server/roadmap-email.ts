@@ -167,8 +167,8 @@ export function renderGoogleCalendarStyleEmail(
             <td style="padding:14px 24px;border-bottom:1px solid #e8eaed;background-color:#ffffff;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td width="34" valign="middle" style="padding-right:10px;">
-                    <img src="${escapeHtml(baseUrl)}/logo.png" alt="AIHubTools" width="28" height="28" style="display:block;width:28px;height:28px;border-radius:7px;object-fit:contain;" />
+                  <td width="38" valign="middle" style="padding-right:10px;">
+                    <img src="${escapeHtml(baseUrl)}/icons/favicon-192.png" alt="AIHubTools" width="30" height="30" style="display:block;width:30px;height:30px;border-radius:8px;object-fit:cover;" />
                   </td>
                   <td valign="middle" style="font-size:13px;font-weight:600;color:#5f6368;">
                     AIHubTools Learning Calendar &middot; Reminder

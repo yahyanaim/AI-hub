@@ -408,7 +408,7 @@ export default function MyMentoringPage() {
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <Link
                 href={`/profile/${data.username}`}
-                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3.5 text-xs font-semibold text-white transition-colors hover:bg-white/20"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full border border-white/25 bg-white/15 px-3.5 text-xs font-semibold text-white backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.35)] transition-all hover:border-brand-orange/60 hover:bg-white/25"
               >
                 <FacetedGlyph kind="chevron-left" onAccent className="h-3 w-3" />
                 @{data.username}

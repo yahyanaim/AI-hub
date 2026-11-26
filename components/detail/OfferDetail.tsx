@@ -603,9 +603,10 @@ export function OfferDetail({ slug, initial }: { slug: string; initial?: Offer }
               <div className="mt-5 border-t border-border pt-4">
                 <Link
                   href={`/offers/${offer.category}`}
-                  className="liquid-glass-btn-accent inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold active:scale-[0.98]"
+                  className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-foreground transition-all hover:text-brand-orange active:scale-[0.98]"
                 >
-                  ← Browse more {categoryLabel} offers
+                  <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
+                  Browse more {categoryLabel} offers
                 </Link>
               </div>
             </div>

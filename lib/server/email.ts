@@ -498,7 +498,7 @@ export function getEmailBaseUrl(): string {
 }
 
 export function getEmailLogoUrl(): string {
-  return `${getEmailBaseUrl()}/logo.png`
+  return `${getEmailBaseUrl()}/icons/favicon-192.png`
 }
 
 export function renderEmailBrandHeaderRow(subtitle: string, rightHtml = ''): string {
@@ -507,8 +507,8 @@ export function renderEmailBrandHeaderRow(subtitle: string, rightHtml = ''): str
             <td style="background-color:#0f172a;padding:18px 24px;">
               <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                 <tr>
-                  <td width="40" valign="middle" style="padding-right:12px;">
-                    <img src="${logoUrl}" alt="AIHubTools" width="32" height="32" style="display:block;width:32px;height:32px;border-radius:8px;background-color:#ffffff;padding:3px;object-fit:contain;" />
+                  <td width="44" valign="middle" style="padding-right:12px;">
+                    <img src="${logoUrl}" alt="AIHubTools" width="34" height="34" style="display:block;width:34px;height:34px;border-radius:9px;object-fit:cover;" />
                   </td>
                   <td valign="middle" style="font-size:15px;font-weight:700;color:#ffffff;letter-spacing:-0.01em;">
                     AIHubTools <span style="color:#94a3b8;font-weight:500;">&middot;</span> <span style="color:#FF6B00;">${escapeEmailHtml(subtitle)}</span>

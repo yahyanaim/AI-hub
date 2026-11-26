@@ -172,7 +172,7 @@ export function RepoDetail({ slug, initial }: { slug: string; initial?: Repo }) 
     <div className="container-page py-8">
       <Link
         href="/edittools"
-        className="liquid-glass-chip mb-6 inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-brand-orange/45 hover:text-brand-orange"
+        className="liquid-glass-btn mb-6 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-foreground transition-all hover:text-brand-orange"
       >
         <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
         All editing tools

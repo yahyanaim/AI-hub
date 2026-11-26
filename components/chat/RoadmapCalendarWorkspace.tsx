@@ -368,13 +368,13 @@ export function RoadmapCalendarWorkspace({
         style={{ paddingTop: 'max(0.65rem, env(safe-area-inset-top))' }}
       >
         <div className="flex min-w-0 items-center gap-2.5">
-          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-slate-200/80 bg-white p-1.5 shadow-sm dark:border-white/15 dark:bg-white">
+          <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl shadow-sm ring-1 ring-brand-orange/30">
             <Image
-              src="/logo.png"
+              src="/icons/favicon-192.png"
               alt="AIHubTools"
-              width={24}
-              height={24}
-              className="h-full w-full object-contain"
+              width={36}
+              height={36}
+              className="h-full w-full object-cover"
             />
           </span>
           <div className="min-w-0">
@@ -547,9 +547,9 @@ export function RoadmapCalendarWorkspace({
               onClick={() => setWeekIndex((w) => Math.max(0, w - 1))}
               disabled={safeWeekIdx === 0}
               aria-label="Previous week"
-              className="liquid-glass-control inline-flex h-6 w-6 items-center justify-center rounded-full text-foreground disabled:opacity-30"
+              className="liquid-glass-btn inline-flex h-7 w-7 items-center justify-center rounded-full text-foreground transition-all hover:text-brand-orange disabled:pointer-events-none disabled:opacity-35"
             >
-              <FacetedGlyph kind="chevron-left" className="h-3 w-3" />
+              <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
             </button>
             <span className="min-w-[126px] text-center font-mono text-[10.5px] font-semibold text-foreground">
               W{safeWeekIdx + 1}/{roadmap.weeks.length} · {formatMonthLabel(currentWeek.startDate).replace(/, \d{4}$/, '')}
@@ -559,9 +559,9 @@ export function RoadmapCalendarWorkspace({
               onClick={() => setWeekIndex((w) => Math.min(roadmap.weeks.length - 1, w + 1))}
               disabled={safeWeekIdx >= roadmap.weeks.length - 1}
               aria-label="Next week"
-              className="liquid-glass-control inline-flex h-6 w-6 items-center justify-center rounded-full text-foreground disabled:opacity-30"
+              className="liquid-glass-btn inline-flex h-7 w-7 items-center justify-center rounded-full text-foreground transition-all hover:text-brand-orange disabled:pointer-events-none disabled:opacity-35"
             >
-              <FacetedGlyph kind="chevron-right" className="h-3 w-3" />
+              <FacetedGlyph kind="chevron-right" className="h-3.5 w-3.5" />
             </button>
             <button
               type="button"

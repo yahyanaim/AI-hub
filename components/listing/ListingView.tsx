@@ -447,7 +447,7 @@ function ListingViewInner<T extends { id: string }>({
             onClick={(e) => { e.preventDefault(); setPageAndScroll((p) => Math.max(1, p - 1)) }}
             aria-disabled={page === 1}
             aria-label="Previous page"
-            className="btn-ghost flex items-center gap-1 px-3 py-2 text-sm aria-disabled:pointer-events-none aria-disabled:opacity-30"
+            className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold text-foreground transition-all hover:text-brand-orange aria-disabled:pointer-events-none aria-disabled:opacity-35"
           >
             <FacetedGlyph kind="chevron-left" className="h-4 w-4" />
             Prev
@@ -490,7 +490,7 @@ function ListingViewInner<T extends { id: string }>({
             onClick={(e) => { e.preventDefault(); setPageAndScroll((p) => Math.min(totalPages, p + 1)) }}
             aria-disabled={page === totalPages}
             aria-label="Next page"
-            className="btn-ghost flex items-center gap-1 px-3 py-2 text-sm aria-disabled:pointer-events-none aria-disabled:opacity-30"
+            className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-sm font-semibold text-foreground transition-all hover:text-brand-orange aria-disabled:pointer-events-none aria-disabled:opacity-35"
           >
             Next
             <FacetedGlyph kind="chevron-right" className="h-4 w-4" />

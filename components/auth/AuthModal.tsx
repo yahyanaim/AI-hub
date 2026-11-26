@@ -628,9 +628,10 @@ export function AuthModal() {
               <button
                 type="button"
                 onClick={() => { setMode('login'); setNameError(null); setInfoNotice(null) }}
-                className="w-full py-1 text-center text-xs font-medium text-muted-foreground hover:text-foreground"
+                className="liquid-glass-btn inline-flex w-full items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold text-foreground transition-all hover:text-brand-orange"
               >
-                ← Back to Sign in
+                <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
+                Back to Sign in
               </button>
             </form>
           )}

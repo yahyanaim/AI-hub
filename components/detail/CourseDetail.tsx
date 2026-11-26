@@ -1001,9 +1001,10 @@ export function CourseDetail({ slug, initial }: { slug: string; initial?: Course
               <div className="mt-5 border-t border-white/55 pt-4 dark:border-white/10">
                 <Link
                   href={`/courses/${course.category}`}
-                  className="liquid-glass-chip inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground/85 transition-colors hover:border-brand-orange/45 hover:text-brand-orange"
+                  className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-foreground transition-all hover:text-brand-orange active:scale-[0.98]"
                 >
-                  ← Browse more {categoryLabel} courses
+                  <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
+                  Browse more {categoryLabel} courses
                 </Link>
               </div>
             </div>
