@@ -46,6 +46,7 @@ export async function POST(req: NextRequest) {
       html: tpl.html,
       text: tpl.text,
       category: 'password_reset',
+      username: created.username,
       criticalAuth: true,
     })
     providerStatus = dispatch.status

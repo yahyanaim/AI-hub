@@ -520,6 +520,7 @@ export type SafeUserSummary = {
   userId?: string
   username: string
   displayName: string
+  avatarUrl?: string
   email?: string
   emailVerified?: boolean
   emailVerifiedAt?: string
@@ -530,6 +531,8 @@ export type SafeUserSummary = {
   portfoliosCount?: number
   disabled?: boolean
 }
+
+export type UserEmailFilter = 'all' | 'verified' | 'unverified' | 'missing'
 
 export type UserPortfolioSummaryStats = {
   totalPortfolios: number
@@ -547,6 +550,7 @@ export async function listSafeUsersPage(opts?: {
   limit?: number
   cvMonthlyLimit?: number
   status?: 'all' | 'zero' | 'partial' | 'maxed'
+  emailStatus?: UserEmailFilter
   sort?: 'name' | 'createdAt' | 'quota'
   dir?: 'asc' | 'desc'
 }): Promise<{
@@ -555,6 +559,7 @@ export async function listSafeUsersPage(opts?: {
   page: number
   limit: number
   quotaDistribution: { zero: number; partial: number; maxed: number }
+  emailDistribution: { verified: number; unverified: number; missing: number }
   portfolioStats: UserPortfolioSummaryStats
 }> {
   const page = Math.max(1, Math.min(100, opts?.page ?? 1))
@@ -562,6 +567,7 @@ export async function listSafeUsersPage(opts?: {
   const q = (opts?.query ?? '').trim().toLowerCase()
   const cvLimit = opts?.cvMonthlyLimit ?? 1
   const statusFilter = opts?.status ?? 'all'
+  const emailFilter: UserEmailFilter = opts?.emailStatus ?? 'all'
   const sortField = opts?.sort ?? 'createdAt'
   const sortDir = opts?.dir === 'asc' ? 1 : -1
   const month = utcMonthKey()
@@ -576,14 +582,29 @@ export async function listSafeUsersPage(opts?: {
   })
 
   if (!isRedisConfigured()) {
-    const all = Array.from(memUsers.values())
-      .filter(
-        (u) =>
+    const emailDistribution = { verified: 0, unverified: 0, missing: 0 }
+    const memAll = Array.from(memUsers.values())
+    for (const u of memAll) {
+      const em = resolveStoredUserEmail(u)
+      if (!em) emailDistribution.missing++
+      else if (u.emailVerified) emailDistribution.verified++
+      else emailDistribution.unverified++
+    }
+    const all = memAll
+      .filter((u) => {
+        const em = resolveStoredUserEmail(u)
+        const matchesQ =
           !q ||
           u.username.includes(q) ||
           u.displayName.toLowerCase().includes(q) ||
-          (u.email && u.email.toLowerCase().includes(q))
-      )
+          (em && em.toLowerCase().includes(q))
+        const matchesEmail =
+          emailFilter === 'all' ||
+          (emailFilter === 'verified' && Boolean(em && u.emailVerified)) ||
+          (emailFilter === 'unverified' && Boolean(em && !u.emailVerified)) ||
+          (emailFilter === 'missing' && !em)
+        return Boolean(matchesQ && matchesEmail)
+      })
       .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt))
     const total = all.length
     const portfolioStats = emptyPortfolioStats()
@@ -614,6 +635,7 @@ export async function listSafeUsersPage(opts?: {
       page,
       limit,
       quotaDistribution: { zero: total, partial: 0, maxed: 0 },
+      emailDistribution,
       portfolioStats,
     }
   }
@@ -648,12 +670,13 @@ export async function listSafeUsersPage(opts?: {
       page,
       limit,
       quotaDistribution: { zero: 0, partial: 0, maxed: 0 },
+      emailDistribution: { verified: 0, unverified: 0, missing: 0 },
       portfolioStats: emptyPortfolioStats(),
     }
   }
 
-  // Batch all 7 keys per user using chunked MGET commands (1 billable cmd per 30 users
-  // instead of 7 billable GET commands per user — ~99.5% fewer Upstash commands).
+  // Batch all 8 keys per user using chunked MGET commands (1 billable cmd per 30 users
+  // instead of 8 billable GET commands per user — ~99.5% fewer Upstash commands).
   const allKeys: string[] = []
   for (const u of usernames) {
     const devHash = hmacIdentifier('usr', u)
@@ -664,10 +687,11 @@ export async function listSafeUsersPage(opts?: {
       cvPromoBonusQuotaKey(devHash),
       portfolioCreditKey(u),
       promoPortfolioCreditKey(u),
-      `aihunt:portfolios:${devHash}`
+      `aihunt:portfolios:${devHash}`,
+      `aihunt:user:profile:v1:${u}`
     )
   }
-  const MGET_CHUNK_KEYS = 210 // 30 users * 7 keys per single MGET command
+  const MGET_CHUNK_KEYS = 240 // 30 users * 8 keys per single MGET command
   const mgetCmds: string[][] = []
   for (let offset = 0; offset < allKeys.length; offset += MGET_CHUNK_KEYS) {
     mgetCmds.push(['MGET', ...allKeys.slice(offset, offset + MGET_CHUNK_KEYS)])
@@ -682,20 +706,31 @@ export async function listSafeUsersPage(opts?: {
   const summaries: SafeUserSummary[] = []
   const zaddCmds: string[][] = []
   const quotaDistribution = { zero: 0, partial: 0, maxed: 0 }
+  const emailDistribution = { verified: 0, unverified: 0, missing: 0 }
   const portfolioStats = emptyPortfolioStats()
 
   if (flatValues.length > 0) {
     for (let i = 0; i < usernames.length; i++) {
-      const rawUser = flatValues[i * 7]
-      const rawCv = flatValues[i * 7 + 1]
-      const rawBonus = flatValues[i * 7 + 2]
-      const rawPromoBonus = flatValues[i * 7 + 3]
-      const rawPortfolioCredits = flatValues[i * 7 + 4]
-      const rawPromoPortfolioCredits = flatValues[i * 7 + 5]
-      const rawPortfolios = flatValues[i * 7 + 6]
+      const rawUser = flatValues[i * 8]
+      const rawCv = flatValues[i * 8 + 1]
+      const rawBonus = flatValues[i * 8 + 2]
+      const rawPromoBonus = flatValues[i * 8 + 3]
+      const rawPortfolioCredits = flatValues[i * 8 + 4]
+      const rawPromoPortfolioCredits = flatValues[i * 8 + 5]
+      const rawPortfolios = flatValues[i * 8 + 6]
+      const rawProfile = flatValues[i * 8 + 7]
       if (typeof rawUser !== 'string') continue
       try {
         const parsed = JSON.parse(rawUser) as Partial<StoredUser>
+        let avatarUrl: string | undefined
+        if (typeof rawProfile === 'string' && rawProfile.trim()) {
+          try {
+            const prof = JSON.parse(rawProfile) as { avatarUrl?: unknown }
+            if (typeof prof?.avatarUrl === 'string' && prof.avatarUrl.trim()) {
+              avatarUrl = prof.avatarUrl.trim()
+            }
+          } catch {}
+        }
         const uname = typeof parsed.username === 'string' ? parsed.username : usernames[i]!
         const displayName =
           typeof parsed.displayName === 'string' && parsed.displayName.trim()
@@ -747,21 +782,37 @@ export async function listSafeUsersPage(opts?: {
         }
 
         const aihId = `AIH-${hmacIdentifier('usr', uname).slice(0, 6).toUpperCase()}`
+        const resolvedEmail = resolveStoredUserEmail(parsed)
+        const isEmailVerified = Boolean(resolvedEmail && parsed.emailVerified)
+        if (!resolvedEmail) emailDistribution.missing++
+        else if (isEmailVerified) emailDistribution.verified++
+        else emailDistribution.unverified++
+
         const matchesQuery =
-          !q || uname.includes(q) || displayName.toLowerCase().includes(q) || aihId.toLowerCase().includes(q)
+          !q ||
+          uname.includes(q) ||
+          displayName.toLowerCase().includes(q) ||
+          aihId.toLowerCase().includes(q) ||
+          (resolvedEmail ? resolvedEmail.toLowerCase().includes(q) : false)
         const matchesStatus =
           statusFilter === 'all' ||
           (statusFilter === 'zero' && cvUsed === 0) ||
           (statusFilter === 'partial' && cvUsed > 0 && cvUsed < effectiveLimit) ||
           (statusFilter === 'maxed' && cvUsed >= effectiveLimit)
+        const matchesEmail =
+          emailFilter === 'all' ||
+          (emailFilter === 'verified' && isEmailVerified) ||
+          (emailFilter === 'unverified' && Boolean(resolvedEmail && !isEmailVerified)) ||
+          (emailFilter === 'missing' && !resolvedEmail)
 
-        if (matchesQuery && matchesStatus) {
+        if (matchesQuery && matchesStatus && matchesEmail) {
           summaries.push({
             userId: aihId,
             username: uname,
             displayName,
-            email: resolveStoredUserEmail(parsed),
-            emailVerified: Boolean(parsed.emailVerified),
+            ...(avatarUrl ? { avatarUrl } : {}),
+            email: resolvedEmail,
+            emailVerified: isEmailVerified,
             emailVerifiedAt: parsed.emailVerifiedAt,
             createdAt,
             cvUsedThisMonth: cvUsed,
@@ -788,7 +839,7 @@ export async function listSafeUsersPage(opts?: {
   })
   const total = summaries.length
   const users = summaries.slice((page - 1) * limit, page * limit)
-  return { users, total, page, limit, quotaDistribution, portfolioStats }
+  return { users, total, page, limit, quotaDistribution, emailDistribution, portfolioStats }
 }
 
 export async function updateUserByAdmin(input: {
@@ -1301,6 +1352,119 @@ export async function resetPasswordWithRecoveryCode(
   await unrevokeUserSessions(uname)
 
   return { ok: true, username: uname }
+}
+
+export async function renameUserAccount(
+  rawOldUsername: string,
+  rawNewUsername: string
+): Promise<
+  | { ok: true; username: string; displayName: string; unchanged?: boolean }
+  | { ok: false; status: number; error: string }
+> {
+  const oldU = normalizeUsername(rawOldUsername)
+  const newU = normalizeUsername(rawNewUsername)
+  if (!oldU || oldU.length < 2) {
+    return { ok: false, status: 400, error: 'Invalid current account.' }
+  }
+  if (!newU || newU.length < 2 || newU.length > 24) {
+    return { ok: false, status: 400, error: 'Username must be 2–24 characters (letters, numbers, underscores).' }
+  }
+  const RESERVED = new Set([
+    'admin',
+    'administrator',
+    'root',
+    'support',
+    'api',
+    'login',
+    'logout',
+    'register',
+    'signup',
+    'profile',
+    'settings',
+    'mentoring',
+    'my-mentoring',
+    'chat',
+    'tools',
+    'courses',
+    'offers',
+    'submit',
+    'search',
+    'guides',
+  ])
+  if (RESERVED.has(newU)) {
+    return { ok: false, status: 400, error: 'This username is reserved. Please pick another one.' }
+  }
+
+  const existing = await readStoredUser(oldU)
+  if (!existing || existing.disabled) {
+    return { ok: false, status: 404, error: 'Account not found.' }
+  }
+  if (newU === oldU) {
+    return { ok: true, username: oldU, displayName: existing.displayName, unchanged: true }
+  }
+
+  const conflict = await readStoredUser(newU)
+  if (conflict) {
+    return { ok: false, status: 409, error: `@${newU} is already taken. Try a different username.` }
+  }
+
+  const migratedUser: StoredUser = {
+    ...existing,
+    username: newU,
+  }
+
+  if (isRedisConfigured()) {
+    const newKey = `${USER_KEY_PREFIX}${newU}`
+    const oldKey = `${USER_KEY_PREFIX}${oldU}`
+    // Atomic NX create prevents race collisions between two concurrent renames
+    const nxRes = await redisCommandResult<string>(['SET', newKey, JSON.stringify(migratedUser), 'NX'])
+    if (!nxRes.ok || nxRes.result !== 'OK') {
+      return { ok: false, status: 409, error: `@${newU} is already taken. Try a different username.` }
+    }
+
+    const oldDevHash = hmacIdentifier('usr', oldU)
+    const newDevHash = hmacIdentifier('usr', newU)
+    const month = utcMonthKey()
+    const score = String(Date.parse(existing.createdAt) || Date.now())
+
+    // Migrate index, email claim, profile, credits, and quotas
+    const migrateKeys: Array<[string, string]> = [
+      [`aihunt:cv:m:${month}:dev:${oldDevHash}`, `aihunt:cv:m:${month}:dev:${newDevHash}`],
+      [cvBonusQuotaKey(oldDevHash), cvBonusQuotaKey(newDevHash)],
+      [cvPromoBonusQuotaKey(oldDevHash), cvPromoBonusQuotaKey(newDevHash)],
+      [portfolioCreditKey(oldU), portfolioCreditKey(newU)],
+      [promoPortfolioCreditKey(oldU), promoPortfolioCreditKey(newU)],
+      [`aihunt:portfolios:${oldDevHash}`, `aihunt:portfolios:${newDevHash}`],
+      [`aihunt:email:user:v1:${month}:${oldU}`, `aihunt:email:user:v1:${month}:${newU}`],
+    ]
+    const vals = await redisPipeline(migrateKeys.map(([src]) => ['GET', src]))
+    const writeCmds: string[][] = [
+      ['ZREM', USERS_INDEX_KEY, oldU],
+      ['ZADD', USERS_INDEX_KEY, score, newU],
+      ['DEL', oldKey],
+    ]
+    for (let i = 0; i < migrateKeys.length; i++) {
+      const v = vals[i]?.result
+      if (typeof v === 'string') {
+        writeCmds.push(['SET', migrateKeys[i]![1], v])
+        writeCmds.push(['DEL', migrateKeys[i]![0]])
+      }
+    }
+    const email = resolveStoredUserEmail(existing)
+    if (email) {
+      writeCmds.push(['SET', `aihunt:email:${email.toLowerCase()}`, newU])
+    }
+    await redisPipeline(writeCmds).catch(() => null)
+  } else {
+    memUsers.set(newU, migratedUser)
+    memUsers.delete(oldU)
+    const email = resolveStoredUserEmail(existing)
+    if (email) {
+      memEmails.set(email.toLowerCase(), newU)
+    }
+  }
+
+  return { ok: true, username: newU, displayName: migratedUser.displayName }
 }
 
 export function __resetMemUsersForTests() {

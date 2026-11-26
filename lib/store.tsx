@@ -328,6 +328,7 @@ interface AppContextValue {
   updateCurrentUser: (
     patch: Partial<Pick<User, 'displayName' | 'avatarUrl' | 'bio' | 'website' | 'emailVerified'>>
   ) => void
+  renameCurrentUser: (newUsername: string) => void
   signOut: () => Promise<void> | void
   getUser: (id: string) => User | undefined
   getUserByUsername: (username: string) => User | undefined
@@ -1239,6 +1240,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     []
   )
 
+  const renameCurrentUser = useCallback((newUsername: string) => {
+    const clean = newUsername.trim().toLowerCase().replace(/[^a-z0-9_]/g, '').slice(0, MAX_USERNAME_LENGTH)
+    if (clean.length < MIN_USERNAME_LENGTH) return
+    try {
+      localStorage.setItem('ai-hunt-username', clean)
+    } catch {}
+    setState((prev) => {
+      if (!prev.currentUserId) return prev
+      return {
+        ...prev,
+        users: prev.users.map((u) =>
+          u.id === prev.currentUserId ? { ...u, username: clean } : u
+        ),
+      }
+    })
+  }, [])
+
   const signOut = useCallback(async () => {
     authGenerationRef.current += 1
     if (deltaRef.current) {
@@ -1770,6 +1788,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       setOffersLang,
       signIn,
       updateCurrentUser,
+      renameCurrentUser,
       signOut,
       getUser,
       getUserByUsername,
@@ -1823,6 +1842,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       offersLang,
       signIn,
       updateCurrentUser,
+      renameCurrentUser,
       signOut,
       getUser,
       getUserByUsername,

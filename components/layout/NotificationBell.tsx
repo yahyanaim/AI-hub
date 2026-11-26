@@ -82,11 +82,13 @@ export function NotificationBell() {
     const el = btnRef.current
     if (!el || typeof window === 'undefined') return
     const rect = el.getBoundingClientRect()
+    const headerRect = document.querySelector('header')?.getBoundingClientRect()
     const panelWidth = Math.min(400, window.innerWidth - 24)
     const rawRight = window.innerWidth - rect.right
     const maxRight = Math.max(12, window.innerWidth - panelWidth - 12)
+    const minBelowNavbar = headerRect ? Math.round(headerRect.bottom + 12) : Math.round(rect.bottom + 20)
     setCoords({
-      top: Math.round(rect.bottom + 12),
+      top: Math.max(minBelowNavbar, Math.round(rect.bottom + 16)),
       right: Math.round(Math.min(Math.max(12, rawRight), maxRight)),
     })
   }, [])
@@ -247,7 +249,7 @@ export function NotificationBell() {
                 role="dialog"
                 aria-label="Notifications"
                 style={{ top: coords.top, right: coords.right }}
-                className="liquid-glass-popover animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-200 fixed z-50 w-[min(25rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden rounded-3xl !shadow-[0_28px_64px_-16px_rgba(15,23,42,0.32)] dark:!shadow-[0_32px_72px_-16px_rgba(0,0,0,0.82)]"
+                className="liquid-glass-popover animate-in fade-in-0 zoom-in-95 slide-in-from-top-2 duration-200 fixed z-30 w-[min(25rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden rounded-3xl !shadow-[0_28px_64px_-16px_rgba(15,23,42,0.32)] dark:!shadow-[0_32px_72px_-16px_rgba(0,0,0,0.82)]"
               >
                 <div className="flex items-center justify-between border-b border-white/55 px-4 py-3 dark:border-white/10">
                   <span className="text-sm font-semibold text-foreground">Notifications</span>

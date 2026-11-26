@@ -22,6 +22,11 @@ export async function GET(req: NextRequest) {
   const rawStatus = sp.get('status')
   const status =
     rawStatus === 'zero' || rawStatus === 'partial' || rawStatus === 'maxed' ? rawStatus : 'all'
+  const rawEmailStatus = sp.get('emailStatus')
+  const emailStatus =
+    rawEmailStatus === 'verified' || rawEmailStatus === 'unverified' || rawEmailStatus === 'missing'
+      ? rawEmailStatus
+      : 'all'
   const rawSort = sp.get('sort')
   const sort = rawSort === 'name' || rawSort === 'quota' ? rawSort : 'createdAt'
   const dir = sp.get('dir') === 'asc' ? 'asc' : 'desc'
@@ -33,6 +38,7 @@ export async function GET(req: NextRequest) {
     limit,
     cvMonthlyLimit: cfg.cvMonthlyLimit,
     status,
+    emailStatus,
     sort,
     dir,
   })

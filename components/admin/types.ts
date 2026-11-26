@@ -68,6 +68,7 @@ export type SafeUserSummary = {
   userId?: string
   username: string
   displayName: string
+  avatarUrl?: string
   email?: string
   emailVerified?: boolean
   emailVerifiedAt?: string
@@ -85,6 +86,7 @@ export type UsersPageResponse = {
   page: number
   limit: number
   quotaDistribution: { zero: number; partial: number; maxed: number }
+  emailDistribution?: { verified: number; unverified: number; missing: number }
 }
 
 export type AdminDashboardPayload = {

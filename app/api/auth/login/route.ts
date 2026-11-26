@@ -114,6 +114,7 @@ export async function POST(req: NextRequest) {
         html: tpl.html,
         text: tpl.text,
         category: 'verification',
+        username: vCode.username,
         criticalAuth: true,
       }).catch(() => null)
       verificationSent = Boolean(dispatch?.sent)

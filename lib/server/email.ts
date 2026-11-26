@@ -26,6 +26,8 @@ export interface SendEmailInput {
   html: string
   text: string
   category: EmailCategory
+  /** Account username used to enforce the strict 5-email per-user budget. */
+  username?: string
   replyTo?: string
   fromOverride?: string
   attachments?: EmailAttachment[]
@@ -69,12 +71,120 @@ export interface EmailServiceSnapshot {
 
 const EMAIL_DAILY_KEY_PREFIX = 'aihunt:email:daily:'
 const EMAIL_MONTHLY_KEY_PREFIX = 'aihunt:email:monthly:'
+const EMAIL_USER_BUDGET_PREFIX = 'aihunt:email:user:v1:'
 const EMAIL_LOGS_KEY = 'aihunt:email:logs:v1'
 const MAX_LOGS = 40
 
+/**
+ * Per-user email budget (5 emails max per user per month):
+ * - 1 primary slot for password_reset
+ * - 1 primary slot for verification
+ * - 1 primary slot for calendar_reminder
+ * - 2 shared retry ("2nd tentative") slots across those 3 categories (max 2 per category, 5 total).
+ */
+export const USER_EMAIL_MAX_TOTAL = 5
+export const USER_EMAIL_RETRY_RESERVE = 2
+
+type UserBudgetCategory = 'verification' | 'password_reset' | 'calendar_reminder'
+
+export interface UserEmailBudgetState {
+  total: number
+  verification: number
+  password_reset: number
+  calendar_reminder: number
+}
+
 const memDailyCounts = new Map<string, number>()
 const memMonthlyCounts = new Map<string, number>()
+const memUserBudgets = new Map<string, UserEmailBudgetState>()
 const memEmailLogs: EmailLogEntry[] = []
+
+function isUserBudgetCategory(cat: EmailCategory): cat is UserBudgetCategory {
+  return cat === 'verification' || cat === 'password_reset' || cat === 'calendar_reminder'
+}
+
+export async function getUserEmailBudget(username: string, month = utcMonthKey()): Promise<UserEmailBudgetState> {
+  const uname = username.trim().toLowerCase()
+  const key = `${EMAIL_USER_BUDGET_PREFIX}${month}:${uname}`
+  const empty: UserEmailBudgetState = { total: 0, verification: 0, password_reset: 0, calendar_reminder: 0 }
+  if (!uname) return empty
+  if (!isRedisConfigured()) {
+    return memUserBudgets.get(key) ?? empty
+  }
+  const raw = await redisCommand<string>(['get', key])
+  if (!raw || typeof raw !== 'string') return empty
+  try {
+    const p = JSON.parse(raw) as Partial<UserEmailBudgetState>
+    const verification = Math.max(0, Number(p.verification) || 0)
+    const password_reset = Math.max(0, Number(p.password_reset) || 0)
+    const calendar_reminder = Math.max(0, Number(p.calendar_reminder) || 0)
+    const total = Math.max(verification + password_reset + calendar_reminder, Number(p.total) || 0)
+    return { total, verification, password_reset, calendar_reminder }
+  } catch {
+    return empty
+  }
+}
+
+function checkUserEmailBudget(
+  budget: UserEmailBudgetState,
+  category: UserBudgetCategory
+): { allowed: true } | { allowed: false; error: string } {
+  if (budget.total >= USER_EMAIL_MAX_TOTAL) {
+    return {
+      allowed: false,
+      error: `Email limit reached (${budget.total}/${USER_EMAIL_MAX_TOTAL} emails max per user).`,
+    }
+  }
+  const catCount = budget[category]
+  if (catCount >= 2) {
+    const label =
+      category === 'verification'
+        ? 'email verification'
+        : category === 'password_reset'
+          ? 'password reset'
+          : 'calendar reminder'
+    return {
+      allowed: false,
+      error: `Maximum 2 attempts reached for ${label} emails (1 primary + 1 retry).`,
+    }
+  }
+  // Primary slot (catCount === 0) is always reserved for each of the 3 categories.
+  // Second attempt (catCount === 1) draws from the 2 shared retry reserve slots.
+  if (catCount === 1) {
+    const retriesUsed =
+      Math.max(0, budget.verification - 1) +
+      Math.max(0, budget.password_reset - 1) +
+      Math.max(0, budget.calendar_reminder - 1)
+    if (retriesUsed >= USER_EMAIL_RETRY_RESERVE) {
+      return {
+        allowed: false,
+        error: `Both retry reserve emails (${USER_EMAIL_RETRY_RESERVE}/${USER_EMAIL_RETRY_RESERVE}) have been used. Only unused primary email types remain.`,
+      }
+    }
+  }
+  return { allowed: true }
+}
+
+async function recordUserEmailBudgetUse(
+  username: string,
+  category: UserBudgetCategory,
+  month = utcMonthKey()
+): Promise<void> {
+  const uname = username.trim().toLowerCase()
+  if (!uname) return
+  const key = `${EMAIL_USER_BUDGET_PREFIX}${month}:${uname}`
+  const cur = await getUserEmailBudget(uname, month)
+  const next: UserEmailBudgetState = {
+    ...cur,
+    [category]: cur[category] + 1,
+    total: cur.total + 1,
+  }
+  if (!isRedisConfigured()) {
+    memUserBudgets.set(key, next)
+    return
+  }
+  await redisCommand(['set', key, JSON.stringify(next), 'EX', String(60 * 60 * 24 * 35)]).catch(() => null)
+}
 
 export function getConfiguredEmailProvider(): EmailProviderName {
   return process.env.RESEND_API_KEY?.trim() ? 'resend' : 'none'
@@ -257,6 +367,35 @@ export async function sendTransactionalEmail(input: SendEmailInput): Promise<Sen
     }
   }
 
+  // Per-user 5-email max budget (1 verification, 1 password reset, 1 calendar reminder + 2 retry reserves)
+  const budgetUsername = input.username?.trim().toLowerCase()
+  if (budgetUsername && isUserBudgetCategory(input.category)) {
+    const userBudget = await getUserEmailBudget(budgetUsername, month)
+    const budgetCheck = checkUserEmailBudget(userBudget, input.category)
+    if (!budgetCheck.allowed) {
+      await recordEmailLog({
+        id: `em_${randomUUID().slice(0, 10)}`,
+        category: input.category,
+        to,
+        subject: input.subject.slice(0, 120),
+        provider,
+        status: 'quota_exceeded',
+        error: budgetCheck.error,
+        createdAt: new Date().toISOString(),
+      })
+      return {
+        sent: false,
+        status: 'quota_exceeded',
+        provider,
+        dailyUsed: currentDaily,
+        dailyLimit,
+        monthlyUsed: currentMonthly,
+        monthlyLimit,
+        error: budgetCheck.error,
+      }
+    }
+  }
+
   const effectiveDailyCap = input.criticalAuth ? dailyLimit : Math.max(1, dailyLimit - 5)
   const effectiveMonthlyCap = input.criticalAuth ? monthlyLimit : Math.max(10, monthlyLimit - 20)
   if (currentDaily >= effectiveDailyCap || currentMonthly >= effectiveMonthlyCap) {
@@ -326,6 +465,9 @@ export async function sendTransactionalEmail(input: SendEmailInput): Promise<Sen
   const nextCounts = ok
     ? await incrementEmailCounts(day, month)
     : { daily: currentDaily, monthly: currentMonthly }
+  if (ok && budgetUsername && isUserBudgetCategory(input.category)) {
+    await recordUserEmailBudgetUse(budgetUsername, input.category, month)
+  }
   const status: EmailLogEntry['status'] = ok ? 'sent' : 'failed'
 
   await recordEmailLog({

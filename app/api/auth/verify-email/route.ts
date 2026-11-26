@@ -60,8 +60,16 @@ export async function POST(req: NextRequest) {
       html: tpl.html,
       text: tpl.text,
       category: 'verification',
+      username: created.username,
       criticalAuth: true,
     })
+
+    if (dispatch.status === 'quota_exceeded') {
+      return NextResponse.json(
+        { error: dispatch.error || 'Email quota reached for this account.' },
+        { status: 429, headers: NO_STORE }
+      )
+    }
 
     return NextResponse.json(
       {

@@ -369,6 +369,7 @@ export async function sendRoadmapCalendarEmail(
     html: rendered.html,
     text: rendered.text,
     category: 'calendar_reminder',
+    username: opts.username,
     replyTo: 'support@aihubtools.ma',
     fromOverride: process.env.ROADMAP_EMAIL_FROM?.trim() || undefined,
     attachments: [

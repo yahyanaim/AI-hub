@@ -5,6 +5,7 @@ import dynamic from 'next/dynamic'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import { FacetedGlyph, type FacetedGlyphKind } from '@/components/ui/FacetedGlyph'
+import { Avatar } from '@/components/ui/Avatar'
 import { FruitAvatar } from '@/components/ui/FruitAvatar'
 import { cn, formatNumber } from '@/lib/utils'
 import { BarTrendChart, HorizontalBreakdown, LineTrendChart, MiniSparkline } from '@/components/admin/AdminCharts'
@@ -232,6 +233,21 @@ export function AdminDashboardClient({
   const [showHowItWorks, setShowHowItWorks] = useState(false)
   const [isDark, setIsDark] = useState(false)
   const [quotaFilter, setQuotaFilter] = useState<'all' | 'zero' | 'partial' | 'maxed'>('all')
+  const [emailFilter, setEmailFilter] = useState<'all' | 'verified' | 'unverified' | 'missing'>('all')
+  const [inspectedProfile, setInspectedProfile] = useState<{
+    avatarUrl?: string
+    bio?: string
+    headline?: string
+    workplace?: string
+    education?: string
+    location?: string
+    website?: string
+    portfolio?: string
+    github?: string
+    linkedin?: string
+    twitter?: string
+  } | null>(null)
+  const [inspectedProfileLoading, setInspectedProfileLoading] = useState(false)
   const [gscQueriesPage, setGscQueriesPage] = useState(1)
   const [gscPagesPage, setGscPagesPage] = useState(1)
   const [promoPage, setPromoPage] = useState(1)
@@ -406,6 +422,27 @@ export function AdminDashboardClient({
     setEditUserEmail(u.email || '')
     setUserActionFeedback(null)
     setConfirmDeleteUsername(null)
+    setInspectedProfile(null)
+    setInspectedProfileLoading(true)
+    fetch(`/api/profile/${encodeURIComponent(u.username)}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { profile?: {
+        avatarUrl?: string
+        bio?: string
+        headline?: string
+        workplace?: string
+        education?: string
+        location?: string
+        website?: string
+        portfolio?: string
+        github?: string
+        linkedin?: string
+        twitter?: string
+      } | null } | null) => {
+        setInspectedProfile(d?.profile ?? null)
+      })
+      .catch(() => setInspectedProfile(null))
+      .finally(() => setInspectedProfileLoading(false))
   }, [])
 
   const handleDeleteUser = useCallback(async (username: string) => {
@@ -582,12 +619,21 @@ export function AdminDashboardClient({
   const usersQueryRef = useRef(usersQuery)
   const usersPageRef = useRef(usersPage)
   const quotaFilterRef = useRef(quotaFilter)
+  const emailFilterRef = useRef(emailFilter)
   const fetchUsersRef = useRef<
-    (q: string, page: number, status?: 'all' | 'zero' | 'partial' | 'maxed') => Promise<void>
+    (
+      q: string,
+      page: number,
+      status?: 'all' | 'zero' | 'partial' | 'maxed',
+      sortField?: 'name' | 'createdAt' | 'quota',
+      sortDir?: 'asc' | 'desc',
+      emailStatus?: 'all' | 'verified' | 'unverified' | 'missing'
+    ) => Promise<void>
   >(async () => {})
   usersQueryRef.current = usersQuery
   usersPageRef.current = usersPage
   quotaFilterRef.current = quotaFilter
+  emailFilterRef.current = emailFilter
 
   const lastDashboardFetchAtRef = useRef<number>(0)
 
@@ -630,11 +676,23 @@ export function AdminDashboardClient({
         if (typeof json.portfolioStats?.promoBannerEnabled === 'boolean') {
           setPromoBannerEnabled(json.portfolioStats.promoBannerEnabled)
         }
-        if (usersQueryRef.current === '' && usersPageRef.current === 1 && quotaFilterRef.current === 'all') {
-          if (json.usersPreview) usersLoadedKeyRef.current = '|1|all|createdAt|desc'
+        if (
+          usersQueryRef.current === '' &&
+          usersPageRef.current === 1 &&
+          quotaFilterRef.current === 'all' &&
+          emailFilterRef.current === 'all'
+        ) {
+          if (json.usersPreview) usersLoadedKeyRef.current = '|1|all|all|createdAt|desc'
           setUsersData(json.usersPreview)
         } else if (opts?.silent) {
-          void fetchUsersRef.current(usersQueryRef.current, usersPageRef.current, quotaFilterRef.current)
+          void fetchUsersRef.current(
+            usersQueryRef.current,
+            usersPageRef.current,
+            quotaFilterRef.current,
+            'createdAt',
+            'desc',
+            emailFilterRef.current
+          )
         }
         if (reqsRes?.ok) {
           const reqJson = (await reqsRes.json()) as {
@@ -799,7 +857,8 @@ export function AdminDashboardClient({
       page: number,
       status: 'all' | 'zero' | 'partial' | 'maxed' = 'all',
       sortField: 'name' | 'createdAt' | 'quota' = 'createdAt',
-      sortDir: 'asc' | 'desc' = 'desc'
+      sortDir: 'asc' | 'desc' = 'desc',
+      emailStatus: 'all' | 'verified' | 'unverified' | 'missing' = 'all'
     ) => {
       setUsersLoading(true)
       try {
@@ -808,6 +867,7 @@ export function AdminDashboardClient({
           page: String(page),
           limit: '15',
           status,
+          emailStatus,
           sort: sortField,
           dir: sortDir,
         })
@@ -820,7 +880,7 @@ export function AdminDashboardClient({
         }
         if (res.ok) {
           const json = (await res.json()) as UsersPageResponse
-          usersLoadedKeyRef.current = `${q}|${page}|${status}|${sortField}|${sortDir}`
+          usersLoadedKeyRef.current = `${q}|${page}|${status}|${emailStatus}|${sortField}|${sortDir}`
           setUsersData(json)
         }
       } finally {
@@ -833,15 +893,15 @@ export function AdminDashboardClient({
 
   useEffect(() => {
     if (section !== 'users') return
-    const targetKey = `${usersQuery}|${usersPage}|${quotaFilter}|${userSort.field}|${userSort.dir}`
+    const targetKey = `${usersQuery}|${usersPage}|${quotaFilter}|${emailFilter}|${userSort.field}|${userSort.dir}`
     if (usersLoadedKeyRef.current === targetKey) {
       return
     }
     const t = setTimeout(() => {
-      void fetchUsers(usersQuery, usersPage, quotaFilter, userSort.field, userSort.dir)
+      void fetchUsers(usersQuery, usersPage, quotaFilter, userSort.field, userSort.dir, emailFilter)
     }, 150)
     return () => clearTimeout(t)
-  }, [section, usersQuery, usersPage, quotaFilter, userSort, fetchUsers])
+  }, [section, usersQuery, usersPage, quotaFilter, emailFilter, userSort, fetchUsers])
 
   const csvCell = (v: unknown): string => {
     const s = String(v ?? '')
@@ -1201,11 +1261,23 @@ export function AdminDashboardClient({
             <div>
               <div className="flex items-start justify-between gap-3 border-b border-slate-200/80 pb-4 dark:border-white/10">
                 <div className="flex items-center gap-3">
-                  <FruitAvatar name={renderedUser.username} size={48} />
+                  <Avatar
+                    name={renderedUser.displayName || renderedUser.username}
+                    src={inspectedProfile?.avatarUrl || renderedUser.avatarUrl}
+                    size={48}
+                    className="rounded-full"
+                  />
                   <div>
-                    <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
-                      {renderedUser.displayName || renderedUser.username}
-                    </h3>
+                    <div className="flex items-center gap-1.5">
+                      <h3 className="font-heading text-base font-semibold text-slate-900 dark:text-white">
+                        {renderedUser.displayName || renderedUser.username}
+                      </h3>
+                      {renderedUser.emailVerified && (
+                        <span title="Verified email" aria-label="Verified email" className="inline-flex shrink-0">
+                          <FacetedGlyph kind="check-circle" className="h-4 w-4" />
+                        </span>
+                      )}
+                    </div>
                     <p className="font-sans text-xs text-slate-500 dark:text-slate-400">
                       @{renderedUser.username} ·{' '}
                       <span className="font-mono font-semibold text-brand-orange">
@@ -1293,6 +1365,106 @@ export function AdminDashboardClient({
                         ? 'Verification Sent ✓ (Resend)'
                         : 'Send Verification Email'}
                     </button>
+                  )}
+                </div>
+
+                {/* User's Rich Profile Information (Bio, Headline, Workplace, Education, Location, Links) */}
+                <div className="rounded-xl border border-slate-200/80 bg-slate-50/70 px-4 py-3 dark:border-white/10 dark:bg-white/[0.02]">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                      Profile Information
+                    </span>
+                    <a
+                      href={`/profile/${encodeURIComponent(renderedUser.username)}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[11px] font-semibold text-brand-orange hover:underline"
+                    >
+                      View Profile &rarr;
+                    </a>
+                  </div>
+                  {inspectedProfileLoading ? (
+                    <p className="mt-2 text-[11px] text-slate-400">Loading profile details…</p>
+                  ) : inspectedProfile &&
+                    (inspectedProfile.headline ||
+                      inspectedProfile.bio ||
+                      inspectedProfile.workplace ||
+                      inspectedProfile.education ||
+                      inspectedProfile.location ||
+                      inspectedProfile.website ||
+                      inspectedProfile.portfolio ||
+                      inspectedProfile.github ||
+                      inspectedProfile.linkedin ||
+                      inspectedProfile.twitter) ? (
+                    <div className="mt-2 space-y-1.5 text-[11.5px] text-slate-700 dark:text-slate-300">
+                      {inspectedProfile.headline && (
+                        <p className="font-semibold text-slate-900 dark:text-white">
+                          {inspectedProfile.headline}
+                        </p>
+                      )}
+                      {inspectedProfile.bio && (
+                        <p className="leading-relaxed text-slate-600 dark:text-slate-300">
+                          {inspectedProfile.bio}
+                        </p>
+                      )}
+                      <div className="space-y-1 pt-1 text-[11px]">
+                        {inspectedProfile.workplace && (
+                          <p>
+                            <span className="text-slate-400">Works at:</span>{' '}
+                            <strong className="font-medium text-slate-800 dark:text-slate-200">
+                              {inspectedProfile.workplace}
+                            </strong>
+                          </p>
+                        )}
+                        {inspectedProfile.education && (
+                          <p>
+                            <span className="text-slate-400">Studied at:</span>{' '}
+                            <strong className="font-medium text-slate-800 dark:text-slate-200">
+                              {inspectedProfile.education}
+                            </strong>
+                          </p>
+                        )}
+                        {inspectedProfile.location && (
+                          <p>
+                            <span className="text-slate-400">Lives in:</span>{' '}
+                            <strong className="font-medium text-slate-800 dark:text-slate-200">
+                              {inspectedProfile.location}
+                            </strong>
+                          </p>
+                        )}
+                      </div>
+                      {(inspectedProfile.website ||
+                        inspectedProfile.portfolio ||
+                        inspectedProfile.github ||
+                        inspectedProfile.linkedin ||
+                        inspectedProfile.twitter) && (
+                        <div className="flex flex-wrap gap-1.5 pt-1.5">
+                          {[
+                            inspectedProfile.website ? { label: 'Website', url: inspectedProfile.website } : null,
+                            inspectedProfile.portfolio ? { label: 'Portfolio', url: inspectedProfile.portfolio } : null,
+                            inspectedProfile.github ? { label: 'GitHub', url: inspectedProfile.github } : null,
+                            inspectedProfile.linkedin ? { label: 'LinkedIn', url: inspectedProfile.linkedin } : null,
+                            inspectedProfile.twitter ? { label: 'X / Twitter', url: inspectedProfile.twitter } : null,
+                          ]
+                            .filter((x): x is { label: string; url: string } => Boolean(x))
+                            .map((lk) => (
+                              <a
+                                key={lk.url}
+                                href={lk.url}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1 rounded-full border border-slate-200 bg-white px-2.5 py-0.5 text-[10.5px] font-medium text-slate-700 hover:border-brand-orange/45 hover:text-brand-orange dark:border-white/10 dark:bg-white/5 dark:text-slate-200"
+                              >
+                                {lk.label} ↗
+                              </a>
+                            ))}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
+                    <p className="mt-1.5 text-[11px] text-slate-400">
+                      No extra bio, intro details, or links added yet.
+                    </p>
                   )}
                 </div>
 
@@ -2926,35 +3098,75 @@ export function AdminDashboardClient({
                       ]}
                     />
 
-                    {/* Filter Pills matching Clients layout */}
-                    <div className="flex flex-wrap items-center gap-2">
-                      {[
-                        { id: 'all' as const, label: 'All', count: data.usersPreview.total },
-                        { id: 'zero' as const, label: 'Available', count: data.cvQuotas.quotaDistribution.zero },
-                        { id: 'partial' as const, label: 'Active', count: data.cvQuotas.quotaDistribution.partial },
-                        { id: 'maxed' as const, label: 'Limit reached', count: data.cvQuotas.quotaDistribution.maxed },
-                      ].map((tab) => {
-                        const active = quotaFilter === tab.id
-                        return (
-                          <button
-                            key={tab.id}
-                            type="button"
-                            onClick={() => {
-                              setQuotaFilter(tab.id)
-                              setUsersPage(1)
-                            }}
-                            className={cn(
-                              'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
-                              active
-                                ? 'border-brand-orange bg-brand-orange/10 text-brand-orange'
-                                : 'border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#13161E] dark:text-slate-300 dark:hover:bg-white/5'
-                            )}
-                          >
-                            <span>{tab.label}</span>
-                            <span className="text-[11px] opacity-75">({formatNumber(tab.count)})</span>
-                          </button>
-                        )
-                      })}
+                    {/* Filter Pills matching Clients layout (Quota + Verified Email filters) */}
+                    <div className="flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap items-center gap-2">
+                        {[
+                          { id: 'all' as const, label: 'All', count: data.usersPreview.total },
+                          { id: 'zero' as const, label: 'Available', count: data.cvQuotas.quotaDistribution.zero },
+                          { id: 'partial' as const, label: 'Active', count: data.cvQuotas.quotaDistribution.partial },
+                          { id: 'maxed' as const, label: 'Limit reached', count: data.cvQuotas.quotaDistribution.maxed },
+                        ].map((tab) => {
+                          const active = quotaFilter === tab.id
+                          return (
+                            <button
+                              key={tab.id}
+                              type="button"
+                              onClick={() => {
+                                setQuotaFilter(tab.id)
+                                setUsersPage(1)
+                              }}
+                              className={cn(
+                                'inline-flex items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                                active
+                                  ? 'border-brand-orange bg-brand-orange/10 text-brand-orange'
+                                  : 'border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#13161E] dark:text-slate-300 dark:hover:bg-white/5'
+                              )}
+                            >
+                              <span>{tab.label}</span>
+                              <span className="text-[11px] opacity-75">({formatNumber(tab.count)})</span>
+                            </button>
+                          )
+                        })}
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {(() => {
+                          const dist = usersData?.emailDistribution ?? data.usersPreview.emailDistribution
+                          return [
+                            { id: 'all' as const, label: 'All Emails', count: null as number | null },
+                            { id: 'verified' as const, label: 'Verified Emails', count: dist?.verified ?? null },
+                            { id: 'unverified' as const, label: 'Unverified', count: dist?.unverified ?? null },
+                            { id: 'missing' as const, label: 'Missing Email', count: dist?.missing ?? null },
+                          ].map((ef) => {
+                            const active = emailFilter === ef.id
+                            return (
+                              <button
+                                key={ef.id}
+                                type="button"
+                                onClick={() => {
+                                  setEmailFilter(ef.id)
+                                  setUsersPage(1)
+                                }}
+                                className={cn(
+                                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors',
+                                  active
+                                    ? ef.id === 'verified'
+                                      ? 'border-emerald-500 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                                      : 'border-brand-orange bg-brand-orange/10 text-brand-orange'
+                                    : 'border-slate-200/80 bg-white text-slate-600 hover:bg-slate-50 dark:border-white/10 dark:bg-[#13161E] dark:text-slate-300 dark:hover:bg-white/5'
+                                )}
+                              >
+                                {ef.id === 'verified' && <FacetedGlyph kind="check-circle" className="h-3.5 w-3.5" />}
+                                <span>{ef.label}</span>
+                                {ef.count !== null && (
+                                  <span className="text-[11px] opacity-75">({formatNumber(ef.count)})</span>
+                                )}
+                              </button>
+                            )
+                          })
+                        })()}
+                      </div>
                     </div>
 
                     <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-[0_1px_2px_rgba(16,24,40,0.04)] dark:border-white/10 dark:bg-[#13161E]">
@@ -3155,8 +3367,9 @@ export function AdminDashboardClient({
                                           <td className="px-3 py-3.5">
                                             <div className="flex items-center gap-3">
                                               <div className="relative inline-flex h-9 w-9 shrink-0 items-center justify-center">
-                                                <FruitAvatar
-                                                  name={u.username || u.displayName}
+                                                <Avatar
+                                                  name={u.displayName || u.username}
+                                                  src={u.avatarUrl}
                                                   size={36}
                                                   className="rounded-full"
                                                 />
@@ -3172,6 +3385,11 @@ export function AdminDashboardClient({
                                                   <p className="truncate font-semibold text-slate-900 dark:text-white">
                                                     {u.displayName}
                                                   </p>
+                                                  {u.emailVerified && (
+                                                    <span title="Verified email" aria-label="Verified email" className="inline-flex shrink-0">
+                                                      <FacetedGlyph kind="check-circle" className="h-3.5 w-3.5" />
+                                                    </span>
+                                                  )}
                                                   {pendingCv && (
                                                     <span className="shrink-0 rounded-full bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:text-amber-300">
                                                       Pending $5

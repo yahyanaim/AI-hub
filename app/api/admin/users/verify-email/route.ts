@@ -65,6 +65,7 @@ export async function POST(req: NextRequest) {
     html: tpl.html,
     text: tpl.text,
     category: 'verification',
+    username: created.username,
     criticalAuth: true,
   })
 

@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { Briefcase, Camera, Github, Globe, GraduationCap, Link2, Linkedin, MapPin, Twitter } from 'lucide-react'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
@@ -231,6 +232,7 @@ function ContributionBanner({
 }
 
 export function ProfileView({ username }: { username: string }) {
+  const router = useRouter()
   const {
     getUserByUsername,
     tools,
@@ -240,6 +242,7 @@ export function ProfileView({ username }: { username: string }) {
     offers,
     currentUser,
     updateCurrentUser,
+    renameCurrentUser,
   } = useApp()
 
   const [tab, setTab] = useState<Tab>('submitted')
@@ -253,6 +256,7 @@ export function ProfileView({ username }: { username: string }) {
 
   // Unified Edit Profile & Account Settings Modal
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [usernameInput, setUsernameInput] = useState('')
   const [emailInput, setEmailInput] = useState('')
   const [bioInput, setBioInput] = useState('')
   const [headlineInput, setHeadlineInput] = useState('')
@@ -363,6 +367,7 @@ export function ProfileView({ username }: { username: string }) {
     richProfile.github ?? (user.githubHandle ? `https://github.com/${user.githubHandle}` : undefined)
 
   const openSettingsModal = (initialError?: string) => {
+    setUsernameInput(user.username)
     setEmailInput(accountEmail ?? '')
     setBioInput(richProfile.bio ?? user.bio ?? '')
     setHeadlineInput(richProfile.headline ?? '')
@@ -420,6 +425,39 @@ export function ProfileView({ username }: { username: string }) {
     setSavingSettings(true)
     setSettingsFeedback(null)
     try {
+      // 0. Rename username if changed
+      let renamedTo: string | null = null
+      const cleanedUsername = usernameInput.trim().toLowerCase().replace(/[^a-z0-9_]/g, '')
+      if (cleanedUsername && cleanedUsername !== user.username.toLowerCase()) {
+        if (cleanedUsername.length < 2 || cleanedUsername.length > 24) {
+          setSettingsFeedback({
+            type: 'err',
+            text: 'Username must be 2–24 characters (letters, numbers, underscores).',
+          })
+          return
+        }
+        const renameRes = await fetch('/api/auth/username', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: cleanedUsername }),
+        })
+        const renameJson = (await renameRes.json().catch(() => ({}))) as {
+          ok?: boolean
+          username?: string
+          error?: string
+        }
+        if (!renameRes.ok || !renameJson.username) {
+          setSettingsFeedback({
+            type: 'err',
+            text: renameJson.error || 'Could not update username.',
+          })
+          return
+        }
+        renamedTo = renameJson.username
+        renameCurrentUser(renameJson.username)
+        invalidateAuthMeCache()
+      }
+
       // 1. Save Email if changed
       const trimmedEmail = emailInput.trim()
       if (trimmedEmail && trimmedEmail.toLowerCase() !== (accountEmail ?? '').toLowerCase()) {
@@ -476,6 +514,9 @@ export function ProfileView({ username }: { username: string }) {
       setSettingsOpen(false)
       setSettingsFeedback({ type: 'ok', text: 'Profile & settings saved!' })
       setTimeout(() => setSettingsFeedback(null), 3500)
+      if (renamedTo && renamedTo !== username.toLowerCase()) {
+        router.replace(`/profile/${renamedTo}`)
+      }
     } catch {
       setSettingsFeedback({ type: 'err', text: 'Network error. Please try again.' })
     } finally {
@@ -677,20 +718,43 @@ export function ProfileView({ username }: { username: string }) {
             )}
           </div>
 
-          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-left text-sm text-muted-foreground">
+          <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-left text-sm text-muted-foreground">
             <span>@{user.username}</span>
             {user.signupNumber != null && (
               <span className="font-heading text-xs font-bold text-brand-orange">
                 #{user.signupNumber}
               </span>
             )}
+            {isOwn && emailLoaded && !accountEmail && (
+              <button
+                type="button"
+                onClick={() => openSettingsModal()}
+                className="inline-flex items-center gap-1 rounded-full border border-amber-500/40 bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 transition-colors hover:bg-amber-500/20 dark:border-amber-400/35 dark:bg-amber-500/15 dark:text-amber-300"
+              >
+                <FacetedGlyph kind="mail" className="h-3 w-3" />
+                Add your email
+              </button>
+            )}
+            {isOwn &&
+              emailLoaded &&
+              Boolean(accountEmail) &&
+              !(profileEmailVerified || emailVerified || Boolean(user.emailVerified)) && (
+                <button
+                  type="button"
+                  onClick={() => openSettingsModal()}
+                  className="inline-flex items-center gap-1 rounded-full border border-brand-orange/40 bg-brand-orange/12 px-2.5 py-0.5 text-[11px] font-semibold text-brand-orange transition-colors hover:bg-brand-orange hover:text-white"
+                >
+                  <FacetedGlyph kind="mail" className="h-3 w-3" />
+                  Verify your email
+                </button>
+              )}
             {richProfile.headline && (
               <>
                 <span>·</span>
                 <span className="font-medium text-foreground/85">{richProfile.headline}</span>
               </>
             )}
-          </p>
+          </div>
 
           {/* Inline Intro (Bio, Details, Account Creation Date & Links) right under username */}
           {effectiveBio ? (
@@ -916,6 +980,30 @@ export function ProfileView({ username }: { username: string }) {
                   <Camera className="h-3.5 w-3.5 text-brand-orange" />
                   {uploadingAvatar ? 'Uploading…' : 'Change Photo'}
                 </button>
+              </div>
+
+              {/* Change Username */}
+              <div className="space-y-1.5">
+                <p className="text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Username
+                </p>
+                <div className="flex items-center overflow-hidden rounded-xl border border-input bg-background focus-within:border-brand-orange">
+                  <span className="pl-3 pr-1 text-xs font-semibold text-muted-foreground">@</span>
+                  <input
+                    type="text"
+                    minLength={2}
+                    maxLength={24}
+                    value={usernameInput}
+                    onChange={(e) =>
+                      setUsernameInput(e.target.value.toLowerCase().replace(/[^a-z0-9_]/g, ''))
+                    }
+                    placeholder="your_username"
+                    className="h-9 min-w-0 flex-1 bg-transparent pr-3 text-xs font-medium text-foreground outline-none"
+                  />
+                </div>
+                <p className="text-left text-[10.5px] text-muted-foreground">
+                  2–24 characters (lowercase letters, numbers, underscores). Your profile link updates automatically.
+                </p>
               </div>
 
               {/* Bio & Intro */}

@@ -125,3 +125,27 @@ export async function updateUserProfile(
   }
   return { ok: true, profile: next }
 }
+
+export async function migrateUserProfileUsername(
+  oldUsername: string,
+  newUsername: string
+): Promise<void> {
+  const oldU = normalizeUsername(oldUsername)
+  const newU = normalizeUsername(newUsername)
+  if (!oldU || !newU || oldU === newU) return
+
+  const existing = await getUserProfile(oldU)
+  if (!existing) return
+  const migrated: UserProfileData = {
+    ...existing,
+    username: newU,
+    updatedAt: new Date().toISOString(),
+  }
+  if (!isRedisConfigured()) {
+    memProfiles.set(newU, migrated)
+    memProfiles.delete(oldU)
+    return
+  }
+  await redisCommand(['set', `${PROFILE_KEY_PREFIX}${newU}`, JSON.stringify(migrated)]).catch(() => null)
+  await redisCommand(['del', `${PROFILE_KEY_PREFIX}${oldU}`]).catch(() => null)
+}
