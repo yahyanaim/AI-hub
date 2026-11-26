@@ -164,6 +164,49 @@ export async function cloudinaryUploadRaw(
   }
 }
 
+export async function cloudinaryUploadImage(
+  publicId: string,
+  buf: Buffer,
+  mime = 'image/jpeg'
+): Promise<string | null> {
+  const cfg = getCloudinaryConfig()
+  if (!cfg) return null
+
+  try {
+    const timestamp = String(Math.floor(Date.now() / 1000))
+    const transformation = 'c_fill,g_face,w_320,h_320,q_auto,f_auto'
+    const signParams: Record<string, string> = {
+      invalidate: 'true',
+      overwrite: 'true',
+      public_id: publicId,
+      timestamp,
+      transformation,
+    }
+    const signature = signCloudinaryParams(signParams, cfg.apiSecret)
+
+    const form = new FormData()
+    form.append('file', new Blob([new Uint8Array(buf)], { type: mime }), publicId.split('/').pop() || 'avatar')
+    form.append('api_key', cfg.apiKey)
+    form.append('timestamp', timestamp)
+    form.append('public_id', publicId)
+    form.append('overwrite', 'true')
+    form.append('invalidate', 'true')
+    form.append('transformation', transformation)
+    form.append('signature', signature)
+
+    const res = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cfg.cloudName)}/image/upload`, {
+      method: 'POST',
+      body: form,
+      cache: 'no-store',
+    })
+    if (!res.ok) return null
+    const json = (await res.json()) as { secure_url?: string }
+    return typeof json.secure_url === 'string' ? json.secure_url : null
+  } catch {
+    return null
+  }
+}
+
 export async function cloudinaryDownloadUrl(url: string): Promise<Buffer | null> {
   if (!url.startsWith('https://res.cloudinary.com/')) return null
   try {

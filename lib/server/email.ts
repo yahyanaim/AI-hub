@@ -466,3 +466,69 @@ export function renderAccountRecoveryTemplate(opts: {
   const text = `Hi ${opts.displayName || opts.username},\n\nYour AIHubTools username is: @${opts.username}\nYour password recovery code is: ${opts.code}\n\nThis code expires in 15 minutes. If you didn't request this, ignore this email.\n\n— AIHubTools (aihubtools.ma)`
   return { subject, html, text }
 }
+
+/**
+ * Branded AIHubTools One-Time Passcode (OTP) template for sensitive actions & login verification.
+ */
+export function renderSecurityOtpTemplate(opts: {
+  recipientName?: string
+  code: string
+  actionLabel?: string
+  expiresMinutes?: number
+}): { subject: string; html: string; text: string } {
+  const safeName = escapeEmailHtml(opts.recipientName || 'there')
+  const safeCode = escapeEmailHtml(opts.code)
+  const action = opts.actionLabel || 'confirm your request'
+  const safeAction = escapeEmailHtml(action)
+  const expires = opts.expiresMinutes ?? 10
+  const subject = `${opts.code} — Your AIHubTools one-time security code`
+
+  const html = `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /></head>
+<body style="margin:0;padding:0;background-color:#f4f6f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f6f9;padding:28px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="background-color:#0f172a;padding:20px 24px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="font-size:15px;font-weight:700;color:#ffffff;">
+                    <span style="display:inline-block;width:10px;height:10px;border-radius:999px;background-color:#FF6B00;margin-right:8px;"></span>
+                    AIHubTools · Security Code
+                  </td>
+                  <td align="right" style="font-size:11px;font-weight:600;color:#94a3b8;text-transform:uppercase;letter-spacing:0.06em;">
+                    One-Time OTP
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:26px 24px;">
+              <h1 style="margin:0 0 8px 0;font-size:20px;font-weight:700;color:#0f172a;">Your one-time verification code</h1>
+              <p style="margin:0 0 18px 0;font-size:14px;line-height:1.6;color:#475569;">
+                Hi <strong>${safeName}</strong>, use the code below to ${safeAction}:
+              </p>
+              <div style="margin:18px 0;padding:18px;border-radius:12px;background-color:#0f172a;text-align:center;">
+                <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:34px;font-weight:800;letter-spacing:0.28em;color:#FF6B00;">
+                  ${safeCode}
+                </div>
+              </div>
+              <p style="margin:0;font-size:12.5px;color:#64748b;line-height:1.5;">
+                Valid for <strong>${expires} minutes</strong>. Never share this code with anyone — AIHubTools staff will never ask for it.
+              </p>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`
+
+  const text = `Hi ${opts.recipientName || 'there'},\n\nYour AIHubTools one-time code to ${action} is: ${opts.code}\n\nValid for ${expires} minutes. Never share this code.\n\n— AIHubTools (aihubtools.ma)`
+  return { subject, html, text }
+}

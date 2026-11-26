@@ -878,6 +878,32 @@ export function VoucherGuidePanel({
               {openProgram?.status === 'open' ? 'Apply to Program' : 'Open Program Page'}
               <FacetedGlyph kind="external" onAccent className="h-3.5 w-3.5" />
             </Link>
+          ) : upcomingItem?.state === 'live' && upcomingItem.applyUrl ? (
+            upcomingItem.applyUrl.startsWith('http') ? (
+              <a
+                href={upcomingItem.applyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="btn-primary inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold shadow-sm"
+              >
+                Apply Now
+                <FacetedGlyph kind="external" onAccent className="h-3.5 w-3.5" />
+              </a>
+            ) : (
+              <Link
+                href={upcomingItem.applyUrl}
+                onClick={onClose}
+                className="btn-primary inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold shadow-sm"
+              >
+                Apply Now
+                <FacetedGlyph kind="external" onAccent className="h-3.5 w-3.5" />
+              </Link>
+            )
+          ) : upcomingItem?.state === 'live' ? (
+            <span className="btn-primary inline-flex h-9 flex-1 items-center justify-center gap-1.5 rounded-full px-4 text-xs font-semibold shadow-sm">
+              <FacetedGlyph kind="check" onAccent className="h-3.5 w-3.5" />
+              Program Live · Open for Applications
+            </span>
           ) : (
             <button
               type="button"

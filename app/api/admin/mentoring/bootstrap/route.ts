@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from 'next/server'
 import { requireAdminApi } from '@/lib/server/mentoring/http'
 import { computeMentoringAnalytics } from '@/lib/server/mentoring/analytics'
 import { evaluateApplicationSmart, type SmartEvaluationResult } from '@/lib/server/mentoring/evaluator'
+import { listVoucherDrops } from '@/lib/server/mentoring/voucher-drops'
 import {
   getFormVersionById,
   getMentoringSettings,
@@ -42,6 +43,7 @@ export async function GET(req: NextRequest) {
     announcements,
     auditLogs,
     settings,
+    voucherDrops,
   ] = await Promise.all([
     listPartners(),
     listPrograms(),
@@ -55,6 +57,7 @@ export async function GET(req: NextRequest) {
     listAnnouncements(),
     listMentoringAuditLogs(40),
     getMentoringSettings(),
+    listVoucherDrops(),
   ])
 
   const formVersionEntries = await Promise.all(
@@ -102,6 +105,7 @@ export async function GET(req: NextRequest) {
       analytics,
       auditLogs,
       settings,
+      voucherDrops,
     },
     { headers: { 'Cache-Control': 'no-store' } }
   )

@@ -15,6 +15,7 @@ import {
   listTracks,
   revealVoucherCodeAuthorized,
 } from '@/lib/server/mentoring/store'
+import { listVoucherDrops } from '@/lib/server/mentoring/voucher-drops'
 
 export const dynamic = 'force-dynamic'
 
@@ -41,12 +42,13 @@ export async function GET(req: NextRequest) {
     )
   }
 
-  const [applications, beneficiaries, partners, programs, tracks] = await Promise.all([
+  const [applications, beneficiaries, partners, programs, tracks, voucherDrops] = await Promise.all([
     listApplications({ userId: session.username }),
     listBeneficiaries({ userId: session.username }),
     listPartners(),
     listPrograms(),
     listTracks(),
+    listVoucherDrops(),
   ])
 
   const [mentors, allVouchers, allSessions, announcements] =
@@ -134,6 +136,7 @@ export async function GET(req: NextRequest) {
       sessions: mySessions,
       announcements: myAnnouncements,
       openPrograms,
+      voucherDrops,
     },
     { headers: { 'Cache-Control': 'no-store' } }
   )

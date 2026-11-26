@@ -194,6 +194,33 @@ export function AdminMentoringSection() {
   const [mentors, setMentors] = useState<Mentor[]>([])
   const [sessions, setSessions] = useState<MentoringSession[]>([])
   const [vouchers, setVouchers] = useState<MaskedVoucher[]>([])
+  const [voucherDrops, setVoucherDrops] = useState<
+    Array<{
+      id: string
+      title: string
+      subtitle: string
+      trackTag: string
+      value: string
+      unit: string
+      badge: string
+      state: 'disabled' | 'preview' | 'live'
+      applyUrl?: string
+      updatedAt?: string
+    }>
+  >([])
+  const [updatingDropId, setUpdatingDropId] = useState<string | null>(null)
+  const [dropUrlDrafts, setDropUrlDrafts] = useState<Record<string, string>>({})
+  const [editingSuivi, setEditingSuivi] = useState<{
+    id: string
+    fullName: string
+    status: Beneficiary['status']
+    progressPct: number
+    attendancePct: number
+    assessmentScore: number
+    mentorApprovedForVoucher: boolean
+    certificationEarned: boolean
+  } | null>(null)
+  const [savingSuivi, setSavingSuivi] = useState(false)
   const [announcements, setAnnouncements] = useState<Announcement[]>([])
   const [analytics, setAnalytics] = useState<MentoringAnalyticsSummary | null>(null)
   const [auditLogs, setAuditLogs] = useState<MentoringAuditEntry[]>([])
@@ -310,6 +337,14 @@ export function AdminMentoringSection() {
       setMentors(d.mentors || [])
       setSessions(d.sessions || [])
       setVouchers(d.vouchers || [])
+      if (Array.isArray(d.voucherDrops)) {
+        setVoucherDrops(d.voucherDrops)
+        setDropUrlDrafts(
+          Object.fromEntries(
+            (d.voucherDrops as Array<{ id: string; applyUrl?: string }>).map((dr) => [dr.id, dr.applyUrl || ''])
+          )
+        )
+      }
       setAnnouncements(d.announcements || [])
       setAnalytics(d.analytics || null)
       setAuditLogs(d.auditLogs || [])
@@ -1468,7 +1503,29 @@ export function AdminMentoringSection() {
                       </select>
                     </NexoraTableCell>
                     <NexoraTableCell className="text-right font-mono tabular-nums">
-                      {b.progressPct}% / {b.attendancePct}% / {b.assessmentScore}%
+                      <div className="inline-flex items-center gap-2">
+                        <span>
+                          {b.progressPct}% / {b.attendancePct}% / {b.assessmentScore}%
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setEditingSuivi({
+                              id: b.id,
+                              fullName: b.fullName,
+                              status: b.status,
+                              progressPct: b.progressPct,
+                              attendancePct: b.attendancePct,
+                              assessmentScore: b.assessmentScore,
+                              mentorApprovedForVoucher: Boolean(b.mentorApprovedForVoucher),
+                              certificationEarned: Boolean(b.certificationEarned),
+                            })
+                          }
+                          className="rounded-full border border-brand-orange/35 bg-brand-orange/10 px-2.5 py-0.5 font-sans text-[10.5px] font-semibold text-brand-orange transition-colors hover:bg-brand-orange hover:text-white"
+                        >
+                          Edit Suivi
+                        </button>
+                      </div>
                     </NexoraTableCell>
                     <NexoraTableCell className="text-right">
                       <button
@@ -1503,6 +1560,186 @@ export function AdminMentoringSection() {
                 onPageChange={(next) => setPage('beneficiaries', next)}
               />
             </>
+          )}
+
+          {/* Inline Suivi Editor Modal — Updates feed directly into Stage 3 OR Voucher Allocator */}
+          {editingSuivi && (
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Edit scholar suivi"
+              className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm"
+              onClick={() => !savingSuivi && setEditingSuivi(null)}
+            >
+              <div
+                className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl dark:border-white/10 dark:bg-[#13161E]"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 className="font-heading text-sm font-bold text-slate-900 dark:text-white">
+                      Update Learner Suivi · {editingSuivi.fullName}
+                    </h3>
+                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                      Thresholds for voucher eligibility: Progress ≥ 80% · Attendance ≥ 75% · Score ≥ 70%
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingSuivi(null)}
+                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/10"
+                  >
+                    <FacetedGlyph kind="close" className="h-4 w-4" />
+                  </button>
+                </div>
+
+                <div className="mt-4 space-y-3 text-xs">
+                  <div className="grid grid-cols-3 gap-2.5">
+                    <label className="block font-medium text-slate-700 dark:text-slate-300">
+                      Progress %
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={editingSuivi.progressPct}
+                        onChange={(e) =>
+                          setEditingSuivi((prev) =>
+                            prev ? { ...prev, progressPct: Math.max(0, Math.min(100, Number(e.target.value) || 0)) } : prev
+                          )
+                        }
+                        className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 font-mono text-xs dark:border-white/15 dark:bg-slate-900"
+                      />
+                    </label>
+                    <label className="block font-medium text-slate-700 dark:text-slate-300">
+                      Attendance %
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={editingSuivi.attendancePct}
+                        onChange={(e) =>
+                          setEditingSuivi((prev) =>
+                            prev ? { ...prev, attendancePct: Math.max(0, Math.min(100, Number(e.target.value) || 0)) } : prev
+                          )
+                        }
+                        className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 font-mono text-xs dark:border-white/15 dark:bg-slate-900"
+                      />
+                    </label>
+                    <label className="block font-medium text-slate-700 dark:text-slate-300">
+                      Exam Score %
+                      <input
+                        type="number"
+                        min={0}
+                        max={100}
+                        value={editingSuivi.assessmentScore}
+                        onChange={(e) =>
+                          setEditingSuivi((prev) =>
+                            prev ? { ...prev, assessmentScore: Math.max(0, Math.min(100, Number(e.target.value) || 0)) } : prev
+                          )
+                        }
+                        className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 font-mono text-xs dark:border-white/15 dark:bg-slate-900"
+                      />
+                    </label>
+                  </div>
+
+                  <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.03]">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      Mentor Sign-Off (Ready for Official Exam)
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={editingSuivi.mentorApprovedForVoucher}
+                      onChange={(e) =>
+                        setEditingSuivi((prev) =>
+                          prev ? { ...prev, mentorApprovedForVoucher: e.target.checked } : prev
+                        )
+                      }
+                      className="h-4 w-4 accent-[#FF6B00]"
+                    />
+                  </label>
+
+                  <label className="block font-medium text-slate-700 dark:text-slate-300">
+                    Cohort Status
+                    <select
+                      value={editingSuivi.status}
+                      onChange={(e) =>
+                        setEditingSuivi((prev) =>
+                          prev ? { ...prev, status: e.target.value as Beneficiary['status'] } : prev
+                        )
+                      }
+                      className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-white px-2.5 text-xs dark:border-white/15 dark:bg-slate-900"
+                    >
+                      <option value="enrolled">Enrolled</option>
+                      <option value="in_progress">In Progress</option>
+                      <option value="completed">Completed</option>
+                      <option value="certified">Certified</option>
+                      <option value="dropped">Dropped</option>
+                    </select>
+                  </label>
+
+                  <label className="flex cursor-pointer items-center justify-between rounded-xl border border-slate-200 bg-slate-50 px-3 py-2.5 dark:border-white/10 dark:bg-white/[0.03]">
+                    <span className="font-semibold text-slate-800 dark:text-slate-200">
+                      Certification Earned (Passed Official Exam)
+                    </span>
+                    <input
+                      type="checkbox"
+                      checked={editingSuivi.certificationEarned}
+                      onChange={(e) =>
+                        setEditingSuivi((prev) =>
+                          prev ? { ...prev, certificationEarned: e.target.checked } : prev
+                        )
+                      }
+                      className="h-4 w-4 accent-emerald-600"
+                    />
+                  </label>
+
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button
+                      type="button"
+                      disabled={savingSuivi}
+                      onClick={() => setEditingSuivi(null)}
+                      className="rounded-full border border-slate-200 px-4 py-1.5 text-xs font-semibold text-slate-600 dark:border-white/15 dark:text-slate-300"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingSuivi}
+                      onClick={async () => {
+                        setSavingSuivi(true)
+                        try {
+                          const res = await fetch('/api/admin/mentoring/beneficiaries', {
+                            method: 'PATCH',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                              id: editingSuivi.id,
+                              status: editingSuivi.status,
+                              progressPct: editingSuivi.progressPct,
+                              attendancePct: editingSuivi.attendancePct,
+                              assessmentScore: editingSuivi.assessmentScore,
+                              mentorApprovedForVoucher: editingSuivi.mentorApprovedForVoucher,
+                              certificationEarned: editingSuivi.certificationEarned,
+                            }),
+                          })
+                          if (!res.ok) {
+                            flash('err', 'Failed to save learner suivi.')
+                          } else {
+                            flash('ok', `Updated suivi for ${editingSuivi.fullName}. OR Allocator scores recalculated.`)
+                            setEditingSuivi(null)
+                            await loadAll()
+                          }
+                        } finally {
+                          setSavingSuivi(false)
+                        }
+                      }}
+                      className="btn-primary rounded-full px-4 py-1.5 text-xs font-semibold disabled:opacity-50"
+                    >
+                      {savingSuivi ? 'Saving...' : 'Save Suivi'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
           )}
         </NexoraPanel>
       )}
@@ -1587,6 +1824,110 @@ export function AdminMentoringSection() {
       {/* 8. CERTIFICATIONS & VOUCHERS (Full Nexora-Saas Layout) */}
       {tab === 'vouchers' && (
         <div className="space-y-6">
+          {/* Voucher Drops Activation Control — Turn Cisco & Any Voucher ON / Preview / Disabled for /my-mentoring */}
+          {voucherDrops.length > 0 && (
+            <NexoraPanel
+              title="Voucher Drops Activation (Client Sync)"
+              hint="Keep upcoming partner vouchers Disabled/Preview until accepted, then turn any voucher Live (ON) directly from Admin."
+            >
+              <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+                {voucherDrops.map((drop) => {
+                  const busy = updatingDropId === drop.id
+                  const saveDrop = async (nextState: 'disabled' | 'preview' | 'live') => {
+                    setUpdatingDropId(drop.id)
+                    try {
+                      const res = await fetch('/api/admin/mentoring/voucher-drops', {
+                        method: 'PATCH',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({
+                          id: drop.id,
+                          state: nextState,
+                          applyUrl: dropUrlDrafts[drop.id] ?? '',
+                        }),
+                      })
+                      const json = (await res.json().catch(() => null)) as {
+                        ok?: boolean
+                        drops?: typeof voucherDrops
+                        error?: string
+                      } | null
+                      if (!res.ok || !json?.drops) {
+                        flash('err', json?.error || 'Could not update voucher status.')
+                        return
+                      }
+                      setVoucherDrops(json.drops)
+                      flash('ok', `${drop.title} set to ${nextState.toUpperCase()} on /my-mentoring.`)
+                    } finally {
+                      setUpdatingDropId(null)
+                    }
+                  }
+
+                  return (
+                    <div
+                      key={drop.id}
+                      className="flex flex-col justify-between gap-3 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-white/10 dark:bg-white/[0.03]"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="min-w-0">
+                            <p className="truncate font-heading text-sm font-bold text-slate-900 dark:text-white">
+                              {drop.title}
+                            </p>
+                            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                              {drop.trackTag}
+                            </p>
+                          </div>
+                          <span
+                            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${
+                              drop.state === 'live'
+                                ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                                : drop.state === 'preview'
+                                  ? 'bg-brand-orange/15 text-brand-orange'
+                                  : 'bg-slate-200/80 text-slate-600 dark:bg-white/10 dark:text-slate-400'
+                            }`}
+                          >
+                            {drop.state}
+                          </span>
+                        </div>
+
+                        <input
+                          type="text"
+                          value={dropUrlDrafts[drop.id] ?? ''}
+                          onChange={(e) =>
+                            setDropUrlDrafts((prev) => ({ ...prev, [drop.id]: e.target.value }))
+                          }
+                          placeholder="Optional apply URL (/mentoring/... or https://...)"
+                          className="mt-2.5 h-8 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-[11px] text-slate-800 outline-none focus:border-brand-orange dark:border-white/10 dark:bg-slate-900 dark:text-slate-100"
+                        />
+                      </div>
+
+                      <div className="flex items-center gap-1.5">
+                        {(['disabled', 'preview', 'live'] as const).map((st) => (
+                          <button
+                            key={st}
+                            type="button"
+                            disabled={busy}
+                            onClick={() => void saveDrop(st)}
+                            className={`flex-1 rounded-full py-1.5 text-[10.5px] font-semibold capitalize transition-all disabled:opacity-50 ${
+                              drop.state === st
+                                ? st === 'live'
+                                  ? 'bg-emerald-600 text-white shadow-sm'
+                                  : st === 'preview'
+                                    ? 'bg-brand-orange text-white shadow-sm'
+                                    : 'bg-slate-800 text-white dark:bg-white dark:text-slate-900'
+                                : 'border border-slate-200 bg-white text-slate-600 hover:border-brand-orange/50 dark:border-white/10 dark:bg-slate-900 dark:text-slate-300'
+                            }`}
+                          >
+                            {st === 'live' ? 'Live (ON)' : st}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+            </NexoraPanel>
+          )}
+
           <NexoraMetricGrid
             cards={[
               {

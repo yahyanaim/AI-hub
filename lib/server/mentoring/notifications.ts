@@ -53,6 +53,182 @@ const TEMPLATES: Record<
   },
 }
 
+const EVENT_BADGES: Record<
+  NotificationLog['eventType'],
+  { label: string; headline: string; bg: string; color: string; ctaLabel: string }
+> = {
+  application_confirmation: {
+    label: 'Application Received',
+    headline: 'Your application is logged',
+    bg: '#e0f2fe',
+    color: '#0369a1',
+    ctaLabel: 'Track Application Timeline',
+  },
+  shortlisted: {
+    label: 'Shortlisted',
+    headline: 'You advanced to final review',
+    bg: '#ffedd5',
+    color: '#c2410c',
+    ctaLabel: 'View Status in Portal',
+  },
+  accepted: {
+    label: 'Accepted Scholar',
+    headline: 'Welcome to the cohort!',
+    bg: '#dcfce7',
+    color: '#15803d',
+    ctaLabel: 'Open Mentoring Dashboard',
+  },
+  waitlisted: {
+    label: 'Waitlisted',
+    headline: 'Application status update',
+    bg: '#fef3c7',
+    color: '#b45309',
+    ctaLabel: 'View Portal Status',
+  },
+  rejected: {
+    label: 'Decision Update',
+    headline: 'Application decision',
+    bg: '#f1f5f9',
+    color: '#475569',
+    ctaLabel: 'Explore Free Courses',
+  },
+  mentor_assigned: {
+    label: 'Mentor Assigned',
+    headline: 'Meet your assigned mentor',
+    bg: '#e0e7ff',
+    color: '#4338ca',
+    ctaLabel: 'View Mentor Profile',
+  },
+  session_scheduled: {
+    label: 'Session Scheduled',
+    headline: 'Upcoming mentoring session',
+    bg: '#e0f2fe',
+    color: '#0369a1',
+    ctaLabel: 'View Session Details',
+  },
+  voucher_assigned: {
+    label: 'Voucher Unlocked',
+    headline: 'Your 100% Exam Voucher is ready!',
+    bg: '#ffedd5',
+    color: '#ea580c',
+    ctaLabel: 'Reveal Voucher Code',
+  },
+  announcement: {
+    label: 'Program Update',
+    headline: 'Cohort announcement',
+    bg: '#f1f5f9',
+    color: '#334155',
+    ctaLabel: 'Open Mentoring Portal',
+  },
+}
+
+function renderMentoringHtmlEmail(
+  eventType: NotificationLog['eventType'],
+  recipientName: string,
+  bodyText: string,
+  variables: Record<string, string>
+): string {
+  const meta = EVENT_BADGES[eventType]
+  const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.aihubtools.ma').replace(/\/$/, '')
+  const ctaUrl = eventType === 'rejected' ? `${baseUrl}/courses` : `${baseUrl}/my-mentoring`
+
+  const detailRows: Array<[string, string]> = []
+  if (variables.programTitle) detailRows.push(['Program', variables.programTitle])
+  if (variables.trackName) detailRows.push(['Track', variables.trackName])
+  if (variables.referenceCode) detailRows.push(['Reference', variables.referenceCode])
+  if (variables.mentorName) detailRows.push(['Mentor', variables.mentorName])
+  if (variables.sessionTitle) detailRows.push(['Session', variables.sessionTitle])
+  if (variables.scheduledAt) detailRows.push(['Scheduled', variables.scheduledAt])
+  if (variables.certificationName) detailRows.push(['Certification', variables.certificationName])
+
+  const detailTableHtml =
+    detailRows.length > 0
+      ? `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin:18px 0;background-color:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;padding:12px 16px;">
+          ${detailRows
+            .map(
+              ([k, v]) => `<tr>
+                <td width="110" style="padding:5px 8px 5px 0;font-size:12px;font-weight:600;color:#64748b;vertical-align:top;">${escapeEmailHtml(k)}</td>
+                <td style="padding:5px 0;font-size:13px;font-weight:600;color:#0f172a;">${escapeEmailHtml(v)}</td>
+              </tr>`
+            )
+            .join('')}
+        </table>`
+      : ''
+
+  const voucherBannerHtml =
+    eventType === 'voucher_assigned'
+      ? `<div style="margin:18px 0;padding:18px 20px;border-radius:14px;background-color:#0f172a;border:1px solid #1e293b;color:#ffffff;">
+          <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#FF6B00;">
+            100% Exam Voucher · AES-256 Protected
+          </div>
+          <div style="margin-top:6px;font-size:17px;font-weight:700;color:#ffffff;">
+            ${escapeEmailHtml(variables.certificationName || 'Official Certification Exam')}
+          </div>
+          <div style="margin-top:4px;font-size:12.5px;color:#cbd5e1;">
+            Assigned to ${escapeEmailHtml(recipientName)} · Sign in to your AIHubTools portal to securely unlock your code.
+          </div>
+        </div>`
+      : ''
+
+  const paragraphsHtml = bodyText
+    .split(/\n{2,}/)
+    .map(
+      (p) =>
+        `<p style="margin:0 0 12px 0;font-size:14px;line-height:1.65;color:#334155;">${escapeEmailHtml(p).replace(/\n/g, '<br />')}</p>`
+    )
+    .join('')
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /></head>
+<body style="margin:0;padding:0;background-color:#f4f6f9;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;color:#0f172a;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#f4f6f9;padding:28px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:580px;background-color:#ffffff;border:1px solid #e2e8f0;border-radius:16px;overflow:hidden;">
+          <tr>
+            <td style="background-color:#0f172a;padding:20px 24px;">
+              <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+                <tr>
+                  <td style="font-size:15px;font-weight:700;color:#ffffff;">
+                    <span style="display:inline-block;width:10px;height:10px;border-radius:999px;background-color:#FF6B00;margin-right:8px;"></span>
+                    AIHubTools Mentoring &amp; Vouchers
+                  </td>
+                  <td align="right">
+                    <span style="display:inline-block;padding:4px 10px;border-radius:999px;background-color:${meta.bg};color:${meta.color};font-size:11px;font-weight:700;">
+                      ${escapeEmailHtml(meta.label)}
+                    </span>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:26px 24px;">
+              <h1 style="margin:0 0 14px 0;font-size:20px;font-weight:700;color:#0f172a;">${escapeEmailHtml(meta.headline)}</h1>
+              ${voucherBannerHtml}
+              ${detailTableHtml}
+              ${paragraphsHtml}
+              <div style="margin-top:22px;">
+                <a href="${escapeEmailHtml(ctaUrl)}" style="display:inline-block;padding:11px 22px;border-radius:999px;background-color:#FF6B00;color:#ffffff;font-size:13.5px;font-weight:700;text-decoration:none;">
+                  ${escapeEmailHtml(meta.ctaLabel)} &rarr;
+                </a>
+              </div>
+            </td>
+          </tr>
+          <tr>
+            <td style="padding:14px 24px;background-color:#f8fafc;border-top:1px solid #e2e8f0;font-size:11.5px;color:#64748b;">
+              AIHubTools Certification Scholarships · <a href="${escapeEmailHtml(baseUrl)}" style="color:#FF6B00;text-decoration:none;font-weight:600;">aihubtools.ma</a>
+            </td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`
+}
+
 export function renderNotificationTemplate(
   eventType: NotificationLog['eventType'],
   recipientName: string,
@@ -101,7 +277,12 @@ export async function dispatchMentoringNotification(
     payload.variables
   )
 
-  const htmlBody = `<div style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#0f172a;background:#ffffff;border:1px solid #e2e8f0;border-radius:14px;"><div style="font-size:13px;font-weight:700;color:#FF6B00;margin-bottom:12px;">AIHubTools Mentoring &amp; Scholarships</div><div style="font-size:14px;line-height:1.65;white-space:pre-line;">${escapeEmailHtml(body)}</div></div>`
+  const htmlBody = renderMentoringHtmlEmail(
+    payload.eventType,
+    payload.recipientName,
+    body,
+    payload.variables
+  )
 
   const dispatch = await sendTransactionalEmail({
     to: payload.recipientEmail,

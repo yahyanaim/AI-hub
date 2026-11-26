@@ -404,6 +404,8 @@ export interface UpcomingVoucherItem {
   unit: string
   badge: string
   featured?: boolean
+  state?: 'disabled' | 'preview' | 'live'
+  applyUrl?: string
 }
 
 export const UPCOMING_VOUCHER_TICKETS: UpcomingVoucherItem[] = [
@@ -474,7 +476,8 @@ export function UpcomingVoucherTicket({
   isInspected?: boolean
   onInspect?: () => void
 }) {
-  const isActivePreview = Boolean(item.featured)
+  const isLive = item.state === 'live'
+  const isActivePreview = isLive || item.state === 'preview' || (item.state === undefined && Boolean(item.featured))
 
   return (
     <div

@@ -1,9 +1,8 @@
 'use client'
 
-import { notFound, useParams } from 'next/navigation'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { Github } from 'lucide-react'
+import { Briefcase, Camera, Github, Globe, GraduationCap, Link2, Linkedin, MapPin, Twitter } from 'lucide-react'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { useApp } from '@/lib/store'
 import { Avatar } from '@/components/ui/Avatar'
@@ -15,6 +14,20 @@ import { CourseCard } from '@/components/cards/CourseCard'
 import { cn, formatNumber, formatDate } from '@/lib/utils'
 
 type Tab = 'submitted' | 'upvoted' | 'bookmarked'
+
+interface RichProfileState {
+  avatarUrl?: string
+  bio?: string
+  headline?: string
+  workplace?: string
+  education?: string
+  location?: string
+  website?: string
+  github?: string
+  linkedin?: string
+  twitter?: string
+  portfolio?: string
+}
 
 function hashStr(s: string): number {
   let hash = 0
@@ -40,8 +53,11 @@ const SVG_HEAT_STOPS: Array<{ top: string; bottom: string; stroke: string }> = [
   { top: 'rgba(255,148,62,0.98)', bottom: 'rgba(255,107,0,0.92)', stroke: 'rgba(255,255,255,0.75)' },
 ]
 
-/** GitHub-style contribution heatmap rendered as a Liquid Glass profile banner.
- *  The glossy glass dot grid always spans the full banner width, newest week on the right. */
+function prettyUrlLabel(url: string): string {
+  return url.replace(/^https?:\/\/(www\.)?/i, '').replace(/\/$/, '')
+}
+
+/** GitHub-style contribution heatmap rendered as a Liquid Glass profile banner. */
 function ContributionBanner({
   username,
   contributions,
@@ -70,8 +86,6 @@ function ContributionBanner({
   }, [])
 
   const weeks = Math.max(8, Math.floor(bannerW / step))
-  // Full-depth grid from the top, with a small breathing gap above so the
-  // dots don't butt against the banner's edge.
   const rows = Math.max(4, Math.floor((bannerH - 12) / step))
   const width = weeks * step
   const height = rows * step
@@ -80,8 +94,6 @@ function ContributionBanner({
   const cells: Array<{ x: number; y: number; level: number }> = []
   for (let w = 0; w < weeks; w++) {
     for (let d = 0; d < rows; d++) {
-      // Unsigned conversion: the raw hash can exceed int32 and bitwise ops
-      // would flip it negative, producing negative array indices.
       const h = hashStr(`${username}:${w}:${d}`) >>> 0
       const level = h % 100 < density ? 1 + ((h >>> 3) % 4) : 0
       cells.push({ x: w * step, y: d * step, level })
@@ -164,25 +176,69 @@ export function ProfileView({ username }: { username: string }) {
 
   const [tab, setTab] = useState<Tab>('submitted')
   const [accountEmail, setAccountEmail] = useState<string | null>(null)
+  const [emailVerified, setEmailVerified] = useState(false)
   const [emailLoaded, setEmailLoaded] = useState(false)
-  const [editingEmail, setEditingEmail] = useState(false)
+
+  // Rich Facebook-style profile fields loaded from Redis
+  const [richProfile, setRichProfile] = useState<RichProfileState>({})
+
+  // Unified Edit Profile & Account Settings Modal
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [emailInput, setEmailInput] = useState('')
-  const [savingEmail, setSavingEmail] = useState(false)
-  const [emailFeedback, setEmailFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+  const [bioInput, setBioInput] = useState('')
+  const [headlineInput, setHeadlineInput] = useState('')
+  const [workplaceInput, setWorkplaceInput] = useState('')
+  const [educationInput, setEducationInput] = useState('')
+  const [locationInput, setLocationInput] = useState('')
+  const [websiteInput, setWebsiteInput] = useState('')
+  const [githubInput, setGithubInput] = useState('')
+  const [linkedinInput, setLinkedinInput] = useState('')
+  const [twitterInput, setTwitterInput] = useState('')
+  const [portfolioInput, setPortfolioInput] = useState('')
+
+  const [savingSettings, setSavingSettings] = useState(false)
+  const [uploadingAvatar, setUploadingAvatar] = useState(false)
+  const [settingsFeedback, setSettingsFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null)
+
+  // Inline Email Verification OTP inside Settings
+  const [verifyStep, setVerifyStep] = useState<'idle' | 'sent'>('idle')
+  const [verifyCode, setVerifyCode] = useState('')
+  const [verifyBusy, setVerifyBusy] = useState(false)
+
+  const avatarInputRef = useRef<HTMLInputElement>(null)
 
   const user = getUserByUsername(username)
   const isOwnAccount = Boolean(user && currentUser?.id === user.id)
 
+  // Load public rich profile metadata (avatar, bio, intro details, links)
+  useEffect(() => {
+    let active = true
+    fetch(`/api/profile/${encodeURIComponent(username)}`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { profile?: RichProfileState | null } | null) => {
+        if (!active || !d?.profile) return
+        setRichProfile(d.profile)
+      })
+      .catch(() => null)
+    return () => {
+      active = false
+    }
+  }, [username])
+
+  // Load own email & verification status
   useEffect(() => {
     if (!isOwnAccount) return
     let active = true
-    fetch('/api/auth/email', { cache: 'no-store' })
-      .then((r) => (r.ok ? r.json() : null))
-      .then((d: { email?: string | null } | null) => {
+    Promise.all([
+      fetch('/api/auth/email', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
+      fetch('/api/auth/verify-email', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)),
+    ])
+      .then(([emailData, verifyData]: [{ email?: string | null } | null, { emailVerified?: boolean } | null]) => {
         if (!active) return
-        const found = typeof d?.email === 'string' && d.email.trim() ? d.email.trim() : null
+        const found = typeof emailData?.email === 'string' && emailData.email.trim() ? emailData.email.trim() : null
         setAccountEmail(found)
         setEmailInput(found ?? '')
+        setEmailVerified(Boolean(verifyData?.emailVerified))
         setEmailLoaded(true)
       })
       .catch(() => {
@@ -194,9 +250,9 @@ export function ProfileView({ username }: { username: string }) {
   }, [isOwnAccount])
 
   useEffect(() => {
-    if (!editingEmail) return
+    if (!settingsOpen) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') setEditingEmail(false)
+      if (e.key === 'Escape') setSettingsOpen(false)
     }
     window.addEventListener('keydown', onKey)
     document.body.style.overflow = 'hidden'
@@ -204,39 +260,7 @@ export function ProfileView({ username }: { username: string }) {
       window.removeEventListener('keydown', onKey)
       document.body.style.overflow = ''
     }
-  }, [editingEmail])
-
-  const handleSaveEmail = async (e: React.FormEvent) => {
-    e.preventDefault()
-    const trimmed = emailInput.trim()
-    if (!trimmed) {
-      setEmailFeedback({ type: 'err', text: 'Please enter a valid email address.' })
-      return
-    }
-    setSavingEmail(true)
-    setEmailFeedback(null)
-    try {
-      const res = await fetch('/api/auth/email', {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: trimmed }),
-      })
-      const json = (await res.json().catch(() => ({}))) as { email?: string; error?: string }
-      if (!res.ok || !json.email) {
-        setEmailFeedback({ type: 'err', text: json.error || 'Could not save email.' })
-        return
-      }
-      setAccountEmail(json.email)
-      setEmailInput(json.email)
-      setEditingEmail(false)
-      setEmailFeedback({ type: 'ok', text: 'Email saved for voucher notifications.' })
-      setTimeout(() => setEmailFeedback(null), 3500)
-    } catch {
-      setEmailFeedback({ type: 'err', text: 'Network error. Please try again.' })
-    } finally {
-      setSavingEmail(false)
-    }
-  }
+  }, [settingsOpen])
 
   if (!user) {
     return (
@@ -250,6 +274,173 @@ export function ProfileView({ username }: { username: string }) {
         </Link>
       </div>
     )
+  }
+
+  const effectiveAvatar = richProfile.avatarUrl || user.avatarUrl
+  const effectiveBio = richProfile.bio ?? user.bio
+  const effectiveWebsite = richProfile.website ?? user.website
+  const effectiveGithub =
+    richProfile.github ?? (user.githubHandle ? `https://github.com/${user.githubHandle}` : undefined)
+
+  const openSettingsModal = (initialError?: string) => {
+    setEmailInput(accountEmail ?? '')
+    setBioInput(richProfile.bio ?? user.bio ?? '')
+    setHeadlineInput(richProfile.headline ?? '')
+    setWorkplaceInput(richProfile.workplace ?? '')
+    setEducationInput(richProfile.education ?? '')
+    setLocationInput(richProfile.location ?? '')
+    setWebsiteInput(richProfile.website ?? user.website ?? '')
+    setGithubInput(richProfile.github ?? (user.githubHandle ? `https://github.com/${user.githubHandle}` : ''))
+    setLinkedinInput(richProfile.linkedin ?? '')
+    setTwitterInput(richProfile.twitter ?? '')
+    setPortfolioInput(richProfile.portfolio ?? '')
+    setVerifyStep('idle')
+    setVerifyCode('')
+    setSettingsFeedback(initialError ? { type: 'err', text: initialError } : null)
+    setSettingsOpen(true)
+  }
+
+  const handleAvatarUpload = async (file: File) => {
+    if (uploadingAvatar) return
+    if (file.size > 2 * 1024 * 1024) {
+      setSettingsFeedback({ type: 'err', text: 'Photo must be smaller than 2 MB (JPG, PNG, or WebP).' })
+      return
+    }
+    setUploadingAvatar(true)
+    setSettingsFeedback(null)
+    try {
+      const fd = new FormData()
+      fd.append('avatar', file)
+      const res = await fetch('/api/profile/avatar', { method: 'POST', body: fd })
+      const json = (await res.json().catch(() => ({}))) as {
+        ok?: boolean
+        avatarUrl?: string
+        profile?: RichProfileState
+        error?: string
+      }
+      if (!res.ok || !json.avatarUrl) {
+        setSettingsFeedback({ type: 'err', text: json.error || 'Could not upload photo.' })
+        return
+      }
+      setRichProfile((prev) => ({ ...prev, ...(json.profile ?? {}), avatarUrl: json.avatarUrl }))
+      setSettingsFeedback({ type: 'ok', text: 'Profile photo updated!' })
+    } catch {
+      setSettingsFeedback({ type: 'err', text: 'Network error while uploading photo.' })
+    } finally {
+      setUploadingAvatar(false)
+    }
+  }
+
+  const handleSaveProfileSettings = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (savingSettings) return
+    setSavingSettings(true)
+    setSettingsFeedback(null)
+    try {
+      // 1. Save Email if changed
+      const trimmedEmail = emailInput.trim()
+      if (trimmedEmail && trimmedEmail.toLowerCase() !== (accountEmail ?? '').toLowerCase()) {
+        const emailRes = await fetch('/api/auth/email', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: trimmedEmail }),
+        })
+        const emailJson = (await emailRes.json().catch(() => ({}))) as { email?: string; error?: string }
+        if (!emailRes.ok || !emailJson.email) {
+          setSettingsFeedback({ type: 'err', text: emailJson.error || 'Could not save email.' })
+          return
+        }
+        setAccountEmail(emailJson.email)
+        setEmailInput(emailJson.email)
+        setEmailVerified(false)
+      }
+
+      // 2. Save Bio, Intro & Links
+      const profRes = await fetch('/api/profile/me', {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          bio: bioInput,
+          headline: headlineInput,
+          workplace: workplaceInput,
+          education: educationInput,
+          location: locationInput,
+          website: websiteInput,
+          github: githubInput,
+          linkedin: linkedinInput,
+          twitter: twitterInput,
+          portfolio: portfolioInput,
+        }),
+      })
+      const profJson = (await profRes.json().catch(() => ({}))) as {
+        ok?: boolean
+        profile?: RichProfileState
+        error?: string
+      }
+      if (!profRes.ok || !profJson.profile) {
+        setSettingsFeedback({ type: 'err', text: profJson.error || 'Could not save profile details.' })
+        return
+      }
+      setRichProfile(profJson.profile)
+      setSettingsOpen(false)
+      setSettingsFeedback({ type: 'ok', text: 'Profile & settings saved!' })
+      setTimeout(() => setSettingsFeedback(null), 3500)
+    } catch {
+      setSettingsFeedback({ type: 'err', text: 'Network error. Please try again.' })
+    } finally {
+      setSavingSettings(false)
+    }
+  }
+
+  const handleSendVerificationOtp = async () => {
+    if (verifyBusy) return
+    setVerifyBusy(true)
+    setSettingsFeedback(null)
+    try {
+      const res = await fetch('/api/auth/verify-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'send' }),
+      })
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; sent?: boolean; error?: string }
+      if (!res.ok) {
+        setSettingsFeedback({ type: 'err', text: json.error || 'Could not send verification email.' })
+        return
+      }
+      setVerifyStep('sent')
+      setSettingsFeedback({
+        type: 'ok',
+        text: json.sent
+          ? `6-digit code sent to ${accountEmail}. Enter it below to verify.`
+          : 'Verification code created — check your inbox.',
+      })
+    } finally {
+      setVerifyBusy(false)
+    }
+  }
+
+  const handleConfirmVerificationOtp = async () => {
+    if (verifyBusy || verifyCode.trim().length !== 6) return
+    setVerifyBusy(true)
+    setSettingsFeedback(null)
+    try {
+      const res = await fetch('/api/auth/verify-email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'confirm', code: verifyCode.trim() }),
+      })
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string }
+      if (!res.ok) {
+        setSettingsFeedback({ type: 'err', text: json.error || 'Invalid verification code.' })
+        return
+      }
+      setEmailVerified(true)
+      setVerifyStep('idle')
+      setVerifyCode('')
+      setSettingsFeedback({ type: 'ok', text: 'Email verified successfully!' })
+    } finally {
+      setVerifyBusy(false)
+    }
   }
 
   const submittedTools = tools.filter((t) => t.submittedBy === user.id)
@@ -282,47 +473,114 @@ export function ProfileView({ username }: { username: string }) {
       : []),
   ]
 
+  const socialLinks = [
+    effectiveWebsite ? { label: prettyUrlLabel(effectiveWebsite), url: effectiveWebsite, kind: 'website' as const } : null,
+    richProfile.portfolio ? { label: 'Portfolio', url: richProfile.portfolio, kind: 'portfolio' as const } : null,
+    effectiveGithub ? { label: prettyUrlLabel(effectiveGithub), url: effectiveGithub, kind: 'github' as const } : null,
+    richProfile.linkedin ? { label: 'LinkedIn', url: richProfile.linkedin, kind: 'linkedin' as const } : null,
+    richProfile.twitter ? { label: prettyUrlLabel(richProfile.twitter), url: richProfile.twitter, kind: 'twitter' as const } : null,
+  ].filter(Boolean) as Array<{ label: string; url: string; kind: 'website' | 'portfolio' | 'github' | 'linkedin' | 'twitter' }>
+
+  const hasIntroInfo = Boolean(
+    effectiveBio ||
+      richProfile.headline ||
+      richProfile.workplace ||
+      richProfile.education ||
+      richProfile.location ||
+      socialLinks.length > 0
+  )
+
   return (
     <div className="container-page py-8">
+      {/* Hidden Avatar Input */}
+      {isOwn && (
+        <input
+          ref={avatarInputRef}
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          onChange={(e) => {
+            const f = e.target.files?.[0]
+            e.target.value = ''
+            if (f) void handleAvatarUpload(f)
+          }}
+        />
+      )}
+
+      {/* Facebook-style Cover + Header Card */}
       <div className="liquid-glass-sidebar overflow-hidden rounded-3xl">
-        {/* Banner: GitHub-style Liquid Glass contribution heatmap */}
         <ContributionBanner username={user.username} contributions={totalContributions} />
 
-        {/* Twitter-style header: overlapping avatar + top-right Account Settings */}
         <div className="px-5 pb-4 md:px-7">
-          <div className="relative -mt-10 mb-3 flex items-end justify-between gap-3 sm:-mt-12">
-            <Avatar
-              name={user.displayName}
-              src={user.avatarUrl}
-              size={88}
-              className="rounded-full shadow-lg ring-4 ring-white/85 dark:ring-slate-900/80"
-            />
-            {isOwn && emailLoaded && (
-              <button
-                type="button"
-                onClick={() => {
-                  setEmailInput(accountEmail ?? '')
-                  setEmailFeedback(null)
-                  setEditingEmail(true)
-                }}
-                className="liquid-glass-btn relative inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-xs font-semibold"
-              >
-                <FacetedGlyph kind="settings" className="h-3.5 w-3.5" />
-                <span>Settings</span>
-                {!accountEmail && (
-                  <span
-                    aria-label="Email required"
-                    className="h-2 w-2 rounded-full bg-brand-orange ring-2 ring-background"
-                  />
+          <div className="relative -mt-12 mb-3 flex flex-wrap items-end justify-between gap-3 sm:-mt-14">
+            <div className="relative">
+              <Avatar
+                name={user.displayName}
+                src={effectiveAvatar}
+                size={96}
+                className="rounded-full shadow-xl ring-4 ring-white/90 dark:ring-slate-900/90"
+              />
+              {isOwn && (
+                <button
+                  type="button"
+                  disabled={uploadingAvatar}
+                  onClick={() => avatarInputRef.current?.click()}
+                  title="Update profile photo"
+                  aria-label="Update profile photo"
+                  className="absolute bottom-0.5 right-0.5 inline-flex h-8 w-8 items-center justify-center rounded-full border-2 border-white bg-brand-navy text-white shadow-md transition-transform hover:scale-105 hover:bg-brand-orange disabled:opacity-50 dark:border-slate-900"
+                >
+                  {uploadingAvatar ? (
+                    <FacetedGlyph kind="spinner" onAccent className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Camera className="h-3.5 w-3.5" />
+                  )}
+                </button>
+              )}
+            </div>
+
+            {isOwn && (
+              <div className="flex flex-wrap items-center gap-2">
+                {emailLoaded && !accountEmail ? (
+                  <button
+                    type="button"
+                    onClick={() => openSettingsModal('Add your email address first to unlock My Mentoring Programs.')}
+                    className="liquid-glass-badge group inline-flex h-9 items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/12 px-3.5 text-xs font-semibold text-orange-700 transition-all hover:border-brand-orange/60 hover:bg-brand-orange/20 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange"
+                  >
+                    <FacetedGlyph kind="graduation" className="h-3.5 w-3.5" />
+                    My Mentoring
+                    <FacetedGlyph kind="lock" className="h-3 w-3 opacity-80" />
+                  </button>
+                ) : (
+                  <Link
+                    href="/my-mentoring"
+                    className="liquid-glass-badge group inline-flex h-9 items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/12 px-3.5 text-xs font-semibold text-orange-700 transition-all hover:border-brand-orange/60 hover:bg-brand-orange/20 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange"
+                  >
+                    <FacetedGlyph kind="graduation" className="h-3.5 w-3.5" />
+                    My Mentoring
+                    <FacetedGlyph kind="chevron-right" className="h-3 w-3 opacity-75 transition-transform group-hover:translate-x-0.5" />
+                  </Link>
                 )}
-              </button>
+
+                <button
+                  type="button"
+                  onClick={() => openSettingsModal()}
+                  className="liquid-glass-btn relative inline-flex h-9 items-center gap-1.5 rounded-full px-4 text-xs font-semibold"
+                >
+                  <FacetedGlyph kind="settings" className="h-3.5 w-3.5" />
+                  <span>Edit Profile &amp; Settings</span>
+                  {emailLoaded && !accountEmail && (
+                    <span
+                      aria-label="Email required"
+                      className="h-2 w-2 rounded-full bg-brand-orange ring-2 ring-background"
+                    />
+                  )}
+                </button>
+              </div>
             )}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-2">
             <h1 className="font-heading text-2xl font-bold leading-tight">{user.displayName}</h1>
-            {/* Legacy members signed up before the counter existed have no
-                signupNumber, they are early members by definition. */}
             {(user.signupNumber == null || user.signupNumber <= 1000) && (
               <span
                 title={user.signupNumber ? `Verified, member #${user.signupNumber}` : 'Verified, early member'}
@@ -331,197 +589,43 @@ export function ProfileView({ username }: { username: string }) {
                 <FacetedGlyph kind="check-circle" className="h-5 w-5" />
               </span>
             )}
+            {isOwn && emailVerified && (
+              <span className="liquid-glass-badge inline-flex items-center gap-1 rounded-full border-emerald-500/35 bg-emerald-500/15 px-2.5 py-0.5 text-[10.5px] font-semibold text-emerald-700 dark:text-emerald-300">
+                <FacetedGlyph kind="check" className="h-3 w-3" />
+                Email Verified
+              </span>
+            )}
           </div>
-          <p className="mt-0.5 flex items-center gap-1.5 text-sm text-muted-foreground">
-            @{user.username}
+
+          <p className="mt-0.5 flex flex-wrap items-center gap-1.5 text-left text-sm text-muted-foreground">
+            <span>@{user.username}</span>
             {user.signupNumber != null && (
-              <span
-                title={`Member number ${user.signupNumber}`}
-                aria-label={`Member number ${user.signupNumber}`}
-                className="font-heading text-xs font-bold text-brand-orange"
-              >
+              <span className="font-heading text-xs font-bold text-brand-orange">
                 #{user.signupNumber}
               </span>
             )}
+            {richProfile.headline && (
+              <>
+                <span>·</span>
+                <span className="font-medium text-foreground/85">{richProfile.headline}</span>
+              </>
+            )}
           </p>
 
-          {isOwn && (
-            <div className="mt-2.5 flex flex-wrap items-center gap-2">
-              {emailLoaded && !accountEmail ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmailInput('')
-                    setEmailFeedback({
-                      type: 'err',
-                      text: 'Add your email address first to unlock My Mentoring Programs.',
-                    })
-                    setEditingEmail(true)
-                  }}
-                  className="liquid-glass-badge group inline-flex items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/12 px-3 py-1 text-xs font-semibold text-orange-700 transition-all hover:border-brand-orange/60 hover:bg-brand-orange/20 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange"
-                >
-                  <FacetedGlyph kind="graduation" className="h-3.5 w-3.5" />
-                  My Mentoring Programs
-                  <FacetedGlyph kind="lock" className="h-3 w-3 opacity-80" />
-                </button>
-              ) : (
-                <Link
-                  href="/my-mentoring"
-                  className="liquid-glass-badge group inline-flex items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/12 px-3 py-1 text-xs font-semibold text-orange-700 transition-all hover:border-brand-orange/60 hover:bg-brand-orange/20 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange"
-                >
-                  <FacetedGlyph kind="graduation" className="h-3.5 w-3.5" />
-                  My Mentoring Programs
-                  <FacetedGlyph kind="chevron-right" className="h-3 w-3 opacity-75 transition-transform group-hover:translate-x-0.5" />
-                </Link>
-              )}
-            </div>
-          )}
-
-          {isOwn && !editingEmail && emailFeedback && (
+          {isOwn && !settingsOpen && settingsFeedback && (
             <p
               className={cn(
-                'mt-1.5 text-left text-xs font-medium',
-                emailFeedback.type === 'ok'
+                'mt-2 text-left text-xs font-medium',
+                settingsFeedback.type === 'ok'
                   ? 'text-emerald-600 dark:text-emerald-400'
                   : 'text-rose-600 dark:text-rose-400'
               )}
             >
-              {emailFeedback.text}
+              {settingsFeedback.text}
             </p>
           )}
 
-          {/* Minimal & Clean Account Settings Modal */}
-          {isOwn && editingEmail && (
-            <div
-              role="dialog"
-              aria-modal="true"
-              aria-label="Account Settings"
-              className="fixed inset-0 z-50 flex items-center justify-center px-4"
-            >
-              <div
-                className="absolute inset-0 bg-black/50 backdrop-blur-sm animate-fade-in"
-                onClick={() => setEditingEmail(false)}
-              />
-              <div className="liquid-glass-modal relative w-full max-w-sm rounded-2xl p-6 animate-slide-up">
-                <div className="flex items-center justify-between gap-2">
-                  <h2 className="font-heading text-base font-bold text-foreground">
-                    Account Settings
-                  </h2>
-                  <button
-                    type="button"
-                    onClick={() => setEditingEmail(false)}
-                    aria-label="Close"
-                    className="rounded-lg p-1 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
-                  >
-                    <FacetedGlyph kind="close" className="h-4 w-4" />
-                  </button>
-                </div>
-
-                <form onSubmit={handleSaveEmail} className="mt-5 space-y-4">
-                  <div>
-                    <p className="text-left text-[11px] font-medium text-muted-foreground">
-                      Name
-                    </p>
-                    <p className="mt-1 flex items-center gap-2 text-left text-sm font-semibold text-foreground">
-                      <span>{user.displayName}</span>
-                      <span className="font-mono text-xs font-normal text-muted-foreground">
-                        @{user.username}
-                      </span>
-                    </p>
-                  </div>
-
-                  <div>
-                    <label
-                      htmlFor="profile-account-email"
-                      className="block text-left text-[11px] font-medium text-muted-foreground"
-                    >
-                      Email
-                    </label>
-                    <input
-                      id="profile-account-email"
-                      type="email"
-                      required
-                      autoFocus
-                      value={emailInput}
-                      onChange={(e) => {
-                        setEmailInput(e.target.value)
-                        setEmailFeedback(null)
-                      }}
-                      placeholder="you@example.com"
-                      className="mt-1.5 h-10 w-full rounded-xl border border-input bg-background px-3.5 text-sm text-foreground outline-none transition-colors focus:border-brand-orange focus:ring-2 focus:ring-brand-orange/20"
-                    />
-                  </div>
-
-                  {emailFeedback && (
-                    <p
-                      role="alert"
-                      className={cn(
-                        'text-left text-xs font-medium',
-                        emailFeedback.type === 'ok'
-                          ? 'text-emerald-600 dark:text-emerald-400'
-                          : 'text-rose-600 dark:text-rose-400'
-                      )}
-                    >
-                      {emailFeedback.text}
-                    </p>
-                  )}
-
-                  <div className="flex items-center justify-end gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setEditingEmail(false)
-                        setEmailInput(accountEmail ?? '')
-                        setEmailFeedback(null)
-                      }}
-                      className="liquid-glass-btn h-9 rounded-full px-4 text-xs font-semibold"
-                    >
-                      Cancel
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={savingEmail || !emailInput.trim()}
-                      className="btn-primary h-9 rounded-full px-5 text-xs font-semibold disabled:opacity-50"
-                    >
-                      {savingEmail ? 'Saving...' : 'Save'}
-                    </button>
-                  </div>
-                </form>
-              </div>
-            </div>
-          )}
-
-          {user.bio && (
-            <p className="mt-2 max-w-lg text-sm text-foreground">{user.bio}</p>
-          )}
-
-          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <span>Joined {formatDate(user.createdAt)}</span>
-            {user.website && (
-              <a
-                href={user.website}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 text-accent hover:underline"
-              >
-                <FacetedGlyph kind="external" className="h-3 w-3" />
-                Website
-              </a>
-            )}
-            {user.githubHandle && (
-              <a
-                href={`https://github.com/${user.githubHandle}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="flex items-center gap-1 hover:text-foreground"
-              >
-                <Github className="h-3 w-3" />
-                {user.githubHandle}
-              </a>
-            )}
-          </div>
-
-          {/* Twitter-style inline stats */}
+          {/* Inline Stats Strip */}
           <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
             <span className="flex items-center gap-1.5">
               <FacetedGlyph kind="wrench" className="h-3.5 w-3.5 text-brand-orange" />
@@ -567,71 +671,430 @@ export function ProfileView({ username }: { username: string }) {
         </div>
       </div>
 
-      {/* Content */}
-      <div className="mt-6">
-        {tab === 'submitted' && (
-          <div className="space-y-8">
-            {submittedTools.length > 0 && (
-              <Section items={submittedTools} label="Tools" type="tool" />
+      {/* Facebook-Style 2-Column Body: Left Sticky "Intro" Card + Right Activity Feed */}
+      <div className="mt-6 grid items-start gap-6 lg:grid-cols-12">
+        {/* LEFT FACEBOOK-STYLE INTRO SIDEBAR */}
+        <aside className="liquid-glass-sidebar space-y-4 rounded-3xl p-5 lg:sticky lg:top-24 lg:col-span-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="font-heading text-base font-bold text-foreground">Intro</h2>
+            {isOwn && (
+              <button
+                type="button"
+                onClick={() => openSettingsModal()}
+                className="text-xs font-semibold text-brand-orange hover:underline"
+              >
+                Edit
+              </button>
             )}
-            {submittedDevTools.length > 0 && (
-              <Section items={submittedDevTools} label="Dev Tools" type="devtool" />
+          </div>
+
+          {effectiveBio ? (
+            <p className="border-b border-white/60 pb-3.5 text-center text-sm leading-relaxed text-foreground/90 dark:border-white/10">
+              {effectiveBio}
+            </p>
+          ) : isOwn ? (
+            <button
+              type="button"
+              onClick={() => openSettingsModal()}
+              className="liquid-glass-chip w-full rounded-xl py-2 text-xs font-semibold text-muted-foreground transition-colors hover:text-brand-orange"
+            >
+              + Add a short bio
+            </button>
+          ) : null}
+
+          <ul className="space-y-2.5 text-xs text-foreground/90">
+            {richProfile.workplace && (
+              <li className="flex items-start gap-2.5">
+                <Briefcase className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange" />
+                <span>
+                  Works at <strong className="font-semibold">{richProfile.workplace}</strong>
+                </span>
+              </li>
             )}
-            {submittedRepos.length > 0 && (
-              <Section items={submittedRepos} label="Repos" type="repo" />
+            {richProfile.education && (
+              <li className="flex items-start gap-2.5">
+                <GraduationCap className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange" />
+                <span>
+                  Studied at <strong className="font-semibold">{richProfile.education}</strong>
+                </span>
+              </li>
             )}
-            {submittedTools.length === 0 &&
-              submittedDevTools.length === 0 &&
-              submittedRepos.length === 0 && (
+            {richProfile.location && (
+              <li className="flex items-start gap-2.5">
+                <MapPin className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange" />
+                <span>
+                  Lives in <strong className="font-semibold">{richProfile.location}</strong>
+                </span>
+              </li>
+            )}
+            <li className="flex items-start gap-2.5 text-muted-foreground">
+              <FacetedGlyph kind="calendar" className="mt-0.5 h-4 w-4 shrink-0 text-brand-orange/80" />
+              <span>Joined {formatDate(user.createdAt)}</span>
+            </li>
+          </ul>
+
+          {socialLinks.length > 0 && (
+            <div className="space-y-2 border-t border-white/60 pt-3.5 dark:border-white/10">
+              <p className="text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                Links
+              </p>
+              <div className="flex flex-col gap-1.5">
+                {socialLinks.map((item) => (
+                  <a
+                    key={item.url}
+                    href={item.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="liquid-glass-chip flex items-center gap-2 rounded-xl px-3 py-2 text-xs font-medium text-foreground transition-colors hover:border-brand-orange/45 hover:text-brand-orange"
+                  >
+                    {item.kind === 'github' ? (
+                      <Github className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                    ) : item.kind === 'linkedin' ? (
+                      <Linkedin className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                    ) : item.kind === 'twitter' ? (
+                      <Twitter className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                    ) : item.kind === 'portfolio' ? (
+                      <Link2 className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                    ) : (
+                      <Globe className="h-3.5 w-3.5 shrink-0 text-brand-orange" />
+                    )}
+                    <span className="truncate">{item.label}</span>
+                  </a>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {isOwn && (
+            <button
+              type="button"
+              onClick={() => openSettingsModal()}
+              className="liquid-glass-chip w-full rounded-full py-2 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
+            >
+              {hasIntroInfo ? 'Edit Details & Links' : 'Complete Your Profile'}
+            </button>
+          )}
+        </aside>
+
+        {/* RIGHT ACTIVITY CONTENT */}
+        <div className="min-w-0 lg:col-span-8">
+          {tab === 'submitted' && (
+            <div className="space-y-8">
+              {submittedTools.length > 0 && <Section items={submittedTools} label="Tools" type="tool" />}
+              {submittedDevTools.length > 0 && <Section items={submittedDevTools} label="Dev Tools" type="devtool" />}
+              {submittedRepos.length > 0 && <Section items={submittedRepos} label="Repos" type="repo" />}
+              {submittedTools.length === 0 && submittedDevTools.length === 0 && submittedRepos.length === 0 && (
                 <EmptyState message="No submissions yet." />
               )}
-          </div>
-        )}
+            </div>
+          )}
 
-        {tab === 'upvoted' && (
-          <div className="space-y-8">
-            {upvotedTools.length > 0 && (
-              <Section items={upvotedTools} label="Tools" type="tool" />
-            )}
-            {upvotedDevTools.length > 0 && (
-              <Section items={upvotedDevTools} label="Dev Tools" type="devtool" />
-            )}
-            {upvotedRepos.length > 0 && (
-              <Section items={upvotedRepos} label="Repos" type="repo" />
-            )}
-            {upvotedTools.length === 0 &&
-              upvotedDevTools.length === 0 &&
-              upvotedRepos.length === 0 && (
+          {tab === 'upvoted' && (
+            <div className="space-y-8">
+              {upvotedTools.length > 0 && <Section items={upvotedTools} label="Tools" type="tool" />}
+              {upvotedDevTools.length > 0 && <Section items={upvotedDevTools} label="Dev Tools" type="devtool" />}
+              {upvotedRepos.length > 0 && <Section items={upvotedRepos} label="Repos" type="repo" />}
+              {upvotedTools.length === 0 && upvotedDevTools.length === 0 && upvotedRepos.length === 0 && (
                 <EmptyState message="No upvotes yet." />
               )}
-          </div>
-        )}
+            </div>
+          )}
 
-        {tab === 'bookmarked' && (
-          <div className="space-y-8">
-            {bookmarkedTools.length > 0 && (
-              <Section items={bookmarkedTools} label="Tools" type="tool" />
-            )}
-            {bookmarkedDevTools.length > 0 && (
-              <Section items={bookmarkedDevTools} label="Dev Tools" type="devtool" />
-            )}
-            {bookmarkedRepos.length > 0 && (
-              <Section items={bookmarkedRepos} label="Repos" type="repo" />
-            )}
-            {bookmarkedCourses.length > 0 && (
-              <Section items={bookmarkedCourses} label="Courses" type="course" />
-            )}
-            {bookmarkedOffers.length > 0 && (
-              <Section items={bookmarkedOffers} label="Offers" type="offer" />
-            )}
-            {bookmarkedTools.length === 0 &&
-              bookmarkedDevTools.length === 0 &&
-              bookmarkedRepos.length === 0 &&
-              bookmarkedCourses.length === 0 &&
-              bookmarkedOffers.length === 0 && <EmptyState message="No bookmarks yet." />}
-          </div>
-        )}
+          {tab === 'bookmarked' && (
+            <div className="space-y-8">
+              {bookmarkedTools.length > 0 && <Section items={bookmarkedTools} label="Tools" type="tool" />}
+              {bookmarkedDevTools.length > 0 && <Section items={bookmarkedDevTools} label="Dev Tools" type="devtool" />}
+              {bookmarkedRepos.length > 0 && <Section items={bookmarkedRepos} label="Repos" type="repo" />}
+              {bookmarkedCourses.length > 0 && <Section items={bookmarkedCourses} label="Courses" type="course" />}
+              {bookmarkedOffers.length > 0 && <Section items={bookmarkedOffers} label="Offers" type="offer" />}
+              {bookmarkedTools.length === 0 &&
+                bookmarkedDevTools.length === 0 &&
+                bookmarkedRepos.length === 0 &&
+                bookmarkedCourses.length === 0 &&
+                bookmarkedOffers.length === 0 && <EmptyState message="No bookmarks yet." />}
+            </div>
+          )}
+        </div>
       </div>
+
+      {/* Rich Edit Profile & Account Settings Modal (Photo + Facebook Intro + Links + Email Verification) */}
+      {isOwn && settingsOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Edit Profile & Account Settings"
+          className="fixed inset-0 z-50 flex items-center justify-center px-4 py-6"
+        >
+          <div
+            className="absolute inset-0 bg-black/50 backdrop-blur-sm animate-fade-in"
+            onClick={() => setSettingsOpen(false)}
+          />
+          <div className="liquid-glass-modal relative flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-3xl animate-slide-up">
+            {/* Header */}
+            <div className="flex shrink-0 items-center justify-between gap-2 border-b border-white/60 bg-gradient-to-b from-white/50 to-transparent px-6 py-4 dark:border-white/10 dark:from-white/[0.04]">
+              <div>
+                <h2 className="font-heading text-base font-bold text-foreground">
+                  Edit Profile &amp; Settings
+                </h2>
+                <p className="text-left text-[11px] text-muted-foreground">
+                  Update your photo, Facebook-style intro, links, and account email.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSettingsOpen(false)}
+                aria-label="Close"
+                className="liquid-glass-control inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:text-foreground"
+              >
+                <FacetedGlyph kind="close" className="h-4 w-4" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProfileSettings} className="flex-1 space-y-4 overflow-y-auto px-6 py-5 text-xs">
+              {/* Profile Photo Upload Row */}
+              <div className="flex items-center justify-between gap-4 rounded-2xl border border-white/75 bg-white/50 p-3.5 dark:border-white/10 dark:bg-white/[0.04]">
+                <div className="flex items-center gap-3">
+                  <Avatar name={user.displayName} src={effectiveAvatar} size={56} className="rounded-full ring-2 ring-brand-orange/40" />
+                  <div>
+                    <p className="text-left text-xs font-bold text-foreground">Profile Photo</p>
+                    <p className="text-left text-[11px] text-muted-foreground">JPG, PNG, or WebP · Max 2 MB</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  disabled={uploadingAvatar}
+                  onClick={() => avatarInputRef.current?.click()}
+                  className="liquid-glass-chip inline-flex h-8 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-foreground hover:text-brand-orange disabled:opacity-50"
+                >
+                  <Camera className="h-3.5 w-3.5 text-brand-orange" />
+                  {uploadingAvatar ? 'Uploading…' : 'Change Photo'}
+                </button>
+              </div>
+
+              {/* Bio & Intro */}
+              <div className="space-y-3">
+                <p className="text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Intro &amp; Bio
+                </p>
+                <label className="block font-semibold text-foreground">
+                  Bio
+                  <textarea
+                    rows={2}
+                    maxLength={240}
+                    value={bioInput}
+                    onChange={(e) => setBioInput(e.target.value)}
+                    placeholder="Tell people a bit about what you build or learn..."
+                    className="mt-1 w-full rounded-xl border border-input bg-background px-3 py-2 text-xs text-foreground outline-none focus:border-brand-orange"
+                  />
+                </label>
+
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <label className="block font-semibold text-foreground">
+                    Role / Headline
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={headlineInput}
+                      onChange={(e) => setHeadlineInput(e.target.value)}
+                      placeholder="e.g. AI & Full-Stack Engineer"
+                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                    />
+                  </label>
+                  <label className="block font-semibold text-foreground">
+                    Works at
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={workplaceInput}
+                      onChange={(e) => setWorkplaceInput(e.target.value)}
+                      placeholder="Company or Freelance"
+                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                    />
+                  </label>
+                  <label className="block font-semibold text-foreground">
+                    Studied at
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={educationInput}
+                      onChange={(e) => setEducationInput(e.target.value)}
+                      placeholder="University / School"
+                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                    />
+                  </label>
+                  <label className="block font-semibold text-foreground">
+                    Lives in
+                    <input
+                      type="text"
+                      maxLength={80}
+                      value={locationInput}
+                      onChange={(e) => setLocationInput(e.target.value)}
+                      placeholder="Casablanca, Morocco"
+                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Social & Website Links */}
+              <div className="space-y-2.5 border-t border-white/60 pt-3.5 dark:border-white/10">
+                <p className="text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                  Links
+                </p>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                  <label className="block font-semibold text-foreground">
+                    Website
+                    <input
+                      type="text"
+                      value={websiteInput}
+                      onChange={(e) => setWebsiteInput(e.target.value)}
+                      placeholder="https://yoursite.com"
+                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                    />
+                  </label>
+                  <label className="block font-semibold text-foreground">
+                    Portfolio URL
+                    <input
+                      type="text"
+                      value={portfolioInput}
+                      onChange={(e) => setPortfolioInput(e.target.value)}
+                      placeholder="https://aihubtools.ma/p/..."
+                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                    />
+                  </label>
+                  <label className="block font-semibold text-foreground">
+                    GitHub
+                    <input
+                      type="text"
+                      value={githubInput}
+                      onChange={(e) => setGithubInput(e.target.value)}
+                      placeholder="username or github.com/..."
+                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                    />
+                  </label>
+                  <label className="block font-semibold text-foreground">
+                    LinkedIn
+                    <input
+                      type="text"
+                      value={linkedinInput}
+                      onChange={(e) => setLinkedinInput(e.target.value)}
+                      placeholder="linkedin.com/in/..."
+                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                    />
+                  </label>
+                  <label className="block font-semibold text-foreground sm:col-span-2">
+                    X / Twitter
+                    <input
+                      type="text"
+                      value={twitterInput}
+                      onChange={(e) => setTwitterInput(e.target.value)}
+                      placeholder="@handle or x.com/..."
+                      className="mt-1 h-9 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {/* Account Email & Live Resend Verification */}
+              <div className="space-y-2.5 border-t border-white/60 pt-3.5 dark:border-white/10">
+                <div className="flex items-center justify-between gap-2">
+                  <p className="text-left text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+                    Account Email &amp; Verification
+                  </p>
+                  {accountEmail && (
+                    <span
+                      className={cn(
+                        'rounded-full px-2 py-0.5 text-[10px] font-semibold',
+                        emailVerified
+                          ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                          : 'bg-amber-500/15 text-amber-700 dark:text-amber-300'
+                      )}
+                    >
+                      {emailVerified ? 'Verified' : 'Unverified'}
+                    </span>
+                  )}
+                </div>
+                <div className="flex gap-2">
+                  <input
+                    id="profile-account-email"
+                    type="email"
+                    value={emailInput}
+                    onChange={(e) => {
+                      setEmailInput(e.target.value)
+                      setSettingsFeedback(null)
+                    }}
+                    placeholder="you@example.com"
+                    className="h-9 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
+                  />
+                  {accountEmail && !emailVerified && (
+                    <button
+                      type="button"
+                      disabled={verifyBusy}
+                      onClick={() => void handleSendVerificationOtp()}
+                      className="liquid-glass-chip h-9 shrink-0 rounded-xl px-3 text-xs font-semibold text-brand-orange hover:border-brand-orange/50 disabled:opacity-50"
+                    >
+                      {verifyBusy ? 'Sending…' : verifyStep === 'sent' ? 'Resend OTP' : 'Verify Email'}
+                    </button>
+                  )}
+                </div>
+
+                {verifyStep === 'sent' && !emailVerified && (
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={verifyCode}
+                      onChange={(e) => setVerifyCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
+                      placeholder="Enter 6-digit OTP from email"
+                      className="h-9 min-w-0 flex-1 rounded-xl border border-input bg-background px-3 font-mono text-xs tracking-[0.2em] text-foreground outline-none focus:border-brand-orange"
+                    />
+                    <button
+                      type="button"
+                      disabled={verifyBusy || verifyCode.length !== 6}
+                      onClick={() => void handleConfirmVerificationOtp()}
+                      className="btn-primary h-9 shrink-0 rounded-xl px-4 text-xs font-semibold disabled:opacity-50"
+                    >
+                      Confirm
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {settingsFeedback && (
+                <p
+                  role="alert"
+                  className={cn(
+                    'rounded-xl px-3 py-2 text-left text-xs font-medium',
+                    settingsFeedback.type === 'ok'
+                      ? 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+                      : 'bg-rose-500/12 text-rose-600 dark:text-rose-400'
+                  )}
+                >
+                  {settingsFeedback.text}
+                </p>
+              )}
+
+              <div className="flex items-center justify-end gap-2 border-t border-white/60 pt-3.5 dark:border-white/10">
+                <button
+                  type="button"
+                  onClick={() => setSettingsOpen(false)}
+                  className="liquid-glass-btn h-9 rounded-full px-4 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingSettings}
+                  className="btn-primary h-9 rounded-full px-5 text-xs font-semibold disabled:opacity-50"
+                >
+                  {savingSettings ? 'Saving…' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   )
 }
@@ -656,7 +1119,7 @@ function Section({
       <h3 className="mb-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
         {label} ({items.length})
       </h3>
-      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid gap-3 sm:grid-cols-2">
         {shown.map((item) => {
           if (type === 'tool')
             return <ToolCard key={item.id} tool={item as import('@/types').Tool} />

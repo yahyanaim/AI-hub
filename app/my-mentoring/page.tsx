@@ -10,6 +10,7 @@ import {
   UpcomingVoucherTicket,
   VoucherTicketCard,
   type OpenVoucherProgramSummary,
+  type UpcomingVoucherItem,
   type VoucherTicketBeneficiary,
 } from '@/components/mentoring/VoucherTicketCard'
 import {
@@ -42,6 +43,7 @@ interface LearnerPayload {
     createdAt: string
   }>
   openPrograms?: OpenVoucherProgramSummary[]
+  voucherDrops?: UpcomingVoucherItem[]
 }
 
 interface MentorPayload {
@@ -641,7 +643,7 @@ export default function MyMentoringPage() {
                       Upcoming Voucher Drops
                     </h2>
                     <span className="liquid-glass-chip rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold text-brand-orange">
-                      {UPCOMING_VOUCHER_TICKETS.length}
+                      {(data.voucherDrops && data.voucherDrops.length > 0 ? data.voucherDrops : UPCOMING_VOUCHER_TICKETS).length}
                     </span>
                   </div>
                   {openPrograms.length > 0 && (
@@ -661,18 +663,21 @@ export default function MyMentoringPage() {
                     !hasSidebarContent && !inspected && 'xl:grid-cols-3'
                   )}
                 >
-                  {UPCOMING_VOUCHER_TICKETS.map((item) => (
-                    <UpcomingVoucherTicket
-                      key={item.id}
-                      item={item}
-                      isInspected={inspected?.kind === 'upcoming' && inspected.item.id === item.id}
-                      onInspect={
-                        item.featured
-                          ? () => setInspected({ kind: 'upcoming', item })
-                          : undefined
-                      }
-                    />
-                  ))}
+                  {(data.voucherDrops && data.voucherDrops.length > 0 ? data.voucherDrops : UPCOMING_VOUCHER_TICKETS).map((item) => {
+                    const interactive = item.state === 'live' || item.state === 'preview' || (item.state === undefined && Boolean(item.featured))
+                    return (
+                      <UpcomingVoucherTicket
+                        key={item.id}
+                        item={item}
+                        isInspected={inspected?.kind === 'upcoming' && inspected.item.id === item.id}
+                        onInspect={
+                          interactive
+                            ? () => setInspected({ kind: 'upcoming', item })
+                            : undefined
+                        }
+                      />
+                    )
+                  })}
                 </div>
               </div>
             </div>
