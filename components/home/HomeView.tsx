@@ -58,6 +58,13 @@ export function HomeView({
     [r]
   )
 
+  const totalResources =
+    (tools.length ? tools.length : initialCounts.tools) +
+    (devTools.length ? devTools.length : initialCounts.devTools) +
+    (repos.length ? repos.length : initialCounts.repos) +
+    (courses.length ? courses.length : initialCounts.courses) +
+    (offers.length ? offers.length : initialCounts.offers)
+
   return (
     <div className="container-page space-y-10 pb-8 pt-10 md:pt-14">
       {/* Hero Section */}
@@ -69,9 +76,6 @@ export function HomeView({
         courseCount={courses.length ? courses.length : initialCounts.courses}
         offerCount={offers.length ? offers.length : initialCounts.offers}
       />
-
-      {/* Phase 1 Native Spotlight Slot (promotes in-house Career Advisor until a vetted partner books) */}
-      <PartnerSpotlightSlot />
 
       {/* Main content with sidebar */}
       <div className="flex flex-col gap-8 lg:flex-row">
@@ -137,8 +141,11 @@ export function HomeView({
         </div>
       </div>
 
-      {/* FAQ — sits above the donate banner rendered in layout */}
+      {/* FAQ */}
       <FaqSection />
+
+      {/* Editorial Partnership Announcement (replaces the old SupportReminder banner on /) */}
+      <PartnerSpotlightSlot totalResources={totalResources} />
     </div>
   )
 }

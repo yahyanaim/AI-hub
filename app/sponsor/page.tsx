@@ -9,18 +9,18 @@ const totalResources =
   SEED_TOOLS.length + SEED_DEV_TOOLS.length + SEED_REPOS.length + SEED_COURSES.length + SEED_OFFERS.length
 
 export const metadata: Metadata = {
-  title: { absolute: 'Sponsor & Partner with AIHubTools — Media Kit' },
+  title: { absolute: 'Partnerships & Media Kit — AIHubTools' },
   description:
-    'Reach 5,000+ monthly high-intent AI builders, software developers, and tech learners through native Liquid Glass partner sponsorships on AIHubTools.',
+    'Partner with AIHubTools through clearly labeled native placements across our AI tools directory, developer catalog, weekly newsletter, and student scholarship tracks.',
   openGraph: {
-    title: 'Sponsor & Partner with AIHubTools',
+    title: 'Partnerships & Media Kit — AIHubTools',
     description:
-      'Native B2B partner placements on AIHubTools — reaching high-intent developers, AI builders, and students in Morocco, MENA & globally.',
+      'Native placements for developer tools, AI platforms, cloud services, and educational programs reaching builders across Morocco, MENA, and globally.',
     url: `${baseUrl}/sponsor`,
     siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'Sponsor AIHubTools' }],
+    images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'Partner with AIHubTools' }],
   },
   alternates: { canonical: `${baseUrl}/sponsor` },
 }

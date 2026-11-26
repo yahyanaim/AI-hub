@@ -5,78 +5,121 @@ import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn } from '@/lib/utils'
 
-interface SponsorPackage {
-  id: 'featured_pin' | 'homepage_spotlight' | 'launch_bundle'
+type PackageId = 'featured_pin' | 'homepage_spotlight' | 'launch_bundle' | 'custom_partner'
+type PreviewSurface = 'category_pin' | 'homepage_bar' | 'newsletter_drop'
+
+interface RateRow {
+  id: PackageId
   name: string
-  badge?: string
+  shortLabel: string
   price: string
   cadence: string
+  duration: string
   summary: string
-  features: string[]
-  highlighted?: boolean
+  deliverables: string[]
 }
 
-const PACKAGES: SponsorPackage[] = [
+const RATE_CARD: RateRow[] = [
   {
     id: 'featured_pin',
-    name: 'Featured Tool Pin',
+    name: 'Category Pin',
+    shortLabel: 'Category Pin · $129/mo',
     price: '$129',
     cadence: '/ month',
-    summary: 'Own the top native Liquid Glass partner slot in a high-intent directory category.',
-    features: [
-      'Position #1 in your chosen category (/tools, /dev-tools, or /courses)',
-      'Native Apple Liquid Glass card with clear "Sponsored" badge',
-      'Custom UTM tracking link + optional exclusive discount pill',
-      'Ad-blocker proof first-party placement',
+    duration: '30 days · 1 slot per category',
+    summary: 'Pinned partner placement at the top of a single high-intent category across /tools, /dev-tools, or /courses.',
+    deliverables: [
+      'Position #1 with clear Partner label',
+      'First-party render (ad-blocker safe)',
+      'Direct UTM link + optional discount code',
+    ],
+  },
+  {
+    id: 'homepage_spotlight',
+    name: 'Homepage Partner',
+    shortLabel: 'Homepage · $99/wk',
+    price: '$99',
+    cadence: '/ week',
+    duration: '7 days · 1-of-1 exclusive',
+    summary: 'Exclusive partner feature on the AIHubTools homepage seen by both regional Morocco/MENA and global visitors.',
+    deliverables: [
+      'Only 1 active partner across the homepage',
+      'Custom product summary + direct CTA',
+      'Live preview mockup before publishing',
     ],
   },
   {
     id: 'launch_bundle',
     name: 'Launch Bundle',
-    badge: 'Most Popular',
+    shortLabel: 'Launch Bundle · $199/mo',
     price: '$199',
     cadence: '/ month',
-    summary: 'Maximum launch momentum combining directory visibility + direct inbox reach.',
-    features: [
-      'Everything in Featured Tool Pin for 30 days',
-      '1 dedicated Top Sponsor placement in the AIHubTools Newsletter',
-      'Homepage Partner Spotlight feature during launch week',
-      'Post-campaign 30-day click & engagement report',
+    duration: '30 days + 1 newsletter issue',
+    summary: 'Built for product launches and major releases: combines a 30-day Category Pin, Homepage launch week, and a dedicated Newsletter feature.',
+    deliverables: [
+      '30-day Category Pin + 7-day Homepage slot',
+      'Primary feature in the AIHubTools Newsletter',
+      'End-of-campaign click & UTM report',
     ],
-    highlighted: true,
   },
   {
-    id: 'homepage_spotlight',
-    name: 'Homepage Spotlight',
-    price: '$99',
-    cadence: '/ week',
-    summary: 'Exclusive 1-of-1 spotlight strip directly below the Homepage hero search.',
-    features: [
-      'Only 1 active sponsor visible per viewport — zero clutter',
-      'Seen by both Morocco/MENA and global AI/dev traffic',
-      'Direct CTA button + custom brand copy & exclusive perk',
-      'Fast 24-hour onboarding & live mockup preview before launch',
+    id: 'custom_partner',
+    name: 'Custom & Scholarships',
+    shortLabel: 'Custom / Annual',
+    price: 'Custom',
+    cadence: 'quarterly',
+    duration: 'Multi-month · Co-branded',
+    summary: 'Long-term ecosystem partnerships for developer clouds, coding bootcamps, certification bodies, and student voucher programs.',
+    deliverables: [
+      'Dedicated mentoring or scholarship track',
+      'Co-branded landing page & curriculum links',
+      'Quarterly campaign & recruitment support',
     ],
   },
 ]
 
-const AUDIENCE_SEGMENTS = [
+const PLACEMENT_SPECS: Record<
+  PreviewSurface,
   {
-    icon: 'cpu' as const,
-    title: 'AI Builders & Indie Makers',
-    desc: 'Actively comparing LLMs, coding copilots, image/video tools, agents, and automation stacks.',
+    label: string
+    surfacePath: string
+    specs: Array<{ key: string; value: string }>
+  }
+> = {
+  category_pin: {
+    label: 'Category Pin',
+    surfacePath: 'aihubtools.ma/tools/coding',
+    specs: [
+      { key: 'Position', value: 'Slot #1 above organic directory grid' },
+      { key: 'Exclusivity', value: 'Max 1 active sponsor per category' },
+      { key: 'Headline', value: 'Up to 42 characters + brand mark' },
+      { key: 'Copy', value: '1–2 sentences (max 140 characters)' },
+      { key: 'Attribution', value: 'Clean rel="sponsored" URL with custom UTMs' },
+    ],
   },
-  {
-    icon: 'graduation' as const,
-    title: 'CS Students & Career Switchers',
-    desc: 'High-engagement learners using our AI Career Advisor, Learning Calendars, and certification tracks.',
+  homepage_bar: {
+    label: 'Homepage Partner',
+    surfacePath: 'aihubtools.ma/',
+    specs: [
+      { key: 'Position', value: 'Dedicated editorial partner block on /' },
+      { key: 'Exclusivity', value: '1-of-1 — never rotated with other sponsors' },
+      { key: 'Headline', value: 'Up to 60 characters + short value prop' },
+      { key: 'Extras', value: 'Optional exclusive promo code or free tier perk' },
+      { key: 'Lead Time', value: 'Preview sent within 24 hours of booking' },
+    ],
   },
-  {
-    icon: 'target' as const,
-    title: 'Morocco-First + Global Reach',
-    desc: 'Unique authority in Morocco & Francophone MENA combined with strong global English search traffic.',
+  newsletter_drop: {
+    label: 'Newsletter Feature',
+    surfacePath: 'Weekly Tools Drop · Inbox',
+    specs: [
+      { key: 'Position', value: 'Top primary block before curated tools list' },
+      { key: 'Exclusivity', value: '1 primary sponsor per issue' },
+      { key: 'Format', value: 'Logo/mark + 60-word editorial writeup + CTA' },
+      { key: 'Tone', value: 'Written to match developer-first editorial voice' },
+      { key: 'Reporting', value: 'Verified outbound click summary post-send' },
+    ],
   },
-] as const
+}
 
 export function SponsorPageClient({
   totalResources,
@@ -89,7 +132,8 @@ export function SponsorPageClient({
   devToolsCount: number
   coursesCount: number
 }) {
-  const [selectedPkg, setSelectedPkg] = useState<string>('launch_bundle')
+  const [previewSurface, setPreviewSurface] = useState<PreviewSurface>('category_pin')
+  const [selectedPkg, setSelectedPkg] = useState<PackageId>('launch_bundle')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [productUrl, setProductUrl] = useState('')
@@ -98,11 +142,11 @@ export function SponsorPageClient({
   const [busy, setBusy] = useState(false)
   const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null)
 
-  const handleChoosePackage = (pkgId: string) => {
+  const handleSelectRate = (pkgId: PackageId) => {
     setSelectedPkg(pkgId)
-    const formEl = document.getElementById('sponsor-inquiry-form')
-    if (formEl) {
-      formEl.scrollIntoView({ behavior: 'smooth', block: 'center' })
+    const el = document.getElementById('inquire')
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' })
     }
   }
 
@@ -126,19 +170,18 @@ export function SponsorPageClient({
       })
       const json = (await res.json().catch(() => ({}))) as {
         ok?: boolean
-        sent?: boolean
         error?: string
       }
       if (!res.ok || !json.ok) {
         setResult({
           ok: false,
-          text: json.error || 'Could not send your inquiry right now. Please try direct email below.',
+          text: json.error || 'Could not submit inquiry right now. Please try emailing our sponsorship desk.',
         })
         return
       }
       setResult({
         ok: true,
-        text: 'Inquiry received! Expect a reply within 12–24 hours with live slot availability and a custom visual mockup of your product.',
+        text: 'Inquiry received. We will reply within 24 hours with open calendar windows and a live preview of your placement.',
       })
       setName('')
       setEmail('')
@@ -147,428 +190,663 @@ export function SponsorPageClient({
     } catch {
       setResult({
         ok: false,
-        text: 'Network error sending inquiry. Please use the direct email button below.',
+        text: 'Network error while submitting. Please use the direct email option on the left.',
       })
     } finally {
       setBusy(false)
     }
   }
 
-  const stats = [
-    { value: '5,000+', label: 'Monthly High-Intent Visits' },
-    { value: '500+', label: 'Active Registered Builders' },
-    { value: `${totalResources.toLocaleString()}+`, label: 'Curated Directory Pages' },
-    { value: '100%', label: 'Native & Ad-Blocker Safe' },
-  ]
+  const activeSpec = PLACEMENT_SPECS[previewSurface]
 
   return (
-    <div className="container-page py-8 sm:py-12">
-      <div className="mx-auto max-w-5xl space-y-10">
-        {/* Back Button */}
-        <div>
-          <Link
-            href="/"
-            className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
-          >
-            <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
-            Back to AIHubTools
-          </Link>
+    <div className="container-page pb-20 pt-8 sm:pt-12">
+      <div className="mx-auto max-w-5xl">
+        {/* Minimal Editorial Top Masthead */}
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/70 pb-4">
+          <nav aria-label="Breadcrumb" className="flex items-center gap-2 font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+            <Link href="/" className="transition-colors hover:text-foreground">
+              AIHubTools
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="text-foreground">Partnerships</span>
+          </nav>
+          <span className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+            Media Kit · 2026 Rate Card
+          </span>
         </div>
 
-        {/* Hero Media Kit Card */}
-        <header className="liquid-glass-card relative overflow-hidden rounded-3xl p-6 sm:p-9">
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute -right-16 -top-16 h-64 w-64 rounded-full bg-brand-orange/15 blur-3xl"
-          />
-          <div className="relative">
-            <div className="inline-flex items-center gap-2 rounded-full border border-brand-orange/30 bg-brand-orange/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-brand-orange">
-              <FacetedGlyph kind="sparkles" className="h-3.5 w-3.5" />
-              Partner &amp; Sponsorship Media Kit
-            </div>
-            <h1 className="mt-3 max-w-3xl font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-              Put your product in front of high-intent AI builders, developers &amp; tech learners.
-            </h1>
-            <p className="mt-3.5 max-w-2xl text-left text-sm leading-relaxed text-muted-foreground sm:text-base">
-              No noisy banners or ad networks. AIHubTools offers strictly vetted, clearly labeled
-              native Liquid Glass partner placements where users actively evaluate tools, courses,
-              and developer platforms every day.
-            </p>
+        {/* Statement Hero (Linear / Console.dev inspired — open canvas, strong typography) */}
+        <header className="py-12 sm:py-16">
+          <h1 className="max-w-3xl font-heading text-4xl font-bold tracking-[-0.03em] text-foreground sm:text-5xl lg:text-[54px] lg:leading-[1.06]">
+            Reach builders who are actively choosing their next tool.
+          </h1>
+          <p className="mt-5 max-w-2xl text-left text-base leading-relaxed text-muted-foreground sm:text-[17px]">
+            AIHubTools is an independent directory and learning hub for developers, AI engineers, and
+            computer science students across Morocco, MENA, and globally. We offer a small number of
+            clearly labeled first-party placements — no ad networks, no popups, and no bought rankings.
+          </p>
 
-            {/* Key Stats */}
-            <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              {stats.map((s) => (
-                <div
-                  key={s.label}
-                  className="rounded-2xl border border-border/60 bg-background/65 px-4 py-3.5 backdrop-blur-sm"
-                >
-                  <p className="text-left font-heading text-xl font-bold text-foreground sm:text-2xl">
-                    {s.value}
-                  </p>
-                  <p className="mt-0.5 text-left text-[11.5px] text-muted-foreground">{s.label}</p>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-6 flex flex-wrap items-center gap-2.5">
-              <a
-                href="#sponsor-packages"
-                className="btn-primary inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold"
-              >
-                View Founding Packages
-                <FacetedGlyph kind="arrow" onAccent className="h-3.5 w-3.5" />
-              </a>
-              <a
-                href="#sponsor-inquiry-form"
-                className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
-              >
-                <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
-                Book a Slot
-              </a>
-            </div>
+          <div className="mt-8 flex flex-wrap items-center gap-3">
+            <a
+              href="#rates"
+              className="btn-primary inline-flex h-10 items-center gap-2 rounded-full px-5 text-xs font-semibold"
+            >
+              View placements &amp; rates
+              <FacetedGlyph kind="arrow" onAccent className="h-3.5 w-3.5" />
+            </a>
+            <a
+              href="#inquire"
+              className="liquid-glass-btn inline-flex h-10 items-center gap-1.5 rounded-full px-5 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
+            >
+              Check availability
+            </a>
           </div>
+
+          {/* Hairline Data Ledger (Stripe-style typographic strip — zero card bloat) */}
+          <dl className="mt-12 grid grid-cols-2 gap-x-6 gap-y-6 border-y border-border/80 py-6 sm:grid-cols-4">
+            <div>
+              <dt className="font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                Curated Index
+              </dt>
+              <dd className="mt-1.5 font-heading text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-[26px]">
+                {totalResources.toLocaleString()}+
+              </dd>
+              <p className="mt-0.5 text-left text-xs text-muted-foreground">Tools, dev stacks &amp; courses</p>
+            </div>
+
+            <div>
+              <dt className="font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                Core Reader
+              </dt>
+              <dd className="mt-1.5 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-[26px]">
+                Builders
+              </dd>
+              <p className="mt-0.5 text-left text-xs text-muted-foreground">Devs, makers &amp; CS students</p>
+            </div>
+
+            <div>
+              <dt className="font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                Geography
+              </dt>
+              <dd className="mt-1.5 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-[26px]">
+                MENA + Global
+              </dd>
+              <p className="mt-0.5 text-left text-xs text-muted-foreground">Morocco-first · EN / FR / AR</p>
+            </div>
+
+            <div>
+              <dt className="font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                Inventory Cap
+              </dt>
+              <dd className="mt-1.5 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-[26px]">
+                1 / Surface
+              </dd>
+              <p className="mt-0.5 text-left text-xs text-muted-foreground">First-party · ad-blocker safe</p>
+            </div>
+          </dl>
         </header>
 
-        {/* Audience Profile */}
-        <section className="space-y-4">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <p className="text-left text-[11px] font-bold uppercase tracking-widest text-brand-orange">
-                Audience &amp; Reach
-              </p>
-              <h2 className="mt-1 font-heading text-xl font-bold tracking-tight text-foreground">
-                Who discovers products on AIHubTools
-              </h2>
-            </div>
-            <span className="text-xs text-muted-foreground">
-              {toolsCount.toLocaleString()} AI tools · {devToolsCount.toLocaleString()} dev tools · {coursesCount.toLocaleString()} courses
-            </span>
-          </div>
-
-          <div className="grid gap-4 md:grid-cols-3">
-            {AUDIENCE_SEGMENTS.map((seg) => (
-              <div key={seg.title} className="liquid-glass-card rounded-2xl p-5">
-                <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-brand-orange/12 text-brand-orange">
-                  <FacetedGlyph kind={seg.icon} className="h-5 w-5" />
-                </div>
-                <h3 className="mt-3 font-heading text-sm font-bold text-foreground">{seg.title}</h3>
-                <p className="mt-1.5 text-left text-xs leading-relaxed text-muted-foreground">
-                  {seg.desc}
-                </p>
-              </div>
-            ))}
-          </div>
-        </section>
-
-        {/* Live Native Placement Mockup */}
-        <section className="liquid-glass-card rounded-3xl p-6 sm:p-7">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <p className="text-left text-[11px] font-bold uppercase tracking-widest text-brand-orange">
-                Placement Preview
-              </p>
-              <h2 className="mt-1 font-heading text-lg font-bold tracking-tight text-foreground">
-                How your Featured Partner placement looks live
-              </h2>
-            </div>
-            <span className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold text-emerald-700 dark:text-emerald-300">
-              Native Liquid Glass · Zero Banner Blindness
-            </span>
-          </div>
-
-          {/* Example Card Mockup */}
-          <div className="mt-4 rounded-2xl border border-brand-orange/35 bg-gradient-to-br from-brand-orange/[0.08] via-white/75 to-white/55 p-4 shadow-sm dark:from-brand-orange/[0.12] dark:via-white/[0.05] dark:to-white/[0.02]">
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="flex min-w-0 items-center gap-3.5">
-                <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-brand-navy text-brand-orange shadow-sm">
-                  <FacetedGlyph kind="sparkles" className="h-6 w-6" />
-                </div>
-                <div className="min-w-0">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="rounded-full border border-brand-orange/40 bg-brand-orange/15 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-brand-orange">
-                      Sponsored
-                    </span>
-                    <span className="font-heading text-sm font-bold text-foreground">
-                      Your AI Product or Dev Platform
-                    </span>
-                    <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700 dark:text-emerald-300">
-                      25% OFF: AIHUB25
-                    </span>
-                  </div>
-                  <p className="mt-1 text-left text-xs text-muted-foreground">
-                    One crisp sentence explaining why developers &amp; AI builders love your tool — with a verified UTM link.
-                  </p>
-                </div>
-              </div>
-              <span className="btn-primary inline-flex h-8 shrink-0 items-center justify-center gap-1.5 self-start whitespace-nowrap rounded-full px-4 text-xs font-semibold sm:self-center">
-                Try Free
-                <FacetedGlyph kind="external" onAccent className="h-3 w-3" />
-              </span>
-            </div>
-          </div>
-        </section>
-
-        {/* Founding Partner Packages */}
-        <section id="sponsor-packages" className="space-y-4 scroll-mt-24">
-          <div className="flex flex-wrap items-end justify-between gap-2">
-            <div>
-              <p className="text-left text-[11px] font-bold uppercase tracking-widest text-brand-orange">
-                Founding Partner Pricing
-              </p>
-              <h2 className="mt-1 font-heading text-xl font-bold tracking-tight text-foreground">
-                3 simple, transparent sponsorship options
-              </h2>
-            </div>
-            <p className="text-xs text-muted-foreground">
-              Organic upvotes &amp; rankings are never for sale · Tech &amp; education brands only
+        {/* SECTION 01 — AUDIENCE & EDITORIAL INTEGRITY */}
+        <section className="grid gap-8 border-t border-border/80 py-14 lg:grid-cols-12">
+          <div className="lg:col-span-4">
+            <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-brand-orange">
+              01 / Audience
+            </p>
+            <h2 className="mt-2 font-heading text-2xl font-bold tracking-tight text-foreground">
+              High-intent discovery, not passive scrolling.
+            </h2>
+            <p className="mt-3 text-left text-sm leading-relaxed text-muted-foreground">
+              Visitors land on AIHubTools when they are comparing AI workflows, choosing developer
+              infrastructure, or planning a technical career roadmap.
             </p>
           </div>
 
-          <div className="grid gap-4 lg:grid-cols-3">
-            {PACKAGES.map((pkg) => {
-              const active = selectedPkg === pkg.id
+          <div className="lg:col-span-8">
+            <div className="grid overflow-hidden rounded-2xl border border-border/80 bg-card/50 backdrop-blur-sm sm:grid-cols-2">
+              <div className="border-b border-border/70 p-6 sm:border-r">
+                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+                  01 · Tool Evaluators
+                </p>
+                <h3 className="mt-2 font-heading text-base font-bold text-foreground">
+                  AI Builders &amp; Software Engineers
+                </h3>
+                <p className="mt-2 text-left text-xs leading-relaxed text-muted-foreground">
+                  Hands-on practitioners browsing {toolsCount.toLocaleString()} AI tools and{' '}
+                  {devToolsCount.toLocaleString()} developer utilities to adopt in production stacks.
+                </p>
+              </div>
+
+              <div className="border-b border-border/70 p-6">
+                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+                  02 · Active Learners
+                </p>
+                <h3 className="mt-2 font-heading text-base font-bold text-foreground">
+                  CS Students &amp; Career Switchers
+                </h3>
+                <p className="mt-2 text-left text-xs leading-relaxed text-muted-foreground">
+                  High-retention learners using our AI Career Advisor, Learning Calendars,{' '}
+                  {coursesCount.toLocaleString()} courses, and certification scholarship tracks.
+                </p>
+              </div>
+
+              <div className="border-b border-border/70 p-6 sm:border-b-0 sm:border-r">
+                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+                  03 · Regional Footprint
+                </p>
+                <h3 className="mt-2 font-heading text-base font-bold text-foreground">
+                  Morocco &amp; MENA Authority + Global Search
+                </h3>
+                <p className="mt-2 text-left text-xs leading-relaxed text-muted-foreground">
+                  Strong organic footprint across Morocco and Francophone MENA, combined with global
+                  English search traffic on developer and AI categories.
+                </p>
+              </div>
+
+              <div className="p-6">
+                <p className="font-mono text-[11px] uppercase tracking-[0.12em] text-muted-foreground">
+                  04 · Editorial Policy
+                </p>
+                <h3 className="mt-2 font-heading text-base font-bold text-foreground">
+                  Strict Separation from Rankings
+                </h3>
+                <p className="mt-2 text-left text-xs leading-relaxed text-muted-foreground">
+                  Community upvotes and organic search positions are never for sale. Every paid
+                  placement carries an explicit, transparent Partner label.
+                </p>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 02 — INTERACTIVE PLACEMENT WIREFRAME INSPECTOR (TLDR style) */}
+        <section className="space-y-6 border-t border-border/80 py-14">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-brand-orange">
+                02 / Placement Specs
+              </p>
+              <h2 className="mt-2 font-heading text-2xl font-bold tracking-tight text-foreground">
+                See exactly where your product appears.
+              </h2>
+            </div>
+
+            <div
+              role="tablist"
+              aria-label="Placement preview surfaces"
+              className="inline-flex flex-wrap items-center gap-1 rounded-full border border-border/80 bg-card/60 p-1 backdrop-blur-sm"
+            >
+              {(
+                [
+                  { id: 'category_pin' as const, label: 'Category Pin' },
+                  { id: 'homepage_bar' as const, label: 'Homepage Partner' },
+                  { id: 'newsletter_drop' as const, label: 'Newsletter' },
+                ] satisfies Array<{ id: PreviewSurface; label: string }>
+              ).map((tab) => {
+                const active = previewSurface === tab.id
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    onClick={() => setPreviewSurface(tab.id)}
+                    className={cn(
+                      'cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-semibold transition-colors',
+                      active
+                        ? 'bg-foreground text-background'
+                        : 'text-muted-foreground hover:text-foreground'
+                    )}
+                  >
+                    {tab.label}
+                  </button>
+                )
+              })}
+            </div>
+          </div>
+
+          <div className="grid overflow-hidden rounded-2xl border border-border/80 bg-card/50 backdrop-blur-sm lg:grid-cols-12">
+            {/* Left: Wireframe UI Preview */}
+            <div className="border-b border-border/70 p-5 sm:p-7 lg:col-span-7 lg:border-b-0 lg:border-r">
+              {/* Minimal browser chrome */}
+              <div className="overflow-hidden rounded-xl border border-border/80 bg-background/90">
+                <div className="flex items-center justify-between border-b border-border/70 px-3.5 py-2">
+                  <div className="flex items-center gap-1.5">
+                    <span className="h-2 w-2 rounded-full bg-border" />
+                    <span className="h-2 w-2 rounded-full bg-border" />
+                    <span className="h-2 w-2 rounded-full bg-border" />
+                  </div>
+                  <span className="font-mono text-[10.5px] text-muted-foreground">
+                    {activeSpec.surfacePath}
+                  </span>
+                  <span className="w-8" />
+                </div>
+
+                <div className="p-4 sm:p-5">
+                  {previewSurface === 'category_pin' && (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between">
+                        <div className="h-3 w-36 rounded bg-foreground/15" />
+                        <div className="h-2.5 w-20 rounded bg-foreground/10" />
+                      </div>
+                      {/* Highlighted Partner Slot */}
+                      <div className="rounded-xl border border-brand-orange/50 bg-brand-orange/[0.06] p-3.5">
+                        <div className="flex items-start justify-between gap-3">
+                          <div className="flex items-start gap-3">
+                            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-foreground text-xs font-bold text-background">
+                              AC
+                            </div>
+                            <div>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span className="font-heading text-xs font-bold text-foreground">
+                                  Acme Cloud API
+                                </span>
+                                <span className="rounded border border-brand-orange/40 px-1.5 py-0.5 font-mono text-[9.5px] font-semibold uppercase tracking-wider text-brand-orange">
+                                  Partner
+                                </span>
+                              </div>
+                              <p className="mt-1 text-left text-[11px] leading-snug text-muted-foreground">
+                                Deploy serverless GPU endpoints in 30 seconds with $50 starter credit for AIHubTools devs.
+                              </p>
+                            </div>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-foreground px-2.5 py-1 text-[10px] font-semibold text-background">
+                            Visit →
+                          </span>
+                        </div>
+                      </div>
+                      {/* Organic muted skeleton below */}
+                      <div className="grid grid-cols-2 gap-2.5 pt-1 opacity-55">
+                        <div className="rounded-xl border border-border/70 p-3">
+                          <div className="h-2.5 w-20 rounded bg-foreground/15" />
+                          <div className="mt-2 h-2 w-full rounded bg-foreground/10" />
+                          <div className="mt-1.5 h-2 w-2/3 rounded bg-foreground/10" />
+                        </div>
+                        <div className="rounded-xl border border-border/70 p-3">
+                          <div className="h-2.5 w-24 rounded bg-foreground/15" />
+                          <div className="mt-2 h-2 w-full rounded bg-foreground/10" />
+                          <div className="mt-1.5 h-2 w-3/4 rounded bg-foreground/10" />
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {previewSurface === 'homepage_bar' && (
+                    <div className="space-y-3">
+                      <div className="space-y-2 py-2 text-center opacity-55">
+                        <div className="mx-auto h-3.5 w-48 rounded bg-foreground/15" />
+                        <div className="mx-auto h-2 w-64 rounded bg-foreground/10" />
+                        <div className="mx-auto mt-2 h-7 w-56 rounded-full border border-border/80 bg-foreground/5" />
+                      </div>
+                      <div className="grid grid-cols-3 gap-2 opacity-45">
+                        <div className="h-10 rounded-lg border border-border/70" />
+                        <div className="h-10 rounded-lg border border-border/70" />
+                        <div className="h-10 rounded-lg border border-border/70" />
+                      </div>
+                      <div className="rounded-xl border border-brand-orange/50 bg-brand-orange/[0.06] p-3.5">
+                        <div className="flex flex-wrap items-center justify-between gap-3">
+                          <div className="min-w-0 flex-1">
+                            <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-brand-orange">
+                              Homepage Partner · 1 of 1
+                            </span>
+                            <p className="mt-1 text-left font-heading text-xs font-bold text-foreground">
+                              Ship full-stack AI apps faster with Acme Cloud
+                            </p>
+                            <p className="mt-0.5 text-left text-[11px] text-muted-foreground">
+                              Zero-cold-start inference + native TypeScript SDK.
+                            </p>
+                          </div>
+                          <span className="shrink-0 rounded-full bg-foreground px-3 py-1 text-[10px] font-semibold text-background">
+                            Try Free →
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {previewSurface === 'newsletter_drop' && (
+                    <div className="space-y-3">
+                      <div className="flex items-center justify-between border-b border-border/60 pb-2">
+                        <span className="font-mono text-[10px] uppercase tracking-wider text-muted-foreground">
+                          AIHubTools Weekly Drop
+                        </span>
+                        <span className="font-mono text-[10px] text-muted-foreground">Issue #42</span>
+                      </div>
+                      <div className="rounded-xl border border-brand-orange/50 bg-brand-orange/[0.06] p-3.5">
+                        <span className="font-mono text-[9.5px] font-semibold uppercase tracking-[0.12em] text-brand-orange">
+                          Sponsored Feature
+                        </span>
+                        <p className="mt-1 text-left font-heading text-xs font-bold text-foreground">
+                          Why 14,000+ engineers switched to Acme Cloud for evals
+                        </p>
+                        <p className="mt-1 text-left text-[11px] leading-relaxed text-muted-foreground">
+                          Run regression tests across prompts and models in CI before shipping. Free tier included for indie builders.
+                        </p>
+                        <span className="mt-2 inline-block font-mono text-[10.5px] font-semibold text-brand-orange underline underline-offset-2">
+                          Claim starter credits →
+                        </span>
+                      </div>
+                      <div className="space-y-1.5 pt-1 opacity-55">
+                        <div className="h-2.5 w-32 rounded bg-foreground/15" />
+                        <div className="h-2 w-full rounded bg-foreground/10" />
+                        <div className="h-2 w-5/6 rounded bg-foreground/10" />
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+
+            {/* Right: Technical Spec Sheet */}
+            <div className="flex flex-col justify-between p-5 sm:p-7 lg:col-span-5">
+              <div>
+                <p className="font-mono text-[11px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                  Creative Specification · {activeSpec.label}
+                </p>
+                <dl className="mt-4 divide-y divide-border/70 text-left">
+                  {activeSpec.specs.map((row) => (
+                    <div key={row.key} className="py-3 first:pt-0 last:pb-0">
+                      <dt className="font-mono text-[10px] uppercase tracking-[0.12em] text-muted-foreground">
+                        {row.key}
+                      </dt>
+                      <dd className="mt-0.5 text-xs font-medium text-foreground">{row.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+              <p className="mt-5 border-t border-border/70 pt-3.5 text-left font-mono text-[10.5px] text-muted-foreground">
+                No third-party ad scripts · Zero layout shift · Dark &amp; light mode native.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        {/* SECTION 03 — RATE CARD (Editorial hairline rows — no generic SaaS pricing boxes) */}
+        <section id="rates" className="scroll-mt-24 space-y-6 border-t border-border/80 py-14">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div>
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-brand-orange">
+                03 / Rate Card
+              </p>
+              <h2 className="mt-2 font-heading text-2xl font-bold tracking-tight text-foreground">
+                Founding partner rates.
+              </h2>
+            </div>
+            <p className="font-mono text-[11px] text-muted-foreground">
+              Transparent flat pricing · No CPM guesswork
+            </p>
+          </div>
+
+          <div className="divide-y divide-border/80 border-y border-border/80">
+            {RATE_CARD.map((row) => {
+              const isSelected = selectedPkg === row.id
               return (
-                <article
-                  key={pkg.id}
+                <div
+                  key={row.id}
                   className={cn(
-                    'liquid-glass-card flex flex-col justify-between rounded-2xl p-6 transition-all',
-                    pkg.highlighted && 'ring-2 ring-brand-orange/50',
-                    active && 'border-brand-orange/60'
+                    'grid items-start gap-5 py-6 transition-colors md:grid-cols-12 md:items-center',
+                    isSelected && 'bg-brand-orange/[0.03]'
                   )}
                 >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-heading text-base font-bold text-foreground">
-                        {pkg.name}
+                  <div className="space-y-1.5 md:col-span-6">
+                    <div className="flex flex-wrap items-center gap-2.5">
+                      <h3 className="font-heading text-lg font-bold tracking-tight text-foreground">
+                        {row.name}
                       </h3>
-                      {pkg.badge && (
-                        <span className="rounded-full bg-brand-orange px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
-                          {pkg.badge}
-                        </span>
-                      )}
-                    </div>
-                    <div className="mt-3 flex items-baseline gap-1">
-                      <span className="font-heading text-3xl font-extrabold tracking-tight text-foreground">
-                        {pkg.price}
-                      </span>
-                      <span className="text-xs font-medium text-muted-foreground">
-                        {pkg.cadence}
+                      <span className="font-mono text-[11px] text-muted-foreground">
+                        {row.duration}
                       </span>
                     </div>
-                    <p className="mt-2 text-left text-xs leading-relaxed text-muted-foreground">
-                      {pkg.summary}
+                    <p className="text-left text-xs leading-relaxed text-muted-foreground">
+                      {row.summary}
                     </p>
-                    <ul className="mt-4 space-y-2 border-t border-border/50 pt-4 text-left text-xs text-foreground/90">
-                      {pkg.features.map((f) => (
-                        <li key={f} className="flex items-start gap-2">
-                          <FacetedGlyph kind="check-circle" className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                          <span>{f}</span>
+                    <ul className="flex flex-wrap gap-x-4 gap-y-1 pt-1 text-[11.5px] text-foreground/85">
+                      {row.deliverables.map((d) => (
+                        <li key={d} className="inline-flex items-center gap-1.5">
+                          <span className="h-1 w-1 rounded-full bg-brand-orange" aria-hidden="true" />
+                          <span>{d}</span>
                         </li>
                       ))}
                     </ul>
                   </div>
 
-                  <button
-                    type="button"
-                    onClick={() => handleChoosePackage(pkg.id)}
-                    className={cn(
-                      'mt-6 inline-flex h-9 w-full items-center justify-center gap-1.5 rounded-full text-xs font-semibold transition-all',
-                      pkg.highlighted ? 'btn-primary' : 'liquid-glass-btn text-foreground hover:text-brand-orange'
-                    )}
-                  >
-                    Select {pkg.name}
-                    <FacetedGlyph kind="arrow" onAccent={pkg.highlighted} className="h-3 w-3" />
-                  </button>
-                </article>
+                  <div className="flex items-baseline gap-1.5 md:col-span-3 md:justify-end">
+                    <span className="font-heading text-2xl font-bold tracking-tight text-foreground tabular-nums sm:text-3xl">
+                      {row.price}
+                    </span>
+                    <span className="font-mono text-xs text-muted-foreground">{row.cadence}</span>
+                  </div>
+
+                  <div className="flex md:col-span-3 md:justify-end">
+                    <button
+                      type="button"
+                      onClick={() => handleSelectRate(row.id)}
+                      className={cn(
+                        'inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full px-4 text-xs font-semibold transition-all',
+                        isSelected
+                          ? 'btn-primary'
+                          : 'liquid-glass-btn text-foreground hover:text-brand-orange'
+                      )}
+                    >
+                      {isSelected ? 'Selected' : 'Select'}
+                      <FacetedGlyph kind="arrow" onAccent={isSelected} className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
               )
             })}
           </div>
+
+          <p className="text-left text-xs leading-relaxed text-muted-foreground">
+            <strong className="font-semibold text-foreground">Fit &amp; billing:</strong> We accept AI tools,
+            developer platforms, cloud infrastructure, coding bootcamps, and educational partners.
+            Invoicing via Wise, PayPal, or Moroccan bank transfer (Virement).
+          </p>
         </section>
 
-        {/* Booking & Inquiry Form */}
-        <section
-          id="sponsor-inquiry-form"
-          className="liquid-glass-card scroll-mt-24 rounded-3xl p-6 sm:p-8"
-        >
-          <div className="grid gap-8 lg:grid-cols-5">
-            <div className="space-y-4 lg:col-span-2">
-              <p className="text-left text-[11px] font-bold uppercase tracking-widest text-brand-orange">
-                Fast Booking (24h Reply)
+        {/* SECTION 04 — DIRECT INQUIRY & BOOKING */}
+        <section id="inquire" className="scroll-mt-24 grid gap-10 border-t border-border/80 pt-14 lg:grid-cols-12">
+          <div className="space-y-6 lg:col-span-5">
+            <div>
+              <p className="font-mono text-[11px] font-medium uppercase tracking-[0.14em] text-brand-orange">
+                04 / Book a Slot
               </p>
-              <h2 className="font-heading text-2xl font-bold tracking-tight text-foreground">
-                Reserve your sponsorship slot
+              <h2 className="mt-2 font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+                Reserve upcoming dates.
               </h2>
-              <p className="text-left text-sm leading-relaxed text-muted-foreground">
-                Share your product URL and target dates. We&apos;ll reply within 12–24 hours with
-                available slots and a custom visual mockup showing how your brand looks on
-                AIHubTools.
+              <p className="mt-3 text-left text-sm leading-relaxed text-muted-foreground">
+                Share your product URL and preferred launch window. We reply within 24 hours with
+                available slots and a live mockup showing how your placement renders on AIHubTools.
               </p>
+            </div>
 
-              <div className="space-y-2.5 rounded-2xl border border-border/60 bg-background/60 p-4 text-xs">
-                <p className="font-heading font-bold text-foreground">Payment &amp; Policies</p>
-                <ul className="space-y-1.5 text-left text-muted-foreground">
-                  <li>• International: PayPal / Wise / Invoice</li>
-                  <li>• Morocco &amp; Local Partners: Bank Transfer (Virement)</li>
-                  <li>• Vetted AI, developer, cloud &amp; education brands only</li>
-                  <li>• Custom annual &amp; scholarship partnerships available</li>
-                </ul>
-              </div>
+            <ol className="space-y-3 border-t border-border/70 pt-5 text-left text-xs">
+              <li className="flex items-start gap-3">
+                <span className="font-mono text-[11px] font-semibold text-brand-orange">01</span>
+                <span className="text-muted-foreground">
+                  <strong className="font-semibold text-foreground">Send URL &amp; target window</strong> — tell us which category or issue fits your launch.
+                </span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="font-mono text-[11px] font-semibold text-brand-orange">02</span>
+                <span className="text-muted-foreground">
+                  <strong className="font-semibold text-foreground">Review live preview</strong> — approve exact copy, badge, and UTM parameters before paying.
+                </span>
+              </li>
+              <li className="flex items-start gap-3">
+                <span className="font-mono text-[11px] font-semibold text-brand-orange">03</span>
+                <span className="text-muted-foreground">
+                  <strong className="font-semibold text-foreground">Go live &amp; measure</strong> — receive click reporting at the end of your campaign.
+                </span>
+              </li>
+            </ol>
 
-              <div className="pt-1">
-                <a
-                  href="mailto:yahyanaim2001@gmail.com?subject=AIHubTools%20Sponsorship%20Inquiry"
-                  className="liquid-glass-btn inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
-                >
-                  <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
-                  Email Sponsorship Desk Directly
-                </a>
+            <div className="pt-1">
+              <a
+                href="mailto:yahyanaim2001@gmail.com?subject=AIHubTools%20Partnership%20Inquiry"
+                className="liquid-glass-btn inline-flex h-9 items-center gap-2 rounded-full px-4 text-xs font-semibold text-foreground transition-colors hover:text-brand-orange"
+              >
+                <FacetedGlyph kind="mail" className="h-3.5 w-3.5" />
+                Email Sponsorship Desk
+              </a>
+            </div>
+          </div>
+
+          <form
+            onSubmit={handleSubmit}
+            className="space-y-5 rounded-2xl border border-border/80 bg-card/60 p-6 backdrop-blur-sm sm:p-7 lg:col-span-7"
+          >
+            {/* Silent honeypot */}
+            <input
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+              value={honeypot}
+              onChange={(e) => setHoneypot(e.target.value)}
+              aria-hidden="true"
+              className="hidden"
+            />
+
+            {/* Segmented Package Selector */}
+            <div>
+              <span className="mb-2 block font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-muted-foreground">
+                Placement Track
+              </span>
+              <div className="grid grid-cols-2 gap-2">
+                {RATE_CARD.map((pkg) => {
+                  const active = selectedPkg === pkg.id
+                  return (
+                    <button
+                      key={pkg.id}
+                      type="button"
+                      onClick={() => setSelectedPkg(pkg.id)}
+                      className={cn(
+                        'cursor-pointer rounded-xl border px-3 py-2 text-left text-xs font-semibold transition-all',
+                        active
+                          ? 'border-brand-orange bg-brand-orange/10 text-foreground'
+                          : 'border-border/80 bg-background/70 text-muted-foreground hover:border-foreground/30 hover:text-foreground'
+                      )}
+                    >
+                      {pkg.shortLabel}
+                    </button>
+                  )
+                })}
               </div>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4 lg:col-span-3">
-              {/* Honeypot anti-spam */}
-              <input
-                type="text"
-                tabIndex={-1}
-                autoComplete="off"
-                value={honeypot}
-                onChange={(e) => setHoneypot(e.target.value)}
-                aria-hidden="true"
-                className="hidden"
-              />
-
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="sponsor-name"
-                    className="mb-1.5 block text-xs font-semibold text-foreground"
-                  >
-                    Your Name / Brand *
-                  </label>
-                  <input
-                    id="sponsor-name"
-                    type="text"
-                    required
-                    maxLength={80}
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                    placeholder="e.g. Acme AI"
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-xs text-foreground outline-none focus:border-brand-orange"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="sponsor-email"
-                    className="mb-1.5 block text-xs font-semibold text-foreground"
-                  >
-                    Work Email *
-                  </label>
-                  <input
-                    id="sponsor-email"
-                    type="email"
-                    required
-                    maxLength={120}
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@company.com"
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-xs text-foreground outline-none focus:border-brand-orange"
-                  />
-                </div>
-              </div>
-
-              <div className="grid gap-3.5 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="sponsor-url"
-                    className="mb-1.5 block text-xs font-semibold text-foreground"
-                  >
-                    Product / Website URL *
-                  </label>
-                  <input
-                    id="sponsor-url"
-                    type="url"
-                    required
-                    maxLength={240}
-                    value={productUrl}
-                    onChange={(e) => setProductUrl(e.target.value)}
-                    placeholder="https://yourproduct.com"
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-xs text-foreground outline-none focus:border-brand-orange"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="sponsor-package"
-                    className="mb-1.5 block text-xs font-semibold text-foreground"
-                  >
-                    Preferred Package
-                  </label>
-                  <select
-                    id="sponsor-package"
-                    value={selectedPkg}
-                    onChange={(e) => setSelectedPkg(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-input bg-background px-3 text-xs text-foreground outline-none focus:border-brand-orange"
-                  >
-                    <option value="launch_bundle">Launch Bundle ($199/mo)</option>
-                    <option value="featured_pin">Featured Tool Pin ($129/mo)</option>
-                    <option value="homepage_spotlight">Homepage Spotlight ($99/wk)</option>
-                    <option value="custom_partner">Custom / Annual Partnership</option>
-                  </select>
-                </div>
-              </div>
-
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
                 <label
-                  htmlFor="sponsor-notes"
-                  className="mb-1.5 block text-xs font-semibold text-foreground"
+                  htmlFor="sponsor-name"
+                  className="mb-1.5 block font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-muted-foreground"
                 >
-                  Target Dates, Category &amp; Optional Discount Code
+                  Name or Brand *
                 </label>
-                <textarea
-                  id="sponsor-notes"
-                  rows={3}
-                  maxLength={1200}
-                  value={notes}
-                  onChange={(e) => setNotes(e.target.value)}
-                  placeholder="Share your preferred launch week, target category, or any exclusive promo code for AIHubTools learners..."
-                  className="w-full resize-none rounded-xl border border-input bg-background px-3.5 py-2.5 text-xs text-foreground outline-none focus:border-brand-orange"
+                <input
+                  id="sponsor-name"
+                  type="text"
+                  required
+                  maxLength={80}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="Acme AI"
+                  className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-xs text-foreground outline-none transition-colors focus:border-brand-orange"
                 />
               </div>
-
-              {result && (
-                <p
-                  role="status"
-                  className={cn(
-                    'rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium',
-                    result.ok
-                      ? 'border-emerald-500/30 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
-                      : 'border-rose-500/30 bg-rose-500/12 text-rose-600 dark:text-rose-400'
-                  )}
+              <div>
+                <label
+                  htmlFor="sponsor-email"
+                  className="mb-1.5 block font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-muted-foreground"
                 >
-                  {result.text}
-                </p>
-              )}
-
-              <div className="flex justify-end">
-                <button
-                  type="submit"
-                  disabled={busy}
-                  className="btn-primary inline-flex h-10 items-center gap-2 rounded-full px-6 text-xs font-semibold disabled:opacity-50"
-                >
-                  {busy ? (
-                    <>
-                      <FacetedGlyph kind="spinner" onAccent className="h-3.5 w-3.5 animate-spin" />
-                      Sending Inquiry…
-                    </>
-                  ) : (
-                    <>
-                      Send Sponsorship Inquiry
-                      <FacetedGlyph kind="arrow" onAccent className="h-3.5 w-3.5" />
-                    </>
-                  )}
-                </button>
+                  Work Email *
+                </label>
+                <input
+                  id="sponsor-email"
+                  type="email"
+                  required
+                  maxLength={120}
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="name@company.com"
+                  className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-xs text-foreground outline-none transition-colors focus:border-brand-orange"
+                />
               </div>
-            </form>
-          </div>
+            </div>
+
+            <div>
+              <label
+                htmlFor="sponsor-url"
+                className="mb-1.5 block font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-muted-foreground"
+              >
+                Product or Website URL *
+              </label>
+              <input
+                id="sponsor-url"
+                type="url"
+                required
+                maxLength={240}
+                value={productUrl}
+                onChange={(e) => setProductUrl(e.target.value)}
+                placeholder="https://yourproduct.com"
+                className="h-10 w-full rounded-xl border border-input bg-background px-3.5 text-xs text-foreground outline-none transition-colors focus:border-brand-orange"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="sponsor-notes"
+                className="mb-1.5 block font-mono text-[10.5px] font-medium uppercase tracking-[0.12em] text-muted-foreground"
+              >
+                Target Dates, Category &amp; Optional Offer
+              </label>
+              <textarea
+                id="sponsor-notes"
+                rows={3}
+                maxLength={1200}
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="Preferred start week, target directory category, or any exclusive code for AIHubTools builders..."
+                className="w-full resize-none rounded-xl border border-input bg-background px-3.5 py-2.5 text-xs text-foreground outline-none transition-colors focus:border-brand-orange"
+              />
+            </div>
+
+            {result && (
+              <p
+                role="status"
+                className={cn(
+                  'rounded-xl border px-3.5 py-2.5 text-left text-xs font-medium',
+                  result.ok
+                    ? 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
+                    : 'border-rose-500/35 bg-rose-500/10 text-rose-600 dark:text-rose-400'
+                )}
+              >
+                {result.text}
+              </p>
+            )}
+
+            <div className="flex items-center justify-between gap-3 pt-1">
+              <span className="font-mono text-[10.5px] text-muted-foreground">
+                Reply within 24h · No obligation
+              </span>
+              <button
+                type="submit"
+                disabled={busy}
+                className="btn-primary inline-flex h-10 cursor-pointer items-center gap-2 rounded-full px-6 text-xs font-semibold disabled:opacity-50"
+              >
+                {busy ? (
+                  <>
+                    <FacetedGlyph kind="spinner" onAccent className="h-3.5 w-3.5 animate-spin" />
+                    Sending…
+                  </>
+                ) : (
+                  <>
+                    Send Inquiry
+                    <FacetedGlyph kind="arrow" onAccent className="h-3.5 w-3.5" />
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
         </section>
       </div>
     </div>

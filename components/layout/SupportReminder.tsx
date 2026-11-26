@@ -19,8 +19,8 @@ export function SupportReminder() {
   const [copied, setCopied] = useState(false)
   const pathname = usePathname()
 
-  // Hidden on /support, that page already carries the full donation section.
-  if (pathname === '/support') return null
+  // Hidden on / (replaced by the editorial partnership section), /support, and /sponsor.
+  if (pathname === '/' || pathname === '/support' || pathname === '/sponsor') return null
 
   const handleShare = async () => {
     const url = typeof window !== 'undefined' ? window.location.href : ''
