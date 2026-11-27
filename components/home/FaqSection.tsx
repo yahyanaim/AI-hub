@@ -42,7 +42,7 @@ export const HOME_FAQS = [
 
 export function FaqSection() {
   return (
-    <section aria-label="Frequently asked questions" className="cv-below-fold-lg mt-8 py-6">
+    <section aria-label="Frequently asked questions" className="mt-8 py-6">
       <div className="liquid-glass-sidebar rounded-3xl p-6 sm:p-8">
       <div className="grid items-stretch gap-8 lg:grid-cols-5">
         {/* Left: heading + book-a-call card */}

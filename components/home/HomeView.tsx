@@ -97,7 +97,7 @@ export function HomeView({
           </section>
 
           {/* Trending Dev Tools */}
-          <section className="cv-below-fold">
+          <section>
             <SectionHeading
               eyebrow="Dev Tools"
               title="Trending dev tools"
@@ -111,7 +111,7 @@ export function HomeView({
           </section>
 
           {/* Trending Editing Tools */}
-          <section className="cv-below-fold">
+          <section>
             <SectionHeading
               eyebrow="Editing Tools"
               title="Trending Editing tools"

@@ -43,7 +43,7 @@ const FOOTER_HORIZON_GRADIENT =
 export function Footer() {
   return (
     <footer
-      className="cv-below-fold relative z-10 mt-12 overflow-hidden bg-[#d35400] text-white md:min-h-[370px] lg:min-h-[400px] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]"
+      className="relative z-10 mt-12 overflow-hidden bg-[#d35400] text-white md:min-h-[370px] lg:min-h-[400px] forced-colors:bg-[Canvas] forced-colors:text-[CanvasText]"
       style={{ backgroundImage: FOOTER_HORIZON_GRADIENT }}
     >
       {/* Desktop/tablet backdrop: renders the full uncropped 1376x768 LEGO horizon
