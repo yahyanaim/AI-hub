@@ -59,6 +59,7 @@ export function DevToolsView({
           itemLabel: 'dev-tools',
           extraFilters: 'pricing',
           pricingOptions,
+          sponsorPlacement: 'dev-tools',
           initialCategory,
           onCategoryChange: (cat) => {
             router.push(cat === 'all' ? '/dev-tools' : `/dev-tools/${cat}`)

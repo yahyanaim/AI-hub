@@ -438,6 +438,7 @@ function isNonCatalogRoute(pathname: string | null): boolean {
     pathname.startsWith('/admin') ||
     pathname.startsWith('/about') ||
     pathname.startsWith('/support') ||
+    pathname.startsWith('/sponsor') ||
     pathname.startsWith('/mentoring') ||
     pathname.startsWith('/my-mentoring')
   )

@@ -39,7 +39,7 @@ const PILLARS = [
     title: 'Curated Resource Directory',
     href: '/tools',
     cta: 'Explore directory',
-    description: `${totalEntries.toLocaleString()}+ hand-reviewed AI tools, developer stacks, open-source editing tools, structured courses, and verified student offers — zero paid placements.`,
+    description: `${totalEntries.toLocaleString()}+ hand-reviewed AI tools, developer stacks, open-source editing tools, structured courses, and verified student offers — unbiased organic rankings.`,
   },
   {
     icon: 'calendar' as const,

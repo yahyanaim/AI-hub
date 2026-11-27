@@ -9,6 +9,7 @@ import { RepoCard } from '@/components/cards/RepoCard'
 import { HeroSection } from './HeroSection'
 import { Sidebar } from './Sidebar'
 import { FaqSection } from './FaqSection'
+import { HomePartnerShowcase } from '@/components/sponsor/HomePartnerShowcase'
 import { SectionHeading } from '@/components/ui/SectionHeading'
 
 interface HomeCounts {
@@ -132,6 +133,17 @@ export function HomeView({
           </div>
         </div>
       </div>
+
+      {/* Partner & Media Kit Bento Showcase */}
+      <HomePartnerShowcase
+        totalResources={
+          (tools.length || initialCounts.tools) +
+          (devTools.length || initialCounts.devTools) +
+          (repos.length || initialCounts.repos) +
+          (courses.length || initialCounts.courses) +
+          (offers.length || initialCounts.offers)
+        }
+      />
 
       {/* FAQ */}
       <FaqSection />

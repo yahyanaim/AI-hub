@@ -23,6 +23,7 @@ const VALID_SECTIONS: ReadonlySet<AdminSectionId> = new Set<AdminSectionId>([
   'content',
   'mentoring',
   'newsletter',
+  'sponsors',
   'infrastructure',
   'security',
   'settings',

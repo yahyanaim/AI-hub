@@ -1812,6 +1812,19 @@ body::before {
   contain-intrinsic-size: auto none auto 38rem;
 }
 
+/* Accessible underline indicator for /sponsor placement tabs (WCAG 1.4.1 + forced-colors safe) */
+.sponsor-tab[aria-selected='true'],
+.sponsor-tab[aria-selected='true']:hover {
+  color: #ff6b00;
+}
+
+.sponsor-tab[aria-selected='true']::after {
+  content: '';
+  position: absolute;
+  inset: auto 0 0;
+  border-block-end: 3px solid #ff6b00;
+}
+
 
 
 

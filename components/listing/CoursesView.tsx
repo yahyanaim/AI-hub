@@ -90,6 +90,7 @@ export function CoursesView({
             categoryLabel: 'Category',
             categoryOptions,
             itemLabel: 'courses',
+            sponsorPlacement: 'courses',
             initialCategory,
             defaultSort: 'new',
             onCategoryChange: (cat) => {
