@@ -11,9 +11,6 @@ import { Dropdown, ChipFilter, ClearButton } from '@/components/layout/FilterBar
 import type { FilterOption } from '@/components/layout/FilterBar'
 export type { FilterOption }
 import { ViewToggle } from '@/components/layout/ViewToggle'
-import { SponsoredListingCard } from '@/components/sponsor/SponsoredListingCard'
-import { fetchActivePublicSponsors } from '@/lib/sponsor-client'
-import type { PublicSponsorSlot } from '@/lib/sponsors'
 import { cn } from '@/lib/utils'
 
 export type SortKey = 'trending' | 'top' | 'new' | 'bookmarked'
@@ -85,7 +82,6 @@ export interface ListingConfig<T = unknown> {
   defaultSort?: SortKey
   /** Mirror the selected category into ?category=<key> so filters are shareable */
   syncCategoryToUrl?: boolean
-  sponsorPlacement?: 'tools' | 'dev-tools' | 'courses'
   onCategoryChange?: (category: string) => void
 }
 
@@ -146,31 +142,6 @@ function ListingViewInner<T extends { id: string }>({
   const [language, setLanguage] = useState(saved.language ?? 'all')
   const [view, setView] = useState<'grid' | 'list'>(saved.view ?? 'grid')
   const [page, setPage] = useState(urlPage ?? saved.page ?? 1)
-  const [sponsorSlots, setSponsorSlots] = useState<PublicSponsorSlot[]>([])
-
-  useEffect(() => {
-    if (!config.sponsorPlacement) return
-    let mounted = true
-    fetchActivePublicSponsors()
-      .then((slots) => {
-        if (mounted) setSponsorSlots(slots)
-      })
-      .catch(() => {})
-    return () => {
-      mounted = false
-    }
-  }, [config.sponsorPlacement])
-
-  const activeSponsorSlot = useMemo(() => {
-    if (!config.sponsorPlacement || page !== 1) return null
-    return (
-      sponsorSlots.find(
-        (s) =>
-          s.placement === config.sponsorPlacement &&
-          (!s.categoryFilter || s.categoryFilter === 'all' || s.categoryFilter === category)
-      ) ?? null
-    )
-  }, [sponsorSlots, config.sponsorPlacement, category, page])
 
   const syncListingToUrl = (next: { category?: string; sort?: SortKey; page?: number }) => {
     const params = new URLSearchParams(searchParams.toString())
@@ -452,11 +423,6 @@ function ListingViewInner<T extends { id: string }>({
         </div>
       ) : view === 'grid' ? (
         <CardGrid>
-          {activeSponsorSlot && (
-            <div key={`sponsor-${activeSponsorSlot.id}`} role="listitem">
-              <SponsoredListingCard slot={activeSponsorSlot} view="grid" />
-            </div>
-          )}
           {paginated.map((item) => (
             <div key={item.id} role="listitem">
               {renderCard(item, 'grid')}
@@ -465,11 +431,6 @@ function ListingViewInner<T extends { id: string }>({
         </CardGrid>
       ) : (
         <div className="flex flex-col gap-3" role="list">
-          {activeSponsorSlot && (
-            <div key={`sponsor-${activeSponsorSlot.id}`} role="listitem">
-              <SponsoredListingCard slot={activeSponsorSlot} view="list" />
-            </div>
-          )}
           {paginated.map((item) => (
             <div key={item.id} role="listitem">
               {renderCard(item, 'list')}

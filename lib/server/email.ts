@@ -10,7 +10,6 @@ export type EmailCategory =
   | 'password_reset'
   | 'calendar_reminder'
   | 'mentoring'
-  | 'sponsor'
   | 'admin_test'
 
 export interface EmailAttachment {

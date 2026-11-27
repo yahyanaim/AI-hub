@@ -187,11 +187,6 @@ export function Footer() {
                   </Link>
                 </li>
                 <li>
-                  <Link href="/sponsor" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
-                    Partner / Sponsor
-                  </Link>
-                </li>
-                <li>
                   <Link href="/privacy" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     Privacy Policy
                   </Link>

@@ -57,7 +57,6 @@ export function ToolsView({
         : {}),
       extraFilters: 'pricing',
       pricingOptions,
-      sponsorPlacement: 'tools',
       }}
       renderCard={(tool) => <ToolCard tool={tool} />}
       getCategory={(t) => t.category}
