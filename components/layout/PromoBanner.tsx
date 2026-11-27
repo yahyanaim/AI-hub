@@ -92,12 +92,8 @@ export function PromoBanner() {
   }
 
   return (
-    <div
-      role="region"
-      aria-label="Special promotion"
-      className="pointer-events-none fixed inset-x-0 bottom-3 z-40 px-3 sm:bottom-4 sm:px-5"
-    >
-      <div className="pointer-events-auto relative mx-auto flex w-full max-w-4xl flex-nowrap items-center justify-center gap-1.5 rounded-2xl border border-brand-orange/25 bg-gradient-to-r from-brand-orange/[0.14] via-background/95 to-brand-orange/[0.14] py-2 pl-3 pr-9 shadow-[0_14px_38px_-12px_rgba(15,23,42,0.28)] backdrop-blur-xl animate-slide-up sm:gap-2.5 sm:px-12 sm:py-2.5 dark:from-brand-orange/[0.2] dark:via-[#0F1422]/95 dark:to-brand-orange/[0.2]">
+    <div className="relative z-30 px-3 pt-2.5 sm:px-5 sm:pt-3">
+      <div className="relative mx-auto flex w-full max-w-7xl flex-nowrap items-center justify-center gap-1.5 rounded-2xl border border-brand-orange/20 bg-gradient-to-r from-brand-orange/[0.10] via-background/85 to-brand-orange/[0.10] py-1.5 pl-2.5 pr-8 shadow-[0_6px_24px_-12px_rgba(249,115,22,0.2)] backdrop-blur-xl sm:gap-2.5 sm:px-12 sm:py-2 dark:from-brand-orange/[0.16] dark:via-[#0F1422]/90 dark:to-brand-orange/[0.16]">
         {promo.badgeText && (
           <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-brand-orange px-2 py-0.5 text-[11px] font-bold tracking-wide text-white shadow-sm shadow-brand-orange/25 sm:px-2.5">
             <FacetedGlyph kind="sparkles" className="hidden h-3 w-3 sm:inline" aria-hidden="true" />
