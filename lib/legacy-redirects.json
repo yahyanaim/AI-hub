@@ -2556,17 +2556,7 @@
   "aws-machine-learning-training": "cloud",
   "google-cloud-ai-ml-training": "cloud",
   "roadmap-sh-cyber-security": "cybersecurity",
-  "portswigger-web-security-academy": "cybersecurity",
-  "phet-interactive-simulations": "math",
-  "nrich-cambridge-math": "math",
-  "math-playground-games": "math",
-  "bedtime-math-daily": "math",
-  "storyline-online-audiobooks": "english",
-  "oxford-owl-reading": "english",
-  "reading-bear-phonics": "english",
-  "duolingo-gamified-languages": "english",
-  "lichess-learn-chess": "computer-science",
-  "typingclub-touch-typing": "writing"
+  "portswigger-web-security-academy": "cybersecurity"
  },
  "offers": {
   "future-skills-academy": "learning",
