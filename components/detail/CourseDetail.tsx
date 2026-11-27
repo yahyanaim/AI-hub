@@ -231,25 +231,32 @@ export function CourseDetailPanel({
                     </span>
                   </div>
 
-                  {!isCapstone && (
-                    <div className="mt-2 flex flex-wrap gap-1 pl-7">
+                  {(() => {
+                    const stepDesc =
+                      step.description?.trim() ||
+                      (step.topics.length > 0
+                        ? `Build practical fluency across ${step.topics.slice(0, 4).join(', ')}.`
+                        : `Work through key concepts and hands-on exercises for ${step.title}.`)
+                    return (
+                      <p
+                        className={cn(
+                          'mt-1.5 pl-7 text-left leading-relaxed',
+                          isCapstone
+                            ? 'text-xs text-foreground/85'
+                            : 'text-[11.5px] text-muted-foreground'
+                        )}
+                      >
+                        {stepDesc}
+                      </p>
+                    )
+                  })()}
+
+                  {!isCapstone && step.topics.length > 0 && (
+                    <div className="mt-2.5 flex flex-wrap gap-1 pl-7">
                       {step.topics.map((topic) => (
                         <Tag key={topic} color={topicColor(topic)}>{topic}</Tag>
                       ))}
                     </div>
-                  )}
-
-                  {step.description && (
-                    <p
-                      className={cn(
-                        'pl-7 text-left leading-relaxed',
-                        isCapstone
-                          ? 'mt-2 text-xs text-foreground/85'
-                          : 'mt-1.5 text-[11px] text-muted-foreground'
-                      )}
-                    >
-                      {step.description}
-                    </p>
                   )}
                 </div>
               )
@@ -860,11 +867,12 @@ export function CourseDetail({ slug, initial }: { slug: string; initial?: Course
 
                       {isOpen && (
                         <div className="px-6 pb-6 pt-1">
-                          {step.description && (
-                            <p className="text-sm leading-7 text-foreground/85">
-                              {step.description}
-                            </p>
-                          )}
+                          <p className="text-sm leading-7 text-foreground/85">
+                            {step.description?.trim() ||
+                              (step.topics.length > 0
+                                ? `Build practical fluency across ${step.topics.slice(0, 4).join(', ')}.`
+                                : `Work through key concepts and hands-on exercises for ${step.title}.`)}
+                          </p>
 
                           {!isCapstone && step.topics.length > 0 && (
                             <div className="mt-3.5 flex flex-wrap gap-1.5">
