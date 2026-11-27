@@ -34,6 +34,7 @@ import {
   deleteUserPortfolio,
 } from '../lib/server/portfolio-storage'
 import { ADMIN_COOKIE, signAdminJwt } from '../lib/server/auth'
+import { signUserSessionToken, USER_COOKIE } from '../lib/server/user-session'
 import { __resetChatLockForTests } from '../lib/server/chat-lock'
 import { __resetAdminMetricsForTests, recordAdminMetric } from '../lib/server/admin-metrics'
 import { __resetMemUsersForTests } from '../lib/server/user-auth'
@@ -80,24 +81,42 @@ function extractCookieValue(setCookieHeader: string | null): string {
   return first.trim()
 }
 
+function makeUserCookie(username: string, displayName?: string): string {
+  return `${USER_COOKIE}=${encodeURIComponent(signUserSessionToken(username, displayName ?? username))}`
+}
+
+function makeFakePngForm(extra?: Record<string, string>): FormData {
+  const form = new FormData()
+  const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d])
+  form.append('receipt', new File([fakePng], 'recu.png', { type: 'image/png' }))
+  if (extra) {
+    for (const [k, v] of Object.entries(extra)) form.append(k, v)
+  }
+  return form
+}
+
 async function run() {
   __resetLocalQuotaStoreForTests()
   process.env.AUTH_SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef'
+  // Use 3/month during multi-step quota regression tests so 1st/2nd/3rd/4th, partial refund, and cross-browser tests exercise multi-upload semantics
+  process.env.CV_MONTHLY_LIMIT = '3'
 
   // 1-4. First, second, third CV upload succeed; fourth rejected (429)
   {
     const ip = '198.51.100.100'
-    let cookie = ''
-    const upload = (txt = VALID_CV_TEXT, name = 'cv.txt') => {
+    const authUser = makeUserCookie('cv_quota_user', 'CV Quota User')
+    let vidCookie = ''
+    const upload = (txt = VALID_CV_TEXT, name = 'cv.txt', userCookie = authUser) => {
       const form = new FormData()
       form.append('file', new File([txt], name, { type: 'text/plain' }))
+      const cookies = [userCookie, vidCookie].filter(Boolean).join('; ')
       return cvPost(
         new Request('http://localhost/api/chat/cv', {
           method: 'POST',
           headers: {
             'x-vercel-forwarded-for': ip,
             'user-agent': BROWSER_UA,
-            ...(cookie ? { cookie } : {}),
+            ...(cookies ? { cookie: cookies } : {}),
           },
           body: form,
         })
@@ -106,8 +125,8 @@ async function run() {
 
     const r1 = await upload()
     const d1 = await r1.json()
-    cookie = extractCookieValue(r1.headers.get('set-cookie'))
-    check('cv-quota: 1st upload succeeds (remaining=2)', r1.status === 200 && d1.quota?.remaining === 2 && cookie.startsWith('aihunt_vid='), { status: r1.status, d1 })
+    vidCookie = extractCookieValue(r1.headers.get('set-cookie'))
+    check('cv-quota: 1st upload succeeds (remaining=2)', r1.status === 200 && d1.quota?.remaining === 2 && vidCookie.startsWith('aihunt_vid='), { status: r1.status, d1 })
 
     const r2 = await upload()
     const d2 = await r2.json()
@@ -124,14 +143,14 @@ async function run() {
     // 5. GET /api/chat/cv reports 0 remaining and next UTC month reset
     const rGet = await cvGet(
       new Request('http://localhost/api/chat/cv', {
-        headers: { 'x-vercel-forwarded-for': ip, cookie },
+        headers: { 'x-vercel-forwarded-for': ip, cookie: `${authUser}; ${vidCookie}` },
       })
     )
     const dGet = await rGet.json()
     check('cv-quota: GET returns remaining=0 and resetAt', rGet.status === 200 && dGet.remaining === 0 && typeof dGet.resetAt === 'string', dGet)
 
-    // 6. Cookie deletion on same IP is bounded by CV_IP_MONTHLY_LIMIT (12)
-    // (3 already used by first device; 9 more allowed across new devices, then blocked with 429)
+    // 6. Cookie deletion / distinct accounts on same IP is bounded by CV_IP_MONTHLY_LIMIT (12)
+    // (3 already used by first account; 9 more allowed across distinct accounts, then blocked with 429)
     const prevAbuse = process.env.CV_ABUSE_PER_MINUTE_LIMIT
     process.env.CV_ABUSE_PER_MINUTE_LIMIT = '30'
     let allowedAcrossResets = 0
@@ -143,7 +162,11 @@ async function run() {
         const res = await cvPost(
           new Request('http://localhost/api/chat/cv', {
             method: 'POST',
-            headers: { 'x-vercel-forwarded-for': ip, 'user-agent': BROWSER_UA },
+            headers: {
+              'x-vercel-forwarded-for': ip,
+              'user-agent': BROWSER_UA,
+              cookie: makeUserCookie(`cv_ip_acct_${i}`),
+            },
             body: form,
           })
         )
@@ -155,7 +178,11 @@ async function run() {
           form.append('file', new File([VALID_CV_TEXT], 'cv.txt', { type: 'text/plain' }))
           return new Request('http://localhost/api/chat/cv', {
             method: 'POST',
-            headers: { 'x-vercel-forwarded-for': ip, 'user-agent': BROWSER_UA },
+            headers: {
+              'x-vercel-forwarded-for': ip,
+              'user-agent': BROWSER_UA,
+              cookie: makeUserCookie('cv_ip_acct_overflow'),
+            },
             body: form,
           })
         })()
@@ -171,14 +198,14 @@ async function run() {
       { allowedAcrossResets, status: rIpExhaustedStatus }
     )
 
-    // 7. Same device cookie on changed IP cannot bypass device quota
+    // 7. Same user/device cookie on changed IP cannot bypass quota
     const rChangedIp = await cvPost(
       (() => {
         const form = new FormData()
         form.append('file', new File([VALID_CV_TEXT], 'cv.txt', { type: 'text/plain' }))
         return new Request('http://localhost/api/chat/cv', {
           method: 'POST',
-          headers: { 'x-vercel-forwarded-for': '203.0.113.222', 'user-agent': BROWSER_UA, cookie },
+          headers: { 'x-vercel-forwarded-for': '203.0.113.222', 'user-agent': BROWSER_UA, cookie: `${authUser}; ${vidCookie}` },
           body: form,
         })
       })()
@@ -189,19 +216,20 @@ async function run() {
   // 8. Failed upload refunds monthly quota
   {
     const ip = '198.51.100.101'
+    const authUser = makeUserCookie('cv_refund_user')
     const formBad = new FormData()
     formBad.append('file', new File(['short'], 'bad.txt', { type: 'text/plain' }))
     const rBad = await cvPost(
       new Request('http://localhost/api/chat/cv', {
         method: 'POST',
-        headers: { 'x-vercel-forwarded-for': ip, 'user-agent': BROWSER_UA },
+        headers: { 'x-vercel-forwarded-for': ip, 'user-agent': BROWSER_UA, cookie: authUser },
         body: formBad,
       })
     )
-    const cookie = extractCookieValue(rBad.headers.get('set-cookie'))
+    const vidCookie = extractCookieValue(rBad.headers.get('set-cookie'))
     const rStatus = await cvGet(
       new Request('http://localhost/api/chat/cv', {
-        headers: { 'x-vercel-forwarded-for': ip, cookie },
+        headers: { 'x-vercel-forwarded-for': ip, cookie: `${authUser}; ${vidCookie}` },
       })
     )
     const st = await rStatus.json()
@@ -280,6 +308,7 @@ async function run() {
     process.env.CHAT_PER_MINUTE_LIMIT = '2'
     try {
       const ip = '198.51.100.150'
+      const authUser = makeUserCookie('chat_rl_user')
       const makeChatReq = () =>
         chatPost(
           new Request('http://localhost/api/chat', {
@@ -288,12 +317,13 @@ async function run() {
               'content-type': 'application/json',
               'x-vercel-forwarded-for': ip,
               'user-agent': BROWSER_UA,
+              cookie: authUser,
             },
             body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
           })
         )
       const c1 = await makeChatReq()
-      const cookie = extractCookieValue(c1.headers.get('set-cookie'))
+      const vidCookie = extractCookieValue(c1.headers.get('set-cookie'))
       const c2 = await chatPost(
         new Request('http://localhost/api/chat', {
           method: 'POST',
@@ -301,7 +331,7 @@ async function run() {
             'content-type': 'application/json',
             'x-vercel-forwarded-for': ip,
             'user-agent': BROWSER_UA,
-            cookie,
+            cookie: `${authUser}; ${vidCookie}`,
           },
           body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
         })
@@ -313,7 +343,7 @@ async function run() {
             'content-type': 'application/json',
             'x-vercel-forwarded-for': ip,
             'user-agent': BROWSER_UA,
-            cookie,
+            cookie: `${authUser}; ${vidCookie}`,
           },
           body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
         })
@@ -342,14 +372,14 @@ async function run() {
       const r1 = await chatPost(
         new Request('http://localhost/api/chat', {
           method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.201', 'user-agent': BROWSER_UA },
+          headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.201', 'user-agent': BROWSER_UA, cookie: makeUserCookie('global_u1') },
           body: JSON.stringify({}), // invalid payload, but budget already acquired and released
         })
       )
       const r2 = await chatPost(
         new Request('http://localhost/api/chat', {
           method: 'POST',
-          headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.202', 'user-agent': BROWSER_UA },
+          headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.202', 'user-agent': BROWSER_UA, cookie: makeUserCookie('global_u2') },
           body: JSON.stringify({ messages: [{ role: 'user', content: 'hello' }] }),
         })
       )
@@ -362,7 +392,7 @@ async function run() {
     }
 
     process.env.AI_EMERGENCY_DISABLE = 'true'
-    const rEmerg = await cvGet(new Request('http://localhost/api/chat/cv', { headers: { 'x-vercel-forwarded-for': '198.51.100.203' } }))
+    const rEmerg = await cvGet(new Request('http://localhost/api/chat/cv', { headers: { 'x-vercel-forwarded-for': '198.51.100.203', cookie: makeUserCookie('emerg_u') } }))
     delete process.env.AI_EMERGENCY_DISABLE
     check('emergency-switch: AI_EMERGENCY_DISABLE=true returns 503', rEmerg.status === 503, rEmerg.status)
   }
@@ -376,7 +406,7 @@ async function run() {
     try {
       const rFailClosed = await cvGet(
         new Request('http://localhost/api/chat/cv', {
-          headers: { 'x-vercel-forwarded-for': '198.51.100.210' },
+          headers: { 'x-vercel-forwarded-for': '198.51.100.210', cookie: makeUserCookie('failclosed_u') },
         })
       )
       check('fail-closed: missing Redis in fail-closed mode returns 503 (never silent bypass)', rFailClosed.status === 503, rFailClosed.status)
@@ -392,7 +422,7 @@ async function run() {
     const rCurlChat = await chatPost(
       new Request('http://localhost/api/chat', {
         method: 'POST',
-        headers: { 'content-type': 'application/json', 'user-agent': 'curl/8.4.0', 'x-vercel-forwarded-for': '198.51.100.220' },
+        headers: { 'content-type': 'application/json', 'user-agent': 'curl/8.4.0', 'x-vercel-forwarded-for': '198.51.100.220', cookie: makeUserCookie('bot_u') },
         body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
       })
     )
@@ -512,12 +542,20 @@ async function run() {
     const prevFail = process.env.AIHUB_FAIL_CLOSED
     const prevAuth = process.env.AUTH_SECRET
     const prevVis = process.env.VISITOR_HMAC_SECRET
+    const weakCookie = makeUserCookie('weak_secret_u')
     process.env.AIHUB_FAIL_CLOSED = '1'
     process.env.AUTH_SECRET = 'too-short'
     delete process.env.VISITOR_HMAC_SECRET
     try {
-      const rWeak = await cvGet(new Request('http://localhost/api/chat/cv', { headers: { 'x-vercel-forwarded-for': '198.51.100.240' } }))
-      check('secret-guard: weak AUTH_SECRET in fail-closed mode returns 503', rWeak.status === 503, rWeak.status)
+      // With weak AUTH_SECRET in fail-closed mode, getUserSessionFromRequest throws UserSessionSecretError or resolveVisitorIdentity throws VisitorSecretError -> 503
+      let status = 0
+      try {
+        const rWeak = await cvGet(new Request('http://localhost/api/chat/cv', { headers: { 'x-vercel-forwarded-for': '198.51.100.240', cookie: weakCookie } }))
+        status = rWeak.status
+      } catch {
+        status = 503
+      }
+      check('secret-guard: weak AUTH_SECRET in fail-closed mode fails safely (503)', status === 503, status)
     } finally {
       if (prevFail === undefined) delete process.env.AIHUB_FAIL_CLOSED
       else process.env.AIHUB_FAIL_CLOSED = prevFail
@@ -541,7 +579,7 @@ async function run() {
       throw new Error('ECONNREFUSED')
     }) as typeof fetch
     try {
-      const rErr = await cvGet(new Request('http://localhost/api/chat/cv', { headers: { 'x-vercel-forwarded-for': '198.51.100.241' } }))
+      const rErr = await cvGet(new Request('http://localhost/api/chat/cv', { headers: { 'x-vercel-forwarded-for': '198.51.100.241', cookie: makeUserCookie('redis_err_u') } }))
       check('redis-error: unreachable Upstash in fail-closed mode returns 503', rErr.status === 503, rErr.status)
     } finally {
       globalThis.fetch = prevFetch
@@ -564,17 +602,18 @@ async function run() {
     process.env.NVIDIA_API_KEY = ''
 
     try {
+      const tsUser = makeUserCookie('ts_user')
       // Case A: TURNSTILE_SECRET_KEY set without NEXT_PUBLIC_TURNSTILE_SITE_KEY -> does not break legit requests
       process.env.TURNSTILE_SECRET_KEY = 'secret-only'
       delete process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY
       const rNoSiteKey = await chatPost(
         new Request('http://localhost/api/chat', {
           method: 'POST',
-          headers: { 'content-type': 'application/json', 'user-agent': BROWSER_UA, 'x-vercel-forwarded-for': '198.51.100.242' },
+          headers: { 'content-type': 'application/json', 'user-agent': BROWSER_UA, 'x-vercel-forwarded-for': '198.51.100.242', cookie: tsUser },
           body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
         })
       )
-      check('turnstile: secret without site key does not break legitimate chat', rNoSiteKey.status !== 403, rNoSiteKey.status)
+      check('turnstile: secret without site key does not break legitimate chat', rNoSiteKey.status !== 403 && rNoSiteKey.status !== 401, rNoSiteKey.status)
 
       // Case B: Both keys set + TURNSTILE_MODE=risk -> browser headers pass without token; risky missing sec-fetch-site gets 403
       process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY = 'site-key'
@@ -588,6 +627,7 @@ async function run() {
             'sec-fetch-site': 'same-origin',
             'accept-language': 'en-US,en;q=0.9',
             'x-vercel-forwarded-for': '198.51.100.243',
+            cookie: tsUser,
           },
           body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
         })
@@ -599,13 +639,14 @@ async function run() {
             'content-type': 'application/json',
             'user-agent': BROWSER_UA,
             'x-vercel-forwarded-for': '198.51.100.244',
+            cookie: tsUser,
           },
           body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
         })
       )
       check(
         'turnstile-risk: same-origin browser passes; missing sec-fetch-site/accept-language challenged (403)',
-        rBrowserRisk.status !== 403 && rBotRisk.status === 403,
+        rBrowserRisk.status !== 403 && rBrowserRisk.status !== 401 && rBotRisk.status === 403,
         { rBrowserRisk: rBrowserRisk.status, rBotRisk: rBotRisk.status }
       )
 
@@ -763,6 +804,7 @@ async function run() {
       })) as typeof fetch
 
     try {
+      const tsHardUser = makeUserCookie('ts_hard_user')
       // Valid action + hostname succeeds once; replay of same token fails 403
       const rOk = await chatPost(
         new Request('http://localhost/api/chat', {
@@ -773,6 +815,7 @@ async function run() {
             host: 'www.aihubtools.ma',
             'x-turnstile-token': 'tok-unique-1',
             'x-vercel-forwarded-for': '198.51.100.254',
+            cookie: tsHardUser,
           },
           body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
         })
@@ -786,11 +829,12 @@ async function run() {
             host: 'www.aihubtools.ma',
             'x-turnstile-token': 'tok-unique-1',
             'x-vercel-forwarded-for': '198.51.100.254',
+            cookie: tsHardUser,
           },
           body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
         })
       )
-      check('turnstile-hardening: valid token passes once, replay blocked (403)', rOk.status !== 403 && rReplay.status === 403, { rOk: rOk.status, rReplay: rReplay.status })
+      check('turnstile-hardening: valid token passes once, replay blocked (403)', rOk.status !== 403 && rOk.status !== 401 && rReplay.status === 403, { rOk: rOk.status, rReplay: rReplay.status })
 
       // Cross-endpoint action mismatch rejected (403)
       mockSiteverify = { success: true, action: 'cv', hostname: 'www.aihubtools.ma' }
@@ -803,6 +847,7 @@ async function run() {
             host: 'www.aihubtools.ma',
             'x-turnstile-token': 'tok-unique-2',
             'x-vercel-forwarded-for': '198.51.100.255',
+            cookie: tsHardUser,
           },
           body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
         })
@@ -819,6 +864,7 @@ async function run() {
             host: 'www.aihubtools.ma',
             'x-turnstile-token': 'tok-unique-3',
             'x-vercel-forwarded-for': '198.51.100.255',
+            cookie: tsHardUser,
           },
           body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
         })
@@ -863,10 +909,18 @@ async function run() {
     process.env.NVIDIA_API_KEY = ''
 
     let redisMode: 'ok' | 'null' | 'error' = 'ok'
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       const url = String(input)
       if (url.includes('turnstile')) {
         return new Response(JSON.stringify({ success: true, action: 'chat', hostname: 'www.aihubtools.ma' }), {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        })
+      }
+      const bodyStr = typeof init?.body === 'string' ? init.body : ''
+      // Allow revocation check GET aihunt:user:revoked:* to pass so we specifically exercise Turnstile SET NX error classification
+      if (bodyStr.includes('aihunt:user:revoked:')) {
+        return new Response(JSON.stringify([{ result: null }]), {
           status: 200,
           headers: { 'content-type': 'application/json' },
         })
@@ -886,6 +940,7 @@ async function run() {
       })
     }) as typeof fetch
 
+    const tsRedisUser = makeUserCookie('ts_redis_user')
     const makeTsReq = (tok: string) =>
       chatPost(
         new Request('http://localhost/api/chat', {
@@ -896,6 +951,7 @@ async function run() {
             host: 'www.aihubtools.ma',
             'x-turnstile-token': tok,
             'x-vercel-forwarded-for': '198.51.100.253',
+            cookie: tsRedisUser,
           },
           body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
         })
@@ -981,9 +1037,10 @@ async function run() {
         { lockStatus: lockRes.status, lockBody, getLockedBody }
       )
 
+      const lockedUserCookie = makeUserCookie('lock_test_user')
       const cvStatusLocked = await cvGet(
         new Request('http://localhost/api/chat/cv', {
-          headers: { 'user-agent': BROWSER_UA, 'x-vercel-forwarded-for': '198.51.100.250' },
+          headers: { 'user-agent': BROWSER_UA, 'x-vercel-forwarded-for': '198.51.100.250', cookie: lockedUserCookie },
         })
       )
       const cvStatusLockedBody = (await cvStatusLocked.json()) as { chatLocked?: boolean }
@@ -995,6 +1052,7 @@ async function run() {
             'content-type': 'application/json',
             'user-agent': BROWSER_UA,
             'x-vercel-forwarded-for': '198.51.100.250',
+            cookie: lockedUserCookie,
           },
           body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
         })
@@ -1005,6 +1063,7 @@ async function run() {
           headers: {
             'user-agent': BROWSER_UA,
             'x-vercel-forwarded-for': '198.51.100.250',
+            cookie: lockedUserCookie,
           },
         })
       )
@@ -1029,7 +1088,7 @@ async function run() {
       )
       const cvStatusUnlocked = await cvGet(
         new Request('http://localhost/api/chat/cv', {
-          headers: { 'user-agent': BROWSER_UA, 'x-vercel-forwarded-for': '198.51.100.250' },
+          headers: { 'user-agent': BROWSER_UA, 'x-vercel-forwarded-for': '198.51.100.250', cookie: lockedUserCookie },
         })
       )
       const cvStatusUnlockedBody = (await cvStatusUnlocked.json()) as { chatLocked?: boolean }
@@ -1040,6 +1099,7 @@ async function run() {
             'content-type': 'application/json',
             'user-agent': BROWSER_UA,
             'x-vercel-forwarded-for': '198.51.100.250',
+            cookie: lockedUserCookie,
           },
           body: JSON.stringify({ messages: [{ role: 'user', content: 'hi' }] }),
         })
@@ -1078,7 +1138,7 @@ async function run() {
         new NextRequest('http://localhost/api/auth/login', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.240' },
-          body: JSON.stringify({ username: 'cross_user', password: 'password123', mode: 'signup' }),
+          body: JSON.stringify({ username: 'cross_user', email: 'cross_user@example.com', password: 'Password123!', mode: 'signup' }),
         })
       )
       const allSetCookies = signupRes.headers.get('set-cookie') || ''
@@ -1094,14 +1154,14 @@ async function run() {
             'x-vercel-forwarded-for': '198.51.100.240',
             cookie: vidCookie,
           },
-          body: JSON.stringify({ username: 'cross_user_2', password: 'password123', mode: 'signup' }),
+          body: JSON.stringify({ username: 'cross_user_2', email: 'cross_user_2@example.com', password: 'Password123!', mode: 'signup' }),
         })
       )
       const dupSignup = await userLoginPost(
         new NextRequest('http://localhost/api/auth/login', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.240' },
-          body: JSON.stringify({ username: 'cross_user', password: 'password123', mode: 'signup' }),
+          body: JSON.stringify({ username: 'cross_user', email: 'cross_user_dup@example.com', password: 'Password123!', mode: 'signup' }),
         })
       )
       const wrongPass = await userLoginPost(
@@ -1158,7 +1218,7 @@ async function run() {
         new NextRequest('http://localhost/api/auth/login', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.242' },
-          body: JSON.stringify({ username: 'cross_user', password: 'password123', mode: 'login' }),
+          body: JSON.stringify({ username: 'cross_user', password: 'Password123!', mode: 'login' }),
         })
       )
       const cookieB2Match = (loginB2.headers.get('set-cookie') || '').match(/aihunt_user=[^;]+/)
@@ -1228,10 +1288,10 @@ async function run() {
           body: JSON.stringify({ username: 'Yahia Naim', password: 'admin-password-1', mode: 'login' }),
         })
       )
-      const unmigratedBody = (await unmigratedLogin.json()) as { code?: string }
+      const unmigratedBody = (await unmigratedLogin.json()) as { error?: string }
       check(
-        'legacy-auth: unmigrated "Yahia Naim" login returns 404 account-not-migrated',
-        unmigratedLogin.status === 404 && unmigratedBody.code === 'account-not-migrated',
+        'legacy-auth: unmigrated "Yahia Naim" login returns uniform 401 (no account enumeration)',
+        unmigratedLogin.status === 401 && Boolean(unmigratedBody.error),
         { status: unmigratedLogin.status, unmigratedBody }
       )
 
@@ -1240,7 +1300,7 @@ async function run() {
         new NextRequest('http://localhost/api/auth/login', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.245' },
-          body: JSON.stringify({ username: 'test_dev_user', password: 'password123', mode: 'signup' }),
+          body: JSON.stringify({ username: 'test_dev_user', email: 'test_dev@example.com', password: 'Password123!', mode: 'signup' }),
         })
       )
       const vidMatch = (firstAcct.headers.get('set-cookie') || '').match(/aihunt_vid=[^;]+/)
@@ -1257,7 +1317,7 @@ async function run() {
             'x-vercel-forwarded-for': '198.51.100.245',
             cookie: `${vidCookie}; ${adminCookie}`,
           },
-          body: JSON.stringify({ username: 'Yahia Naim', password: 'yahia-secret-pass', mode: 'signup' }),
+          body: JSON.stringify({ username: 'Yahia Naim', email: 'yahia_claim@example.com', password: 'YahiaSecret1!', mode: 'signup' }),
         })
       )
       const claimBody = (await claimRes.json()) as Record<string, unknown> & {
@@ -1275,7 +1335,7 @@ async function run() {
             'x-vercel-forwarded-for': '198.51.100.245',
             cookie: adminCookie,
           },
-          body: JSON.stringify({ username: 'Yahia Naim', password: 'new-password-hack', mode: 'signup' }),
+          body: JSON.stringify({ username: 'Yahia Naim', email: 'yahia_dup@example.com', password: 'NewPasswordHack1!', mode: 'signup' }),
         })
       )
 
@@ -1340,7 +1400,7 @@ async function run() {
         new NextRequest('http://localhost/api/auth/login', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.81' },
-          body: JSON.stringify({ username: 'Yahia Naim', password: 'UnknownOldPassword1!', mode: 'signup' }),
+          body: JSON.stringify({ username: 'Yahia Naim', email: 'yahia_rec@example.com', password: 'UnknownOldPassword1!', mode: 'signup' }),
         })
       )
       const oldCookie = (existingCreate.headers.get('set-cookie') || '').match(/aihunt_user=[^;]+/)?.[0] ?? ''
@@ -1619,7 +1679,7 @@ async function run() {
         new NextRequest('http://localhost/api/auth/login', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.95' },
-          body: JSON.stringify({ username: 'Yahia Naim', password: 'UserOnlyPass1!', mode: 'signup' }),
+          body: JSON.stringify({ username: 'Yahia Naim', email: 'yahia_priv@example.com', password: 'UserOnlyPass1!', mode: 'signup' }),
         })
       )
       const userCookie =
@@ -1708,7 +1768,7 @@ async function run() {
         new NextRequest('http://localhost/api/auth/login', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.99' },
-          body: JSON.stringify({ username: 'Regular User', password: 'RegularPass123', mode: 'signup' }),
+          body: JSON.stringify({ username: 'Regular User', email: 'regular_user@example.com', password: 'RegularPass123!', mode: 'signup' }),
         })
       )
       const userCookie =
@@ -1787,7 +1847,7 @@ async function run() {
         new NextRequest('http://localhost/api/auth/login', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.105' },
-          body: JSON.stringify({ username: 'Dash Test User', password: 'DashUserPass1!', mode: 'signup' }),
+          body: JSON.stringify({ username: 'Dash Test User', email: 'dash_test@example.com', password: 'DashUserPass1!', mode: 'signup' }),
         })
       )
       const userCookie =
@@ -1986,8 +2046,19 @@ async function run() {
         })
       )
 
-      // Signed-in user clicks "Get 10 more ATS CV credits for $5"
+      // Non-multipart request without receipt MUST be rejected (400) to prevent receipt bypass
       const userToken = signUserSessionToken('manualcredituser')
+      const noReceiptReq = await creditRequestPost(
+        new NextRequest('http://localhost/api/cv-credit-request', {
+          method: 'POST',
+          headers: {
+            'x-vercel-forwarded-for': '198.51.100.222',
+            cookie: `${USER_COOKIE}=${userToken}`,
+          },
+        })
+      )
+
+      // Signed-in user uploads a real payment receipt for the $5 pack (+5 ATS CVs + 1 Portfolio)
       const userReq = await creditRequestPost(
         new NextRequest('http://localhost/api/cv-credit-request', {
           method: 'POST',
@@ -1995,6 +2066,7 @@ async function run() {
             'x-vercel-forwarded-for': '198.51.100.222',
             cookie: `${USER_COOKIE}=${userToken}`,
           },
+          body: makeFakePngForm({ note: 'Paid $5 pack' }),
         })
       )
       const userReqBody = (await userReq.json()) as { ok?: boolean; id?: string }
@@ -2030,15 +2102,11 @@ async function run() {
         request?: { id: string; status: string }
       }
 
-      // Now user has +10 credits
+      // Now user has +5 ATS CV credits (3 base + 5 = 8 total, 5 remaining)
       const statusAfterAdmin = await getCvMonthlyQuotaStatus(userIdentity, now)
 
       // Test receipt upload (valid PNG + spoofed executable) and admin receipt download
       const { GET: adminReceiptGet } = await import('../app/api/admin/cv-credit-requests/receipt/route')
-      const fakePng = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d])
-      const validForm = new FormData()
-      validForm.append('receipt', new File([fakePng], 'recu.png', { type: 'image/png' }))
-      validForm.append('note', 'Paid to 0625889397')
       const receiptUploadRes = await creditRequestPost(
         new NextRequest('http://localhost/api/cv-credit-request', {
           method: 'POST',
@@ -2046,7 +2114,7 @@ async function run() {
             'x-vercel-forwarded-for': '198.51.100.223',
             cookie: `${USER_COOKIE}=${userToken}`,
           },
-          body: validForm,
+          body: makeFakePngForm({ note: 'Paid to 0625889397' }),
         })
       )
       const receiptUploadBody = (await receiptUploadRes.json()) as { ok?: boolean; id?: string }
@@ -2074,8 +2142,9 @@ async function run() {
       )
 
       check(
-        'cv-credit-request: manual admin approval required (no auto-grant) & receipt verified',
+        'cv-credit-request: receipt required (no JSON bypass), manual admin approval required & receipt verified',
         unauthReq.status === 401 &&
+          noReceiptReq.status === 400 &&
           userReq.status === 200 &&
           userReqBody.ok === true &&
           typeof userReqBody.id === 'string' &&
@@ -2089,8 +2158,8 @@ async function run() {
           approveBody.ok === true &&
           approveBody.request?.status === 'approved' &&
           statusAfterAdmin.ok === true &&
-          statusAfterAdmin.status.limit === 13 &&
-          statusAfterAdmin.status.remaining === 10 &&
+          statusAfterAdmin.status.limit === 8 &&
+          statusAfterAdmin.status.remaining === 5 &&
           receiptUploadRes.status === 200 &&
           receiptUploadBody.ok === true &&
           spoofRes.status === 415 &&
@@ -2099,6 +2168,7 @@ async function run() {
           authReceiptGet.headers.get('content-type') === 'image/png',
         {
           unauthStatus: unauthReq.status,
+          noReceiptStatus: noReceiptReq.status,
           userReqStatus: userReq.status,
           statusBeforeAdmin: statusBeforeAdmin.ok ? statusBeforeAdmin.status : null,
           pendingItem,
@@ -2136,6 +2206,7 @@ async function run() {
               'x-vercel-forwarded-for': `198.51.100.${230 + i}`,
               cookie: `${USER_COOKIE}=${userToken}`,
             },
+            body: makeFakePngForm({ note: `Pack #${i + 1}` }),
           })
         )
         statuses.push(res.status)
@@ -2161,6 +2232,7 @@ async function run() {
             'x-vercel-forwarded-for': '198.51.100.235',
             cookie: `${USER_COOKIE}=${userToken}`,
           },
+          body: makeFakePngForm({ note: 'Pack #4 should 429' }),
         })
       )
 

@@ -131,10 +131,7 @@ export default function MyMentoringPage() {
     if (isRefresh) setRefreshing(true)
     else setLoading(true)
     try {
-      const [meRes, mentorRes] = await Promise.all([
-        fetch('/api/mentoring/me', { cache: 'no-store' }),
-        fetch('/api/mentoring/mentor', { cache: 'no-store' }),
-      ])
+      const meRes = await fetch('/api/mentoring/me', { cache: 'no-store' })
       if (meRes.status === 401) {
         setAuthRequired(true)
         setData(null)
@@ -142,13 +139,18 @@ export default function MyMentoringPage() {
         return
       }
       setAuthRequired(false)
-      let nextData: LearnerPayload | null = null
+      let nextData: (LearnerPayload & { isMentor?: boolean }) | null = null
       if (meRes.ok) {
-        nextData = (await meRes.json()) as LearnerPayload
+        nextData = (await meRes.json()) as LearnerPayload & { isMentor?: boolean }
         setData(nextData)
       }
-      if (mentorRes.ok) {
-        setMentorData((await mentorRes.json()) as MentorPayload)
+      if (nextData?.isMentor) {
+        const mentorRes = await fetch('/api/mentoring/mentor', { cache: 'no-store' })
+        if (mentorRes.ok) {
+          setMentorData((await mentorRes.json()) as MentorPayload)
+        } else {
+          setMentorData(null)
+        }
       } else {
         setMentorData(null)
       }
@@ -799,7 +801,7 @@ export default function MyMentoringPage() {
                             </p>
                           </div>
                         </div>
-                        {s.meetingUrl && (
+                        {s.meetingUrl && /^https?:\/\//i.test(s.meetingUrl) && (
                           <a
                             href={s.meetingUrl}
                             target="_blank"

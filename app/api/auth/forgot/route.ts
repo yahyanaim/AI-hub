@@ -3,6 +3,7 @@ import { isCrossSiteRequest } from '@/lib/server/auth'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import { createAccountRecoveryCode } from '@/lib/server/user-auth'
 import {
+  getConfiguredEmailProvider,
   renderAccountRecoveryTemplate,
   sendTransactionalEmail,
 } from '@/lib/server/email'
@@ -32,7 +33,7 @@ export async function POST(req: NextRequest) {
   }
 
   // Always return a uniform response to prevent account enumeration
-  let providerStatus: string | undefined
+  const providerUnconfigured = getConfiguredEmailProvider() === 'none'
   const created = await createAccountRecoveryCode(identifier)
   if (created) {
     const tpl = renderAccountRecoveryTemplate({
@@ -40,7 +41,7 @@ export async function POST(req: NextRequest) {
       displayName: created.displayName,
       code: created.code,
     })
-    const dispatch = await sendTransactionalEmail({
+    await sendTransactionalEmail({
       to: created.email,
       subject: tpl.subject,
       html: tpl.html,
@@ -49,7 +50,6 @@ export async function POST(req: NextRequest) {
       username: created.username,
       criticalAuth: true,
     })
-    providerStatus = dispatch.status
   }
 
   return NextResponse.json(
@@ -57,7 +57,7 @@ export async function POST(req: NextRequest) {
       ok: true,
       message:
         'If an account matches that email or username, we sent a 6-digit recovery code and username reminder to your inbox.',
-      ...(providerStatus === 'queued_no_provider' ? { providerUnconfigured: true } : {}),
+      ...(providerUnconfigured ? { providerUnconfigured: true } : {}),
     },
     { headers: NO_STORE }
   )

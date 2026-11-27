@@ -2,7 +2,7 @@ import 'server-only'
 import { randomUUID } from 'node:crypto'
 import { SignJWT, jwtVerify } from 'jose'
 import type { NextRequest } from 'next/server'
-import { isRedisConfigured, redisCommandResult } from '@/lib/server/redis'
+import { isFailClosedMode, isRedisConfigured, redisCommandResult } from '@/lib/server/redis'
 
 export const ADMIN_COOKIE = 'aihunt_admin'
 export const ADMIN_JWT_TTL_SECONDS = 60 * 60 * 12 // 12 hours
@@ -74,7 +74,10 @@ async function isAdminJtiRevoked(jti: string | undefined): Promise<boolean> {
       'GET',
       `${ADMIN_REVOKED_JTI_PREFIX}${jti}`,
     ])
-    if (res.ok && res.result) {
+    if (!res.ok) {
+      return isFailClosedMode()
+    }
+    if (res.result) {
       memRevokedAdminJtis.add(jti)
       return true
     }

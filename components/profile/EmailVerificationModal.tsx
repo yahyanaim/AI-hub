@@ -38,10 +38,16 @@ export function EmailVerificationModal({
   const emailInputRef = useRef<HTMLInputElement>(null)
   const digitRefs = useRef<Array<HTMLInputElement | null>>([])
   const lastAutoSubmittedRef = useRef<string | null>(null)
+  const wasOpenRef = useRef(false)
 
-  // Reset modal state cleanly every time it opens
+  // Reset modal state cleanly ONLY on open: false -> true (never clobber step when onEmailSaved updates initialEmail)
   useEffect(() => {
-    if (!open) return
+    if (!open) {
+      wasOpenRef.current = false
+      return
+    }
+    if (wasOpenRef.current) return
+    wasOpenRef.current = true
     const clean = (initialEmail || '').trim().toLowerCase()
     setStep('email')
     setActiveEmail(clean)
@@ -142,15 +148,19 @@ export function EmailVerificationModal({
         return
       }
 
+      if (sendJson.sent === false) {
+        setError(
+          sendJson.error ||
+            'Email delivery is temporarily unavailable. Please try again in a few minutes.'
+        )
+        return
+      }
+
       setDigits(Array(OTP_LENGTH).fill(''))
       lastAutoSubmittedRef.current = null
       setCooldown(RESEND_COOLDOWN_SEC)
       setStep('code')
-      setInfo(
-        sendJson.sent
-          ? `We sent a 6-digit verification code to ${clean}.`
-          : `Verification code generated for ${clean} — check your inbox.`
-      )
+      setInfo(`We sent a 6-digit verification code to ${clean}.`)
     } catch {
       setError('Network error while sending code. Please check your connection.')
     } finally {

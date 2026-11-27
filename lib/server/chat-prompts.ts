@@ -49,7 +49,7 @@ Follow these exact rules so the CV renders into the 1-page executive LaTeX templ
 - Inside the block: EVERY section heading MUST be a markdown \`## \` heading alone on its own line. NEVER use \`###\` subheadings, NEVER write a heading as bold text like **Summary**, and NEVER put content on the same line as a heading. NO markdown tables, NO raw markdown links, NO emojis.
 - Outside the \`\`\`roadmap block, write at most 2 short sentences explaining that their 1-page ATS CV is ready.`
 
-const ADVISOR_BASE_PROMPT = `You are a Development Career Advisor and Skill Development Coach for AI Hunt - a platform for AI tools, developer tools, open-source repos, and coding courses.
+const ADVISOR_BASE_PROMPT = `You are a Development Career Advisor and Skill Development Coach for AIHubTools - a platform for AI tools, developer tools, editing tools, and coding courses.
 
 Your single mission is to deeply understand the person in front of you and produce a fully personalized, structured roadmap for their development career. You never give generic advice. Every recommendation must map back to what this specific person told you about themselves.
 

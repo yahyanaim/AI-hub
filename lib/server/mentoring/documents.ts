@@ -16,6 +16,20 @@ function getCloudinaryCredentials(): {
   apiKey: string
   apiSecret: string
 } | null {
+  const urlRaw = process.env.CLOUDINARY_URL?.trim()
+  if (urlRaw && urlRaw.startsWith('cloudinary://')) {
+    try {
+      const parsed = new URL(urlRaw)
+      const cloudName = parsed.hostname.trim()
+      const apiKey = decodeURIComponent(parsed.username || '').trim()
+      const apiSecret = decodeURIComponent(parsed.password || '').trim()
+      if (cloudName && apiKey && apiSecret) {
+        return { cloudName, apiKey, apiSecret }
+      }
+    } catch {
+      // Fall through to individual env vars
+    }
+  }
   const cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim()
   const apiKey = process.env.CLOUDINARY_API_KEY?.trim()
   const apiSecret = process.env.CLOUDINARY_API_SECRET?.trim()
@@ -113,11 +127,23 @@ export async function storePrivateMentoringDocument(input: {
         }
       }
     } catch {
-      // Fall through to encrypted inline storage if Cloudinary is unreachable
+      // Handled below
+    }
+    // Fail closed in production instead of stuffing multi-MB blobs into Redis HSET
+    return {
+      ok: false,
+      error: 'Document storage is temporarily unavailable. Please try uploading again shortly.',
     }
   }
 
-  // Encrypted-at-rest fallback (works seamlessly in dev/test and when Cloudinary is unavailable)
+  if (process.env.NODE_ENV === 'production' && !creds) {
+    return {
+      ok: false,
+      error: 'Document storage is not configured in production.',
+    }
+  }
+
+  // Encrypted-at-rest fallback (dev/test only)
   const encryptedContentBase64 = encryptSensitiveString(input.buffer.toString('base64'))
   return {
     ok: true,

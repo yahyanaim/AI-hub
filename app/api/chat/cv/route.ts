@@ -1,7 +1,14 @@
 import { NextResponse } from 'next/server'
 import { extractText, getDocumentProxy } from 'unpdf'
 import { isCrossSiteRequest } from '@/lib/server/auth'
-import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
+import {
+  clearUserCookie,
+  getActiveUserSessionFromRequest,
+  getUserSessionFromRequest,
+  isRevocationRawBlocked,
+  isUserSessionRevoked,
+  userRevokedKey,
+} from '@/lib/server/user-session'
 import { getBudgetConfig, isAiEmergencyDisabled } from '@/lib/server/budget-config'
 import { recordAdminMetric, recordAdminMetricWithActiveVisitor } from '@/lib/server/admin-metrics'
 import { checkExpensiveAiBotGuard } from '@/lib/server/bot-guard'
@@ -28,7 +35,7 @@ const MAX_MULTIPART_BYTES = 4_500_000
 const MAX_TEXT_CHARS = 12_000
 
 export async function GET(request: Request) {
-  const userSession = await getActiveUserSessionFromRequest(request)
+  const userSession = getUserSessionFromRequest(request)
   if (!userSession) {
     return NextResponse.json(
       { error: 'Please sign in first.' },
@@ -56,10 +63,20 @@ export async function GET(request: Request) {
     return res
   }
 
+  const useRedis = isRedisConfigured()
+  if (!useRedis && (await isUserSessionRevoked(userSession.username, userSession.iat))) {
+    const res = NextResponse.json(
+      { error: 'Please sign in first.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    )
+    clearUserCookie(res)
+    return res
+  }
+
   const statusRes = await getCvMonthlyQuotaStatus(
     identity,
     new Date(),
-    isRedisConfigured() ? [CHAT_LOCK_KEY] : []
+    useRedis ? [CHAT_LOCK_KEY, userRevokedKey(userSession.username)] : []
   )
   if (!statusRes.ok) {
     const res = NextResponse.json({ error: statusRes.error }, { status: 503 })
@@ -67,7 +84,16 @@ export async function GET(request: Request) {
     return res
   }
 
-  const chatLocked = isRedisConfigured()
+  if (useRedis && isRevocationRawBlocked(statusRes.extraValues[1], userSession.iat)) {
+    const res = NextResponse.json(
+      { error: 'Please sign in first.' },
+      { status: 401, headers: { 'Cache-Control': 'no-store' } }
+    )
+    clearUserCookie(res)
+    return res
+  }
+
+  const chatLocked = useRedis
     ? statusRes.extraValues[0] === '1'
     : await isChatLocked()
   const res = NextResponse.json(
@@ -276,6 +302,7 @@ export async function POST(request: Request) {
     reservationId = null
 
     const remaining = Math.max(0, reservation.remaining ?? 0)
+    const effectiveLimit = Math.max(cfg.cvMonthlyLimit, remaining + 1)
     const resetAt = nextUtcMonthResetIso(now)
     return respond(
       {
@@ -283,14 +310,14 @@ export async function POST(request: Request) {
         chars: text.length,
         text,
         quota: {
-          limit: cfg.cvMonthlyLimit,
+          limit: effectiveLimit,
           remaining,
           resetAt,
         },
       },
       200,
       {
-        'X-Quota-Limit': String(cfg.cvMonthlyLimit),
+        'X-Quota-Limit': String(effectiveLimit),
         'X-Quota-Remaining': String(remaining),
         'X-Quota-Reset': resetAt,
       }

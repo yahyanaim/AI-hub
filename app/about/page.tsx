@@ -60,8 +60,8 @@ const PILLARS = [
   {
     icon: 'award' as const,
     title: 'Mentoring & Certification Scholarships',
-    href: '/courses',
-    cta: 'Browse learning tracks',
+    href: '/my-mentoring',
+    cta: 'Open mentoring hub',
     description:
       'Guided learning tracks and partner certification scholarship programs (including Cisco Networking Academy & Coursera access pathways) designed for students and career switchers.',
   },

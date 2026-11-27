@@ -174,23 +174,35 @@ export function rescheduleSingleSession(
   }
 
   const duration = Math.max(20, Math.min(360, target.durationMinutes ?? existing.durationMinutes))
-  let startMin = parseTimeToMinutes(target.startTime) ?? parseTimeToMinutes(existing.startTime) ?? 540
+  const requestedStart = parseTimeToMinutes(target.startTime) ?? parseTimeToMinutes(existing.startTime) ?? 540
+  const defaultDayStart = Math.max(6, Math.min(20, roadmap.availability.preferredStartHour || 9)) * 60
 
-  // Prevent overlap on target date by shifting past any occupied slot on that day
-  const sameDayOthers = roadmap.sessions
-    .filter((s) => s.id !== sessionId && s.date === target.date)
-    .map((s) => [parseTimeToMinutes(s.startTime) ?? 0, parseTimeToMinutes(s.endTime) ?? 0] as const)
-    .sort((a, b) => a[0] - b[0])
+  // Prevent overlap by shifting past occupied slots; if target day overflows 23:45, spill to next free day
+  let resolvedDate = target.date
+  let startMin = requestedStart
+  for (let dayOffset = 0; dayOffset < 14; dayOffset++) {
+    const candidateDate = dayOffset === 0 ? target.date : addDaysIso(target.date, dayOffset)
+    const sameDayOthers = roadmap.sessions
+      .filter((s) => s.id !== sessionId && s.date === candidateDate)
+      .map((s) => [parseTimeToMinutes(s.startTime) ?? 0, parseTimeToMinutes(s.endTime) ?? 0] as const)
+      .sort((a, b) => a[0] - b[0])
 
-  for (const [oStart, oEnd] of sameDayOthers) {
-    if (startMin < oEnd && oStart < startMin + duration) {
-      startMin = Math.min(22 * 60, oEnd + 15)
+    let candidateStart = dayOffset === 0 ? requestedStart : defaultDayStart
+    for (const [oStart, oEnd] of sameDayOthers) {
+      if (candidateStart < oEnd && oStart < candidateStart + duration) {
+        candidateStart = oEnd + 15
+      }
+    }
+    if (candidateStart + duration <= 23 * 60 + 45) {
+      resolvedDate = candidateDate
+      startMin = candidateStart
+      break
     }
   }
 
   const endMin = Math.min(23 * 60 + 55, startMin + duration)
   const startMs = Date.parse(`${roadmap.startDate}T00:00:00Z`)
-  const targetMs = Date.parse(`${target.date}T00:00:00Z`)
+  const targetMs = Date.parse(`${resolvedDate}T00:00:00Z`)
   const weekIndex = Math.max(0, Math.floor((targetMs - startMs) / (7 * 86_400_000)))
 
   const updatedSessions = roadmap.sessions
@@ -198,8 +210,8 @@ export function rescheduleSingleSession(
       s.id === sessionId
         ? {
             ...s,
-            date: target.date,
-            dayOfWeek: dateToDayOfWeek(target.date),
+            date: resolvedDate,
+            dayOfWeek: dateToDayOfWeek(resolvedDate),
             weekIndex,
             startTime: formatMinutesToTime(startMin),
             endTime: formatMinutesToTime(endMin),
@@ -223,7 +235,7 @@ export function rescheduleSingleSession(
   return {
     matched: true,
     intent: 'manual_session_move',
-    summary: `Moved "${existing.title}" to ${target.date} at ${formatMinutesToTime(startMin)}.`,
+    summary: `Moved "${existing.title}" to ${resolvedDate} at ${formatMinutesToTime(startMin)}.`,
     diff: {
       movedSessions: 1,
       addedSessions: 0,
@@ -261,32 +273,50 @@ export function parseAndPreviewReschedule(
       : roadmap.sessions.find((s) => s.status !== 'completed' && s.category !== 'rest')?.date ?? todayIso
     const targetDate = hasToday ? tomorrowIso : addDaysIso(anchorDate, 1)
 
-    const occupiedTarget = roadmap.sessions
-      .filter((s) => s.date === targetDate)
-      .map((s) => [parseTimeToMinutes(s.startTime) ?? 0, parseTimeToMinutes(s.endTime) ?? 0] as [number, number])
-      .sort((a, b) => a[0] - b[0])
+    const occupiedByDate = new Map<string, Array<[number, number]>>()
+    for (const s of roadmap.sessions) {
+      if (s.date === anchorDate && s.status !== 'completed' && s.category !== 'rest') continue
+      const list = occupiedByDate.get(s.date) ?? []
+      list.push([parseTimeToMinutes(s.startTime) ?? 0, parseTimeToMinutes(s.endTime) ?? 0])
+      occupiedByDate.set(s.date, list)
+    }
+    for (const list of occupiedByDate.values()) list.sort((a, b) => a[0] - b[0])
 
     const startMs = Date.parse(`${roadmap.startDate}T00:00:00Z`)
-    const targetMs = Date.parse(`${targetDate}T00:00:00Z`)
-    const targetWeekIdx = Math.max(0, Math.floor((targetMs - startMs) / (7 * 86_400_000)))
+    const defaultStart = Math.max(6, Math.min(20, roadmap.availability.preferredStartHour || 9)) * 60
 
     const nextSessions = roadmap.sessions.map((s) => {
       if (s.date !== anchorDate || s.status === 'completed' || s.category === 'rest') return s
       moved++
-      let st = parseTimeToMinutes(s.startTime) ?? roadmap.availability.preferredStartHour * 60
-      for (const [os, oe] of occupiedTarget) {
-        if (st < oe && os < st + s.durationMinutes) {
-          st = oe + 15
+      let destDate = targetDate
+      let st = parseTimeToMinutes(s.startTime) ?? defaultStart
+      for (let dayOffset = 0; dayOffset < 14; dayOffset++) {
+        const candidateDate = dayOffset === 0 ? targetDate : addDaysIso(targetDate, dayOffset)
+        const occ = occupiedByDate.get(candidateDate) ?? []
+        let candidateStart = dayOffset === 0 ? (parseTimeToMinutes(s.startTime) ?? defaultStart) : defaultStart
+        for (const [os, oe] of occ) {
+          if (candidateStart < oe && os < candidateStart + s.durationMinutes) {
+            candidateStart = oe + 15
+          }
+        }
+        if (candidateStart + s.durationMinutes <= 23 * 60 + 45) {
+          destDate = candidateDate
+          st = candidateStart
+          break
         }
       }
       const en = Math.min(23 * 60 + 45, st + s.durationMinutes)
-      occupiedTarget.push([st, en])
-      occupiedTarget.sort((a, b) => a[0] - b[0])
+      const destOcc = occupiedByDate.get(destDate) ?? []
+      destOcc.push([st, en])
+      destOcc.sort((a, b) => a[0] - b[0])
+      occupiedByDate.set(destDate, destOcc)
+      const destMs = Date.parse(`${destDate}T00:00:00Z`)
+      const destWeekIdx = Math.max(0, Math.floor((destMs - startMs) / (7 * 86_400_000)))
       return {
         ...s,
-        date: targetDate,
-        dayOfWeek: dateToDayOfWeek(targetDate),
-        weekIndex: targetWeekIdx,
+        date: destDate,
+        dayOfWeek: dateToDayOfWeek(destDate),
+        weekIndex: destWeekIdx,
         startTime: formatMinutesToTime(st),
         endTime: formatMinutesToTime(en),
       }

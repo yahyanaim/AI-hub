@@ -48,6 +48,7 @@ import {
 import {
   computeWeightedScore,
   isProgramOpenForApplications,
+  isSafeHttpUrl,
   isValidEmail,
   sanitizeText,
   slugify,
@@ -219,6 +220,7 @@ async function hSet<T extends { id: string }>(
 // One-time Idempotent Seeding (Default Template + Unpublished Cisco Draft)
 // ============================================================
 let seedPromise: Promise<void> | null = null
+let redisSeedConfirmed = false
 
 export async function ensureMentoringSeeded(): Promise<void> {
   if (!shouldUseRedis()) {
@@ -233,12 +235,19 @@ export async function ensureMentoringSeeded(): Promise<void> {
     return
   }
 
+  if (redisSeedConfirmed) return
   if (seedPromise) return seedPromise
   seedPromise = (async () => {
     const already = await redisCommand<string | null>(['GET', K.seeded])
-    if (already === '1') return
+    if (already === '1') {
+      redisSeedConfirmed = true
+      return
+    }
     const lock = await redisCommandResult<string | null>(['SET', K.seeded, '1', 'NX'])
-    if (!lock.ok || lock.result !== 'OK') return
+    if (!lock.ok || lock.result !== 'OK') {
+      if (lock.ok) redisSeedConfirmed = true
+      return
+    }
 
     const seed = buildSeedMentoringData()
     const cmds: string[][] = [
@@ -250,6 +259,7 @@ export async function ensureMentoringSeeded(): Promise<void> {
     for (const tr of seed.tracks) cmds.push(['HSET', K.tracks, tr.id, JSON.stringify(tr)])
     for (const fv of seed.formVersions) cmds.push(['HSET', K.formVersions, fv.id, JSON.stringify(fv)])
     await redisPipeline(cmds)
+    redisSeedConfirmed = true
   })().finally(() => {
     seedPromise = null
   })
@@ -1158,6 +1168,24 @@ export async function submitApplication(input: {
     acquired.push(key)
   }
 
+  // Verify ownership, program match, and unattached status for every submitted documentId
+  const verifiedDocIds: string[] = []
+  const docsToBind: MentoringDocument[] = []
+  const rawDocIds = Array.isArray(input.documentIds)
+    ? Array.from(new Set(input.documentIds.filter((d): d is string => typeof d === 'string' && d.trim().length > 0))).slice(0, 5)
+    : []
+  for (const docId of rawDocIds) {
+    const doc = await getMentoringDocumentById(docId)
+    if (!doc) continue
+    if (doc.programId !== program.id) continue
+    if (doc.applicationId) continue
+    const matchesUser = Boolean(input.userId && doc.uploaderUserId && doc.uploaderUserId === input.userId)
+    const matchesEmail = Boolean(applicantEmail && doc.uploaderEmail && doc.uploaderEmail.toLowerCase() === applicantEmail)
+    if (!matchesUser && !matchesEmail) continue
+    verifiedDocIds.push(doc.id)
+    docsToBind.push(doc)
+  }
+
   const now = new Date().toISOString()
   const refCode = `AIH-${program.slug.slice(0, 4).toUpperCase()}-${randomUUID().slice(0, 6).toUpperCase()}`
   const application: Application = {
@@ -1173,7 +1201,7 @@ export async function submitApplication(input: {
     applicantCountry,
     applicantPhone,
     answers: validation.sanitized,
-    documentIds: Array.isArray(input.documentIds) ? input.documentIds.slice(0, 5) : [],
+    documentIds: verifiedDocIds,
     consentAccepted: true,
     consentAcceptedAt: now,
     status: 'submitted',
@@ -1194,6 +1222,9 @@ export async function submitApplication(input: {
   }
 
   await hSet(K.applications, application, mem.applications)
+  for (const doc of docsToBind) {
+    await saveMentoringDocument({ ...doc, applicationId: application.id })
+  }
 
   // Fail-soft confirmation email (never invalidates submission)
   const notification = await dispatchMentoringNotification(
@@ -1428,6 +1459,10 @@ export async function updateApplicationStatus(input: {
   let createdBeneficiary: Beneficiary | undefined
 
   if (input.newStatus === 'accepted' && prevStatus !== 'accepted') {
+    // Check if a beneficiary record already exists for this application (idempotency / duplicate guard)
+    const allBens = await hGetAll(K.beneficiaries, mem.beneficiaries)
+    const existingBen = allBens.find((b) => b.applicationId === app.id && !b.deletedAt)
+
     const seatRes = await atomicReserveSeat(
       program.id,
       track.id,
@@ -1446,28 +1481,63 @@ export async function updateApplicationStatus(input: {
     }
 
     const now = new Date().toISOString()
-    createdBeneficiary = {
-      id: `ben_${randomUUID().slice(0, 12)}`,
-      applicationId: app.id,
-      partnerId: app.partnerId,
-      programId: app.programId,
-      trackId: app.trackId,
-      userId: app.userId,
-      fullName: app.applicantName,
-      email: app.applicantEmail,
-      country: app.applicantCountry,
-      status: 'enrolled',
-      progressPct: 0,
-      attendancePct: 0,
-      assessmentScore: 0,
-      completedAssignments: [],
-      mentorApprovedForVoucher: false,
-      certificationEarned: false,
-      enrolledAt: now,
-      updatedAt: now,
-      deletedAt: null,
+    if (existingBen) {
+      createdBeneficiary = {
+        ...existingBen,
+        status: 'enrolled',
+        updatedAt: now,
+      }
+      await hSet(K.beneficiaries, createdBeneficiary, mem.beneficiaries)
+    } else {
+      createdBeneficiary = {
+        id: `ben_${randomUUID().slice(0, 12)}`,
+        applicationId: app.id,
+        partnerId: app.partnerId,
+        programId: app.programId,
+        trackId: app.trackId,
+        userId: app.userId,
+        fullName: app.applicantName,
+        email: app.applicantEmail,
+        country: app.applicantCountry,
+        status: 'enrolled',
+        progressPct: 0,
+        attendancePct: 0,
+        assessmentScore: 0,
+        completedAssignments: [],
+        mentorApprovedForVoucher: false,
+        certificationEarned: false,
+        enrolledAt: now,
+        updatedAt: now,
+        deletedAt: null,
+      }
+      await hSet(K.beneficiaries, createdBeneficiary, mem.beneficiaries)
     }
-    await hSet(K.beneficiaries, createdBeneficiary, mem.beneficiaries)
+  } else if (prevStatus === 'accepted' && input.newStatus !== 'accepted') {
+    // Release seat capacity when reverting an accepted application
+    if (shouldUseRedis()) {
+      const releaseLua = `
+        local p = tonumber(redis.call('GET', KEYS[1]) or '0')
+        local t = tonumber(redis.call('GET', KEYS[2]) or '0')
+        if p > 0 then redis.call('DECR', KEYS[1]) end
+        if t > 0 then redis.call('DECR', KEYS[2]) end
+        return 1
+      `
+      await redisEval(releaseLua, [K.programSeatCount(program.id), K.trackSeatCount(track.id)], []).catch(() => null)
+    } else {
+      const pCur = mem.programSeatCounts.get(program.id) ?? 0
+      const tCur = mem.trackSeatCounts.get(track.id) ?? 0
+      if (pCur > 0) mem.programSeatCounts.set(program.id, pCur - 1)
+      if (tCur > 0) mem.trackSeatCounts.set(track.id, tCur - 1)
+    }
+    const allBens = await hGetAll(K.beneficiaries, mem.beneficiaries)
+    const existingBen = allBens.find((b) => b.applicationId === app.id && !b.deletedAt)
+    if (existingBen) {
+      await hSet(
+        K.beneficiaries,
+        { ...existingBen, status: 'dropped', updatedAt: new Date().toISOString() },
+        mem.beneficiaries
+      )
+    }
   }
 
   const now = new Date().toISOString()
@@ -1719,11 +1789,14 @@ export async function createSession(
   actorRole: 'admin' | 'mentor'
 ): Promise<MentoringSession> {
   const now = new Date().toISOString()
+  const rawMeetingUrl = typeof input.meetingUrl === 'string' ? input.meetingUrl.trim() : ''
+  const safeMeetingUrl = rawMeetingUrl && isSafeHttpUrl(rawMeetingUrl) ? rawMeetingUrl : undefined
   const session: MentoringSession = {
     id: `sess_${randomUUID().slice(0, 10)}`,
     ...input,
     title: sanitizeText(input.title, 180),
     description: sanitizeText(input.description, 1500) || undefined,
+    meetingUrl: safeMeetingUrl,
     notes: sanitizeText(input.notes, 2000) || undefined,
     createdAt: now,
     updatedAt: now,
@@ -1871,6 +1944,33 @@ async function acquireVoucherSingleAssignLock(voucherId: string): Promise<boolea
   return res.ok && res.result === 'OK'
 }
 
+async function releaseVoucherSingleAssignLock(voucherId: string): Promise<void> {
+  const key = K.voucherLock(voucherId)
+  mem.voucherLocks.delete(key)
+  if (shouldUseRedis()) {
+    await redisCommand(['DEL', key]).catch(() => null)
+  }
+}
+
+async function acquireBeneficiaryVoucherLock(beneficiaryId: string): Promise<boolean> {
+  const key = `${PREFIX}lock:ben_voucher:${beneficiaryId}`
+  if (!shouldUseRedis()) {
+    if (mem.voucherLocks.has(key)) return false
+    mem.voucherLocks.add(key)
+    return true
+  }
+  const res = await redisCommandResult<string | null>(['SET', key, '1', 'EX', '30', 'NX'])
+  return res.ok && res.result === 'OK'
+}
+
+async function releaseBeneficiaryVoucherLock(beneficiaryId: string): Promise<void> {
+  const key = `${PREFIX}lock:ben_voucher:${beneficiaryId}`
+  mem.voucherLocks.delete(key)
+  if (shouldUseRedis()) {
+    await redisCommand(['DEL', key]).catch(() => null)
+  }
+}
+
 export async function assignVoucherToBeneficiary(input: {
   voucherId: string
   beneficiaryId: string
@@ -1908,23 +2008,38 @@ export async function assignVoucherToBeneficiary(input: {
     }
   }
 
-  // Atomic single-assignment lock prevents two concurrent requests assigning the same voucher
+  // Atomic single-assignment locks on BOTH voucher and beneficiary prevent double assignment races
+  const benLocked = await acquireBeneficiaryVoucherLock(beneficiary.id)
+  if (!benLocked) {
+    return { ok: false, status: 409, error: 'A voucher assignment is already in progress for this beneficiary.' }
+  }
   const locked = await acquireVoucherSingleAssignLock(record.id)
   if (!locked) {
+    await releaseBeneficiaryVoucherLock(beneficiary.id)
     return { ok: false, status: 409, error: 'Voucher has already been assigned concurrently.' }
   }
 
-  const now = new Date().toISOString()
-  record.status = 'delivered'
-  record.beneficiaryId = beneficiary.id
-  record.assignedAt = now
-  record.deliveredAt = now
-  record.updatedAt = now
-  await hSet(K.vouchers, record, mem.vouchers)
+  try {
+    const freshBen = await getBeneficiaryById(beneficiary.id)
+    if (freshBen?.voucherId) {
+      await releaseVoucherSingleAssignLock(record.id)
+      return { ok: false, status: 409, error: 'This beneficiary already has an assigned voucher.' }
+    }
 
-  beneficiary.voucherId = record.id
-  beneficiary.updatedAt = now
-  await hSet(K.beneficiaries, beneficiary, mem.beneficiaries)
+    const now = new Date().toISOString()
+    record.status = 'delivered'
+    record.beneficiaryId = beneficiary.id
+    record.assignedAt = now
+    record.deliveredAt = now
+    record.updatedAt = now
+    await hSet(K.vouchers, record, mem.vouchers)
+
+    beneficiary.voucherId = record.id
+    beneficiary.updatedAt = now
+    await hSet(K.beneficiaries, beneficiary, mem.beneficiaries)
+  } finally {
+    await releaseBeneficiaryVoucherLock(beneficiary.id)
+  }
 
   await recordMentoringAudit({
     actorId: input.actorId,
@@ -1995,8 +2110,25 @@ export async function updateVoucherStatus(
   const record = await hGet(K.vouchers, voucherId, mem.vouchers)
   if (!record || record.deletedAt) return { ok: false, error: 'Voucher not found.' }
   const now = new Date().toISOString()
+  const prevBeneficiaryId = record.beneficiaryId
   record.status = status
   if (status === 'used') record.usedAt = now
+  if (status === 'available' || status === 'revoked') {
+    if (prevBeneficiaryId) {
+      const ben = await getBeneficiaryById(prevBeneficiaryId)
+      if (ben && ben.voucherId === record.id) {
+        ben.voucherId = undefined
+        ben.updatedAt = now
+        await hSet(K.beneficiaries, ben, mem.beneficiaries)
+      }
+    }
+    if (status === 'available') {
+      record.beneficiaryId = undefined
+      record.assignedAt = undefined
+      record.deliveredAt = undefined
+    }
+    await releaseVoucherSingleAssignLock(record.id)
+  }
   record.updatedAt = now
   await hSet(K.vouchers, record, mem.vouchers)
   await recordMentoringAudit({
@@ -2090,4 +2222,111 @@ export async function listNotificationLogs(limit = 50): Promise<NotificationLog[
       }
     })
     .filter((x): x is NotificationLog => Boolean(x))
+}
+
+export async function purgeUserMentoringData(username: string): Promise<void> {
+  const clean = username.trim().toLowerCase()
+  if (!clean) return
+  await ensureMentoringSeeded()
+  const [apps, bens, mentors, docs] = await Promise.all([
+    hGetAll(K.applications, mem.applications),
+    hGetAll(K.beneficiaries, mem.beneficiaries),
+    hGetAll(K.mentors, mem.mentors),
+    hGetAll(K.documents, mem.documents),
+  ])
+  const now = new Date().toISOString()
+  const tasks: Array<Promise<unknown>> = []
+  for (const app of apps) {
+    if (app.userId?.toLowerCase() === clean) {
+      tasks.push(
+        hSet(
+          K.applications,
+          {
+            ...app,
+            userId: undefined,
+            applicantName: '[Deleted Account]',
+            applicantEmail: `deleted+${app.id}@invalid.local`,
+            applicantPhone: undefined,
+            deletedAt: app.deletedAt || now,
+            updatedAt: now,
+          },
+          mem.applications
+        )
+      )
+    }
+  }
+  for (const ben of bens) {
+    if (ben.userId?.toLowerCase() === clean) {
+      tasks.push(
+        hSet(
+          K.beneficiaries,
+          {
+            ...ben,
+            userId: undefined,
+            fullName: '[Deleted Account]',
+            email: `deleted+${ben.id}@invalid.local`,
+            status: 'dropped',
+            updatedAt: now,
+          },
+          mem.beneficiaries
+        )
+      )
+    }
+  }
+  for (const mentor of mentors) {
+    if (mentor.userId?.toLowerCase() === clean) {
+      tasks.push(
+        hSet(K.mentors, { ...mentor, userId: undefined, isActive: false, updatedAt: now }, mem.mentors)
+      )
+    }
+  }
+  for (const doc of docs) {
+    if (doc.uploaderUserId?.toLowerCase() === clean) {
+      if (shouldUseRedis()) {
+        tasks.push(redisCommand(['HDEL', K.documents, doc.id]))
+      } else {
+        mem.documents.delete(doc.id)
+      }
+    }
+  }
+  await Promise.allSettled(tasks)
+}
+
+export async function migrateUserMentoringIdentity(
+  oldUsername: string,
+  newUsername: string
+): Promise<void> {
+  const oldU = oldUsername.trim().toLowerCase()
+  const newU = newUsername.trim().toLowerCase()
+  if (!oldU || !newU || oldU === newU) return
+  await ensureMentoringSeeded()
+  const [apps, bens, mentors, docs] = await Promise.all([
+    hGetAll(K.applications, mem.applications),
+    hGetAll(K.beneficiaries, mem.beneficiaries),
+    hGetAll(K.mentors, mem.mentors),
+    hGetAll(K.documents, mem.documents),
+  ])
+  const now = new Date().toISOString()
+  const tasks: Array<Promise<unknown>> = []
+  for (const app of apps) {
+    if (app.userId?.toLowerCase() === oldU) {
+      tasks.push(hSet(K.applications, { ...app, userId: newU, updatedAt: now }, mem.applications))
+    }
+  }
+  for (const ben of bens) {
+    if (ben.userId?.toLowerCase() === oldU) {
+      tasks.push(hSet(K.beneficiaries, { ...ben, userId: newU, updatedAt: now }, mem.beneficiaries))
+    }
+  }
+  for (const mentor of mentors) {
+    if (mentor.userId?.toLowerCase() === oldU) {
+      tasks.push(hSet(K.mentors, { ...mentor, userId: newU, updatedAt: now }, mem.mentors))
+    }
+  }
+  for (const doc of docs) {
+    if (doc.uploaderUserId?.toLowerCase() === oldU) {
+      tasks.push(hSet(K.documents, { ...doc, uploaderUserId: newU }, mem.documents))
+    }
+  }
+  await Promise.allSettled(tasks)
 }

@@ -307,6 +307,8 @@ export function scheduleRoadmapBlueprint(
   const startDate = blueprint.startDate && /^\d{4}-\d{2}-\d{2}$/.test(blueprint.startDate)
     ? blueprint.startDate
     : getMondayIso()
+  // Anchor week grids to the Monday of startDate's week so `date` and `dayOfWeek` always match
+  const gridMonday = getMondayIso(new Date(`${startDate}T00:00:00Z`))
   const timezone = sanitizeTimezone(prefs.timezone)
   const availableDays: DayOfWeek[] =
     prefs.availableDays.length > 0
@@ -333,7 +335,7 @@ export function scheduleRoadmapBlueprint(
 
   const dayStates = new Map<string, DaySlotState>()
   const getDayState = (weekIndex: number, day: DayOfWeek): DaySlotState => {
-    const date = addDaysIso(startDate, weekIndex * 7 + dayOfWeekIndex(day))
+    const date = addDaysIso(gridMonday, weekIndex * 7 + dayOfWeekIndex(day))
     const existing = dayStates.get(date)
     if (existing) return existing
     const created: DaySlotState = {
@@ -414,7 +416,9 @@ export function scheduleRoadmapBlueprint(
 
       if (satisfiesDepDate) {
         const ds = getDayState(searchWeek, day)
-        const fitsMinutes = ds.studyMinutes + duration <= dailyBudgetMin + 15
+        // Never schedule pending tasks before the requested startDate when startDate is mid-week
+        const fitsStart = ds.date >= startDate
+        const fitsMinutes = fitsStart && ds.studyMinutes + duration <= dailyBudgetMin + 15
         const fitsCog = cogLoad < 3 || ds.highLoadCount < maxHighLoadPerDay || ds.studyMinutes === 0
 
         if (fitsMinutes && fitsCog) {

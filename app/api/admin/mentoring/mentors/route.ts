@@ -1,5 +1,6 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { requireAdminApi } from '@/lib/server/mentoring/http'
+import { isSafeHttpUrl } from '@/lib/server/mentoring/validation'
 import {
   createMentor,
   createSession,
@@ -34,6 +35,13 @@ export async function POST(req: NextRequest) {
         { status: 400 }
       )
     }
+    const rawMeetingUrl = body.meetingUrl ? String(body.meetingUrl).trim() : ''
+    if (rawMeetingUrl && !isSafeHttpUrl(rawMeetingUrl)) {
+      return NextResponse.json(
+        { error: 'meetingUrl must be a valid https:// or http:// URL.' },
+        { status: 400 }
+      )
+    }
     const session = await createSession(
       {
         programId,
@@ -43,7 +51,7 @@ export async function POST(req: NextRequest) {
         description: body.description ? String(body.description) : undefined,
         scheduledAt,
         durationMinutes: Number(body.durationMinutes) || 60,
-        meetingUrl: body.meetingUrl ? String(body.meetingUrl) : undefined,
+        meetingUrl: rawMeetingUrl || undefined,
         attendeeBeneficiaryIds: Array.isArray(body.attendeeBeneficiaryIds)
           ? (body.attendeeBeneficiaryIds as string[])
           : [],

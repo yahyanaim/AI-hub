@@ -28,6 +28,7 @@ const PROMO_SEEDED_KEY = 'aihunt:promo:seeded_welcome2026_v3'
 const PROMO_BANNER_ENABLED_KEY = 'aihunt:promo:banner_enabled'
 const PROMO_USED_USER_PREFIX = 'aihunt:promo:used:usr:'
 const PROMO_USED_DEV_PREFIX = 'aihunt:promo:used:dev:'
+const PROMO_REDEMPTION_COUNT_PREFIX = 'aihunt:promo:redemptions:'
 
 // Refreshed default promo: 5 ATS CV credits + 1 Portfolio for $5 (valid 7 days)
 const DEFAULT_WELCOME_PROMO: PromoCodeRecord = {
@@ -49,11 +50,13 @@ const DEFAULT_WELCOME_PROMO: PromoCodeRecord = {
 let memPromos: PromoCodeRecord[] | null = null
 let memBannerEnabled = true
 const memUsedKeys = new Set<string>()
+const memRedemptionCounts = new Map<string, number>()
 
 export function __resetPromoForTests(): void {
   memPromos = null
   memBannerEnabled = true
   memUsedKeys.clear()
+  memRedemptionCounts.clear()
 }
 
 export function normalizePromoCode(raw: string): string {
@@ -313,6 +316,8 @@ async function checkPromoEligibility(input: {
   username: string
   deviceHash?: string
   now?: Date
+  /** Optional ISO timestamp when a paid receipt was submitted; honors receipts submitted before expiry. */
+  submittedAt?: string
 }): Promise<PromoCheckOk | { ok: false; status: number; error: string }> {
   const cleanCode = normalizePromoCode(input.code)
   const cleanUser = input.username.trim().toLowerCase()
@@ -328,23 +333,29 @@ async function checkPromoEligibility(input: {
   if (!promo) {
     return { ok: false, status: 404, error: 'Invalid promo code.' }
   }
-  if (!promo.active) {
+  if (!promo.active && !input.submittedAt) {
     return { ok: false, status: 410, error: 'This promo code is currently disabled.' }
   }
 
   const nowDate = input.now ?? new Date()
   const nowMs = nowDate.getTime()
   const expMs = Date.parse(promo.expiresAt)
-  const remainingSeconds = Number.isFinite(expMs) ? Math.floor((expMs - nowMs) / 1000) : 0
-  if (!Number.isFinite(expMs) || remainingSeconds <= 0) {
+  const submittedMs = input.submittedAt ? Date.parse(input.submittedAt) : Number.NaN
+  const checkMs = Number.isFinite(submittedMs) ? Math.min(nowMs, submittedMs) : nowMs
+  const checkRemainingSeconds = Number.isFinite(expMs) ? Math.floor((expMs - checkMs) / 1000) : 0
+  if (!Number.isFinite(expMs) || checkRemainingSeconds <= 0) {
     return { ok: false, status: 410, error: 'This promo code has expired.' }
   }
+  // If admin approves a validly submitted receipt slightly after promo expiry, grant a 7-day grace window
+  const rawRemainingSeconds = Math.floor((expMs - nowMs) / 1000)
+  const remainingSeconds =
+    rawRemainingSeconds > 0 ? rawRemainingSeconds : 7 * 24 * 60 * 60
 
   if (promo.maxRedemptions && promo.redemptions >= promo.maxRedemptions) {
     return { ok: false, status: 410, error: 'This promo code has reached its redemption limit.' }
   }
 
-  const ttlSeconds = Math.max(3600, Math.ceil((expMs - nowMs) / 1000) + 86400)
+  const ttlSeconds = Math.max(3600, remainingSeconds + 86400)
   const userHash = hmacIdentifier('usr', cleanUser)
   const userClaimKey = `${PROMO_USED_USER_PREFIX}${promo.code}:${userHash}`
   const devClaimKey = input.deviceHash ? `${PROMO_USED_DEV_PREFIX}${promo.code}:${input.deviceHash}` : null
@@ -397,6 +408,44 @@ export async function validatePromoCodeForPayment(input: {
   return { ok: true, promo: elig.promo }
 }
 
+async function reserveRedemptionSlot(
+  code: string,
+  maxRedemptions: number | null | undefined,
+  seedCount: number
+): Promise<'ok' | 'limit' | 'unavailable'> {
+  if (!maxRedemptions || maxRedemptions <= 0) return 'ok'
+  const key = `${PROMO_REDEMPTION_COUNT_PREFIX}${code}`
+  if (isRedisConfigured()) {
+    // Seed counter if absent so pre-existing redemptions are respected
+    if (seedCount > 0) {
+      await redisCommandResult(['SET', key, String(seedCount), 'NX']).catch(() => null)
+    }
+    const inc = await redisCommandResult<number>(['INCR', key])
+    if (!inc.ok || typeof inc.result !== 'number') return 'unavailable'
+    if (inc.result > maxRedemptions) {
+      await redisCommand(['DECR', key]).catch(() => null)
+      return 'limit'
+    }
+    return 'ok'
+  }
+  if (isFailClosedMode()) return 'unavailable'
+  const current = memRedemptionCounts.get(code) ?? seedCount
+  if (current >= maxRedemptions) return 'limit'
+  memRedemptionCounts.set(code, current + 1)
+  return 'ok'
+}
+
+async function releaseRedemptionSlot(code: string, maxRedemptions: number | null | undefined): Promise<void> {
+  if (!maxRedemptions || maxRedemptions <= 0) return
+  const key = `${PROMO_REDEMPTION_COUNT_PREFIX}${code}`
+  if (isRedisConfigured()) {
+    await redisCommand(['DECR', key]).catch(() => null)
+  } else {
+    const cur = memRedemptionCounts.get(code) ?? 0
+    if (cur > 0) memRedemptionCounts.set(code, cur - 1)
+  }
+}
+
 /**
  * Claims the promo code and grants timed promo credits ONLY upon verified payment approval.
  */
@@ -405,6 +454,7 @@ export async function redeemPortfolioPromoCode(input: {
   username: string
   deviceHash?: string
   now?: Date
+  submittedAt?: string
 }): Promise<
   | {
       ok: true
@@ -445,11 +495,25 @@ export async function redeemPortfolioPromoCode(input: {
     }
   }
 
+  // Atomically enforce maxRedemptions before granting any credits
+  const slot = await reserveRedemptionSlot(promo.code, promo.maxRedemptions, promo.redemptions)
+  if (slot === 'unavailable') {
+    await releaseKey(userClaimKey)
+    if (devClaimKey) await releaseKey(devClaimKey)
+    return { ok: false, status: 503, error: 'Promo service is temporarily unavailable.' }
+  }
+  if (slot === 'limit') {
+    await releaseKey(userClaimKey)
+    if (devClaimKey) await releaseKey(devClaimKey)
+    return { ok: false, status: 410, error: 'This promo code has reached its redemption limit.' }
+  }
+
   const cvCreditsToGrant = Math.max(0, Math.floor(promo.cvCredits ?? 0))
   let totalCvBonus = 0
   if (cvCreditsToGrant > 0) {
     const cvGranted = await grantPromoCvCredits(cleanUser, cvCreditsToGrant, remainingSeconds, nowDate)
     if (!cvGranted.ok) {
+      await releaseRedemptionSlot(promo.code, promo.maxRedemptions)
       await releaseKey(userClaimKey)
       if (devClaimKey) await releaseKey(devClaimKey)
       return { ok: false, status: 503, error: cvGranted.error }
@@ -461,6 +525,11 @@ export async function redeemPortfolioPromoCode(input: {
   if (promo.credits > 0) {
     const granted = await grantPromoPortfolioCredits(cleanUser, promo.credits, remainingSeconds, nowDate)
     if (!granted.ok) {
+      // Roll back CV promo credits if portfolio credit grant fails
+      if (cvCreditsToGrant > 0) {
+        await grantPromoCvCredits(cleanUser, -cvCreditsToGrant, remainingSeconds, nowDate).catch(() => null)
+      }
+      await releaseRedemptionSlot(promo.code, promo.maxRedemptions)
       await releaseKey(userClaimKey)
       if (devClaimKey) await releaseKey(devClaimKey)
       return { ok: false, status: 503, error: granted.error }

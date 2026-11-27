@@ -11,20 +11,20 @@ const FOUNDER_PHOTO_URL: string | null =
 
 export const HOME_FAQS = [
   {
-    q: 'What is AI Hunt?',
-    a: 'AI Hunt is a free, community-driven directory to discover AI tools, developer tools, open-source repos, coding courses, and offers. It is built Morocco-first, for developers and students in Morocco and worldwide.',
+    q: 'What is AIHubTools?',
+    a: 'AIHubTools is a free, community-driven directory to discover AI tools, developer tools, editing tools, coding courses, and student offers — alongside an AI Career Advisor and learning calendar. Built Morocco-first for developers and students worldwide.',
   },
   {
-    q: 'Is AI Hunt free to use?',
-    a: 'Yes, 100% free. No ads, no tracking, no data collection. You can browse tools, courses, and offers without an account.',
+    q: 'Is AIHubTools free to use?',
+    a: 'Yes — browsing tools, courses, and offers is completely free without an account. Signing in unlocks bookmarks, upvotes, AI Career Advisor chat, learning calendars, and monthly CV analysis credits.',
   },
   {
     q: 'How are tools ranked?',
-    a: 'Tools are ranked by community upvotes, bookmarks, and curation. The most upvoted AI tools, dev tools, and repos surface in Today\u2019s top tools and trending sections.',
+    a: 'Tools are ranked by community upvotes, bookmarks, and curation. The most upvoted AI tools, dev tools, and editing tools surface in Today\u2019s top tools and trending sections.',
   },
   {
     q: 'How do I submit a tool or resource?',
-    a: 'Go to the Submit page, fill in the name, URL, category, and description. New submissions are reviewed by the community before going live.',
+    a: 'Go to the Submit page, fill in the name, URL, category, and description. New submissions are reviewed before going live.',
   },
   {
     q: 'What will I find for n8n and automation?',
@@ -35,8 +35,8 @@ export const HOME_FAQS = [
     a: 'Yes. Courses cover fullstack, backend, frontend, AI engineering, Python, and prompt engineering, from beginner to advanced, with roadmaps and durations.',
   },
   {
-    q: 'How can I support AI Hunt?',
-    a: 'Share the platform with a friend, upvote your favorite tools, or donate via the Support page to keep it free and independent.',
+    q: 'How can I support AIHubTools?',
+    a: 'Share the platform with a friend, upvote your favorite tools, or contribute via the Support page to keep the directory free and independent.',
   },
 ]
 
@@ -76,8 +76,8 @@ export function FaqSection() {
               Book a 30 min call
             </h3>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              If you have any questions, just book a 30-minute call with us
-              before subscribing.
+              Have questions about your career roadmap, AI tools, or a custom
+              mentoring session? Book a 30-minute consultation call.
             </p>
             <a
               href={CALENDLY_URL}

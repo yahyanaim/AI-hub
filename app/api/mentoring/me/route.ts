@@ -1,9 +1,10 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { isCrossSiteRequest } from '@/lib/server/auth'
 import { checkRateLimit } from '@/lib/server/rate-limit'
-import { getStoredUserEmail } from '@/lib/server/user-auth'
+import { getStoredUserEmail, getUserEmailStatus } from '@/lib/server/user-auth'
 import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
 import {
+  getMentorByUserId,
   listAnnouncements,
   listApplications,
   listBeneficiaries,
@@ -25,13 +26,19 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
   }
 
-  const accountEmail = await getStoredUserEmail(session.username)
+  const [emailStatus, mentorRecord] = await Promise.all([
+    getUserEmailStatus(session.username).catch(() => ({ email: null as string | null, emailVerified: false })),
+    getMentorByUserId(session.username).catch(() => null),
+  ])
+  const accountEmail = emailStatus.email || (await getStoredUserEmail(session.username))
+  const verifiedEmail = emailStatus.emailVerified && accountEmail ? accountEmail.trim().toLowerCase() : null
   if (!accountEmail) {
     return NextResponse.json(
       {
         username: session.username,
         email: null,
         emailRequired: true,
+        isMentor: Boolean(mentorRecord),
         applications: [],
         beneficiaries: [],
         sessions: [],
@@ -42,14 +49,26 @@ export async function GET(req: NextRequest) {
     )
   }
 
-  const [applications, beneficiaries, partners, programs, tracks, voucherDrops] = await Promise.all([
-    listApplications({ userId: session.username }),
-    listBeneficiaries({ userId: session.username }),
+  const [allApps, allBens, partners, programs, tracks, voucherDrops] = await Promise.all([
+    listApplications(),
+    listBeneficiaries(),
     listPartners(),
     listPrograms(),
     listTracks(),
     listVoucherDrops(),
   ])
+
+  const unameLower = session.username.trim().toLowerCase()
+  const applications = allApps.filter(
+    (a) =>
+      a.userId?.toLowerCase() === unameLower ||
+      (verifiedEmail && a.applicantEmail?.toLowerCase() === verifiedEmail)
+  )
+  const beneficiaries = allBens.filter(
+    (b) =>
+      b.userId?.toLowerCase() === unameLower ||
+      (verifiedEmail && b.email?.toLowerCase() === verifiedEmail)
+  )
 
   const [mentors, allVouchers, allSessions, announcements] =
     beneficiaries.length > 0
@@ -69,11 +88,15 @@ export async function GET(req: NextRequest) {
   const beneficiaryProgramIds = new Set(beneficiaries.map((b) => b.programId))
   const beneficiaryIds = new Set(beneficiaries.map((b) => b.id))
 
-  const mySessions = allSessions.filter(
-    (s) =>
-      beneficiaryProgramIds.has(s.programId) ||
-      s.attendeeBeneficiaryIds.some((id) => beneficiaryIds.has(id))
-  )
+  // Group sessions (attendeeBeneficiaryIds empty) are visible to all beneficiaries in the program;
+  // targeted 1-on-1 sessions are strictly visible ONLY to named attendees.
+  const mySessions = allSessions
+    .filter((s) =>
+      s.attendeeBeneficiaryIds.length > 0
+        ? s.attendeeBeneficiaryIds.some((id) => beneficiaryIds.has(id))
+        : beneficiaryProgramIds.has(s.programId)
+    )
+    .map(({ attendeeBeneficiaryIds: _a, notes: _notes, ...safeSession }) => safeSession)
 
   const myAnnouncements = announcements.filter(
     (a) =>
@@ -131,6 +154,7 @@ export async function GET(req: NextRequest) {
     {
       username: session.username,
       email: accountEmail ?? null,
+      isMentor: Boolean(mentorRecord),
       applications: safeApplications,
       beneficiaries: safeBeneficiaries,
       sessions: mySessions,

@@ -14,6 +14,7 @@ import {
   type QuotaWindowSpec,
 } from '@/lib/server/quota'
 import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
+import { supportsDisableThinkingKwargs } from '@/lib/server/nvidia-models'
 import { attachVisitorCookie, resolveVisitorIdentity, VisitorSecretError, type VisitorIdentity } from '@/lib/server/visitor'
 import { matchToolsByGoal, analyzeGoal, type GoalItemKind } from '@/lib/goal-finder'
 import { GOAL_MATCH_SYSTEM_PROMPT } from '@/lib/goal-prompt'
@@ -155,6 +156,39 @@ export async function POST(req: Request) {
     { key: `aihunt:goal:m:${month}:dev:${identity.deviceHash}`, limit: cfg.goalPerMonthLimit, ttlSeconds: monthTtl },
   ]
 
+  let goal = ''
+  let freeOnly = false
+  try {
+    const body = await req.json()
+    goal = String(body.goal ?? '').slice(0, 500).trim()
+    // Frontend sends freeOnly; honor the legacy 'free' key too so the
+    // filter is never silently lost in transit.
+    freeOnly = body.freeOnly === true || body.free === true
+  } catch {
+    return jsonWithCookie({ error: 'Invalid request.', meta }, 400)
+  }
+  if (goal.length < 2) {
+    return jsonWithCookie({ error: 'Describe your goal first.', meta }, 400)
+  }
+
+  // Short-lived non-personalized cache in Redis for identical normalized queries
+  // Checked BEFORE acquireAiExecutionBudget so cache hits never consume user/global quota.
+  const cacheKey =
+    cfg.goalCacheTtlSeconds > 0 && isRedisConfigured()
+      ? `aihunt:goal:cache:${createHash('sha256').update(`${goal.toLowerCase()}|${freeOnly}`).digest('hex').slice(0, 24)}`
+      : null
+  if (cacheKey) {
+    const cachedRaw = await redisCommand<string>(['get', cacheKey])
+    if (cachedRaw) {
+      try {
+        const cached = JSON.parse(cachedRaw) as { matches?: unknown[] }
+        if (Array.isArray(cached.matches)) {
+          return jsonWithCookie({ matches: cached.matches, abstained: false, meta: { ...meta, cached: true } })
+        }
+      } catch {}
+    }
+  }
+
   const budget = await acquireAiExecutionBudget(
     'goal',
     identity,
@@ -174,37 +208,6 @@ export async function POST(req: Request) {
   }
 
   try {
-    let goal = ''
-    let freeOnly = false
-    try {
-      const body = await req.json()
-      goal = String(body.goal ?? '').slice(0, 500).trim()
-      // Frontend sends freeOnly; honor the legacy 'free' key too so the
-      // filter is never silently lost in transit.
-      freeOnly = body.freeOnly === true || body.free === true
-    } catch {
-      return jsonWithCookie({ error: 'Invalid request.', meta }, 400)
-    }
-    if (goal.length < 2) {
-      return jsonWithCookie({ error: 'Describe your goal first.', meta }, 400)
-    }
-
-    // Short-lived non-personalized cache in Redis for identical normalized queries
-    const cacheKey =
-      cfg.goalCacheTtlSeconds > 0 && isRedisConfigured()
-        ? `aihunt:goal:cache:${createHash('sha256').update(`${goal.toLowerCase()}|${freeOnly}`).digest('hex').slice(0, 24)}`
-        : null
-    if (cacheKey) {
-      const cachedRaw = await redisCommand<string>(['get', cacheKey])
-      if (cachedRaw) {
-        try {
-          const cached = JSON.parse(cachedRaw) as { matches?: unknown[] }
-          if (Array.isArray(cached.matches)) {
-            return jsonWithCookie({ matches: cached.matches, abstained: false, meta: { ...meta, cached: true } })
-          }
-        } catch {}
-      }
-    }
 
   // ---- Per-request diagnostics ------------------------------------------
   // rnd: stable id across all log lines of this request AND echoed in the
@@ -317,10 +320,14 @@ export async function POST(req: Request) {
           // Disable hidden thinking monologue on reasoning models (nemotron / minimax)
           // so the JSON array is emitted directly in message.content in ~2-5s instead
           // of burning the output budget in reasoning_content with empty content.
-          chat_template_kwargs: {
-            enable_thinking: false,
-            thinking: false,
-          },
+          ...(supportsDisableThinkingKwargs(model)
+            ? {
+                chat_template_kwargs: {
+                  enable_thinking: false,
+                  thinking: false,
+                },
+              }
+            : {}),
           ...(model.startsWith('openai/') ? { reasoning_effort: 'medium' } : {}),
           stream: false,
         }),

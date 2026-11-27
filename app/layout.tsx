@@ -50,7 +50,7 @@ export const metadata: Metadata = {
     template: '%s, AIHubTools',
   },
   description:
-    'AIHubTools (AIHubTools) is a community-driven platform to discover the best AI tools, developer tools, editing tools, coding courses, and free AI career advisor resources in Morocco and worldwide.',
+    'AIHubTools is a community-driven platform to discover the best AI tools, developer tools, editing tools, coding courses, and free AI career advisor resources in Morocco and worldwide.',
   authors: [{ name: 'Yahia Naim' }],
   creator: 'Yahia Naim',
   publisher: 'AIHubTools',

@@ -81,6 +81,7 @@ export async function POST(req: NextRequest) {
           code: target.promoCode,
           username: target.username,
           deviceHash: target.deviceHash ?? undefined,
+          submittedAt: target.createdAt,
         })
         if (!redeemed.ok) {
           await resolveCvCreditRequest(id, 'pending')
@@ -105,6 +106,8 @@ export async function POST(req: NextRequest) {
         }
         const grantedPortfolio = await grantPortfolioCredits(target.username, 1)
         if (!grantedPortfolio.ok) {
+          // Roll back CV bonus grant so retrying Approve never double-credits the user
+          await grantCvBonusCredits(target.username, -5).catch(() => null)
           await resolveCvCreditRequest(id, 'pending')
           return NextResponse.json({ error: grantedPortfolio.error }, { status: 503, headers: NO_STORE_HEADERS })
         }

@@ -349,7 +349,7 @@ export async function deleteUserPortfolio(username: string, id: string): Promise
     void cloudinaryDestroyRaw(target.publicId)
   }
   memPortfolioHtml.delete(target.publicId)
-  void deleteSlugPointer(target.slug)
+  await deleteSlugPointer(target.slug).catch(() => null)
   return writePortfolioList(
     username,
     list.filter((p) => p.id !== id)
@@ -358,13 +358,15 @@ export async function deleteUserPortfolio(username: string, id: string): Promise
 
 export async function deleteAllUserPortfolios(username: string): Promise<number> {
   const list = await readPortfolioList(username)
+  const cleanupTasks: Array<Promise<unknown>> = []
   for (const item of list) {
     if (item.htmlUrl && isCloudinaryConfigured()) {
-      void cloudinaryDestroyRaw(item.publicId)
+      cleanupTasks.push(cloudinaryDestroyRaw(item.publicId))
     }
     memPortfolioHtml.delete(item.publicId)
-    void deleteSlugPointer(item.slug)
+    cleanupTasks.push(deleteSlugPointer(item.slug))
   }
+  await Promise.allSettled(cleanupTasks)
   await writePortfolioList(username, [])
   if (isRedisConfigured()) {
     await redisCommand(['DEL', listKeyFor(username)]).catch(() => null)

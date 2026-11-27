@@ -109,7 +109,13 @@ function initialsFrom(name: string): string {
 }
 
 function sanitizeJsStringLiteral(raw: string): string {
-  return raw.replace(/\\/g, '').replace(/"/g, '').replace(/[\r\n]/g, ' ').trim()
+  return raw
+    .replace(/\\/g, '')
+    .replace(/"/g, '')
+    .replace(/</g, '\\u003c')
+    .replace(/>/g, '\\u003e')
+    .replace(/[\r\n\u2028\u2029]/g, ' ')
+    .trim()
 }
 
 function slugify(raw: string, fallback: string): string {
@@ -208,7 +214,12 @@ function serializeDataVars(data: {
   ro: unknown
   lo: Record<string, NatochiDoc>
 }): string {
-  const safeJson = (v: unknown) => JSON.stringify(v).replace(/<\/script/gi, '<\\/script')
+  const safeJson = (v: unknown) =>
+    JSON.stringify(v)
+      .replace(/</g, '\\u003c')
+      .replace(/>/g, '\\u003e')
+      .replace(/\u2028/g, '\\u2028')
+      .replace(/\u2029/g, '\\u2029')
   return (
     `/*__PORTFOLIO_DATA_START__*/\n` +
     `var ko=${safeJson(data.ko)};\n` +

@@ -9,6 +9,7 @@ import { NextRequest } from 'next/server'
 import { POST as cvPost } from '../app/api/chat/cv/route'
 import { POST as adminLoginPost } from '../app/api/auth/admin-login/route'
 import { getClientIp } from '../lib/server/rate-limit'
+import { signUserSessionToken, USER_COOKIE } from '../lib/server/user-session'
 
 let passed = 0
 let failed = 0
@@ -49,7 +50,8 @@ async function run() {
   // 2. /api/chat/cv contract & magic-header validation
   {
     const ip = '198.51.100.11'
-    const makeCvReq = (file?: File, reqIp = ip) => {
+    const authCookie = `${USER_COOKIE}=${encodeURIComponent(signUserSessionToken('cv_tester', 'CV Tester'))}`
+    const makeCvReq = (file?: File, reqIp = ip, authenticated = true) => {
       const form = new FormData()
       if (file) form.append('file', file)
       return new Request('http://localhost/api/chat/cv', {
@@ -57,10 +59,14 @@ async function run() {
         headers: {
           'x-vercel-forwarded-for': reqIp,
           'user-agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X) AIHubTest/1.0',
+          ...(authenticated ? { cookie: authCookie } : {}),
         },
         body: form,
       })
     }
+
+    const rUnauth = await cvPost(makeCvReq(undefined, ip, false))
+    check('cv: unauthenticated upload → 401', rUnauth.status === 401, rUnauth.status)
 
     const rMissing = await cvPost(makeCvReq())
     check('cv: missing file → 400', rMissing.status === 400, rMissing.status)

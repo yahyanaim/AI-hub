@@ -3,7 +3,11 @@ import { isCrossSiteRequest } from '@/lib/server/auth'
 import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import { storePrivateMentoringDocument } from '@/lib/server/mentoring/documents'
-import { getPublicProgramById, saveMentoringDocument } from '@/lib/server/mentoring/store'
+import {
+  getMentoringSettings,
+  getPublicProgramById,
+  saveMentoringDocument,
+} from '@/lib/server/mentoring/store'
 
 export const dynamic = 'force-dynamic'
 
@@ -39,6 +43,13 @@ export async function POST(req: NextRequest) {
   }
 
   const userSession = await getActiveUserSessionFromRequest(req)
+  const settings = await getMentoringSettings()
+  if (settings.requireLoginToApply && !userSession) {
+    return NextResponse.json(
+      { error: 'Please sign in before uploading application documents.' },
+      { status: 401 }
+    )
+  }
   const buf = Buffer.from(await file.arrayBuffer())
   const stored = await storePrivateMentoringDocument({
     buffer: buf,

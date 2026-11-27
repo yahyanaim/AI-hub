@@ -8,12 +8,16 @@ import {
 } from '@/lib/server/admin-metrics'
 import {
   cvBonusQuotaKey,
+  cvCreditPurchaseKey,
   cvPromoBonusQuotaKey,
   getPortfolioCredits,
   portfolioCreditKey,
+  portfolioPurchaseKey,
   promoPortfolioCreditKey,
   utcMonthKey,
 } from '@/lib/server/quota'
+import { deleteUserChatHistory, migrateUserChatHistory } from '@/lib/server/chat-sync'
+import { migrateUserMentoringIdentity, purgeUserMentoringData } from '@/lib/server/mentoring/store'
 import { deleteAllUserPortfolios } from '@/lib/server/portfolio-storage'
 import {
   revokeUserSessions,
@@ -468,6 +472,8 @@ export async function authenticateUser(
   }
 
   if (!record) {
+    // Equalize scrypt work so non-existent usernames don't short-circuit faster than real accounts
+    await hashPassword(password, '00000000000000000000000000000000').catch(() => {})
     void recordAdminMetric('auth_fail')
     return {
       ok: false,
@@ -1145,13 +1151,18 @@ export async function deleteUserByAdmin(
   }
 
   const existingEmail = await getStoredUserEmail(uname)
-  await deleteAllUserPortfolios(uname).catch(() => 0)
+  await Promise.allSettled([
+    deleteAllUserPortfolios(uname),
+    deleteUserChatHistory(uname),
+    purgeUserMentoringData(uname),
+  ])
   await revokeUserSessions(uname)
 
   if (isRedisConfigured()) {
     const key = `${USER_KEY_PREFIX}${uname}`
     const devHash = hmacIdentifier('usr', uname)
-    const month = utcMonthKey()
+    const now = new Date()
+    const month = utcMonthKey(now)
     await redisPipeline([
       ['DEL', key],
       ['ZREM', USERS_INDEX_KEY, uname],
@@ -1159,6 +1170,9 @@ export async function deleteUserByAdmin(
       ['DEL', promoPortfolioCreditKey(uname)],
       ['DEL', cvBonusQuotaKey(devHash)],
       ['DEL', cvPromoBonusQuotaKey(devHash)],
+      ['DEL', `aihunt:cv:m:${month}:dev:${devHash}`],
+      ['DEL', cvCreditPurchaseKey(uname, now)],
+      ['DEL', portfolioPurchaseKey(uname, now)],
       ['DEL', `aihunt:user:profile:v1:${uname}`],
       ['DEL', `aihunt:roadmaps:v1:${uname}`],
       ['SREM', 'aihunt:roadmaps:owners:v1', uname],
@@ -1555,7 +1569,7 @@ export async function renameUserAccount(
     const month = utcMonthKey()
     const score = String(Date.parse(existing.createdAt) || Date.now())
 
-    // Migrate index, email claim, profile, credits, and quotas
+    // Migrate index, email claim, profile, roadmaps, credits, and quotas (preserving remaining TTLs!)
     const migrateKeys: Array<[string, string]> = [
       [`aihunt:cv:m:${month}:dev:${oldDevHash}`, `aihunt:cv:m:${month}:dev:${newDevHash}`],
       [cvBonusQuotaKey(oldDevHash), cvBonusQuotaKey(newDevHash)],
@@ -1563,9 +1577,15 @@ export async function renameUserAccount(
       [portfolioCreditKey(oldU), portfolioCreditKey(newU)],
       [promoPortfolioCreditKey(oldU), promoPortfolioCreditKey(newU)],
       [`aihunt:portfolios:${oldDevHash}`, `aihunt:portfolios:${newDevHash}`],
+      [`aihunt:user:profile:v1:${oldU}`, `aihunt:user:profile:v1:${newU}`],
+      [`aihunt:roadmaps:v1:${oldU}`, `aihunt:roadmaps:v1:${newU}`],
       [`aihunt:email:user:v1:${month}:${oldU}`, `aihunt:email:user:v1:${month}:${newU}`],
     ]
-    const vals = await redisPipeline(migrateKeys.map(([src]) => ['GET', src]))
+    const readCmds: string[][] = []
+    for (const [src] of migrateKeys) {
+      readCmds.push(['GET', src], ['PTTL', src])
+    }
+    const readRes = await redisPipeline(readCmds)
     const writeCmds: string[][] = [
       ['ZREM', USERS_INDEX_KEY, oldU],
       ['ZADD', USERS_INDEX_KEY, score, newU],
@@ -1573,12 +1593,24 @@ export async function renameUserAccount(
       ['DEL', `${AUTH_VERIFY_PREFIX}${oldU}`],
       ['DEL', `${AUTH_RESET_PREFIX}${oldU}`],
     ]
+    let migratedRoadmaps = false
     for (let i = 0; i < migrateKeys.length; i++) {
-      const v = vals[i]?.result
+      const v = readRes[i * 2]?.result
+      const pttl = Number(readRes[i * 2 + 1]?.result ?? -1)
       if (typeof v === 'string') {
-        writeCmds.push(['SET', migrateKeys[i]![1], v])
+        const dest = migrateKeys[i]![1]
+        if (Number.isFinite(pttl) && pttl > 0) {
+          writeCmds.push(['SET', dest, v, 'PX', String(pttl)])
+        } else {
+          writeCmds.push(['SET', dest, v])
+        }
         writeCmds.push(['DEL', migrateKeys[i]![0]])
+        if (dest === `aihunt:roadmaps:v1:${newU}`) migratedRoadmaps = true
       }
+    }
+    if (migratedRoadmaps) {
+      writeCmds.push(['SREM', 'aihunt:roadmaps:owners:v1', oldU])
+      writeCmds.push(['SADD', 'aihunt:roadmaps:owners:v1', newU])
     }
     const email = resolveStoredUserEmail(existing)
     if (email) {
@@ -1598,6 +1630,11 @@ export async function renameUserAccount(
       memEmails.set(email.toLowerCase(), newU)
     }
   }
+
+  await Promise.allSettled([
+    migrateUserChatHistory(oldU, newU),
+    migrateUserMentoringIdentity(oldU, newU),
+  ])
 
   // Invalidate any stale cookies carrying the old username and ensure the new handle is active
   await revokeUserSessions(oldU)

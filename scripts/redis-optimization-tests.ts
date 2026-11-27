@@ -573,7 +573,7 @@ async function run() {
     console.log(`ok    ${name}`)
   }
 
-  // ---- TEST 1: Zero-Redis /api/auth/me with signed displayName cookie -------
+  // ---- TEST 1: Single-MGET /api/auth/me (revocation + email + avatar) -------
   mock.resetAll()
   const signedTokenWithDisplay = signUserSessionToken('alice_dev', 'Alice Dev')
   const meReq = new Request('https://www.aihubtools.ma/api/auth/me', {
@@ -583,10 +583,23 @@ async function run() {
   const meJson = (await meRes.json()) as { user: { username: string; displayName: string } }
   assert.equal(meJson.user.username, 'alice_dev')
   assert.equal(meJson.user.displayName, 'Alice Dev')
-  assert.equal(mock.billableCommands, 0, 'signed cookie with displayName must use 0 Redis cmds')
-  ok('auth-me: signed cookie with displayName uses 0 billable Redis commands')
+  assert.equal(mock.billableCommands, 1, 'signed cookie must batch revocation+user+profile into 1 Redis MGET')
+  ok('auth-me: signed cookie batches revocation + profile + email into 1 billable Redis MGET')
 
-  // Legacy cookie (no displayName field) falls back cleanly to Redis
+  // Revoked session is rejected across instances via the same single MGET
+  mock.exec(['SET', 'aihunt:user:revoked:alice_dev', String(Math.floor(Date.now() / 1000) + 10)])
+  mock.resetStats()
+  const revokedRes = await authMeGet(
+    new Request('https://www.aihubtools.ma/api/auth/me', {
+      headers: { cookie: `${USER_COOKIE}=${encodeURIComponent(signedTokenWithDisplay)}` },
+    })
+  )
+  const revokedJson = (await revokedRes.json()) as { user: null }
+  assert.equal(revokedJson.user, null, 'revoked user session must return null')
+  assert.equal(mock.billableCommands, 1, 'revocation check stays within 1 Redis MGET')
+  ok('auth-me: revoked session blocked multi-instance in 1 Redis MGET')
+
+  // Legacy cookie (no displayName field) falls back cleanly to Redis in the same 1 MGET
   mock.exec(['SET', 'aihunt:user:bob_legacy', JSON.stringify({ username: 'bob_legacy', displayName: 'Bob Legacy' })])
   mock.resetStats()
   const legacyToken = signUserSessionToken('bob_legacy')
@@ -597,8 +610,8 @@ async function run() {
   )
   const legacyJson = (await legacyRes.json()) as { user: { displayName: string } }
   assert.equal(legacyJson.user.displayName, 'Bob Legacy')
-  assert.equal(mock.billableCommands, 1, 'legacy cookie falls back to 1 Redis GET')
-  ok('auth-me: legacy cookie backward-compatible fallback works (1 Redis GET)')
+  assert.equal(mock.billableCommands, 1, 'legacy cookie falls back to 1 Redis MGET')
+  ok('auth-me: legacy cookie backward-compatible fallback works (1 Redis MGET)')
 
   // ---- TEST 2: Pageview bot filter, dedup flags & heartbeat -----------------
   mock.resetAll()
@@ -652,7 +665,7 @@ async function run() {
     })
   )
   const cmdsNewVisitorFirstPv = mock.billableCommands
-  assert.equal(cmdsNewVisitorFirstPv, 7, `expected 7 cmds (2 RL + 5 analytics), got ${cmdsNewVisitorFirstPv}`)
+  assert.equal(cmdsNewVisitorFirstPv, 5, `expected 5 cmds (0 RL + 5 analytics), got ${cmdsNewVisitorFirstPv}`)
 
   // Measure steady-state returning visitor 1st pageview today
   mock.resetStats()
@@ -671,7 +684,7 @@ async function run() {
     })
   )
   const cmdsReturningFirstPv = mock.billableCommands
-  assert.equal(cmdsReturningFirstPv, 6, `expected 6 cmds (2 RL + 4 analytics), got ${cmdsReturningFirstPv}`)
+  assert.equal(cmdsReturningFirstPv, 4, `expected 4 cmds (0 RL + 4 analytics), got ${cmdsReturningFirstPv}`)
 
   // Measure 2nd pageview within same 3.5 min window (isNewVisitor=false, isNewDay=false, touchLive=false)
   mock.resetStats()
@@ -690,7 +703,7 @@ async function run() {
     })
   )
   const cmdsSecondPv = mock.billableCommands
-  assert.equal(cmdsSecondPv, 4, `expected 4 cmds (2 RL + HINCRBY + ZINCRBY), got ${cmdsSecondPv}`)
+  assert.equal(cmdsSecondPv, 2, `expected 2 cmds (0 RL + HINCRBY + ZINCRBY), got ${cmdsSecondPv}`)
 
   // Measure active-tab heartbeat (does NOT inflate pageviews)
   const today = utcDayKey()
@@ -712,8 +725,8 @@ async function run() {
   )
   const pvAfterHb = Number(mock.hashes.get(`aihunt:metrics:d:${today}`)?.get('pageviews') ?? 0)
   assert.equal(pvAfterHb, pvBeforeHb, 'heartbeat must not increment pageviews')
-  assert.equal(mock.billableCommands, 3, 'heartbeat = 2 RL + 1 ZADD = 3 cmds')
-  ok(`pageview: steady-state new=${cmdsNewVisitorFirstPv}, returning=${cmdsReturningFirstPv}, 2nd-PV=${cmdsSecondPv}, heartbeat=3 cmds`)
+  assert.equal(mock.billableCommands, 1, 'heartbeat = 0 RL + 1 ZADD = 1 cmd')
+  ok(`pageview: steady-state new=${cmdsNewVisitorFirstPv}, returning=${cmdsReturningFirstPv}, 2nd-PV=${cmdsSecondPv}, heartbeat=1 cmd`)
 
   // ---- TEST 3: Single-key & Multi-key Lua MGET atomicity --------------------
   mock.resetStats()
@@ -792,8 +805,8 @@ async function run() {
       headers: { 'x-forwarded-for': '198.51.100.42', cookie: `${USER_COOKIE}=${encodeURIComponent(signedTokenWithDisplay)}` },
     })
   )
-  const cvRecJson = (await cvAfterRecovery.json()) as { remaining: number }
-  assert.equal(cvRecJson.remaining, 3, 'GET /api/chat/cv must recover expired reservation when pending > 0')
+  const cvRecJson = (await cvAfterRecovery.json()) as { limit: number; remaining: number }
+  assert.equal(cvRecJson.remaining, cvRecJson.limit, 'GET /api/chat/cv must recover expired reservation when pending > 0')
   ok('cv-get: expired pending reservation automatically recovered via ZCARD > 0 guard')
 
   // Measure LUA_CV_RESERVE + LUA_CV_COMMIT command savings
@@ -915,7 +928,10 @@ async function run() {
   assert.equal(outageQuota.unavailable, true, 'atomicCheckAndIncr must fail closed on Redis outage')
   const outageCvGet = await cvGet(
     new Request('https://www.aihubtools.ma/api/chat/cv', {
-      headers: { 'x-forwarded-for': '198.51.100.42' },
+      headers: {
+        'x-forwarded-for': '198.51.100.42',
+        cookie: `${USER_COOKIE}=${encodeURIComponent(signedTokenWithDisplay)}`,
+      },
     })
   )
   assert.equal(outageCvGet.status, 503, 'GET /api/chat/cv must fail closed (503) on Redis outage')

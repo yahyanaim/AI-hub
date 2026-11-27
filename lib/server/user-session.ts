@@ -105,7 +105,11 @@ function parseCookieHeader(cookieHeader: string | null, name: string): string | 
     const eq = part.indexOf('=')
     if (eq === -1) continue
     if (part.slice(0, eq).trim() === name) {
-      return decodeURIComponent(part.slice(eq + 1).trim())
+      try {
+        return decodeURIComponent(part.slice(eq + 1).trim())
+      } catch {
+        return null
+      }
     }
   }
   return null
@@ -145,6 +149,15 @@ function isTokenBlockedByMarker(marker: 'all' | number | null | undefined, token
   if (marker === 'all') return true
   if (typeof tokenIat !== 'number') return true
   return tokenIat < marker
+}
+
+export function isRevocationRawBlocked(
+  raw: string | number | null | undefined,
+  tokenIat?: number
+): boolean {
+  if (raw === null || raw === undefined || raw === '') return false
+  const marker = parseRevocationMarker(String(raw))
+  return isTokenBlockedByMarker(marker, tokenIat)
 }
 
 export async function revokeUserSessions(username: string): Promise<void> {

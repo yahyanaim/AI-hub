@@ -22,12 +22,13 @@ import {
   portfolioPurchaseKey,
   promoPortfolioCreditKey,
 } from '@/lib/server/quota'
-import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
+import { isFailClosedMode, isRedisConfigured, redisCommandResult } from '@/lib/server/redis'
 import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import {
   clearUserCookie,
   getActiveUserSessionFromRequest,
   getUserSessionFromRequest,
+  isRevocationRawBlocked,
   userRevokedKey,
 } from '@/lib/server/user-session'
 import { attachVisitorCookie, resolveVisitorIdentity, VisitorSecretError } from '@/lib/server/visitor'
@@ -36,7 +37,7 @@ const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' }
 const MAX_RECEIPT_BYTES = 2 * 1024 * 1024 // 2 MB
 
 export async function GET(req: NextRequest) {
-  let user: { username: string; displayName?: string } | null
+  let user: { username: string; displayName?: string; iat?: number } | null
   let purchaseQuota: { limit: number; used: number; remaining: number; resetAt: string }
   let portfolioPurchaseQuota: { limit: number; used: number; remaining: number; resetAt: string }
   let portfolioCredits: number
@@ -50,7 +51,7 @@ export async function GET(req: NextRequest) {
     // 1 single MGET fetches all 5 keys + revocation flag (1 billable command total)
     const now = new Date()
     const resetAt = nextUtcMonthResetIso(now)
-    const vals = await redisCommand<Array<string | number | null>>([
+    const mgetRes = await redisCommandResult<Array<string | number | null>>([
       'MGET',
       cvCreditPurchaseKey(user.username, now),
       portfolioPurchaseKey(user.username, now),
@@ -59,7 +60,14 @@ export async function GET(req: NextRequest) {
       CREDIT_REQUESTS_KEY,
       userRevokedKey(user.username),
     ])
-    if (vals?.[5]) {
+    if (!mgetRes.ok && isFailClosedMode()) {
+      return NextResponse.json(
+        { error: 'Credit request service temporarily unavailable.' },
+        { status: 503, headers: NO_STORE_HEADERS }
+      )
+    }
+    const vals = mgetRes.ok ? mgetRes.result : null
+    if (isRevocationRawBlocked(vals?.[5], user.iat)) {
       const res = NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE_HEADERS })
       clearUserCookie(res)
       return res
@@ -196,6 +204,12 @@ export async function POST(req: NextRequest) {
   let identityObj: ReturnType<typeof resolveVisitorIdentity> | null = null
 
   const contentType = req.headers.get('content-type') || ''
+  if (!contentType.includes('multipart/form-data')) {
+    return NextResponse.json(
+      { error: 'Please upload your payment receipt screenshot or PDF.' },
+      { status: 400, headers: NO_STORE_HEADERS }
+    )
+  }
   if (contentType.includes('multipart/form-data')) {
     let form: FormData
     try {

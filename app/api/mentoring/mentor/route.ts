@@ -1,5 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server'
 import { isCrossSiteRequest } from '@/lib/server/auth'
+import { isSafeHttpUrl } from '@/lib/server/mentoring/validation'
+import { checkRateLimit, getClientIp } from '@/lib/server/rate-limit'
 import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
 import {
   createSession,
@@ -73,6 +75,10 @@ export async function POST(req: NextRequest) {
   if (!session) return NextResponse.json({ error: 'Authentication required.' }, { status: 401 })
   const mentor = await getMentorByUserId(session.username)
   if (!mentor) return NextResponse.json({ error: 'Mentor access required.' }, { status: 403 })
+  const ip = getClientIp(req)
+  if (await checkRateLimit('mentoring:mentor_session', `${ip}:${session.username}`, 30, 600)) {
+    return NextResponse.json({ error: 'Too many requests. Please try again shortly.' }, { status: 429 })
+  }
 
   const body = (await req.json().catch(() => ({}))) as {
     programId?: string
@@ -87,6 +93,12 @@ export async function POST(req: NextRequest) {
 
   if (!body.programId || !body.title || !body.scheduledAt) {
     return NextResponse.json({ error: 'programId, title, and scheduledAt are required.' }, { status: 400 })
+  }
+  if (body.meetingUrl && !isSafeHttpUrl(body.meetingUrl.trim())) {
+    return NextResponse.json(
+      { error: 'meetingUrl must be a valid https:// or http:// URL.' },
+      { status: 400 }
+    )
   }
   if (!mentor.assignedProgramIds.includes(body.programId)) {
     return NextResponse.json({ error: 'Forbidden: you are not assigned to this program.' }, { status: 403 })

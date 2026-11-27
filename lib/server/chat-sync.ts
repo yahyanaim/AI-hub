@@ -526,3 +526,38 @@ export async function applyChatHistoryPatch(
     storedBytes: saved.storedBytes,
   }
 }
+
+export async function deleteUserChatHistory(username: string): Promise<void> {
+  const key = chatSyncKey(username)
+  memChatSync.delete(key)
+  const tasks: Array<Promise<unknown>> = []
+  if (isRedisConfigured()) {
+    tasks.push(redisCommand(['DEL', key]))
+  }
+  if (isCloudinaryConfigured()) {
+    tasks.push(cloudinaryDestroyRaw(chatDocsPublicId(key)))
+  }
+  await Promise.allSettled(tasks)
+}
+
+export async function migrateUserChatHistory(
+  oldUsername: string,
+  newUsername: string
+): Promise<void> {
+  const oldKey = chatSyncKey(oldUsername)
+  const newKey = chatSyncKey(newUsername)
+  if (oldKey === newKey) return
+  if (isRedisConfigured()) {
+    const raw = await redisCommand<string | null>(['GET', oldKey]).catch(() => null)
+    if (raw) {
+      await redisCommand(['SET', newKey, raw, 'EX', String(CHAT_SYNC_TTL_SECONDS)]).catch(() => null)
+      await redisCommand(['DEL', oldKey]).catch(() => null)
+    }
+    return
+  }
+  const memRaw = memChatSync.get(oldKey)
+  if (memRaw) {
+    memChatSync.set(newKey, memRaw)
+    memChatSync.delete(oldKey)
+  }
+}

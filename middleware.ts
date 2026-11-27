@@ -273,11 +273,20 @@ export async function middleware(request: NextRequest) {
     return new NextResponse('Not Found', { status: 404 })
   }
 
+  const safeDecode = (val: string): string | null => {
+    try {
+      return decodeURIComponent(val)
+    } catch {
+      return null
+    }
+  }
+
   // Legacy /categories/<cat> → section listing.
   const catMatch = /^\/categories\/([^/]+)\/?$/.exec(pathname)
   if (catMatch) {
-    const raw = catMatch[1] ?? ''
-    const target = (legacy.categories as Record<string, string>)[decodeURIComponent(raw)]
+    const raw = safeDecode(catMatch[1] ?? '')
+    if (!raw) return new NextResponse('Bad Request', { status: 400 })
+    const target = (legacy.categories as Record<string, string>)[raw]
     if (target) return NextResponse.redirect(new URL(target, request.url), 308)
     return NextResponse.redirect(new URL('/tools', request.url), 308)
   }
@@ -286,7 +295,8 @@ export async function middleware(request: NextRequest) {
   // The master guide itself passes through untouched.
   const eduMatch = /^\/offers\/edu\/([^/]+)\/?$/.exec(pathname)
   if (eduMatch) {
-    const slug = decodeURIComponent(eduMatch[1] ?? '')
+    const slug = safeDecode(eduMatch[1] ?? '')
+    if (!slug) return new NextResponse('Bad Request', { status: 400 })
     const colleges = legacy.eduColleges as string[]
     if (slug !== legacy.eduMaster && colleges.includes(slug)) {
       return NextResponse.redirect(new URL(`/offers/edu/${legacy.eduMaster}`, request.url), 308)
@@ -308,7 +318,8 @@ export async function middleware(request: NextRequest) {
   const m = /^\/(tools|dev-tools|courses|offers)\/([^/]+)\/?$/.exec(pathname)
   if (m) {
     const section = m[1] as string
-    const slug = decodeURIComponent(m[2] ?? '')
+    const slug = safeDecode(m[2] ?? '')
+    if (!slug) return new NextResponse('Bad Request', { status: 400 })
     if (section === 'tools') {
       if (legacy.toolCategories.includes(slug)) return NextResponse.next()
       const category = (legacy.tools as Record<string, string>)[slug]
@@ -339,8 +350,9 @@ export async function middleware(request: NextRequest) {
   const d = /^\/(tools|dev-tools|courses|offers)\/([^/]+)\/([^/]+)\/?$/.exec(pathname)
   if (d) {
     const section = d[1] as string
-    const category = decodeURIComponent(d[2] ?? '')
-    const slug = decodeURIComponent(d[3] ?? '')
+    const category = safeDecode(d[2] ?? '')
+    const slug = safeDecode(d[3] ?? '')
+    if (!category || !slug) return new NextResponse('Bad Request', { status: 400 })
     // Old /dev-tools/extension/<slug> links for moved items → tools.
     if (section === 'dev-tools' && category === 'extension' && (legacy.extensionTools as string[]).includes(slug)) {
       return NextResponse.redirect(new URL(`/tools/extension/${slug}`, request.url), 308)
@@ -356,7 +368,8 @@ export async function middleware(request: NextRequest) {
   // edittools has no category routes: known repo → page, else 404.
   const e = /^\/edittools\/([^/]+)\/?$/.exec(pathname)
   if (e) {
-    const slug = decodeURIComponent(e[1] ?? '')
+    const slug = safeDecode(e[1] ?? '')
+    if (!slug) return new NextResponse('Bad Request', { status: 400 })
     // Extensions that migrated from editing tools to the AI tools
     // catalog keep working as 308s to their canonical home.
     if ((legacy.extensionTools as string[]).includes(slug)) {

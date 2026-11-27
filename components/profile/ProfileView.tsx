@@ -542,6 +542,29 @@ export function ProfileView({ username }: { username: string }) {
     setVerifyBusy(true)
     setSettingsFeedback(null)
     try {
+      // Save unsaved email draft first so OTP goes to the address shown in the input
+      const draftEmail = emailInput.trim().toLowerCase()
+      const currentSaved = (accountEmail || '').trim().toLowerCase()
+      let targetEmail = currentSaved
+      if (draftEmail && draftEmail !== currentSaved) {
+        const saveRes = await fetch('/api/auth/email', {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: draftEmail }),
+        })
+        const saveJson = (await saveRes.json().catch(() => ({}))) as { email?: string; error?: string }
+        if (!saveRes.ok) {
+          setSettingsFeedback({ type: 'err', text: saveJson.error || 'Could not save this email address.' })
+          return
+        }
+        targetEmail = (saveJson.email || draftEmail).trim().toLowerCase()
+        setAccountEmail(targetEmail)
+        setEmailVerified(false)
+        setProfileEmailVerified(false)
+        updateCurrentUser({ emailVerified: false })
+        invalidateAuthMeCache()
+      }
+
       const res = await fetch('/api/auth/verify-email', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -552,12 +575,17 @@ export function ProfileView({ username }: { username: string }) {
         setSettingsFeedback({ type: 'err', text: json.error || 'Could not send verification email.' })
         return
       }
+      if (json.sent === false) {
+        setSettingsFeedback({
+          type: 'err',
+          text: json.error || 'Email delivery is temporarily unavailable. Please try again shortly.',
+        })
+        return
+      }
       setVerifyStep('sent')
       setSettingsFeedback({
         type: 'ok',
-        text: json.sent
-          ? `6-digit code sent to ${accountEmail}. Enter it below to verify.`
-          : 'Verification code created — check your inbox.',
+        text: `6-digit code sent to ${targetEmail || accountEmail}. Enter it below to verify.`,
       })
     } finally {
       setVerifyBusy(false)
@@ -1032,11 +1060,12 @@ export function ProfileView({ username }: { username: string }) {
               </button>
             </div>
 
-            <form
-              id="profile-settings-form"
-              onSubmit={handleSaveProfileSettings}
-              className="flex-1 space-y-5 overflow-y-auto px-5 py-5 text-xs sm:px-6"
-            >
+            <div className="flex-1 space-y-5 overflow-y-auto px-5 py-5 text-xs sm:px-6">
+              <form
+                id="profile-settings-form"
+                onSubmit={handleSaveProfileSettings}
+                className="space-y-5"
+              >
               {/* Section 1: Profile Photo (Vercel / Linear split card with hover-to-edit avatar) */}
               <section className="rounded-2xl border border-white/75 bg-white/55 p-4 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
                 <div className="flex flex-col gap-3.5 sm:flex-row sm:items-center sm:justify-between">
@@ -1312,8 +1341,9 @@ export function ProfileView({ username }: { username: string }) {
                   {settingsFeedback.text}
                 </p>
               )}
+              </form>
 
-              {/* Section 5: Danger Zone (Vercel / Stripe two-zone destructive card isolated at bottom) */}
+              {/* Section 5: Danger Zone (isolated outside settings form so Enter never submits Save Changes) */}
               <section className="overflow-hidden rounded-2xl border border-rose-500/30 bg-white/60 dark:border-rose-500/25 dark:bg-rose-950/15">
                 <div className="p-4">
                   <div className="flex items-center gap-2">
@@ -1429,7 +1459,7 @@ export function ProfileView({ username }: { username: string }) {
                   </div>
                 )}
               </section>
-            </form>
+            </div>
 
             {/* Pinned Sticky Modal Footer */}
             <div className="flex shrink-0 items-center justify-end gap-2.5 border-t border-white/60 bg-gradient-to-t from-white/70 to-white/40 px-5 py-3.5 backdrop-blur-md sm:px-6 dark:border-white/10 dark:from-white/[0.05] dark:to-white/[0.02]">

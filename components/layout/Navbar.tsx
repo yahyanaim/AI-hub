@@ -71,10 +71,10 @@ export function Navbar() {
           <Link
             href="/"
             className="group inline-flex items-center gap-2.5 text-base font-semibold tracking-tight text-foreground"
-            aria-label="AI Hunt home"
+            aria-label="AIHubTools home"
           >
             <span className="flex h-11 w-20 items-center justify-center overflow-hidden rounded-xl bg-transparent transition-transform group-hover:scale-105 dark:bg-white/95 dark:px-2 dark:py-1 dark:shadow-sm sm:h-12 sm:w-24">
-              <Image src="/logo.png" alt="AI Hunt" width={88} height={44} priority className="h-full w-full object-contain" />
+              <Image src="/logo.png" alt="AIHubTools" width={88} height={44} priority className="h-full w-full object-contain" />
             </span>
           </Link>
 
