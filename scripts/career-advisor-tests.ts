@@ -13,6 +13,14 @@ import {
   isModelIdentityRequest,
   isPromptExtractionRequest,
 } from '@/lib/server/prompt-extraction'
+import {
+  CURATED_CHAT_FALLBACKS,
+  markModelCooldown,
+  markModelDead,
+  markModelHealthy,
+  orderCandidateModels,
+  supportsDisableThinkingKwargs,
+} from '@/lib/server/nvidia-models'
 
 let passed = 0
 let failed = 0
@@ -146,6 +154,30 @@ async function main() {
     assert.equal(isModelIdentityRequest('Are you ChatGPT or Llama?'), true)
     assert.equal(isModelIdentityRequest('شنو هو الموديل ديالك؟'), true)
     assert.equal(isModelIdentityRequest('Help me prepare for a Python interview'), false)
+  })
+
+  await runTest('7. NVIDIA model circuit breaker skips 410 dead models, cools down 503s, and excludes Mistral from enable_thinking', () => {
+    assert.equal(
+      CURATED_CHAT_FALLBACKS.includes('meta/llama-3.2-90b-vision-instruct' as never),
+      false,
+      'Retired HTTP 410 vision model must not be in curated chat fallbacks'
+    )
+    assert.equal(supportsDisableThinkingKwargs('nvidia/nemotron-3.5-lightning-30b-a3b'), true)
+    assert.equal(supportsDisableThinkingKwargs('minimaxai/minimax-m3.1-flash'), true)
+    assert.equal(supportsDisableThinkingKwargs('mistralai/mistral-large-4-1t-a52b'), false)
+    assert.equal(supportsDisableThinkingKwargs('meta/llama-3.3-70b-instruct'), false)
+
+    markModelDead('test/dead-410-model')
+    markModelCooldown('test/slow-503-model')
+    const ordered = orderCandidateModels('test/slow-503-model', [
+      'test/dead-410-model',
+      'test/healthy-fast-model',
+    ])
+    assert.deepEqual(ordered, ['test/healthy-fast-model', 'test/slow-503-model'])
+
+    markModelHealthy('test/slow-503-model')
+    const restored = orderCandidateModels('test/slow-503-model', ['test/healthy-fast-model'])
+    assert.deepEqual(restored, ['test/slow-503-model', 'test/healthy-fast-model'])
   })
 
   console.log(`\nResults: ${passed} passed, ${failed} failed\n`)

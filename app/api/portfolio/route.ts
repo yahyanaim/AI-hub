@@ -50,6 +50,7 @@ const MODELS = [
   process.env.NVIDIA_MODEL || 'minimaxai/minimax-m3.1-flash',
   'nvidia/nemotron-3.5-lightning-30b-a3b',
   'mistralai/mistral-large-4-1t-a52b',
+  'meta/llama-3.3-70b-instruct',
 ]
 
 const PORTFOLIO_SYSTEM_PROMPT = `You extract a candidate's CV into structured JSON for a minimalist developer/creative portfolio website.

@@ -181,6 +181,7 @@ export default function ChatPage() {
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const [retryPrompt, setRetryPrompt] = useState<string | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [isMobile, setIsMobile] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
@@ -1291,9 +1292,33 @@ export default function ChatPage() {
   }
 
   // ---- Streaming fetch ----------------------------------------------------
-  const sendMessage = async (override?: string) => {
+  const sanitizeChatError = (raw: unknown): string => {
+    const text = typeof raw === 'string' ? raw.trim() : ''
+    if (!text) return 'The Career Advisor is temporarily busy. Please try again in a moment.'
+    const stripped = text.replace(/\s*\([^)]*(?:HTTP|timeout|finish=|reasoning=|minimax|nvidia\/|mistral|meta\/|qwen\/|upstream|NVIDIA_API_KEY)[^)]*\)\s*/gi, '').trim()
+    const lower = stripped.toLowerCase()
+    if (
+      !stripped ||
+      lower.includes('temporarily unavailable') ||
+      lower.includes('temporarily busy') ||
+      lower.includes('auth failed') ||
+      lower.includes('empty response') ||
+      lower.includes('failed to fetch') ||
+      lower.includes('networkerror') ||
+      lower.includes('internal server error') ||
+      /^http\s*5\d\d$/i.test(stripped) ||
+      /(?:minimax|nemotron|mistral|llama|nvidia_api_key|finish=eof)/i.test(stripped)
+    ) {
+      return 'The Career Advisor is temporarily busy. Please try again in a moment.'
+    }
+    return stripped
+  }
+
+  const sendMessage = async (override?: string, replaceLastUser = false) => {
     const text = (typeof override === 'string' ? override : input).trim()
     if ((!text && !cvText) || loading || chatLocked) return
+    setError('')
+    setRetryPrompt(null)
 
     // Direct learning-path / roadmap / calendar generation request in chat
     const learningIntent = detectLearningCalendarIntent(text)
@@ -1468,7 +1493,11 @@ export default function ChatPage() {
     activeAbortRef.current = abortController
 
     const title = isSeed ? (text || 'CV analysis').slice(0, 48) : active.title
-    const withUser: Message[] = [...messages, { role: 'user', content: text || 'Please analyse the CV I attached.' }]
+    const baseMessages =
+      replaceLastUser && messages.length > 0 && messages[messages.length - 1]?.role === 'user'
+        ? messages.slice(0, -1)
+        : messages
+    const withUser: Message[] = [...baseMessages, { role: 'user', content: text || 'Please analyse the CV I attached.' }]
 
     const placeholder: ChatSession = {
       id: sid,
@@ -1572,15 +1601,18 @@ export default function ChatPage() {
         reply = await runOnce()
       } catch (firstErr: any) {
         if (firstErr?.name === 'AbortError' || activeReqIdRef.current !== reqId) throw firstErr
-        const em = String(firstErr?.message || '')
+        const em = String(firstErr?.message || '').toLowerCase()
         if (
-          em.includes('temporarily unavailable') ||
           em.includes('auth failed') ||
-          em.includes('rate limited') ||
+          em.includes('rate limit') ||
+          em.includes('too many') ||
+          em.includes('locked') ||
           em.includes('sign in')
         ) {
           throw firstErr
         }
+        await new Promise((r) => setTimeout(r, 1200))
+        if (activeReqIdRef.current !== reqId || abortController.signal.aborted) throw firstErr
         reply = await runOnce()
       }
       if (activeReqIdRef.current !== reqId) return
@@ -1657,9 +1689,17 @@ export default function ChatPage() {
         )
         return
       }
-      const msg = err?.message || 'Something went wrong. Please try again.'
-      setError(msg)
-      patch(`Sorry, I encountered an error: ${msg}`)
+      const cleanMsg = sanitizeChatError(err?.message)
+      setError(cleanMsg)
+      setRetryPrompt(text || 'Please analyse the CV I attached.')
+      // Remove empty assistant placeholder so failed turns never pollute chat history
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.id === sid && s.messages[s.messages.length - 1]?.role === 'assistant' && !s.messages[s.messages.length - 1]?.content
+            ? { ...s, messages: s.messages.slice(0, -1) }
+            : s
+        )
+      )
     } finally {
       if (activeReqIdRef.current === reqId) {
         activeAbortRef.current = null
@@ -3170,9 +3210,21 @@ export default function ChatPage() {
                   </div>
                 )}
                 {error && !loading && (
-                  <div className="mb-5 flex items-center gap-2 rounded-xl bg-red-500/10 px-4 py-2.5 text-sm text-red-500">
-                    <FacetedGlyph kind="search-off" className="h-4 w-4 shrink-0" />
-                    <span>{error}</span>
+                  <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/25 bg-rose-500/10 px-4 py-3 text-sm text-rose-600 dark:text-rose-300">
+                    <div className="flex min-w-0 items-center gap-2">
+                      <FacetedGlyph kind="alert" className="h-4 w-4 shrink-0" />
+                      <span>{error}</span>
+                    </div>
+                    {retryPrompt && (
+                      <button
+                        type="button"
+                        onClick={() => void sendMessage(retryPrompt, true)}
+                        className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full bg-brand-orange px-3.5 py-1.5 text-xs font-semibold text-white transition-opacity hover:opacity-90"
+                      >
+                        <FacetedGlyph kind="refresh" onAccent className="h-3.5 w-3.5" />
+                        Retry
+                      </button>
+                    )}
                   </div>
                 )}
                 <div ref={bottomRef} />

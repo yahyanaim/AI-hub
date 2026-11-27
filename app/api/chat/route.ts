@@ -21,24 +21,19 @@ import {
   type QuotaWindowSpec,
 } from '@/lib/server/quota'
 import { attachVisitorCookie, resolveVisitorIdentity, VisitorSecretError, type VisitorIdentity } from '@/lib/server/visitor'
+import {
+  CURATED_CHAT_FALLBACKS,
+  DEFAULT_CHAT_MODEL,
+  discoverFallbackChatModels,
+  markModelCooldown,
+  markModelDead,
+  markModelHealthy,
+  orderCandidateModels,
+  supportsDisableThinkingKwargs,
+} from '@/lib/server/nvidia-models'
 
 const API_URL = 'https://integrate.api.nvidia.com/v1/chat/completions'
-// Nov 2026 audit: openai/gpt-oss-20b is still LISTED on integrate.api.nvidia.com
-// but its inference hangs forever (no response, no error) — the career advisor
-// surfaced "AI service temporarily unavailable" from the 45s abort. deepseek-v4.1-
-// flash also hangs; kimi-k2.6 is 404 for this account. Measured live on production
-// with the FULL system prompt: nvidia/nemotron-3.5-lightning-30b-a3b delivers in
-// 21-50s and minimaxai/minimax-m3.1-flash in ~26s — both return valid content.
-const DEFAULT_MODEL = 'minimaxai/minimax-m3.1-flash'
-// Fallback chain — probed live against this NVIDIA account (Nov 2026): these
-// four are the only listed chat models actually deployed for it; everything
-// else (mistral-large-2, gemma-4-31b, nemotron-51b, jamba, phi, mixtral,
-// granite, mistral-nemo) returns 404 Not found for account.
-const FALLBACK_MODELS = [
-  'nvidia/nemotron-3.5-lightning-30b-a3b',
-  'mistralai/mistral-large-4-1t-a52b',
-  'meta/llama-3.2-90b-vision-instruct',
-]
+const USER_BUSY_ERROR = 'The Career Advisor is temporarily busy. Please try again in a moment.'
 
 // ---- Public-endpoint guards (tune after launch based on real usage) ----
 const RATE_LIMIT_MAX_REQUESTS = 20 // requests...
@@ -310,7 +305,7 @@ export async function POST(request: Request) {
       .join(' ')
     const ghSnapshot = await githubSnapshotFromText(recentUserText)
 
-    const primaryModel = process.env.NVIDIA_MODEL || DEFAULT_MODEL
+    const primaryModel = process.env.NVIDIA_MODEL || DEFAULT_CHAT_MODEL
 
     // Detect if the user is asking for an ATS CV / resume rewrite so we can use
     // the focused, conflict-free ATS_CV_SYSTEM_PROMPT instead of the 170-line
@@ -367,7 +362,7 @@ export async function POST(request: Request) {
           : {}),
       }
       const controller = new AbortController()
-      const timeout = setTimeout(() => controller.abort(), 35_000)
+      const timeout = setTimeout(() => controller.abort(), 45_000)
       const combinedSignal =
         signal && typeof AbortSignal.any === 'function'
           ? AbortSignal.any([controller.signal, signal])
@@ -447,10 +442,7 @@ export async function POST(request: Request) {
           ? AbortSignal.any([abortController.signal, externalSignal])
           : abortController.signal
 
-      const supportsDisableThinking =
-        model.startsWith('nvidia/nemotron') ||
-        model.startsWith('minimaxai/') ||
-        model.startsWith('mistralai/')
+      const supportsDisableThinking = supportsDisableThinkingKwargs(model)
       const initialMaxTokens = model.startsWith('meta/') ? 4096 : 8192
 
       let res: Response
@@ -465,14 +457,18 @@ export async function POST(request: Request) {
         }
       } catch (e: unknown) {
         const msg = e instanceof Error && e.name === 'AbortError' ? 'timeout/aborted' : String(e)
+        if (!externalSignal?.aborted) markModelCooldown(model)
         return { ok: false, model, reason: msg }
       }
 
       if (!res.ok) {
         const body = (await res.text().catch(() => '')).slice(0, 300)
+        if (res.status === 404 || res.status === 410) markModelDead(model)
+        else if (res.status === 429 || res.status >= 500) markModelCooldown(model)
         return { ok: false, model, status: res.status, body, reason: `HTTP ${res.status}` }
       }
       if (!res.body) {
+        markModelCooldown(model)
         return { ok: false, model, reason: 'empty response body' }
       }
 
@@ -493,6 +489,7 @@ export async function POST(request: Request) {
           } catch {}
           const salvaged = salvageFromReasoning(reasoningText)
           if (salvaged) {
+            markModelHealthy(model)
             return {
               ok: true,
               model,
@@ -503,6 +500,7 @@ export async function POST(request: Request) {
               abortController,
             }
           }
+          if (!externalSignal?.aborted) markModelCooldown(model)
           return {
             ok: false,
             model,
@@ -510,18 +508,19 @@ export async function POST(request: Request) {
           }
         }
         let timer: ReturnType<typeof setTimeout> | undefined
-        let chunk: { done: boolean; value?: Uint8Array }
+        let chunk: { done: boolean; value?: Uint8Array; timedOut?: boolean }
         try {
           chunk = await Promise.race([
             reader.read(),
-            new Promise<{ done: boolean; value?: Uint8Array }>((resolve) => {
-              timer = setTimeout(() => resolve({ done: true }), Math.min(25_000, remaining))
+            new Promise<{ done: boolean; value?: Uint8Array; timedOut?: boolean }>((resolve) => {
+              timer = setTimeout(() => resolve({ done: true, timedOut: true }), Math.min(30_000, remaining))
             }),
           ])
         } catch (err) {
           try {
             await reader.cancel()
           } catch {}
+          if (!externalSignal?.aborted) markModelCooldown(model)
           return { ok: false, model, reason: err instanceof Error ? err.name : 'read error' }
         } finally {
           clearTimeout(timer)
@@ -532,6 +531,7 @@ export async function POST(request: Request) {
             await reader.cancel()
           } catch {}
           if (initialText.trim().length > 0) {
+            markModelHealthy(model)
             return {
               ok: true,
               model,
@@ -544,6 +544,7 @@ export async function POST(request: Request) {
           }
           const salvaged = salvageFromReasoning(reasoningText)
           if (salvaged) {
+            markModelHealthy(model)
             return {
               ok: true,
               model,
@@ -554,10 +555,52 @@ export async function POST(request: Request) {
               abortController,
             }
           }
+          // Non-streaming rescue: when a reasoning model closed SSE after emitting only
+          // reasoning_content (e.g. finish=eof, reasoning=885), one non-streaming retry
+          // often returns message.content cleanly without SSE framing dropouts.
+          if (!chunk.timedOut && reasoningText.length > 0 && !externalSignal?.aborted) {
+            const rescueCtl = new AbortController()
+            const rescueTimer = setTimeout(() => rescueCtl.abort(), 20_000)
+            try {
+              const rescueSignal =
+                externalSignal && typeof AbortSignal.any === 'function'
+                  ? AbortSignal.any([rescueCtl.signal, externalSignal])
+                  : rescueCtl.signal
+              const nonStreamRes = await callNvidia(model, 2048, rescueSignal, false, false)
+              if (nonStreamRes.ok) {
+                const json = (await nonStreamRes.json().catch(() => null)) as {
+                  choices?: Array<{ message?: { content?: unknown } }>
+                } | null
+                const content =
+                  typeof json?.choices?.[0]?.message?.content === 'string'
+                    ? json.choices[0].message.content.trim()
+                    : ''
+                if (content.length > 0) {
+                  markModelHealthy(model)
+                  return {
+                    ok: true,
+                    model,
+                    initialText: content,
+                    reader: null,
+                    decoder,
+                    remainderBuffer: '',
+                    abortController,
+                  }
+                }
+              }
+            } catch {
+              // Fall through to mark cooldown and try next model
+            } finally {
+              clearTimeout(rescueTimer)
+            }
+          }
+          if (!externalSignal?.aborted) markModelCooldown(model)
           return {
             ok: false,
             model,
-            reason: `empty content (finish=${finishReason || 'eof'}, reasoning=${reasoningText.length})`,
+            reason: chunk.timedOut
+              ? `stream read timeout (reasoning=${reasoningText.length})`
+              : `empty content (finish=${finishReason || 'eof'}, reasoning=${reasoningText.length})`,
           }
         }
 
@@ -573,7 +616,7 @@ export async function POST(request: Request) {
             const json = JSON.parse(data)
             const choice = json.choices?.[0]
             const piece = choice?.delta?.content
-            const rPiece = choice?.delta?.reasoning_content
+            const rPiece = choice?.delta?.reasoning_content ?? choice?.delta?.reasoning
             if (typeof piece === 'string' && piece.length > 0) initialText += piece
             if (typeof rPiece === 'string') reasoningText += rPiece
             if (choice?.finish_reason) finishReason = String(choice.finish_reason)
@@ -581,6 +624,7 @@ export async function POST(request: Request) {
         }
       }
 
+      markModelHealthy(model)
       return {
         ok: true,
         model,
@@ -592,7 +636,7 @@ export async function POST(request: Request) {
       }
     }
 
-    const modelsToTry = [primaryModel, ...FALLBACK_MODELS.filter((m) => m !== primaryModel)]
+    const modelsToTry = orderCandidateModels(primaryModel, CURATED_CHAT_FALLBACKS)
 
     // SSE frame format the client parses: data: {"choices":[{"delta":{"content": ...}}]}
     const encoder = new TextEncoder()
@@ -650,21 +694,80 @@ export async function POST(request: Request) {
 
         try {
           const diagnostics: string[] = []
+          const triedModels = new Set<string>()
           let winner: UpstreamSuccess | null = null
+          let authFailureStatus: number | null = null
 
-          // Primary-first with delayed hedging: start only primaryModel at t=0.
-          // If it responds within 12s (typical), no extra upstream SSE streams
-          // are opened. Only launch modelsToTry[1] if primaryModel is still
-          // pending after 12s, or immediately if primaryModel fails early.
-          const HEDGE_DELAY_MS = 12_000
+          // Race up to 2 fallback models in parallel, aborting the slower one as soon
+          // as the winner delivers its first real content token.
+          const raceModels = async (candidates: string[], budgetMs: number): Promise<void> => {
+            for (let i = 0; i < candidates.length && !winner && !authFailureStatus; i += 2) {
+              const pair = candidates.slice(i, i + 2).filter((m) => !triedModels.has(m))
+              if (pair.length === 0) continue
+              pair.forEach((m) => triedModels.add(m))
+
+              if (pair.length === 1) {
+                const r = await openValidatedStream(pair[0]!, budgetMs)
+                if (r.ok) {
+                  winner = r
+                } else {
+                  diagnostics.push(`${r.model}: ${r.reason}`)
+                  if (r.status === 401 || r.status === 403) authFailureStatus = r.status
+                }
+                continue
+              }
+
+              const ctlA = new AbortController()
+              const ctlB = new AbortController()
+              const pA = openValidatedStream(pair[0]!, budgetMs, ctlA.signal)
+              const pB = openValidatedStream(pair[1]!, budgetMs, ctlB.signal)
+              const first = await Promise.race([
+                pA.then((r) => ({ who: 'a' as const, r })),
+                pB.then((r) => ({ who: 'b' as const, r })),
+              ])
+              if (first.r.ok) {
+                winner = first.r
+                if (first.who === 'a') ctlB.abort()
+                else ctlA.abort()
+              } else {
+                diagnostics.push(`${first.r.model}: ${first.r.reason}`)
+                if (first.r.status === 401 || first.r.status === 403) {
+                  ctlA.abort()
+                  ctlB.abort()
+                  authFailureStatus = first.r.status
+                  break
+                }
+                const second = first.who === 'a' ? await pB : await pA
+                if (second.ok) {
+                  winner = second
+                } else {
+                  diagnostics.push(`${second.model}: ${second.reason}`)
+                  if (second.status === 401 || second.status === 403) {
+                    authFailureStatus = second.status
+                    break
+                  }
+                }
+              }
+            }
+          }
+
+          // Primary-first with delayed hedging: start only modelsToTry[0] at t=0.
+          // If it responds within 10s (typical), no extra upstream SSE streams
+          // are opened. Launch modelsToTry[1] if primary is still thinking at 10s,
+          // or immediately race remaining healthy candidates in parallel if primary fails fast.
+          const HEDGE_DELAY_MS = 10_000
           const primaryCtl = new AbortController()
-          const primaryPromise = openValidatedStream(modelsToTry[0]!, 75_000, primaryCtl.signal)
+          triedModels.add(modelsToTry[0]!)
+          const primaryPromise = openValidatedStream(modelsToTry[0]!, 65_000, primaryCtl.signal)
           const restModels = modelsToTry.slice(1)
 
           if (restModels.length === 0) {
             const r0 = await primaryPromise
             if (r0.ok) winner = r0
-            else diagnostics.push(`${r0.model}: ${r0.reason}`)
+            else {
+              diagnostics.push(`${r0.model}: ${r0.reason}`)
+              if (r0.status === 401 || r0.status === 403) authFailureStatus = r0.status
+            }
           } else {
             let hedgeTimer: ReturnType<typeof setTimeout> | undefined
             const earlyOrHedge = await Promise.race([
@@ -682,26 +785,21 @@ export async function POST(request: Request) {
               } else {
                 diagnostics.push(`${r0.model}: ${r0.reason}`)
                 if (r0.status === 401 || r0.status === 403) {
-                  controller.enqueue(
-                    encoder.encode(
-                      sseFrame({
-                        error: `AI auth failed (upstream ${r0.status}). Check NVIDIA_API_KEY on Vercel and redeploy.`,
-                      })
-                    )
-                  )
-                  await finish()
-                  return
+                  authFailureStatus = r0.status
+                } else {
+                  // Primary failed fast (e.g. HTTP 503) — race fallbacks in parallel pairs
+                  await raceModels(restModels, 50_000)
                 }
               }
             } else {
-              // Primary is still thinking at 12s — launch one hedge model in parallel
+              // Primary is still thinking at 10s — launch hedge model in parallel
               const hedgeCtl = new AbortController()
-              const hedgePromise = openValidatedStream(restModels[0]!, 60_000, hedgeCtl.signal)
-              const raced = [
+              triedModels.add(restModels[0]!)
+              const hedgePromise = openValidatedStream(restModels[0]!, 55_000, hedgeCtl.signal)
+              const first = await Promise.race([
                 primaryPromise.then((r) => ({ who: 'primary' as const, r })),
                 hedgePromise.then((r) => ({ who: 'hedge' as const, r })),
-              ]
-              const first = await Promise.race(raced)
+              ])
               if (first.r.ok) {
                 winner = first.r
                 if (first.who === 'primary') hedgeCtl.abort()
@@ -711,81 +809,45 @@ export async function POST(request: Request) {
                 if (first.r.status === 401 || first.r.status === 403) {
                   primaryCtl.abort()
                   hedgeCtl.abort()
-                  controller.enqueue(
-                    encoder.encode(
-                      sseFrame({
-                        error: `AI auth failed (upstream ${first.r.status}). Check NVIDIA_API_KEY on Vercel and redeploy.`,
-                      })
-                    )
-                  )
-                  await finish()
-                  return
-                }
-                const second = first.who === 'primary' ? await hedgePromise : await primaryPromise
-                if (second.ok) {
-                  winner = second
+                  authFailureStatus = first.r.status
                 } else {
-                  diagnostics.push(`${second.model}: ${second.reason}`)
+                  const second = first.who === 'primary' ? await hedgePromise : await primaryPromise
+                  if (second.ok) {
+                    winner = second
+                  } else {
+                    diagnostics.push(`${second.model}: ${second.reason}`)
+                    if (second.status === 401 || second.status === 403) {
+                      authFailureStatus = second.status
+                    }
+                  }
                 }
               }
-              // Consume remaining fallback models sequentially if both failed
-              if (!winner) {
-                for (const m of restModels.slice(1)) {
-                  const r = await openValidatedStream(m, 40_000)
-                  if (r.ok) {
-                    winner = r
-                    break
-                  }
-                  diagnostics.push(`${r.model}: ${r.reason}`)
-                  if (r.status === 401 || r.status === 403) {
-                    controller.enqueue(
-                      encoder.encode(
-                        sseFrame({
-                          error: `AI auth failed (upstream ${r.status}). Check NVIDIA_API_KEY on Vercel and redeploy.`,
-                        })
-                      )
-                    )
-                    await finish()
-                    return
-                  }
-                }
+              if (!winner && !authFailureStatus) {
+                await raceModels(restModels.slice(1), 45_000)
               }
             }
           }
 
-          // If primaryModel failed fast (<12s), try remaining fallback models sequentially
-          if (!winner && restModels.length > 0 && diagnostics.length === 1) {
-            for (const m of restModels) {
-              const r = await openValidatedStream(m, 40_000)
-              if (r.ok) {
-                winner = r
-                break
-              }
-              diagnostics.push(`${r.model}: ${r.reason}`)
-              if (r.status === 401 || r.status === 403) {
-                controller.enqueue(
-                  encoder.encode(
-                    sseFrame({
-                      error: `AI auth failed (upstream ${r.status}). Check NVIDIA_API_KEY on Vercel and redeploy.`,
-                    })
-                  )
-                )
-                await finish()
-                return
-              }
+          // Self-healing last resort: dynamically query /v1/models on this account
+          // if all curated models failed (e.g., upstream outage or model retirement).
+          if (!winner && !authFailureStatus) {
+            const discovered = await discoverFallbackChatModels(API_KEY, triedModels, 3)
+            if (discovered.length > 0) {
+              console.warn('[chat] curated models exhausted; trying discovered account models:', discovered.join(', '))
+              await raceModels(discovered, 45_000)
             }
+          }
+
+          if (authFailureStatus) {
+            console.error('[chat] upstream auth failed:', authFailureStatus, diagnostics.join(' | '))
+            controller.enqueue(encoder.encode(sseFrame({ error: USER_BUSY_ERROR })))
+            await finish()
+            return
           }
 
           if (!winner) {
             console.error('[chat] all models failed:', diagnostics.join(' | '))
-            const detail = diagnostics.length ? ` (${diagnostics.join('; ')})` : ''
-            controller.enqueue(
-              encoder.encode(
-                sseFrame({
-                  error: `The AI service is temporarily unavailable. Please try again shortly.${detail}`,
-                })
-              )
-            )
+            controller.enqueue(encoder.encode(sseFrame({ error: USER_BUSY_ERROR })))
             await finish()
             return
           }
@@ -890,11 +952,7 @@ export async function POST(request: Request) {
           console.error('[chat] stream error', e)
           await releaseLease()
           try {
-            controller.enqueue(
-              encoder.encode(
-                sseFrame({ error: 'The AI service is temporarily unavailable. Please try again shortly.' })
-              )
-            )
+            controller.enqueue(encoder.encode(sseFrame({ error: USER_BUSY_ERROR })))
           } catch {}
           await finish()
         }

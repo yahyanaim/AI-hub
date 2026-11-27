@@ -32,7 +32,9 @@ export const maxDuration = 120
 const API_URL = 'https://integrate.api.nvidia.com/v1/chat/completions'
 const MODELS = [
   'minimaxai/minimax-m3.1-flash',
+  'nvidia/nemotron-3.5-lightning-30b-a3b',
   'mistralai/mistral-large-4-1t-a52b',
+  'meta/llama-3.3-70b-instruct',
 ]
 const NO_STORE = { 'Cache-Control': 'no-store' }
 
