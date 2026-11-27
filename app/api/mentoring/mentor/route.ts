@@ -53,18 +53,21 @@ export async function GET(req: NextRequest) {
       assignedProgramSet.has(b.programId)
   )
 
-  return NextResponse.json({
-    mentor,
-    programs: programs.map((p) => ({
-      id: p.id,
-      title: p.title,
-      status: p.status,
-      durationLabel: p.durationLabel,
-    })),
-    tracks,
-    beneficiaries,
-    sessions: mySessions,
-  })
+  return NextResponse.json(
+    {
+      mentor,
+      programs: programs.map((p) => ({
+        id: p.id,
+        title: p.title,
+        status: p.status,
+        durationLabel: p.durationLabel,
+      })),
+      tracks,
+      beneficiaries,
+      sessions: mySessions,
+    },
+    { headers: { 'Cache-Control': 'private, no-store' } }
+  )
 }
 
 export async function POST(req: NextRequest) {

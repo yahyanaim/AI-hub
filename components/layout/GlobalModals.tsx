@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname } from 'next/navigation'
 import { useApp } from '@/lib/store'
+import { REFERRAL_MODAL_SESSION_KEY, shouldShowReferralModal } from '@/lib/referral'
 
 const CommandPalette = dynamic(
   () => import('@/components/search/CommandPalette').then((m) => m.CommandPalette),
@@ -66,7 +67,19 @@ export function GlobalModals() {
   }, [setPaletteOpen])
 
   useEffect(() => {
-    if (pathname?.startsWith('/chat') || pathname?.startsWith('/admin')) return
+    if (pathname?.startsWith('/chat') || pathname?.startsWith('/admin') || pathname === '/support') return
+    // Gate before dynamic import so framer-motion (~114 KB) never downloads on >90% of visits
+    try {
+      if (sessionStorage.getItem(REFERRAL_MODAL_SESSION_KEY) === 'true') return
+      const eligible = shouldShowReferralModal({
+        referrer: document.referrer,
+        currentHost: window.location.hostname,
+        search: window.location.search,
+      })
+      if (!eligible) return
+    } catch {
+      return
+    }
     const timer = setTimeout(() => setMountReferral(true), 400)
     return () => clearTimeout(timer)
   }, [pathname])

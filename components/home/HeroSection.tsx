@@ -30,11 +30,9 @@ interface HeroSectionProps {
 const PHRASES = ['AI tools', 'dev tools', 'courses']
 const phraseAt = (i: number) => PHRASES[i % PHRASES.length] ?? 'AI tools'
 
-export function HeroSection({ onSearch, toolCount, promptCount, repoCount, courseCount, offerCount }: HeroSectionProps) {
-  const totalCount = toolCount + promptCount + repoCount + courseCount + offerCount
+/** Isolated typewriter leaf so 35–75ms ticks never re-render HeroSection or HeroIsometricHub. */
+function HeroTypewriter() {
   const reduceMotion = usePrefersReducedMotion()
-
-  // Typewriter for the headline keyword
   const [phraseIdx, setPhraseIdx] = useState(0)
   const [charCount, setCharCount] = useState(phraseAt(0).length)
   const [deleting, setDeleting] = useState(true)
@@ -66,6 +64,17 @@ export function HeroSection({ onSearch, toolCount, promptCount, repoCount, cours
     : phraseAt(phraseIdx).slice(0, charCount)
 
   return (
+    <span className="block bg-gradient-to-r from-brand-orange to-orange-400 bg-clip-text text-transparent">
+      {typed}
+      <span className="ml-1 inline-block h-[0.9em] w-[3px] translate-y-[0.12em] animate-pulse rounded-full bg-brand-orange motion-reduce:animate-none" />
+    </span>
+  )
+}
+
+export function HeroSection({ onSearch, toolCount, promptCount, repoCount, courseCount, offerCount }: HeroSectionProps) {
+  const totalCount = toolCount + promptCount + repoCount + courseCount + offerCount
+
+  return (
     <section className="relative overflow-x-clip bg-transparent py-10 md:py-16">
       {/* Borderless 2-column split matching original hero footprint:
           left-aligned AIHubTools copy + interactive Overflow Design isometric hub on the right. */}
@@ -85,13 +94,10 @@ export function HeroSection({ onSearch, toolCount, promptCount, repoCount, cours
             {/* Static keyword-rich H1 for Google + screen readers. The animated
                 word is decorative only (aria-hidden) so crawlers always see the
                 full phrase even with JS disabled. */}
-            <span className="sr-only">Discover the best AI tools, dev tools and courses by AI Hunt Morocco</span>
+            <span className="sr-only">Discover the best AI tools, dev tools and courses on AIHubTools</span>
             <span aria-hidden="true">
               Discover the best
-              <span className="block bg-gradient-to-r from-brand-orange to-orange-400 bg-clip-text text-transparent">
-                {typed}
-                <span className="ml-1 inline-block h-[0.9em] w-[3px] translate-y-[0.12em] animate-pulse rounded-full bg-brand-orange motion-reduce:animate-none" />
-              </span>
+              <HeroTypewriter />
             </span>
           </h1>
 

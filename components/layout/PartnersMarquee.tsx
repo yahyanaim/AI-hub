@@ -21,7 +21,7 @@ const ROW_TWO: MarqueeItem[] = getTopDevTools(10).map((t) => ({
 }))
 
 function LogoRow({ items, reverse = false }: { items: MarqueeItem[]; reverse?: boolean }) {
-  const loop = [...items, ...items, ...items, ...items]
+  const loop = [...items, ...items]
   return (
     <div className="group relative overflow-hidden" role="region" aria-roledescription="carousel" aria-label="Top tools">
       <div className="overflow-hidden">

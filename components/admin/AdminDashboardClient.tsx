@@ -9,8 +9,16 @@ import { Avatar } from '@/components/ui/Avatar'
 import { FruitAvatar } from '@/components/ui/FruitAvatar'
 import { cn, formatNumber } from '@/lib/utils'
 import { BarTrendChart, HorizontalBreakdown, LineTrendChart, MiniSparkline } from '@/components/admin/AdminCharts'
-import { AdminCvQuotasSection } from '@/components/admin/AdminCvQuotasSection'
-import { TopCountriesMap } from '@/components/admin/TopCountriesMap'
+
+const AdminCvQuotasSection = dynamic(
+  () => import('@/components/admin/AdminCvQuotasSection').then((m) => m.AdminCvQuotasSection),
+  { ssr: false, loading: () => <div className="p-8 text-center text-xs text-muted-foreground">Loading CV &amp; Portfolios…</div> }
+)
+
+const TopCountriesMap = dynamic(
+  () => import('@/components/admin/TopCountriesMap').then((m) => m.TopCountriesMap),
+  { ssr: false, loading: () => <div className="h-[260px] animate-pulse rounded-2xl bg-muted/40" /> }
+)
 
 const AdminNewsletterSection = dynamic(
   () => import('@/components/admin/AdminNewsletterSection').then((m) => m.AdminNewsletterSection),

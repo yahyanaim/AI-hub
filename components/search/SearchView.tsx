@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useSearchParams, useRouter } from 'next/navigation'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { FacetedArt } from '@/components/ui/FacetedArt'
@@ -89,7 +89,8 @@ export function SearchView() {
     setVisibleCount(MAX_RESULTS_PER_SECTION)
   }, [qParam])
 
-  const q = query.trim().toLowerCase()
+  const deferredQuery = useDeferredValue(query)
+  const q = deferredQuery.trim().toLowerCase()
   const queryWords = useMemo(() => tokenize(q), [q])
 
   const toolResults = useMemo(

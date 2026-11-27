@@ -1,9 +1,16 @@
 'use client'
 
+import { memo } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import rehypeHighlight from 'rehype-highlight'
 import { cn } from '@/lib/utils'
+
+const REMARK_PLUGINS = [remarkGfm]
+// Disable costly O(N) language auto-detection on untagged blocks; explicitly fenced languages still highlight
+const REHYPE_PLUGINS: [typeof rehypeHighlight, { detect: boolean; ignoreMissing: boolean }][] = [
+  [rehypeHighlight, { detect: false, ignoreMissing: true }],
+]
 
 /**
  * Allow only safe link targets. react-markdown doesn't execute raw HTML
@@ -23,16 +30,22 @@ function safeUrlTransform(url: string): string {
   return '#'
 }
 
-export function Markdown({ children, className }: { children: string; className?: string }) {
+export const Markdown = memo(function Markdown({
+  children,
+  className,
+}: {
+  children: string
+  className?: string
+}) {
   return (
     <div className={cn('prose-hunt', className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm]}
-        rehypePlugins={[[rehypeHighlight, { detect: true, ignoreMissing: true }]]}
+        remarkPlugins={REMARK_PLUGINS}
+        rehypePlugins={REHYPE_PLUGINS}
         urlTransform={safeUrlTransform}
       >
         {children}
       </ReactMarkdown>
     </div>
   )
-}
+})

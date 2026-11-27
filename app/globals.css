@@ -681,20 +681,55 @@ dialog.course-side-drawer:is(:popover-open, [open]):where(:not([data-closing])) 
 
 body {
   background-color: #f2f4f9;
+  position: relative;
+}
+
+/* Single GPU-composited ambient backdrop replaces background-attachment: fixed (zero scroll-frame software repaints) */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
   background-image:
     radial-gradient(58rem 34rem at 10% -4%, rgba(255, 107, 0, 0.13), transparent 60%),
     radial-gradient(54rem 34rem at 92% 6%, rgba(56, 189, 248, 0.13), transparent 58%),
     radial-gradient(52rem 36rem at 52% 55%, rgba(139, 92, 246, 0.075), transparent 62%),
     radial-gradient(48rem 30rem at 18% 92%, rgba(255, 107, 0, 0.08), transparent 58%);
-  background-attachment: fixed;
+  transform: translateZ(0);
 }
 
 .dark body {
   background-color: hsl(var(--background));
+}
+
+.dark body::before {
   background-image:
     radial-gradient(60rem 36rem at 12% -6%, rgba(255, 107, 0, 0.16), transparent 58%),
     radial-gradient(54rem 34rem at 90% 8%, rgba(56, 189, 248, 0.12), transparent 58%),
     radial-gradient(50rem 34rem at 50% 60%, rgba(99, 102, 241, 0.09), transparent 62%);
+}
+
+/* Avoid nested GPU backdrop-filter passes inside already-blurred glass containers */
+.liquid-glass-card .liquid-glass-chip,
+.liquid-glass-card .liquid-glass-btn,
+.liquid-glass-card .liquid-glass-btn-accent,
+.liquid-glass-sidebar .liquid-glass-chip,
+.liquid-glass-sidebar .liquid-glass-btn,
+.liquid-glass-sidebar .liquid-glass-btn-accent,
+.liquid-glass-modal .liquid-glass-chip,
+.liquid-glass-modal .liquid-glass-btn,
+.liquid-glass-modal .liquid-glass-btn-accent {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+@media (max-width: 767px) {
+  .liquid-glass-card,
+  .liquid-glass-sidebar {
+    -webkit-backdrop-filter: blur(12px) saturate(165%);
+    backdrop-filter: blur(12px) saturate(165%);
+  }
 }
 
 .liquid-glass-nav {

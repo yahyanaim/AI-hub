@@ -460,6 +460,17 @@ function prioritySlicesFor(pathname: string | null): SliceKey[] {
   if (!pathname) return []
   if (isNonCatalogRoute(pathname)) return []
   if (needsFullCatalog(pathname)) return ALL_SLICES
+  // Single-item detail pages (/tools/<cat>/<slug>, /courses/<cat>/<slug>, etc.) already receive
+  // their full SSR `initial` item — skip downloading 500–950 KB catalog slices until user searches/navigates.
+  const segments = pathname.split('/').filter(Boolean)
+  const isDetailPage =
+    segments.length >= 3 &&
+    (segments[0] === 'tools' ||
+      segments[0] === 'dev-tools' ||
+      segments[0] === 'edittools' ||
+      segments[0] === 'courses' ||
+      segments[0] === 'offers')
+  if (isDetailPage) return tiny
   if (pathname.startsWith('/tools')) return ['tools', ...tiny]
   if (pathname.startsWith('/dev-tools')) return ['devTools', ...tiny]
   if (pathname.startsWith('/edittools')) return ['repos', ...tiny]
@@ -1005,13 +1016,21 @@ export function AppProvider({ children }: { children: ReactNode }) {
     []
   )
 
+  const upvotedSet = useMemo(
+    () => new Set(currentUser?.upvotedItems ?? []),
+    [currentUser?.upvotedItems]
+  )
+  const bookmarkedSet = useMemo(
+    () => new Set(currentUser?.bookmarkedItems ?? []),
+    [currentUser?.bookmarkedItems]
+  )
   const hasUpvoted = useCallback(
-    (itemId: string) => !!currentUser?.upvotedItems.includes(itemId),
-    [currentUser]
+    (itemId: string) => upvotedSet.has(itemId),
+    [upvotedSet]
   )
   const hasBookmarked = useCallback(
-    (itemId: string) => !!currentUser?.bookmarkedItems.includes(itemId),
-    [currentUser]
+    (itemId: string) => bookmarkedSet.has(itemId),
+    [bookmarkedSet]
   )
 
   const incrementCopies = useCallback((promptId: string) => {

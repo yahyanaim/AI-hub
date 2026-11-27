@@ -208,6 +208,25 @@ function topCategories(items: Array<{ category: string }>): Array<{ category: st
     .slice(0, 8)
 }
 
+// Static seed catalog summary computed once per module instance instead of every dashboard request
+const STATIC_CATALOG_SUMMARY = {
+  counts: {
+    tools: SEED_TOOLS.length,
+    devTools: SEED_DEV_TOOLS.length,
+    repos: SEED_REPOS.length,
+    courses: SEED_COURSES.length,
+    offers: SEED_OFFERS.length,
+    total:
+      SEED_TOOLS.length +
+      SEED_DEV_TOOLS.length +
+      SEED_REPOS.length +
+      SEED_COURSES.length +
+      SEED_OFFERS.length,
+  },
+  toolCategories: topCategories(SEED_TOOLS),
+  devToolCategories: topCategories(SEED_DEV_TOOLS),
+}
+
 const DASHBOARD_CACHE_TTL_MS = 120_000 // 2 minutes server cache to protect Upstash quota
 const memDashboardCache = new Map<string, { payload: AdminDashboardPayload; expiresAtMs: number }>()
 
@@ -259,6 +278,41 @@ export async function buildAdminDashboardPayload(opts?: {
   let mau = 0
   let series: DailyMetricRow[] = []
   let prevRows: DailyMetricRow[] = []
+
+  // Kick off all independent I/O stages concurrently with the main Redis pipeline
+  const usersPagePromise = listSafeUsersPage({
+    page: 1,
+    limit: 10,
+    cvMonthlyLimit: cfg.cvMonthlyLimit,
+  })
+  const auxDataPromise = Promise.all([
+    getTopPages(days, 10),
+    getCloudinaryUsage(),
+    listCvCreditRequests().catch(() => []),
+    listPromoCodes().catch(() => []),
+    isPromoBannerEnabled().catch(() => true),
+    getLifetimeMetrics().catch(() => ({} as Record<string, number>)),
+    listAdminAuditLogs(25).catch(() => []),
+    getEmailServiceSnapshot().catch(() => undefined),
+    getAdminRoadmapsSnapshot().catch(() => undefined),
+  ])
+
+  const vercelToken = process.env.VERCEL_API_TOKEN?.trim() || ''
+  const vercelTokenPresent = Boolean(vercelToken)
+  const vercelProjectId = process.env.VERCEL_PROJECT_ID?.trim() || 'prj_9qTZMmBcU2JDjMM0udwVHQ7UaLJo'
+  const vercelTeamId = process.env.VERCEL_TEAM_ID?.trim() || 'team_OwAXtSrjrocoxww4Z1plwxVj'
+  const vercelPromise = vercelTokenPresent
+    ? Promise.all([
+        fetch(
+          `https://api.vercel.com/v6/deployments?projectId=${encodeURIComponent(vercelProjectId)}&teamId=${encodeURIComponent(vercelTeamId)}&limit=8`,
+          { headers: { Authorization: `Bearer ${vercelToken}` }, cache: 'no-store', signal: AbortSignal.timeout(4000) }
+        ).catch(() => null),
+        fetch(
+          `https://api.vercel.com/v1/billing/charges?teamId=${encodeURIComponent(vercelTeamId)}`,
+          { headers: { Authorization: `Bearer ${vercelToken}` }, cache: 'no-store', signal: AbortSignal.timeout(4000) }
+        ).catch(() => null),
+      ])
+    : Promise.resolve<[Response | null, Response | null]>([null, null])
 
   if (!redisConfigured) {
     trackingStartedAt = getMemTrackingStartedAt()
@@ -366,18 +420,21 @@ export async function buildAdminDashboardPayload(opts?: {
     }
   }
 
-  const usersPage: {
-    users: SafeUserSummary[]
-    total: number
-    page: number
-    limit: number
-    quotaDistribution: { zero: number; partial: number; maxed: number }
-    portfolioStats: UserPortfolioSummaryStats
-  } = await listSafeUsersPage({
-    page: 1,
-    limit: 10,
-    cvMonthlyLimit: cfg.cvMonthlyLimit,
-  })
+  const [
+    usersPage,
+    [depRes, chargesRes],
+    [
+      topPages,
+      cloudinaryUsage,
+      allCreditRequests,
+      promoCodes,
+      promoBannerEnabled,
+      lifetimeMetrics,
+      auditLogs,
+      emailService,
+      roadmapsStats,
+    ],
+  ] = await Promise.all([usersPagePromise, vercelPromise, auxDataPromise])
 
   // Backfill daily portfolio generations from actual saved Cloudinary/Redis records
   // so historical creations before metric instrumentation appear accurately on charts.
@@ -401,29 +458,12 @@ export async function buildAdminDashboardPayload(opts?: {
   const previousTotals = hasPreviousData ? summarizeRows(prevRows) : null
 
   const content = {
-    counts: {
-      tools: SEED_TOOLS.length,
-      devTools: SEED_DEV_TOOLS.length,
-      repos: SEED_REPOS.length,
-      courses: SEED_COURSES.length,
-      offers: SEED_OFFERS.length,
-      total:
-        SEED_TOOLS.length +
-        SEED_DEV_TOOLS.length +
-        SEED_REPOS.length +
-        SEED_COURSES.length +
-        SEED_OFFERS.length,
-    },
-    toolCategories: topCategories(SEED_TOOLS),
-    devToolCategories: topCategories(SEED_DEV_TOOLS),
+    counts: STATIC_CATALOG_SUMMARY.counts,
+    toolCategories: STATIC_CATALOG_SUMMARY.toolCategories,
+    devToolCategories: STATIC_CATALOG_SUMMARY.devToolCategories,
     pushSubscribers,
     lastBroadcastAt,
   }
-
-  const vercelToken = process.env.VERCEL_API_TOKEN?.trim() || ''
-  const vercelTokenPresent = Boolean(vercelToken)
-  const vercelProjectId = process.env.VERCEL_PROJECT_ID?.trim() || 'prj_9qTZMmBcU2JDjMM0udwVHQ7UaLJo'
-  const vercelTeamId = process.env.VERCEL_TEAM_ID?.trim() || 'team_OwAXtSrjrocoxww4Z1plwxVj'
 
   type VercelDeploymentRow = {
     uid: string
@@ -444,18 +484,6 @@ export async function buildAdminDashboardPayload(opts?: {
     : 'Not connected. Add a read-only VERCEL_API_TOKEN env var to pull live Vercel deployments and Spend Management.'
 
   if (vercelTokenPresent) {
-    const headers = { Authorization: `Bearer ${vercelToken}` }
-    const [depRes, chargesRes] = await Promise.all([
-      fetch(
-        `https://api.vercel.com/v6/deployments?projectId=${encodeURIComponent(vercelProjectId)}&teamId=${encodeURIComponent(vercelTeamId)}&limit=8`,
-        { headers, cache: 'no-store', signal: AbortSignal.timeout(4000) }
-      ).catch(() => null),
-      fetch(
-        `https://api.vercel.com/v1/billing/charges?teamId=${encodeURIComponent(vercelTeamId)}`,
-        { headers, cache: 'no-store', signal: AbortSignal.timeout(4000) }
-      ).catch(() => null),
-    ])
-
     if (depRes?.ok) {
       const depJson = (await depRes.json().catch(() => null)) as {
         deployments?: Array<{
@@ -504,16 +532,6 @@ export async function buildAdminDashboardPayload(opts?: {
     }
   }
 
-  const [topPages, cloudinaryUsage, allCreditRequests, promoCodes, promoBannerEnabled, lifetimeMetrics, auditLogs] = await Promise.all([
-    getTopPages(days, 10),
-    getCloudinaryUsage(),
-    listCvCreditRequests().catch(() => []),
-    listPromoCodes().catch(() => []),
-    isPromoBannerEnabled().catch(() => true),
-    getLifetimeMetrics().catch(() => ({} as Record<string, number>)),
-    listAdminAuditLogs(25).catch(() => []),
-  ])
-
   const portfolioRequests = allCreditRequests.filter((r) => r.kind === 'portfolio' || r.kind === 'bundle')
   const cvPackRequests = allCreditRequests.filter((r) => r.kind !== 'portfolio')
   const requestsPending = portfolioRequests.filter((r) => r.status === 'pending').length
@@ -538,11 +556,6 @@ export async function buildAdminDashboardPayload(opts?: {
   const avgPayloadBytes = syncWrites > 0 ? Math.round(syncRawBytes / syncWrites) : 0
   const compressionSavedPct =
     syncRawBytes > 0 ? Math.max(0, Math.round(((syncRawBytes - syncStoredBytes) / syncRawBytes) * 100)) : 0
-
-  const [emailService, roadmapsStats] = await Promise.all([
-    getEmailServiceSnapshot().catch(() => undefined),
-    getAdminRoadmapsSnapshot().catch(() => undefined),
-  ])
 
   const payload: AdminDashboardPayload = {
     generatedAt: now.toISOString(),

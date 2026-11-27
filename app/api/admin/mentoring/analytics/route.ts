@@ -21,5 +21,8 @@ export async function GET(req: NextRequest) {
     listMentoringAuditLogs(40),
     listNotificationLogs(40),
   ])
-  return NextResponse.json({ analytics, auditLogs, notifications })
+  return NextResponse.json(
+    { analytics, auditLogs, notifications },
+    { headers: { 'Cache-Control': 'private, no-store' } }
+  )
 }

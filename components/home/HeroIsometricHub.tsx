@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useRef, useCallback } from 'react'
+import { memo, useState, useRef, useCallback } from 'react'
 import Image from 'next/image'
 import Link from 'next/link'
 
@@ -57,7 +57,7 @@ function OverflowIso({
         aria-hidden="true"
         width={size}
         height={size}
-        priority={priority}
+        loading="lazy"
         draggable={false}
         className={`hidden dark:block select-none object-contain ${className}`}
       />
@@ -65,7 +65,7 @@ function OverflowIso({
   )
 }
 
-export function HeroIsometricHub({
+export const HeroIsometricHub = memo(function HeroIsometricHub({
   toolCount,
   devCount,
   editCount,
@@ -368,4 +368,4 @@ export function HeroIsometricHub({
       </button>
     </div>
   )
-}
+})

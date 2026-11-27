@@ -252,12 +252,34 @@ export async function getAdminRoadmapsSnapshot(): Promise<AdminRoadmapsSnapshot>
   let completedSessions = 0
   const recent: AdminRoadmapsSnapshot['recentCalendars'] = []
 
-  const batches = await Promise.all(
-    owners.map(async (owner) => ({
-      owner,
-      list: await listUserRoadmaps(owner),
-    }))
-  )
+  // Batch all owner roadmap reads into a single Redis MGET instead of N individual GETs (120 -> 1 command)
+  const batches: Array<{ owner: string; list: RoadmapCalendar[] }> = []
+  if (!isRedisConfigured()) {
+    for (const owner of owners) {
+      batches.push({ owner, list: (memStore.get(owner) ?? []).map((r) => ({ ...r })) })
+    }
+  } else if (owners.length > 0) {
+    const keys = owners.map((o) => redisKey(o))
+    const rawValues = await redisCommand<Array<string | null>>(['MGET', ...keys])
+    const vals = Array.isArray(rawValues) ? rawValues : []
+    for (let i = 0; i < owners.length; i++) {
+      const owner = owners[i]!
+      const raw = vals[i]
+      if (!raw || typeof raw !== 'string') continue
+      try {
+        const parsed = JSON.parse(raw)
+        if (!Array.isArray(parsed)) continue
+        const valid: RoadmapCalendar[] = []
+        for (const item of parsed) {
+          const check = validateAndSanitizeRoadmap(item)
+          if (check.ok) valid.push(check.roadmap)
+        }
+        if (valid.length > 0) batches.push({ owner, list: valid })
+      } catch {
+        // skip corrupted entry
+      }
+    }
+  }
 
   for (const { owner, list } of batches) {
     if (list.length === 0) continue

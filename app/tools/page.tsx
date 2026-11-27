@@ -1,5 +1,4 @@
 import type { Metadata } from 'next'
-import { Suspense } from 'react'
 import { SITE_URL } from '@/lib/site'
 import { ToolsView } from '@/components/listing/ToolsView'
 import { getTopTools } from '@/lib/server/index-tools'
@@ -69,9 +68,7 @@ export default function ToolsPage() {
           ])
         ),
       }} />
-      <Suspense fallback={null}>
-        <ToolsView initialItems={firstPage} />
-      </Suspense>
+      <ToolsView initialItems={firstPage} />
     </>
   )
 }
