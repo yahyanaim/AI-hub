@@ -218,7 +218,12 @@ export function RoadmapBuilderModal({
                 max={8}
                 step={0.5}
                 value={hoursPerDay}
-                onChange={(e) => setHoursPerDay(Number(e.target.value) || 2)}
+                onChange={(e) => {
+                  const n = Number.parseFloat(e.target.value)
+                  if (Number.isFinite(n)) {
+                    setHoursPerDay(Math.min(8, Math.max(0.5, n)))
+                  }
+                }}
                 className={GLASS_INPUT}
               />
             </label>

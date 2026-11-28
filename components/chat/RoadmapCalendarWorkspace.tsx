@@ -311,36 +311,36 @@ export function RoadmapCalendarWorkspace({
         />
 
         <div className="min-h-0">
-          <div className="flex items-start justify-between gap-1">
+          <div className="flex items-center justify-between gap-1">
             <span
               className={cn(
-                'line-clamp-2 text-[11.5px] font-bold leading-[1.22] tracking-[-0.01em]',
-                isCompleted && 'line-through'
+                'truncate font-mono text-[8.5px] font-bold uppercase tracking-wider opacity-85',
+                spec.mutedTextClass
               )}
             >
-              {session.title}
+              {spec.code} · {formatTime12h(session.startTime)}
             </span>
-            {isCompleted ? (
+            {isCompleted && (
               <span
                 aria-label="Completed"
-                className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm"
+                className="inline-flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-full bg-emerald-500 text-white shadow-sm"
               >
                 <FacetedGlyph kind="check" onAccent className="h-2.5 w-2.5" />
-              </span>
-            ) : (
-              <span
-                className={cn(
-                  'shrink-0 font-mono text-[8.5px] font-bold uppercase tracking-wider opacity-85',
-                  spec.mutedTextClass
-                )}
-              >
-                {spec.code}
               </span>
             )}
           </div>
 
-          <p className={cn('mt-0.5 truncate text-left text-[10px] font-semibold leading-tight', spec.mutedTextClass)}>
-            {formatTime12h(session.startTime)}, {formatDurationCompact(session.durationMinutes)}
+          <p
+            className={cn(
+              'mt-0.5 line-clamp-2 text-left text-[11.5px] font-bold leading-[1.22] tracking-[-0.01em]',
+              isCompleted && 'line-through'
+            )}
+          >
+            {session.title}
+          </p>
+
+          <p className={cn('mt-0.5 truncate text-left text-[9.5px] font-semibold leading-tight opacity-85', spec.mutedTextClass)}>
+            {formatDurationCompact(session.durationMinutes)}
           </p>
 
           {!compact && heightPx >= 76 && (() => {

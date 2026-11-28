@@ -1133,16 +1133,19 @@ export default function ChatPage() {
     setOpenDocId(null)
     setOpenPortfolio(null)
     setOpenRoadmapId(roadmapId)
-    if (isMobile) setSidebarOpen(false)
+    setSidebarOpen(false)
   }
 
   const openRoadmapBuilderFromContext = (hintTitle?: string, hintBody?: string) => {
+    const latestLearningDoc = docs.find((d) => !/ats|cv|resume/i.test(d.title))
+    const planBody = hintBody || latestLearningDoc?.body
+    if (!planBody) return
     const convoText = messages
       .slice(-8)
       .map((m) => `${m.role}: ${m.content.slice(0, 320)}`)
       .join('\n')
     const inferredGoal =
-      hintTitle?.replace(/—.*$/, '').replace(/roadmap/i, '').trim() ||
+      (hintTitle || latestLearningDoc?.title)?.replace(/—.*$/, '').replace(/roadmap/i, '').trim() ||
       messages
         .filter((m) => m.role === 'user')
         .slice(-1)[0]
@@ -1150,7 +1153,7 @@ export default function ChatPage() {
       ''
     setRoadmapBuilderDefaults({
       careerObjective: inferredGoal,
-      conversationSummary: hintBody ? `${hintBody.slice(0, 1400)}\n${convoText}` : convoText,
+      conversationSummary: `${planBody.slice(0, 1400)}\n${convoText}`,
     })
     setRoadmapBuilderOpen(true)
   }
@@ -1320,15 +1323,14 @@ export default function ChatPage() {
     setError('')
     setRetryPrompt(null)
 
-    // Direct learning-path / roadmap / calendar generation request in chat
-    const learningIntent = detectLearningCalendarIntent(text)
-    if (learningIntent.matched) {
-      const latestDoc = docs[0]
+    // Only allow turning a learning plan into an interactive calendar AFTER the chat has built a real learning plan
+    const latestLearningDoc = docs.find((d) => !/ats|cv|resume/i.test(d.title))
+    const learningIntent = latestLearningDoc ? detectLearningCalendarIntent(text) : { matched: false as const, careerObjective: '' }
+    if (learningIntent.matched && latestLearningDoc) {
+      const latestDoc = latestLearningDoc
       const inferredCareer =
         learningIntent.careerObjective ||
-        (latestDoc && !/ats|cv|resume/i.test(latestDoc.title)
-          ? latestDoc.title.replace(/—.*$/, '').replace(/roadmap/i, '').trim()
-          : '')
+        latestDoc.title.replace(/—.*$/, '').replace(/roadmap/i, '').trim()
       if (inferredCareer) {
         const isSeedCal = activeIdRef.current === 'greet'
         const calSid = isSeedCal ? `c${Date.now()}` : activeIdRef.current
@@ -2456,14 +2458,6 @@ export default function ChatPage() {
 
   const ComposerPill = (
     <div className="liquid-glass-nav flex items-end gap-2 rounded-[26px] px-3 py-2.5 sm:rounded-[30px] sm:px-4">
-      <button
-        onClick={newChat}
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"
-        aria-label="New chat"
-        title="New chat"
-      >
-        <FacetedGlyph kind="plus" className="h-4 w-4" />
-      </button>
       <input
         ref={cvInputRef}
         type="file"
@@ -2489,16 +2483,6 @@ export default function ChatPage() {
         title="Attach CV (PDF or TXT), parsed in memory, never stored"
       >
         {cvBusy ? <FacetedGlyph kind="spinner" className="h-4 w-4 animate-spin" /> : <FacetedGlyph kind="attachment" className="h-4 w-4" />}
-      </button>
-      <button
-        type="button"
-        onClick={() => openRoadmapBuilderFromContext()}
-        disabled={loading || chatLocked}
-        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-brand-orange/15 hover:text-brand-orange disabled:opacity-50"
-        aria-label="Build Interactive Career Roadmap Calendar"
-        title="Build Interactive Career Roadmap Calendar"
-      >
-        <FacetedGlyph kind="calendar" className="h-4 w-4" />
       </button>
       <textarea
         ref={inputRef}
@@ -3804,7 +3788,7 @@ export default function ChatPage() {
               'liquid-glass-sidebar flex flex-col border-l border-white/60 dark:border-white/10',
               roadmapFullscreen
                 ? 'fixed inset-0 z-50 w-full rounded-none'
-                : 'absolute inset-y-0 right-0 z-40 w-full md:relative md:z-auto md:h-full md:shrink-0 md:w-[min(860px,64vw)]'
+                : 'absolute inset-y-0 right-0 z-40 w-full md:relative md:z-auto md:h-full md:shrink-0 md:w-[min(860px,60vw)]'
             )}
           >
             <RoadmapCalendarWorkspace
