@@ -111,7 +111,7 @@ export function FaqSection() {
         </div>
 
         {/* Right: accordion */}
-        <div className="grid content-start gap-4 lg:col-span-3">
+        <div className="flex flex-col justify-between gap-4 lg:col-span-3">
           {HOME_FAQS.map((faq) => (
             <details
               key={faq.q}

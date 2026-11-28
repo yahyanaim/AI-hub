@@ -70,9 +70,9 @@ export function HomeView({
       />
 
       {/* Main content with sidebar */}
-      <div className="flex flex-col gap-8 lg:flex-row">
+      <div className="flex flex-col gap-8 lg:flex-row lg:items-stretch">
         {/* Main area */}
-        <div className="flex-1 min-w-0 space-y-12">
+        <div className="flex min-w-0 flex-1 flex-col justify-between gap-12">
           {/* Today's Picks */}
           <section>
             <SectionHeading
@@ -126,10 +126,8 @@ export function HomeView({
         </div>
 
         {/* Sidebar */}
-        <div className="w-full shrink-0 lg:w-80 xl:w-96">
-          <div className="lg:sticky lg:top-24">
-            <Sidebar initialTools={initialTools} initialCategoryCounts={initialCategoryCounts} />
-          </div>
+        <div className="flex w-full shrink-0 flex-col lg:w-80 xl:w-96">
+          <Sidebar initialTools={initialTools} initialCategoryCounts={initialCategoryCounts} />
         </div>
       </div>
 

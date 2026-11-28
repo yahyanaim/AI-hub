@@ -40,21 +40,21 @@ export function Sidebar({
   }, [tools, initialTools])
 
   return (
-    <aside className="space-y-6">
+    <aside className="flex flex-1 flex-col justify-between gap-6">
       {/* Categories */}
       <div className="liquid-glass-sidebar rounded-3xl p-5">
-        <h3 className="mb-4 flex items-center gap-2 font-heading text-sm font-bold text-foreground">
+        <h3 className="mb-3.5 flex items-center gap-2 font-heading text-sm font-bold text-foreground">
           <span className="liquid-glass-badge inline-flex h-6 w-6 items-center justify-center rounded-lg border-brand-orange/35 bg-brand-orange/15 text-brand-orange">
             <FacetedGlyph kind="wrench" className="h-3.5 w-3.5" />
           </span>
           Categories
         </h3>
-        <div className="space-y-1">
+        <div className="space-y-0.5">
           {allCategories.map((cat) => (
             <Link
               key={cat.key}
               href={`/tools?category=${cat.key}`}
-              className="group flex items-center justify-between rounded-xl px-3 py-2 text-sm text-muted-foreground transition-all hover:bg-white/60 hover:text-foreground dark:hover:bg-white/10"
+              className="group flex items-center justify-between rounded-xl px-3 py-1.5 text-sm text-muted-foreground transition-all hover:bg-white/60 hover:text-foreground dark:hover:bg-white/10"
             >
               <span className="font-medium">{cat.label}</span>
               <div className="flex items-center gap-1.5">
