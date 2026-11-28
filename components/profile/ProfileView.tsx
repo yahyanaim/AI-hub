@@ -1006,7 +1006,7 @@ export function ProfileView({ username }: { username: string }) {
         </div>
 
         {/* Liquid Glass tab bar */}
-        <div className="flex items-center gap-1.5 border-t border-white/55 px-4 py-2.5 dark:border-white/10 md:px-6">
+        <div className="flex items-center gap-1.5 overflow-x-auto border-t border-white/55 px-4 py-2.5 dark:border-white/10 md:px-6">
           {tabs.map(({ value, label, count }) => (
             <button
               key={value}
@@ -1015,8 +1015,8 @@ export function ProfileView({ username }: { username: string }) {
                 if (settingsOpen) closeSettingsPanel(false)
               }}
               className={cn(
-                'relative flex-1 rounded-full px-4 py-2 text-sm font-semibold transition-all sm:flex-none sm:px-5',
-                tab === value
+                'relative flex-1 whitespace-nowrap rounded-full px-3 py-2 text-xs font-semibold transition-all sm:flex-none sm:px-5 sm:text-sm',
+                !(isOwn && settingsOpen) && tab === value
                   ? 'liquid-glass-pill-active text-brand-orange'
                   : 'text-muted-foreground hover:bg-white/45 hover:text-foreground dark:hover:bg-white/10'
               )}
@@ -1028,8 +1028,8 @@ export function ProfileView({ username }: { username: string }) {
         </div>
       </div>
 
-      {/* Inline Facebook-style Edit Profile & Settings Panel (renders directly under profile header card) */}
-      {isOwn && settingsOpen && (
+      {/* Inline Facebook-style Edit Profile & Settings Panel vs Activity Content */}
+      {isOwn && settingsOpen ? (
         <div
           id="profile-edit-panel"
           className="liquid-glass-sidebar mt-5 overflow-hidden rounded-3xl motion-safe:animate-slide-up"
@@ -1545,47 +1545,47 @@ export function ProfileView({ username }: { username: string }) {
             </button>
           </div>
         </div>
+      ) : (
+        /* Activity Content */
+        <div className="mt-6">
+          {tab === 'submitted' && (
+            <div className="space-y-8">
+              {submittedTools.length > 0 && <Section items={submittedTools} label="Tools" type="tool" />}
+              {submittedDevTools.length > 0 && <Section items={submittedDevTools} label="Dev Tools" type="devtool" />}
+              {submittedRepos.length > 0 && <Section items={submittedRepos} label="Repos" type="repo" />}
+              {submittedTools.length === 0 && submittedDevTools.length === 0 && submittedRepos.length === 0 && (
+                <EmptyState message="No submissions yet." />
+              )}
+            </div>
+          )}
+
+          {tab === 'upvoted' && (
+            <div className="space-y-8">
+              {upvotedTools.length > 0 && <Section items={upvotedTools} label="Tools" type="tool" />}
+              {upvotedDevTools.length > 0 && <Section items={upvotedDevTools} label="Dev Tools" type="devtool" />}
+              {upvotedRepos.length > 0 && <Section items={upvotedRepos} label="Repos" type="repo" />}
+              {upvotedTools.length === 0 && upvotedDevTools.length === 0 && upvotedRepos.length === 0 && (
+                <EmptyState message="No upvotes yet." />
+              )}
+            </div>
+          )}
+
+          {tab === 'bookmarked' && (
+            <div className="space-y-8">
+              {bookmarkedTools.length > 0 && <Section items={bookmarkedTools} label="Tools" type="tool" />}
+              {bookmarkedDevTools.length > 0 && <Section items={bookmarkedDevTools} label="Dev Tools" type="devtool" />}
+              {bookmarkedRepos.length > 0 && <Section items={bookmarkedRepos} label="Repos" type="repo" />}
+              {bookmarkedCourses.length > 0 && <Section items={bookmarkedCourses} label="Courses" type="course" />}
+              {bookmarkedOffers.length > 0 && <Section items={bookmarkedOffers} label="Offers" type="offer" />}
+              {bookmarkedTools.length === 0 &&
+                bookmarkedDevTools.length === 0 &&
+                bookmarkedRepos.length === 0 &&
+                bookmarkedCourses.length === 0 &&
+                bookmarkedOffers.length === 0 && <EmptyState message="No bookmarks yet." />}
+            </div>
+          )}
+        </div>
       )}
-
-      {/* Activity Content */}
-      <div className="mt-6">
-        {tab === 'submitted' && (
-          <div className="space-y-8">
-            {submittedTools.length > 0 && <Section items={submittedTools} label="Tools" type="tool" />}
-            {submittedDevTools.length > 0 && <Section items={submittedDevTools} label="Dev Tools" type="devtool" />}
-            {submittedRepos.length > 0 && <Section items={submittedRepos} label="Repos" type="repo" />}
-            {submittedTools.length === 0 && submittedDevTools.length === 0 && submittedRepos.length === 0 && (
-              <EmptyState message="No submissions yet." />
-            )}
-          </div>
-        )}
-
-        {tab === 'upvoted' && (
-          <div className="space-y-8">
-            {upvotedTools.length > 0 && <Section items={upvotedTools} label="Tools" type="tool" />}
-            {upvotedDevTools.length > 0 && <Section items={upvotedDevTools} label="Dev Tools" type="devtool" />}
-            {upvotedRepos.length > 0 && <Section items={upvotedRepos} label="Repos" type="repo" />}
-            {upvotedTools.length === 0 && upvotedDevTools.length === 0 && upvotedRepos.length === 0 && (
-              <EmptyState message="No upvotes yet." />
-            )}
-          </div>
-        )}
-
-        {tab === 'bookmarked' && (
-          <div className="space-y-8">
-            {bookmarkedTools.length > 0 && <Section items={bookmarkedTools} label="Tools" type="tool" />}
-            {bookmarkedDevTools.length > 0 && <Section items={bookmarkedDevTools} label="Dev Tools" type="devtool" />}
-            {bookmarkedRepos.length > 0 && <Section items={bookmarkedRepos} label="Repos" type="repo" />}
-            {bookmarkedCourses.length > 0 && <Section items={bookmarkedCourses} label="Courses" type="course" />}
-            {bookmarkedOffers.length > 0 && <Section items={bookmarkedOffers} label="Offers" type="offer" />}
-            {bookmarkedTools.length === 0 &&
-              bookmarkedDevTools.length === 0 &&
-              bookmarkedRepos.length === 0 &&
-              bookmarkedCourses.length === 0 &&
-              bookmarkedOffers.length === 0 && <EmptyState message="No bookmarks yet." />}
-          </div>
-        )}
-      </div>
       {/* Dedicated Email Verification Popup Modal (3-step OTP state machine) */}
       {isOwn && (
         <EmailVerificationModal
