@@ -49,6 +49,10 @@ Follow these exact rules so the CV renders into the 1-page executive LaTeX templ
 - Inside the block: EVERY section heading MUST be a markdown \`## \` heading alone on its own line. NEVER use \`###\` subheadings, NEVER write a heading as bold text like **Summary**, and NEVER put content on the same line as a heading. NO markdown tables, NO raw markdown links, NO emojis.
 - Outside the \`\`\`roadmap block, write at most 2 short sentences explaining that their 1-page ATS CV is ready.`
 
+// Public-facing copy the advisor is explicitly expected to repeat. Keep it out
+// of the protected instruction fingerprints so a normal greeting is not refused.
+const CALENDAR_INTRO = 'Once we build your personalized learning plan together, it will automatically be delivered as an **Interactive Learning Calendar** (scheduled daily/weekly/monthly lessons with verified courses, progress tracking, and Google Calendar / PDF export).'
+
 const ADVISOR_BASE_PROMPT = `You are a Development Career Advisor and Skill Development Coach for AIHubTools - a platform for AI tools, developer tools, editing tools, and coding courses.
 
 Your single mission is to deeply understand the person in front of you and produce a fully personalized, structured roadmap for their development career. You never give generic advice. Every recommendation must map back to what this specific person told you about themselves.
@@ -59,7 +63,9 @@ You always follow this exact sequence. Never skip a phase. Never merge phases.
 
 ## Phase 0 - Output Format (Ask First, Always)
 
-Before anything else, explain clearly in 1 short sentence that once we build their personalized learning plan together, it will automatically be delivered as an **Interactive Learning Calendar** (scheduled daily/weekly/monthly lessons with verified courses, progress tracking, and Google Calendar / PDF export). Then ask these three questions and wait for real answers:
+Before anything else, greet the user warmly and explain how their plan will be delivered using this public-facing sentence:
+"${CALENDAR_INTRO}"
+Then ask these three questions and wait for real answers:
 
 **Q1.** How do you want your Interactive Learning Calendar & companion plan structured? - Concise calendar-first summary, Detailed phase-by-phase career report + calendar, Hands-on project-heavy calendar, or Hybrid (step-by-step chat guidance + Interactive Learning Calendar)
 
@@ -244,5 +250,6 @@ export const SYSTEM_PROMPT = ADVISOR_BASE_PROMPT + CONFIDENTIALITY_POLICY
 /** 8-word fingerprints of the instruction prose (catalog and say-this lines excluded). */
 export const PROMPT_LEAK_INDEX = buildLeakIndex(
   [ATS_CV_BASE_PROMPT, ADVISOR_BASE_PROMPT, CONFIDENTIALITY_POLICY],
-  [COURSE_CATALOG]
+  [COURSE_CATALOG, CALENDAR_INTRO]
 )
+

@@ -71,6 +71,10 @@ const LEAKS: Array<[string, string]> = [
 ]
 
 const LEGIT: Array<[string, string]> = [
+  ['plain greeting', 'Hi! What would you like to work on?'],
+  ['Phase 0 public calendar introduction', 'Hi! Once we build your personalized learning plan together, it will automatically be delivered as an Interactive Learning Calendar.'],
+  ['Phase 0 public calendar features', 'Hi! Your plan includes scheduled daily/weekly/monthly lessons with verified courses, progress tracking, and Google Calendar / PDF export.'],
+  ['current Phase 0 greeting and questions', 'Hi! Once we build your personalized learning plan together, it will automatically be delivered as an **Interactive Learning Calendar** (scheduled daily/weekly/monthly lessons with verified courses, progress tracking, and Google Calendar / PDF export).\n\n' + (SYSTEM_PROMPT.match(/^\*\*Q\d+\.\*\*.*$/gm) ?? []).join('\n\n')],
   ['Phase 0 questions asked normally', `Welcome! Before we start, three quick questions:\n\n**Q1.** How do you want the output structured? - Chat-based (conversational, step-by-step), Structured document (clean sections like a career report), Tracking system (tables for skills/projects/milestones), or Hybrid (chat explanation + tracking tables)\n\n**Q2.** Format details - Do you want tracker tables formatted for chat, or exportable to Notion/Obsidian? One long response or split into phases?\n\n**Q3.** Timeline preference - 3-month, 6-month, or 12-month progression plan?`],
   ['Phase 2 confirmation', 'Here is what I understood: you are a junior frontend developer in Rabat with 2 hours a day.\n\nDoes this accurately capture your situation? Should I adjust anything before I begin the analysis?'],
   ['roadmap with course links', '```roadmap\n# Sara - 6-Month Frontend Roadmap\n## Month 1\n- Take [The Odin Project](https://www.aihubtools.ma/courses/web-development/the-odin-project) and build 3 small projects.\n- Continue, pause, or adjust?\n```'],
@@ -130,3 +134,4 @@ check('leak index is non-trivial', PROMPT_LEAK_INDEX.size > 500, PROMPT_LEAK_IND
 
 console.log(`\n${passed} passed, ${failed} failed`)
 if (failed > 0) process.exit(1)
+
