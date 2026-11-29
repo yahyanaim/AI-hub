@@ -15,6 +15,8 @@
     "seed:check": "node scripts/validate-seed.mjs",
     "test:leak": "tsx --conditions=react-server scripts/prompt-leak-tests.ts",
     "test:context": "tsx --conditions=react-server scripts/chat-context-tests.ts",
+    "test:chat-output": "tsx --conditions=react-server scripts/chat-output-tests.ts",
+    "test:chat-stream": "tsx --conditions=react-server scripts/chat-stream-tests.ts",
     "test:extraction": "tsx --conditions=react-server scripts/prompt-extraction-tests.ts",
     "test:sync": "tsx --conditions=react-server scripts/chat-sync-injection-tests.ts",
     "test:redis": "tsx --conditions=react-server scripts/redis-optimization-tests.ts",
@@ -61,3 +63,4 @@
     "typescript": "5.5.4"
   }
 }
+

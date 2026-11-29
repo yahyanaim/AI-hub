@@ -11,6 +11,7 @@ import { Markdown } from '@/components/ui/Markdown'
 import { Avatar } from '@/components/ui/Avatar'
 import { AtsCvPreview, exportAtsPdf, normalizeAtsBody, stripMd, triggerPdfDownload } from '@/lib/chat/ats-cv'
 import { detectLearningCalendarIntent, stripClientUiTokens } from '@/lib/chat/intent'
+import { readChatReply } from '@/lib/chat/stream'
 import { fetchAuthMe, invalidateAuthMeCache } from '@/lib/client/auth-me'
 import { getTurnstileHeaders } from '@/lib/client/turnstile'
 import { RoadmapCalendarArtifact } from '@/components/chat/RoadmapCalendarArtifact'
@@ -1557,43 +1558,7 @@ export default function ChatPage() {
         }
         throw new Error(errorData.details || errorData.error || `HTTP ${res.status}`)
       }
-      const reader = res.body!.getReader()
-      const decoder = new TextDecoder()
-      let buffer = ''
-      let acc = ''
-      let sig: string | undefined
-      while (true) {
-        const { done, value } = await reader.read()
-        if (done) break
-        if (activeReqIdRef.current !== reqId) {
-          try { await reader.cancel() } catch {}
-          break
-        }
-        buffer += decoder.decode(value, { stream: true })
-        const lines = buffer.split('\n')
-        buffer = lines.pop() || ''
-        for (const line of lines) {
-          const trimmed = line.trim()
-          if (!trimmed.startsWith('data: ')) continue
-          const data = trimmed.slice(6)
-          if (data === '[DONE]') break
-          let json: { error?: string; sig?: string; choices?: { delta?: { content?: string } }[] }
-          try {
-            json = JSON.parse(data)
-          } catch {
-            continue
-          }
-          if (json.error) throw new Error(json.error)
-          if (typeof json.sig === 'string') sig = json.sig
-          const chunk = json.choices?.[0]?.delta?.content
-          if (chunk) {
-            acc += chunk
-            patch(acc)
-          }
-        }
-      }
-      if (!acc) throw new Error('Empty response from AI')
-      return { text: acc, sig }
+      return readChatReply(res, patch, () => activeReqIdRef.current === reqId)
     }
 
     let assistantMsg = ''
@@ -4167,3 +4132,4 @@ async function compressReceiptImage(file: File): Promise<File> {
     bitmap.close()
   }
 }
+

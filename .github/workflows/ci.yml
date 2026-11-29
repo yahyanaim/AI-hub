@@ -24,6 +24,11 @@ jobs:
       # it stays opt-in (GOAL_LIVE_CHECK=1) so CI never spends provider
       # credits or flakes on provider latency.
       - run: pnpm test:goal
+      - run: pnpm test:leak
+      - run: pnpm test:context
+      - run: pnpm test:chat-output
+      - run: pnpm test:chat-stream
       - run: pnpm lint
       - run: pnpm tsc --noEmit
       - run: pnpm build
+

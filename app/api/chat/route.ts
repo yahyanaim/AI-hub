@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server'
 import { isCrossSiteRequest } from '@/lib/server/auth'
 import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
 import { detectAtsCvIntent } from '@/lib/chat/intent'
+import { ChatOutputGuard, detectChatOutputIssue } from '@/lib/server/chat-output'
 import { ATS_CV_SYSTEM_PROMPT, PROMPT_LEAK_INDEX, SYSTEM_PROMPT } from '@/lib/server/chat-prompts'
 import { PromptLeakGuard, PROMPT_LEAK_REFUSAL, MODEL_IDENTITY_REPLY } from '@/lib/server/prompt-leak-guard'
 import { buildModelConversation, signAssistantReply, stripLinks, type IncomingTurn } from '@/lib/server/chat-context'
@@ -135,6 +136,7 @@ async function githubSnapshotFromText(text: string): Promise<string | null> {
 export const maxDuration = 300
 
 export async function POST(request: Request) {
+  const deadlineAt = Date.now() + 270_000 // Leave time to release leases before maxDuration.
   if (isCrossSiteRequest(request)) {
     return NextResponse.json({ error: 'Forbidden cross-site request.' }, { status: 403 })
   }
@@ -331,6 +333,12 @@ export async function POST(request: Request) {
       githubSnapshot: ghSnapshot,
     })
 
+    const upstreamControllers = new Set<AbortController>()
+    const stopUpstreams = () => {
+      for (const ctl of upstreamControllers) ctl.abort()
+      upstreamControllers.clear()
+    }
+
     async function callNvidia(
       model: string,
       maxTokens = 8192,
@@ -362,7 +370,9 @@ export async function POST(request: Request) {
           : {}),
       }
       const controller = new AbortController()
-      const timeout = setTimeout(() => controller.abort(), 45_000)
+      const remaining = deadlineAt - Date.now()
+      if (remaining <= 0) throw new Error('Chat request deadline exceeded')
+      const timeout = setTimeout(() => controller.abort(), Math.min(45_000, remaining))
       const combinedSignal =
         signal && typeof AbortSignal.any === 'function'
           ? AbortSignal.any([controller.signal, signal])
@@ -396,6 +406,8 @@ export async function POST(request: Request) {
       decoder: TextDecoder
       remainderBuffer: string
       abortController: AbortController
+      finishReason: string
+      completed: boolean
     }
     type UpstreamFailure = {
       ok: false
@@ -405,27 +417,6 @@ export async function POST(request: Request) {
       reason: string
     }
     type UpstreamAttemptResult = UpstreamSuccess | UpstreamFailure
-
-    // Extract a ```roadmap ... ``` block from reasoning text if a reasoning model
-    // accidentally drafted the entire document inside delta.reasoning_content and
-    // hit max_tokens before emitting delta.content.
-    function salvageFromReasoning(reasoningText: string): string {
-      const lead = isAtsRequest
-        ? 'Here is your tailored 1-page ATS CV:'
-        : 'Here is your personalized career roadmap:'
-      const fenced = reasoningText.match(/```roadmap\s*\n([\s\S]*?)```/i)
-      if (fenced?.[1] && fenced[1].trim().length > 120) {
-        return `${lead}\n\n\`\`\`roadmap\n${fenced[1].trim()}\n\`\`\``
-      }
-      const openFenceIdx = reasoningText.lastIndexOf('```roadmap')
-      if (openFenceIdx !== -1) {
-        const body = reasoningText.slice(openFenceIdx + 10).trim()
-        if (body.length > 200 && /^#\s+/m.test(body)) {
-          return `${lead}\n\n\`\`\`roadmap\n${body.replace(/```$/, '').trim()}\n\`\`\``
-        }
-      }
-      return ''
-    }
 
     // Connect to an upstream model and wait until it produces its first real
     // content tokens (proving it isn't a dead/empty stream or reasoning-only
@@ -437,9 +428,10 @@ export async function POST(request: Request) {
       externalSignal?: AbortSignal
     ): Promise<UpstreamAttemptResult> {
       const abortController = new AbortController()
+      upstreamControllers.add(abortController)
       const linkedSignal =
-        externalSignal && typeof AbortSignal.any === 'function'
-          ? AbortSignal.any([abortController.signal, externalSignal])
+        typeof AbortSignal.any === 'function'
+          ? AbortSignal.any([abortController.signal, request.signal, ...(externalSignal ? [externalSignal] : [])])
           : abortController.signal
 
       const supportsDisableThinking = supportsDisableThinkingKwargs(model)
@@ -478,28 +470,16 @@ export async function POST(request: Request) {
       let initialText = ''
       let reasoningText = ''
       let finishReason = ''
+      let completed = false
       const started = Date.now()
 
       while (initialText.trim().length === 0) {
-        const remaining = firstTokenBudgetMs - (Date.now() - started)
+        const remaining = Math.min(firstTokenBudgetMs - (Date.now() - started), deadlineAt - Date.now())
         if (remaining <= 0) {
           try {
             abortController.abort()
             await reader.cancel()
           } catch {}
-          const salvaged = salvageFromReasoning(reasoningText)
-          if (salvaged) {
-            markModelHealthy(model)
-            return {
-              ok: true,
-              model,
-              initialText: salvaged,
-              reader: null,
-              decoder,
-              remainderBuffer: '',
-              abortController,
-            }
-          }
           if (!externalSignal?.aborted) markModelCooldown(model)
           return {
             ok: false,
@@ -530,53 +510,28 @@ export async function POST(request: Request) {
           try {
             await reader.cancel()
           } catch {}
-          if (initialText.trim().length > 0) {
-            markModelHealthy(model)
-            return {
-              ok: true,
-              model,
-              initialText,
-              reader: null,
-              decoder,
-              remainderBuffer: '',
-              abortController,
-            }
-          }
-          const salvaged = salvageFromReasoning(reasoningText)
-          if (salvaged) {
-            markModelHealthy(model)
-            return {
-              ok: true,
-              model,
-              initialText: salvaged,
-              reader: null,
-              decoder,
-              remainderBuffer: '',
-              abortController,
-            }
-          }
           // Non-streaming rescue: when a reasoning model closed SSE after emitting only
           // reasoning_content (e.g. finish=eof, reasoning=885), one non-streaming retry
           // often returns message.content cleanly without SSE framing dropouts.
-          if (!chunk.timedOut && reasoningText.length > 0 && !externalSignal?.aborted) {
+          if (!chunk.timedOut && reasoningText.length > 0 && !externalSignal?.aborted && !request.signal.aborted) {
             const rescueCtl = new AbortController()
-            const rescueTimer = setTimeout(() => rescueCtl.abort(), 20_000)
+            upstreamControllers.add(rescueCtl)
+            const rescueTimer = setTimeout(() => rescueCtl.abort(), Math.max(1, Math.min(20_000, deadlineAt - Date.now())))
             try {
               const rescueSignal =
-                externalSignal && typeof AbortSignal.any === 'function'
-                  ? AbortSignal.any([rescueCtl.signal, externalSignal])
+                typeof AbortSignal.any === 'function'
+                  ? AbortSignal.any([rescueCtl.signal, request.signal, ...(externalSignal ? [externalSignal] : [])])
                   : rescueCtl.signal
               const nonStreamRes = await callNvidia(model, 2048, rescueSignal, false, false)
               if (nonStreamRes.ok) {
                 const json = (await nonStreamRes.json().catch(() => null)) as {
-                  choices?: Array<{ message?: { content?: unknown } }>
+                  choices?: Array<{ message?: { content?: unknown }; finish_reason?: string }>
                 } | null
                 const content =
                   typeof json?.choices?.[0]?.message?.content === 'string'
                     ? json.choices[0].message.content.trim()
                     : ''
-                if (content.length > 0) {
-                  markModelHealthy(model)
+                if (content.length > 0 && !detectChatOutputIssue(content) && json?.choices?.[0]?.finish_reason === 'stop') {
                   return {
                     ok: true,
                     model,
@@ -585,6 +540,8 @@ export async function POST(request: Request) {
                     decoder,
                     remainderBuffer: '',
                     abortController,
+                    finishReason: 'stop',
+                    completed: true,
                   }
                 }
               }
@@ -611,7 +568,7 @@ export async function POST(request: Request) {
           const trimmed = line.trim()
           if (!trimmed.startsWith('data: ')) continue
           const data = trimmed.slice(6)
-          if (data === '[DONE]') continue
+          if (data === '[DONE]') { completed = true; continue }
           try {
             const json = JSON.parse(data)
             const choice = json.choices?.[0]
@@ -619,12 +576,21 @@ export async function POST(request: Request) {
             const rPiece = choice?.delta?.reasoning_content ?? choice?.delta?.reasoning
             if (typeof piece === 'string' && piece.length > 0) initialText += piece
             if (typeof rPiece === 'string') reasoningText += rPiece
-            if (choice?.finish_reason) finishReason = String(choice.finish_reason)
+            if (choice?.finish_reason) {
+              finishReason = String(choice.finish_reason)
+              completed = true
+            }
           } catch {}
         }
       }
 
-      markModelHealthy(model)
+      const initialIssue = detectChatOutputIssue(initialText)
+      if (initialIssue) {
+        abortController.abort()
+        await reader.cancel().catch(() => {})
+        markModelCooldown(model)
+        return { ok: false, model, reason: `invalid output: ${initialIssue}` }
+      }
       return {
         ok: true,
         model,
@@ -633,6 +599,8 @@ export async function POST(request: Request) {
         decoder,
         remainderBuffer: buffer,
         abortController,
+        finishReason,
+        completed,
       }
     }
 
@@ -653,6 +621,7 @@ export async function POST(request: Request) {
       } catch {}
     }
 
+    let cancelled = false
     const stream = new ReadableStream({
       async start(controller) {
         let closed = false
@@ -670,6 +639,7 @@ export async function POST(request: Request) {
             return
           }
           closed = true
+          stopUpstreams()
           cleanupTimers?.()
           cleanupTimers = null
           renewBudget = null
@@ -681,7 +651,7 @@ export async function POST(request: Request) {
           } catch {}
         }
         const pinger = setInterval(() => {
-          if (closed) return
+          if (closed || cancelled) return
           try {
             controller.enqueue(encoder.encode(': ping\n\n'))
           } catch {
@@ -689,10 +659,12 @@ export async function POST(request: Request) {
           }
         }, 3000)
         request.signal?.addEventListener('abort', () => {
+          stopUpstreams()
           void finish()
         }, { once: true })
 
         try {
+          if (request.signal.aborted || cancelled) { await finish(); return }
           const diagnostics: string[] = []
           const triedModels = new Set<string>()
           let winner: UpstreamSuccess | null = null
@@ -701,7 +673,7 @@ export async function POST(request: Request) {
           // Race up to 2 fallback models in parallel, aborting the slower one as soon
           // as the winner delivers its first real content token.
           const raceModels = async (candidates: string[], budgetMs: number): Promise<void> => {
-            for (let i = 0; i < candidates.length && !winner && !authFailureStatus; i += 2) {
+            for (let i = 0; i < candidates.length && !winner && !authFailureStatus && !closed && !cancelled && Date.now() < deadlineAt; i += 2) {
               const pair = candidates.slice(i, i + 2).filter((m) => !triedModels.has(m))
               if (pair.length === 0) continue
               pair.forEach((m) => triedModels.add(m))
@@ -830,7 +802,7 @@ export async function POST(request: Request) {
 
           // Self-healing last resort: dynamically query /v1/models on this account
           // if all curated models failed (e.g., upstream outage or model retirement).
-          if (!winner && !authFailureStatus) {
+          if (!winner && !authFailureStatus && Date.now() < deadlineAt && !closed && !cancelled) {
             const discovered = await discoverFallbackChatModels(API_KEY, triedModels, 3)
             if (discovered.length > 0) {
               console.warn('[chat] curated models exhausted; trying discovered account models:', discovered.join(', '))
@@ -838,6 +810,7 @@ export async function POST(request: Request) {
             }
           }
 
+          if (closed || cancelled || request.signal.aborted) { await finish(); return }
           if (authFailureStatus) {
             console.error('[chat] upstream auth failed:', authFailureStatus, diagnostics.join(' | '))
             controller.enqueue(encoder.encode(sseFrame({ error: USER_BUSY_ERROR })))
@@ -852,102 +825,111 @@ export async function POST(request: Request) {
             return
           }
 
-          console.log('[chat] streaming live with model', winner.model)
-          let totalChars = winner.initialText.length
-
-          // Every piece of model text passes the prompt-leak guard before it
-          // reaches the client: it holds back the tail of the stream and stops
-          // the reply if it starts copying the system prompt (OWASP LLM07).
-          const leakGuard = new PromptLeakGuard(PROMPT_LEAK_INDEX)
-          let sentAny = false
-          let sentText = ''
-          const sendText = (text: string) => {
-            if (!text) return
-            sentAny = true
-            sentText += text
-            controller.enqueue(encoder.encode(sseFrame({ choices: [{ delta: { content: text } }] })))
-          }
-          const sendLeakRefusal = () => {
-            console.warn('[chat] prompt-leak guard tripped', { model: winner?.model, reason: leakGuard.tripReason, hits: leakGuard.hitCount })
-            // SSE comment (ignored by the client) so a trip can be diagnosed from the browser.
-            controller.enqueue(encoder.encode(`: leak-guard ${leakGuard.tripReason ?? 'unknown'}\n\n`))
-            const replacement = leakGuard.tripReason === 'identity' ? MODEL_IDENTITY_REPLY : PROMPT_LEAK_REFUSAL
-            sendText(`${sentAny ? '\n\n' : ''}${replacement}`)
-          }
-
-          // Flush the validated initial content (minus the held-back tail)
-          sendText(leakGuard.push(winner.initialText))
-
-          // Continue streaming the rest of the upstream response live
-          if (winner.reader && !leakGuard.leaked) {
-            const reader = winner.reader
-            const decoder = winner.decoder
-            let buffer = winner.remainderBuffer
-            const streamStart = Date.now()
-            while (true) {
-              const remainingTotal = 150_000 - (Date.now() - streamStart)
-              if (remainingTotal <= 0) break
-              let timer: ReturnType<typeof setTimeout> | undefined
-              let chunk: { done: boolean; value?: Uint8Array }
-              try {
-                chunk = await Promise.race([
-                  reader.read(),
-                  new Promise<{ done: boolean; value?: Uint8Array }>((resolve) => {
-                    timer = setTimeout(() => resolve({ done: true }), Math.min(25_000, remainingTotal))
-                  }),
-                ])
-              } catch {
-                break
-              } finally {
-                clearTimeout(timer)
-              }
-              if (chunk.done) break
-              buffer += decoder.decode(chunk.value, { stream: true })
-              const lines = buffer.split('\n')
-              buffer = lines.pop() || ''
-              let batch = ''
-              for (const line of lines) {
-                const trimmed = line.trim()
-                if (!trimmed.startsWith('data: ')) continue
-                const data = trimmed.slice(6)
-                if (data === '[DONE]') continue
-                try {
-                  const json = JSON.parse(data)
-                  const piece = json.choices?.[0]?.delta?.content
-                  if (typeof piece === 'string' && piece.length > 0) {
-                    batch += piece
-                    totalChars += piece.length
-                  }
-                } catch {}
-              }
-              if (batch.length > 0) {
-                sendText(leakGuard.push(batch))
-                if (leakGuard.leaked) break
-              }
+          // A model can start normally and then enter a token/repetition loop.
+          // Validate the whole stream and replace a failed reply once, within
+          // the same request, using another model and the original conversation.
+          const deliver = async (candidate: UpstreamSuccess): Promise<string> => {
+            const qualityGuard = new ChatOutputGuard()
+            const leakGuard = new PromptLeakGuard(PROMPT_LEAK_INDEX)
+            let sentText = ''
+            const sendText = (text: string) => {
+              if (!text) return
+              if (closed || cancelled || request.signal.aborted) throw new DOMException('Aborted', 'AbortError')
+              sentText += text
+              controller.enqueue(encoder.encode(sseFrame({ choices: [{ delta: { content: text } }] })))
             }
+            const push = (text: string) => sendText(leakGuard.push(qualityGuard.push(text)))
+            let completed = candidate.completed
+            let finishReason = candidate.finishReason
+            push(candidate.initialText)
             try {
-              await reader.cancel()
-            } catch {}
+              if (candidate.reader && !leakGuard.leaked && !completed) {
+                const reader = candidate.reader
+                const decoder = candidate.decoder
+                let buffer = candidate.remainderBuffer
+                const streamStart = Date.now()
+                while (!completed && !leakGuard.leaked) {
+                  if (closed || cancelled || request.signal.aborted) throw new DOMException('Aborted', 'AbortError')
+                  const remaining = Math.min(150_000 - (Date.now() - streamStart), deadlineAt - Date.now())
+                  if (remaining <= 0) throw new Error('Provider stream deadline exceeded')
+                  let timer: ReturnType<typeof setTimeout> | undefined
+                  try {
+                    const chunk = await Promise.race([
+                      reader.read(),
+                      new Promise<never>((_, reject) => {
+                        timer = setTimeout(() => reject(new Error('Provider stream stalled')), Math.min(25_000, remaining))
+                      }),
+                    ])
+                    buffer += chunk.done ? decoder.decode() : decoder.decode(chunk.value, { stream: true })
+                    const lines = buffer.split('\n')
+                    buffer = lines.pop() || ''
+                    if (chunk.done && buffer) lines.push(buffer)
+                    for (const line of lines) {
+                      const trimmed = line.trim()
+                      if (!trimmed.startsWith('data: ')) continue
+                      const data = trimmed.slice(6)
+                      if (data === '[DONE]') { completed = true; continue }
+                      const json = JSON.parse(data)
+                      if (json.error) throw new Error('Provider returned a stream error')
+                      const choice = json.choices?.[0]
+                      const piece = choice?.delta?.content
+                      if (typeof piece === 'string' && piece) push(piece)
+                      if (choice?.finish_reason) {
+                        finishReason = String(choice.finish_reason)
+                        completed = true
+                      }
+                    }
+                    if (chunk.done && !completed) throw new Error('Provider stream ended without completion')
+                  } finally {
+                    clearTimeout(timer)
+                  }
+                }
+              }
+              if (!leakGuard.leaked && (!completed || (finishReason && finishReason !== 'stop'))) {
+                throw new Error(`Incomplete provider reply (${finishReason || 'eof'})`)
+              }
+              sendText(leakGuard.push(qualityGuard.end()))
+              const tail = leakGuard.end()
+              if (leakGuard.leaked) {
+                console.warn('[chat] prompt-leak guard tripped', { reason: leakGuard.tripReason })
+                const refusal = leakGuard.tripReason === 'identity' ? MODEL_IDENTITY_REPLY : PROMPT_LEAK_REFUSAL
+                sendText(`${sentText ? '\n\n' : ''}${refusal}`)
+              } else sendText(tail)
+              return sentText
+            } finally {
+              candidate.abortController.abort()
+              await candidate.reader?.cancel().catch(() => {})
+            }
           }
 
-          if (leakGuard.leaked) {
-            sendLeakRefusal()
-          } else {
-            const tail = leakGuard.end()
-            if (leakGuard.leaked) sendLeakRefusal()
-            else sendText(tail)
+          let candidate: UpstreamSuccess = winner
+          for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+              const sentText = await deliver(candidate)
+              if (closed || cancelled || request.signal.aborted) return
+              markModelHealthy(candidate.model)
+              if (sentText) controller.enqueue(encoder.encode(sseFrame({ sig: signAssistantReply(sentText) })))
+              console.log('[chat] completed validated stream', { model: candidate.model, chars: sentText.length })
+              await releaseLease()
+              controller.enqueue(encoder.encode('data: [DONE]\n\n'))
+              await finish()
+              return
+            } catch (error) {
+              candidate.abortController.abort()
+              await candidate.reader?.cancel().catch(() => {})
+              if (closed || cancelled || request.signal.aborted) { await finish(); return }
+              markModelCooldown(candidate.model)
+              console.warn('[chat] rejected provider reply', { model: candidate.model, reason: error instanceof Error ? error.message : String(error) })
+              // Discard any already-visible prefix, even if replacement fails.
+              controller.enqueue(encoder.encode(sseFrame({ reset: true })))
+              if (attempt > 0) throw error
+              const fallbackModel = modelsToTry.find((model) => model !== candidate.model)
+              if (!fallbackModel) throw error
+              const replacement = await openValidatedStream(fallbackModel, 45_000, request.signal)
+              if (!replacement.ok) throw new Error(`Replacement model failed: ${replacement.reason}`)
+              candidate = replacement
+            }
           }
-
-          // Signature for the exact text the client received; the client sends it
-          // back with this reply so the server can tell real replies from forged ones.
-          if (sentText) controller.enqueue(encoder.encode(sseFrame({ sig: signAssistantReply(sentText) })))
-
-          console.log('[chat] completed stream with model', winner.model, 'chars', totalChars)
-          // Release Redis concurrency lease BEFORE emitting [DONE] so immediate
-          // follow-up messages never hit a stale "already in progress" lock.
-          await releaseLease()
-          controller.enqueue(encoder.encode('data: [DONE]\n\n'))
-          await finish()
         } catch (e: unknown) {
           console.error('[chat] stream error', e)
           await releaseLease()
@@ -958,6 +940,8 @@ export async function POST(request: Request) {
         }
       },
       async cancel() {
+        cancelled = true
+        stopUpstreams()
         cleanupTimers?.()
         cleanupTimers = null
         await releaseLease()
@@ -984,3 +968,4 @@ export async function POST(request: Request) {
     return jsonErr({ error: 'Internal server error' }, 500)
   }
 }
+
