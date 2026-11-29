@@ -1,6 +1,7 @@
 import 'server-only'
 import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import { getConfiguredVisitorSecret } from '@/lib/server/visitor'
+import { detectChatOutputIssue } from '@/lib/server/chat-output'
 
 /**
  * Builds the message list sent to the model for /api/chat so that only the
@@ -69,6 +70,9 @@ export function buildModelConversation(
       mapped.push({ role: 'user', content: neutralizeContextTags(t.content) })
     } else if (t.role === 'assistant') {
       if (!t.content.trim()) continue
+      // Older sessions may already contain a signed, looping provider reply.
+      // Do not feed its control tokens or repetition back into the next model.
+      if (detectChatOutputIssue(t.content)) continue
       const signed = isSignedAssistantReply(t.content, t.sig)
       // An unsigned assistant turn before the first user message is the app's
       // local greeting (or forged); it carries no context the model needs, and
@@ -128,3 +132,4 @@ export function buildModelConversation(
   }
   return merged
 }
+
