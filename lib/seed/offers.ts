@@ -18933,4 +18933,66 @@ export const SEED_OFFERS: Offer[] = [
     createdAt: '2026-11-23T15:52:00.000Z',
     updatedAt: '2026-11-23T15:52:00.000Z',
   },
+
+  {
+    id: 'o350',
+    slug: 'claude-for-open-source',
+    name: 'Get 6 Months of Claude Ultra for Free – Anthropic Open Source Program',
+    tagline: 'Six months of free Claude Ultra and Claude Code for open-source developers and maintainers',
+    description: 'Anthropic’s Claude for Open Source Program offers six months of Claude Ultra at no cost to selected open-source developers, maintainers and contributors. Use advanced Claude models and Claude Code for software development, debugging, code reviews, refactoring, technical documentation, testing and software architecture. Applicants can demonstrate eligibility through packages used by at least 500 repositories or 100 other packages, 200,000 combined monthly downloads, a core role on a recognized open-source project, at least 100 merged pull requests in repositories they do not own in the past 12 months, at least 20 unique external contributors with merged pull requests in a maintained repository in the past 12 months, or an OpenSSF criticality score of 0.4 or higher. Projects with meaningful ecosystem impact outside these criteria can also apply. Approval is subject to Anthropic’s review.',
+    nameAr: 'احصل على 6 أشهر من Claude Ultra مجاناً – برنامج Anthropic للمصدر المفتوح',
+    taglineAr: 'ستة أشهر مجانية من Claude Ultra وClaude Code لمطوري ومشرفي المشاريع مفتوحة المصدر',
+    descriptionAr: 'يمنح برنامج Anthropic للمصدر المفتوح المطورين والمشرفين والمساهمين المقبولين ستة أشهر من Claude Ultra مجاناً. يشمل الوصول إلى نماذج Claude المتقدمة وClaude Code لتطوير البرمجيات وتصحيح الأخطاء ومراجعة الكود وإعادة هيكلته والتوثيق التقني والاختبارات وهندسة البرمجيات. يمكن إثبات الأهلية عبر حزم تعتمد عليها 500 مستودع أو 100 حزمة أخرى على الأقل، أو 200 ألف تنزيل شهري إجمالاً، أو دور أساسي في مشروع مفتوح المصدر معترف به، أو 100 طلب دمج مقبول في مستودعات لا يملكها المتقدم خلال آخر 12 شهراً، أو 20 مساهماً خارجياً مختلفاً على الأقل قُبلت طلبات دمجهم في مستودع يشرف عليه المتقدم خلال آخر 12 شهراً، أو درجة أهمية OpenSSF لا تقل عن 0.4. يمكن أيضاً للمشاريع ذات الأثر المهم التقديم خارج هذه المعايير. يخضع القبول لمراجعة Anthropic.',
+    url: 'https://claude.com/contact-sales/claude-for-oss',
+    logoUrl: '/logos/claude.svg',
+    category: 'ai-perks',
+    tags: ['free', 'anthropic', 'claude', 'claude-ultra', 'claude-code', 'open-source', 'developers'],
+    pricing: 'free',
+    steps: [
+      {
+        title: 'Check your open-source eligibility',
+        description: 'Review the listed criteria on the official program page. If your project does not meet the numeric thresholds but serves an important ecosystem need, explain that impact in your application.',
+        url: 'https://claude.com/contact-sales/claude-for-oss',
+      },
+      {
+        title: 'Prepare your GitHub project and impact metrics',
+        description: 'Gather your public repository URL, your maintainer or contributor role, and relevant evidence such as download figures, dependent repositories, merged pull requests, external contributors or your OpenSSF criticality score.',
+      },
+      {
+        title: 'Submit the official Anthropic application',
+        description: 'Describe your project’s reach and impact, who relies on it, the gap it fills, and how you intend to use Claude Ultra and Claude Code. Submit your application for review.',
+        url: 'https://claude.com/contact-sales/claude-for-oss',
+      },
+      {
+        title: 'Activate your six-month subscription if approved',
+        description: 'Follow Anthropic’s activation instructions if your application is accepted. At the end of six months, the complimentary subscription ends. If you previously had a paid plan, it resumes at your prior rate unless canceled; otherwise your account returns to the free plan.',
+      },
+    ],
+    stepsAr: [
+      {
+        title: 'تحقق من أهليتك في مجال المصدر المفتوح',
+        description: 'راجع المعايير في صفحة البرنامج الرسمية. إذا لم يستوف مشروعك الأرقام المطلوبة ولكنه يقدم قيمة مهمة للمنظومة، اشرح أثره في الطلب.',
+        url: 'https://claude.com/contact-sales/claude-for-oss',
+      },
+      {
+        title: 'جهّز مشروع GitHub وأدلة الأثر',
+        description: 'اجمع رابط مستودعك العام ودورك في المشروع والأدلة المتاحة مثل أعداد التنزيلات والمستودعات المعتمدة عليه وطلبات الدمج والمساهمين الخارجيين ودرجة أهمية OpenSSF.',
+      },
+      {
+        title: 'أرسل طلب التقديم الرسمي إلى Anthropic',
+        description: 'اشرح انتشار مشروعك وأثره والجهات التي تعتمد عليه والمشكلة التي يحلها وكيف ستستخدم Claude Ultra وClaude Code، ثم أرسل الطلب للمراجعة.',
+        url: 'https://claude.com/contact-sales/claude-for-oss',
+      },
+      {
+        title: 'فعّل اشتراكك لمدة ستة أشهر عند القبول',
+        description: 'اتبع تعليمات التفعيل عند قبولك. ينتهي الاشتراك المجاني بعد ستة أشهر، وتعود خطتك المدفوعة السابقة بسعرها السابق ما لم تلغها، أو يعود حسابك إلى الخطة المجانية إن لم تكن مشتركاً سابقاً.',
+      },
+    ],
+    upvotes: 0,
+    bookmarks: 0,
+    submittedBy: 'u1',
+    featured: true,
+    createdAt: '2026-12-02T18:09:00.000Z',
+    updatedAt: '2026-12-02T18:09:00.000Z',
+  },
 ]
