@@ -12,9 +12,26 @@ interface LogoProps {
 
 export function Logo({ src, name, size = 48, className }: LogoProps) {
   const initial = (name?.[0] ?? '?').toUpperCase()
-  const [failed, setFailed] = useState(false)
   const cleanSrc = typeof src === 'string' ? src.trim() : ''
-  const showFallback = !cleanSrc || cleanSrc.includes('placeholder') || failed
+  const [loadState, setLoadState] = useState({ src: '', attempt: 0 })
+  const attempt = loadState.src === cleanSrc ? loadState.attempt : 0
+  // Retry a failed favicon through the other provider, then show the
+  // existing initials tile. Never substitute the generic GitHub icon.
+  let alternate = ''
+  try {
+    const parsed = new URL(cleanSrc)
+    if (parsed.hostname === 'icons.duckduckgo.com') {
+      const match = parsed.pathname.match(/^\/ip3\/([a-z0-9.-]+)\.ico$/i)
+      if (match) alternate = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(match[1]) + '&sz=128'
+    } else if (parsed.hostname === 'www.google.com' && parsed.pathname === '/s2/favicons') {
+      const domain = parsed.searchParams.get('domain')
+      if (domain && /^[a-z0-9.-]+$/i.test(domain)) alternate = 'https://icons.duckduckgo.com/ip3/' + domain + '.ico'
+    }
+  } catch {
+    // Local asset paths and empty sources do not require a remote retry.
+  }
+  const imageSrc = attempt === 0 ? cleanSrc : alternate
+  const showFallback = !cleanSrc || cleanSrc.includes('placeholder') || attempt > 1 || !imageSrc
   if (showFallback) {
     return (
       <div
@@ -38,7 +55,8 @@ export function Logo({ src, name, size = 48, className }: LogoProps) {
     >
       {/* eslint-disable-next-line @next/next/no-img-element -- remote favicons from arbitrary allowlisted hosts; optimization not worth the config churn */}
       <img
-        src={cleanSrc}
+        key={imageSrc}
+        src={imageSrc}
         alt={`${name} logo`}
         width={size}
         height={size}
@@ -46,7 +64,7 @@ export function Logo({ src, name, size = 48, className }: LogoProps) {
         decoding="async"
         referrerPolicy="no-referrer"
         className="h-full w-full bg-white object-contain p-1.5"
-        onError={() => setFailed(true)}
+        onError={() => setLoadState({ src: cleanSrc, attempt: attempt + 1 })}
       />
     </div>
   )
