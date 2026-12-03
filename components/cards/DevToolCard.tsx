@@ -48,7 +48,7 @@ export function DevToolCard({
       {/* ===== Header: icon with optional rank badge ===== */}
       <div className="relative mb-3 flex items-start gap-3.5">
         <div className="relative">
-          <Logo src={devtool.logoUrl} name={devtool.name} size={56} />
+          <Logo src={devtool.logoUrl} name={devtool.name} website={devtool.url} category={devtool.category} size={56} />
           {rank && (
             <span className="absolute -left-1.5 -top-1.5 flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-brand-orange to-orange-400 text-[11px] font-bold text-white shadow-md ring-2 ring-background">
               {rank}
