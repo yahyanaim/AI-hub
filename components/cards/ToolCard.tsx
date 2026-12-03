@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useState } from 'react'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { Logo } from '@/components/ui/Logo'
 import { Avatar } from '@/components/ui/Avatar'
@@ -26,6 +27,10 @@ export function ToolCard({
   const submitter = getUser(tool.submittedBy)
   const rating = ratingFor(tool.upvotes, tool.bookmarks)
 
+  const [failedLogo, setFailedLogo] = useState<string | null>(null)
+  const logoSrc = tool.logoUrl?.trim() ?? ''
+  if (!logoSrc || logoSrc.includes('placeholder') || failedLogo === logoSrc) return null
+
   return (
     <article
       className={cn(
@@ -47,7 +52,7 @@ export function ToolCard({
       {/* ===== Header: icon with optional rank badge ===== */}
       <div className="relative mb-3 flex items-start gap-3.5">
         <div className="relative">
-          <Logo src={tool.logoUrl} name={tool.name} size={56} />
+          <Logo src={tool.logoUrl} name={tool.name} size={56} onUnavailable={() => setFailedLogo(logoSrc)} />
           {verifiedBadge && (
             <span
               className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand-orange text-white ring-2 ring-card"

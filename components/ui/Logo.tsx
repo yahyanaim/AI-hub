@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 
 interface LogoProps {
@@ -8,9 +8,10 @@ interface LogoProps {
   name: string
   size?: number
   className?: string
+  onUnavailable?: () => void
 }
 
-export function Logo({ src, name, size = 48, className }: LogoProps) {
+export function Logo({ src, name, size = 48, className, onUnavailable }: LogoProps) {
   const initial = (name?.[0] ?? '?').toUpperCase()
   const cleanSrc = typeof src === 'string' ? src.trim() : ''
   const [loadState, setLoadState] = useState({ src: '', attempt: 0 })
@@ -33,7 +34,11 @@ export function Logo({ src, name, size = 48, className }: LogoProps) {
   }
   const imageSrc = attempt === 0 ? cleanSrc : alternate
   const showFallback = !cleanSrc || cleanSrc.includes('placeholder') || attempt > 1 || !imageSrc
+  useEffect(() => {
+    if (showFallback) onUnavailable?.()
+  }, [showFallback, onUnavailable])
   if (showFallback) {
+    if (onUnavailable) return null
     return (
       <div
         className={cn(
