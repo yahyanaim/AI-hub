@@ -47,7 +47,7 @@ export function ToolCard({
       {/* ===== Header: icon with optional rank badge ===== */}
       <div className="relative mb-3 flex items-start gap-3.5">
         <div className="relative">
-          <Logo src={tool.logoUrl} name={tool.name} size={56} />
+          <Logo src={tool.logoUrl} name={tool.name} website={tool.url} category={tool.category} size={56} />
           {verifiedBadge && (
             <span
               className="absolute -bottom-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-brand-orange text-white ring-2 ring-card"
