@@ -22,7 +22,8 @@ export function Logo({ src, name, size = 48, className }: LogoProps) {
     const parsed = new URL(cleanSrc)
     if (parsed.hostname === 'icons.duckduckgo.com') {
       const match = parsed.pathname.match(/^\/ip3\/([a-z0-9.-]+)\.ico$/i)
-      if (match) alternate = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(match[1]) + '&sz=128'
+      const domain = match?.[1]
+      if (domain) alternate = 'https://www.google.com/s2/favicons?domain=' + encodeURIComponent(domain) + '&sz=128'
     } else if (parsed.hostname === 'www.google.com' && parsed.pathname === '/s2/favicons') {
       const domain = parsed.searchParams.get('domain')
       if (domain && /^[a-z0-9.-]+$/i.test(domain)) alternate = 'https://icons.duckduckgo.com/ip3/' + domain + '.ico'
