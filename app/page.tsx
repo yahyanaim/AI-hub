@@ -80,10 +80,8 @@ export default function HomePage() {
         initialCounts={initialCounts}
         initialCategoryCounts={TOOL_CATEGORY_COUNTS}
       />
-      {/* Server-rendered: keeps the 20 crawlable directory links in the home
-          HTML with zero client JS. Previously this lived behind MarqueeGate in
-          the root layout, which dragged the whole seed catalogue into the
-          global client bundle (audit §6.1). */}
+      {/* Server-selected, crawlable directory links with a small animated dock.
+          Full catalog imports remain outside the client bundle. */}
       <div className="container-page">
         <PartnersMarquee />
       </div>
