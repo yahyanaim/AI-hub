@@ -80,8 +80,7 @@ export default function HomePage() {
         initialCounts={initialCounts}
         initialCategoryCounts={TOOL_CATEGORY_COUNTS}
       />
-      {/* Server-selected, crawlable directory links with a small animated dock.
-          Full catalog imports remain outside the client bundle. */}
+      {/* Server-rendered logo carousel; catalog data stays outside the client bundle. */}
       <div className="container-page">
         <PartnersMarquee />
       </div>

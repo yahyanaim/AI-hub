@@ -1,29 +1,57 @@
+import Link from 'next/link'
 import { getTopTools } from '@/lib/server/index-tools'
 import { getTopDevTools } from '@/lib/server/index-dev-tools'
-import { GlassDock, type GlassDockItem } from '@/components/home/GlassDock'
+import styles from './PartnersMarquee.module.css'
 
-// Keep catalog imports server-only; pass just 20 small records to the dock.
-const aiTools: GlassDockItem[] = getTopTools(10).map((t) => ({
+interface MarqueeItem {
+  href: string
+  name: string
+  logoUrl: string
+}
+
+const aiTools: MarqueeItem[] = getTopTools(10).map((t) => ({
   href: `/tools/${t.category}/${t.slug}`,
   name: t.name,
-  tagline: t.tagline,
   logoUrl: t.slug === 'claude' ? '/logos/claude.svg' : t.logoUrl,
-  collection: 'AI tool',
 }))
 
-const devTools: GlassDockItem[] = getTopDevTools(10).map((t) => ({
+const devTools: MarqueeItem[] = getTopDevTools(10).map((t) => ({
   href: `/dev-tools/${t.category}/${t.slug}`,
   name: t.name,
-  tagline: t.tagline,
   logoUrl: t.slug === 'github' ? '/logos/github.svg' : t.logoUrl,
-  collection: 'Developer tool',
 }))
 
-const items = aiTools.flatMap((tool, index) => {
-  const devTool = devTools[index]
-  return devTool ? [tool, devTool] : [tool]
-})
+function LogoRow({ items, reverse = false }: { items: MarqueeItem[]; reverse?: boolean }) {
+  return (
+    <div className={styles.row}>
+      <div className={`${styles.track} ${reverse ? styles.reverse : ''}`}>
+        {[false, true].map((duplicate) => (
+          <div key={String(duplicate)} className={`${styles.group} ${duplicate ? styles.duplicate : ''}`} aria-hidden={duplicate || undefined}>
+            {items.map((item) => (
+              <Link
+                key={item.href}
+                href={item.href}
+                prefetch={false}
+                aria-label={item.name}
+                tabIndex={duplicate ? -1 : undefined}
+                className={styles.logo}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element -- small original favicons, no image optimizer */}
+                <img src={item.logoUrl} alt="" width={40} height={40} loading="lazy" decoding="async" />
+              </Link>
+            ))}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
+}
 
 export function PartnersMarquee() {
-  return <GlassDock items={items} />
+  return (
+    <section aria-label="Featured tools" className={styles.section}>
+      <LogoRow items={aiTools} />
+      <LogoRow items={devTools} reverse />
+    </section>
+  )
 }
