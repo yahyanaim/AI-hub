@@ -36,9 +36,11 @@ function LogoRow({ items, reverse = false }: { items: MarqueeItem[]; reverse?: b
                 tabIndex={duplicate ? -1 : undefined}
                 className={styles.logo}
               >
-                {/* eslint-disable-next-line @next/next/no-img-element -- small original favicons, no image optimizer */}
-                <img src={item.logoUrl} alt="" width={32} height={32} loading="lazy" decoding="async" />
-                <span>{item.name}</span>
+                <span className={`liquid-glass-card ${styles.icon}`}>
+                  {/* eslint-disable-next-line @next/next/no-img-element -- small original favicons, no image optimizer */}
+                  <img src={item.logoUrl} alt="" width={40} height={40} loading="lazy" decoding="async" />
+                </span>
+                <span className={styles.name}>{item.name}</span>
               </Link>
             ))}
           </div>
@@ -50,7 +52,7 @@ function LogoRow({ items, reverse = false }: { items: MarqueeItem[]; reverse?: b
 
 export function PartnersMarquee() {
   return (
-    <section aria-label="Featured tools" className={styles.section}>
+    <section id="featured-tools-carousel" aria-label="Featured tools" className={styles.section}>
       <LogoRow items={aiTools} />
       <LogoRow items={devTools} reverse />
     </section>
