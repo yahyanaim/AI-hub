@@ -48,6 +48,16 @@ const pricingStyles: Record<Pricing, string> = {
   paid: 'border-red-500/35 bg-red-500/15 text-red-700 dark:border-red-400/35 dark:bg-red-500/20 dark:text-red-300',
 }
 
+/** Editorial recommendation, enabled by the catalog's high-recommended tag. */
+export function HighRecommendedBadge({ className }: { className?: string }) {
+  return (
+    <span className={cn('liquid-glass-badge inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full border-red-500/35 bg-red-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-red-600 dark:border-red-400/35 dark:bg-red-500/20 dark:text-red-400', className)}>
+      <FacetedGlyph kind="award" className="h-3 w-3 shrink-0" />
+      High Recommended
+    </span>
+  )
+}
+
 export function PricingBadge({
   pricing,
   className,

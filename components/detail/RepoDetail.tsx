@@ -8,7 +8,7 @@ import { useApp } from '@/lib/store'
 import { useRouter } from 'next/navigation'
 import { Logo } from '@/components/ui/Logo'
 import { Avatar } from '@/components/ui/Avatar'
-import { CategoryBadge, PricingBadge, Tag } from '@/components/ui/Badges'
+import { CategoryBadge, PricingBadge, Tag, HighRecommendedBadge } from '@/components/ui/Badges'
 import { StarRating } from '@/components/ui/StarRating'
 import { UpvoteButton } from '@/components/interactive/UpvoteButton'
 import { BookmarkButton } from '@/components/interactive/BookmarkButton'
@@ -101,7 +101,8 @@ export function RepoDetailModal() {
               <div className="mb-4 flex flex-wrap items-center gap-1.5">
                 <CategoryBadge kind="repo" category={repo.category} />
                 <PricingBadge pricing={repo.pricing} />
-                {repo.tags.slice(0, 4).map((t) => (
+                {repo.tags.includes('high-recommended') && <HighRecommendedBadge />}
+                {repo.tags.filter((tag) => tag !== 'high-recommended').slice(0, 4).map((t) => (
                   <Tag key={t}>{t}</Tag>
                 ))}
               </div>
@@ -193,7 +194,8 @@ export function RepoDetail({ slug, initial }: { slug: string; initial?: Repo }) 
             <div className="mt-4 flex flex-wrap items-center gap-2">
               <CategoryBadge kind="repo" category={repo.category} />
               <PricingBadge pricing={repo.pricing} />
-              {repo.tags.map((t) => (
+              {repo.tags.includes('high-recommended') && <HighRecommendedBadge />}
+              {repo.tags.filter((tag) => tag !== 'high-recommended').map((t) => (
                 <Tag key={t}>{t}</Tag>
               ))}
             </div>

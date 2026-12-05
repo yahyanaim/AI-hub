@@ -5,7 +5,7 @@ import { useState } from 'react'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { Logo } from '@/components/ui/Logo'
 import { Avatar } from '@/components/ui/Avatar'
-import { CategoryBadge, PricingBadge } from '@/components/ui/Badges'
+import { CategoryBadge, PricingBadge, HighRecommendedBadge } from '@/components/ui/Badges'
 import { StarRating } from '@/components/ui/StarRating'
 import { BookmarkButton } from '@/components/interactive/BookmarkButton'
 import { useApp } from '@/lib/store'
@@ -86,6 +86,8 @@ export function RepoCard({
           <BookmarkButton itemType="repo" itemId={repo.id} />
         </div>
       </div>
+
+      {repo.tags.includes('high-recommended') && <HighRecommendedBadge className="mb-3 self-start" />}
 
       <p className="mb-3 h-[2.85rem] overflow-hidden line-clamp-2 text-sm leading-relaxed text-muted-foreground">
         {repo.tagline}

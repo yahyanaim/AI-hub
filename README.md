@@ -37,13 +37,13 @@ The application uses **Next.js App Router** for both the web interface and API r
 
 ### Catalog
 
-The current seed contains **3,588 entries** across five collections:
+The current seed contains **3,589 entries** across five collections:
 
 | Collection | Entries | Route |
 | --- | ---: | --- |
 | AI tools | 1,343 | `/tools` |
 | Developer tools | 967 | `/dev-tools` |
-| Editing tools | 698 | `/edittools` |
+| Editing tools | 699 | `/edittools` |
 | Courses | 234 | `/courses` |
 | Offers & scholarships | 346 | `/offers` |
 
