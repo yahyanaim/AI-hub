@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { GoalFinder } from '@/components/goal/GoalFinder'
 import { FacetedArt } from '@/components/ui/FacetedArt'
 import { safeJsonLd } from '@/lib/json-ld'
@@ -18,13 +18,13 @@ export const metadata: Metadata = {
     siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'Find AI tools by goal' }],
+    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'Find AI tools by goal' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Find AI Tools by Goal - AIHubTools',
     description: 'Describe your goal, get matched AI tools with match reasons.',
-    images: [`${baseUrl}/og.png`],
+    images: [SITE_HERO_IMAGE],
   },
   alternates: { canonical: `${baseUrl}/find-by-goal` },
 }

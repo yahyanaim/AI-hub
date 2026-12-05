@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { redirect } from 'next/navigation'
 import { SEED_TOOLS } from '@/lib/seed/tools'
 import { TOOL_CATEGORY_LABELS } from '@/types'
@@ -36,13 +36,13 @@ export async function generateMetadata({ params }: { params: { category: string 
         siteName: 'AIHubTools',
         type: 'website',
         locale: 'en_US',
-        images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: `AIHubTools ${label} Tools` }],
+        images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: `AIHubTools ${label} Tools` }],
       },
       twitter: {
         card: 'summary_large_image',
         title: `${title} - AIHubTools`,
         description,
-        images: [`${baseUrl}/og.png`],
+        images: [SITE_HERO_IMAGE],
       },
       alternates: { canonical: `${baseUrl}/tools/${category}` },
     }

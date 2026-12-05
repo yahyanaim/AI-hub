@@ -82,7 +82,7 @@ const nextConfig = {
         ],
       },
       {
-        source: '/(footer-horizon\\.jpg|logo\\.png|datacamp-donates-logo\\.png|og\\.png|og-hero\\.png)',
+        source: '/(footer-horizon\\.jpg|logo\\.png|datacamp-donates-logo\\.png|og\\.png|og-hero\\.png|og-hero-v2\\.png)',
         headers: [
           { key: 'Cache-Control', value: 'public, max-age=604800, stale-while-revalidate=2592000' },
         ],

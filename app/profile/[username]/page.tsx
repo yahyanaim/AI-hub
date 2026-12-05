@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { SEED_USERS } from '@/lib/seed/users'
 import { ProfileView } from '@/components/profile/ProfileView'
 
@@ -22,11 +22,13 @@ export async function generateMetadata({ params }: { params: { username: string 
       description: user.bio ?? `Profile of ${user.displayName} on AIHubTools`,
       type: 'profile',
       url: `${baseUrl}/profile/${user.username}`,
+      images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AIHubTools homepage' }],
     },
     twitter: {
-      card: 'summary',
+      card: 'summary_large_image',
       title: user.displayName,
       description: user.bio ?? `Profile of ${user.displayName} on AIHubTools`,
+      images: [SITE_HERO_IMAGE],
     },
     alternates: { canonical: `${baseUrl}/profile/${user.username}` },
     robots: { index: false, follow: true },

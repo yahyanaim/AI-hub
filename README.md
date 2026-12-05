@@ -15,7 +15,7 @@ A resource discovery and career development platform built in Morocco for learne
 
 </div>
 
-![AIHubTools homepage preview](public/og-hero.png)
+![AIHubTools homepage preview](public/og-hero-v2.png)
 
 ## Overview
 
@@ -71,6 +71,8 @@ flowchart TD
 - **Application services:** route handlers delegate to modules in `lib/server/` for authentication, storage, quotas, email, analytics, and mentoring.
 - **AI workflows:** chat, goal matching, and calendar generation use NVIDIA inference with request limits, bounded inputs, concurrency controls, and response validation.
 - **Search visibility:** canonical URLs, structured data, social-preview images, a sitemap, crawler guidance, and middleware redirects support catalog discovery.
+
+Resource detail links share PNG previews of the resource's own icon. General pages share the current homepage hero screenshot. Repaired catalog icons are bundled locally, with their source URLs recorded in [`public/logos/catalog/sources.json`](public/logos/catalog/sources.json).
 
 ### How data is stored
 
@@ -200,6 +202,7 @@ Before enabling production workflows, configure Redis, strong session secrets, a
 | `pnpm test:redis` | Redis command optimization and quota behavior |
 | `pnpm test:mentoring` | Applications, evaluation, vouchers, and mentoring operations |
 | `pnpm test:roadmap` | Scheduling, rescheduling, and catalog-grounded learning plans |
+| `pnpm test:social` | Social preview URLs, image decoding, and bundled resource icons |
 
 Additional account and career-advisor scenarios can be run directly:
 
@@ -208,7 +211,7 @@ pnpm exec tsx --conditions=react-server scripts/auth-workflow-tests.ts
 pnpm exec tsx --conditions=react-server scripts/career-advisor-tests.ts
 ```
 
-The [CI workflow](.github/workflows/ci.yml) currently runs seed validation, the goal, leak, context, chat-output, and chat-stream suites, lint, TypeScript checks, and a production build. The remaining suites are available for targeted local checks. Live provider and Redis probes in `scripts/` are separate from this mocked/in-memory regression baseline and require the relevant credentials.
+The [CI workflow](.github/workflows/ci.yml) currently runs seed validation, the goal, leak, context, chat-output, chat-stream, and social-preview suites, lint, TypeScript checks, and a production build. The remaining suites are available for targeted local checks. Live provider and Redis probes in `scripts/` are separate from this mocked/in-memory regression baseline and require the relevant credentials.
 
 ## Project structure
 

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { safeJsonLd } from '@/lib/json-ld'
 
 const baseUrl = SITE_URL
@@ -19,7 +19,7 @@ export const metadata: Metadata = {
     siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'AIHubTools Privacy Policy' }],
+    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AIHubTools Privacy Policy' }],
   },
   alternates: { canonical: `${baseUrl}/privacy` },
 }

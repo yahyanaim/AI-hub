@@ -3,7 +3,7 @@ import Script from 'next/script'
 import { Plus_Jakarta_Sans, Noto_Kufi_Arabic } from 'next/font/google'
 import './globals.css'
 import { AppProvider } from '@/lib/store'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { Navbar } from '@/components/layout/Navbar'
 import { PromoBanner } from '@/components/layout/PromoBanner'
 import { ChatBare } from '@/components/layout/ChatBare'
@@ -83,7 +83,7 @@ export const metadata: Metadata = {
     locale: 'en_US',
     images: [
       {
-        url: `${baseUrl}/og.png`,
+        url: SITE_HERO_IMAGE,
         width: 1200,
         height: 630,
         alt: 'AIHubTools, Discover AI Tools, Dev Tools & Courses',
@@ -95,7 +95,7 @@ export const metadata: Metadata = {
     title: 'AIHubTools, AI Tools, Dev Tools & Courses',
     description:
       'Community-driven directory of AI tools, dev tools, editing tools, courses, and free AI career advisor.',
-    images: [`${baseUrl}/og.png`],
+    images: [SITE_HERO_IMAGE],
     creator: '@yahianaim',
   },
   other: {

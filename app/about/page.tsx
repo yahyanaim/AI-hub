@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { SEED_TOOLS, SEED_DEV_TOOLS, SEED_REPOS, SEED_COURSES, SEED_OFFERS } from '@/lib/seed'
 import { safeJsonLd } from '@/lib/json-ld'
 
@@ -21,14 +21,14 @@ export const metadata: Metadata = {
     siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'About AIHubTools' }],
+    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'About AIHubTools' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'About AIHubTools',
     description:
       'Curated AI & developer directory, AI Career Advisor, Interactive Learning Calendars, and Mentoring Scholarships.',
-    images: [`${baseUrl}/og.png`],
+    images: [SITE_HERO_IMAGE],
   },
   alternates: { canonical: `${baseUrl}/about` },
 }

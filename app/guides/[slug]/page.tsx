@@ -4,7 +4,7 @@ import { SEED_OFFERS } from '@/lib/seed/offers'
 import { isPaidGuide, GUIDE_PRICE_LABEL, GUIDES_ENABLED } from '@/lib/guides'
 import { GuideLanding } from '@/components/guides/GuideLanding'
 import { safeJsonLd } from '@/lib/json-ld'
-import { SITE_URL, resolveOgImage } from '@/lib/site'
+import { SITE_URL, buildItemOgImage } from '@/lib/site'
 
 // Same as app/guides/page.tsx: real 404s while guides are disabled.
 export const dynamic = GUIDES_ENABLED ? 'auto' : 'force-dynamic'
@@ -32,7 +32,7 @@ export async function generateMetadata({
   const price = GUIDE_PRICE_LABEL(guide)
   const title = `${guide.name}, ${price} | AIHubTools Guide`
   const description = `${guide.tagline} Pay by virement, send receipt on WhatsApp, get the ${guide.pages ?? ''} PDF.`.slice(0, 155)
-  const ogImage = resolveOgImage(guide.logoUrl)
+  const ogImage = buildItemOgImage('offer', guide.slug)
   return {
     title,
     description,
@@ -42,13 +42,13 @@ export async function generateMetadata({
       type: 'article',
       siteName: 'AIHubTools',
       url: `${SITE_URL}/guides/${guide.slug}`,
-      images: [{ url: ogImage.src, alt: guide.name }],
+      images: [{ ...ogImage, type: 'image/png', alt: `${guide.name} logo` }],
     },
     twitter: {
-      card: ogImage.isLogo ? 'summary' : 'summary_large_image',
+      card: 'summary_large_image',
       title,
       description,
-      images: [ogImage.src],
+      images: [ogImage.url],
     },
     alternates: { canonical: `${SITE_URL}/guides/${guide.slug}` },
   }
@@ -65,7 +65,7 @@ export default function GuideDetailPage({ params }: { params: { slug: string } }
     '@type': 'Product',
     name: guide.name,
     description: guide.tagline,
-    image: resolveOgImage(guide.logoUrl).src,
+    image: buildItemOgImage('offer', guide.slug).url,
     url: `${SITE_URL}/guides/${guide.slug}`,
     offers: {
       '@type': 'Offer',

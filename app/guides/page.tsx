@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { SEED_OFFERS } from '@/lib/seed/offers'
 import { isPaidGuide, GUIDES_ENABLED } from '@/lib/guides'
 import { safeJsonLd } from '@/lib/json-ld'
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
     siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'AIHubTools Guides' }],
+    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AIHubTools Guides' }],
   },
   alternates: { canonical: `${baseUrl}/guides` },
 }

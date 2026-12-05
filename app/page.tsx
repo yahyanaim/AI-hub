@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { getTopTools, TOOLS_COUNT, TOOL_CATEGORY_COUNTS } from '@/lib/server/index-tools'
 import { getTopDevTools, DEV_TOOLS_COUNT } from '@/lib/server/index-dev-tools'
 import { getTopRepos, REPOS_COUNT } from '@/lib/server/index-repos'
@@ -26,7 +26,7 @@ export const metadata: Metadata = {
     locale: 'en_US',
     images: [
       {
-        url: `${SITE_URL}/og-hero.png`,
+        url: SITE_HERO_IMAGE,
         width: 1200,
         height: 630,
         alt: 'AIHubTools homepage, discover AI tools, dev tools, courses and developer resources',
@@ -38,7 +38,7 @@ export const metadata: Metadata = {
     title: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
     description:
       'Morocco-first directory of AI tools, dev tools, editing tools, coding courses and developer offers. Free, ranked by the community.',
-    images: [`${SITE_URL}/og-hero.png`],
+    images: [SITE_HERO_IMAGE],
   },
   alternates: { canonical: SITE_URL },
 }

@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { redirect, notFound } from 'next/navigation'
 import { SEED_DEV_TOOLS } from '@/lib/seed/dev-tools'
 import { DEVTOOL_CATEGORY_LABELS } from '@/types'
@@ -26,13 +26,13 @@ export async function generateMetadata({ params }: { params: { category: string 
         title: `${label} Developer Tools - AIHubTools`,
         description: `Curated ${label.toLowerCase()} developer tools for engineers.`,
         url: `${baseUrl}/dev-tools/${category}`,
-        images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'AIHubTools Dev Tools' }],
+        images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AIHubTools Dev Tools' }],
       },
       twitter: {
         card: 'summary_large_image',
         title: `${label} Developer Tools - AIHubTools`,
         description: `Curated ${label.toLowerCase()} developer tools for engineers.`,
-        images: [`${baseUrl}/og.png`],
+        images: [SITE_HERO_IMAGE],
       },
       alternates: { canonical: `${baseUrl}/dev-tools/${category}` },
     }

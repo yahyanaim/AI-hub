@@ -1,7 +1,7 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import Link from 'next/link'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { safeJsonLd } from '@/lib/json-ld'
 import { breadcrumbJsonLd } from '@/lib/seo'
 import { listPublicProgramsByPartnerSlug } from '@/lib/server/mentoring/store'
@@ -31,6 +31,13 @@ export async function generateMetadata({
       title: `${partner.name} Mentoring & Certification Scholarships`,
       description: partner.description,
       url,
+      images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AIHubTools homepage' }],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: `${partner.name} Mentoring & Certification Scholarships`,
+      description: partner.description,
+      images: [SITE_HERO_IMAGE],
     },
   }
 }

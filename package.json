@@ -21,7 +21,8 @@
     "test:sync": "tsx --conditions=react-server scripts/chat-sync-injection-tests.ts",
     "test:redis": "tsx --conditions=react-server scripts/redis-optimization-tests.ts",
     "test:mentoring": "tsx --conditions=react-server scripts/mentoring-tests.ts",
-    "test:roadmap": "tsx --conditions=react-server scripts/roadmap-calendar-tests.ts"
+    "test:roadmap": "tsx --conditions=react-server scripts/roadmap-calendar-tests.ts",
+    "test:social": "tsx --conditions=react-server scripts/social-preview-tests.ts"
   },
   "dependencies": {
     "@base-ui/react": "^1.6.0",

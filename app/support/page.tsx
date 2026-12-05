@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { SupportPage } from '@/components/layout/SupportPage'
 
 const baseUrl = SITE_URL
@@ -14,13 +14,13 @@ export const metadata: Metadata = {
     siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'Support AIHubTools' }],
+    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'Support AIHubTools' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Support AIHubTools - Buy me a coffee',
     description: 'Support AIHubTools via PayPal or direct bank transfer (CIH).',
-    images: [`${baseUrl}/og.png`],
+    images: [SITE_HERO_IMAGE],
   },
   alternates: { canonical: `${baseUrl}/support` },
 }

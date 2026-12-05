@@ -1,8 +1,8 @@
 import type { Metadata } from 'next'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 
 // Static metadata for the standalone advisor so shared /chat links show the
-// mascot OG card on Facebook/WhatsApp/X previews. (page.tsx itself is a client
+// homepage hero on Facebook/WhatsApp/X previews. (page.tsx itself is a client
 // component and cannot export metadata.)
 export const metadata: Metadata = {
   title: 'AI Career Advisor',
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
     type: 'website',
     images: [
       {
-        url: '/og/chat-advisor.png',
+        url: SITE_HERO_IMAGE,
         width: 1200,
         height: 630,
         alt: 'AI Career Advisor, AIHubTools',
@@ -32,7 +32,7 @@ export const metadata: Metadata = {
     title: 'AI Career Advisor, AIHubTools',
     description:
       'Your free AI coach for skills, tools and courses, powered by the AIHubTools community.',
-    images: ['/og/chat-advisor.png'],
+    images: [SITE_HERO_IMAGE],
   },
 }
 

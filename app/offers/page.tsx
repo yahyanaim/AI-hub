@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { OffersView } from '@/components/listing/OffersView'
 import { SEED_OFFERS } from '@/lib/seed/offers'
 import { safeJsonLd } from '@/lib/json-ld'
@@ -23,13 +23,13 @@ export const metadata: Metadata = {
     siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'AIHubTools Offers' }],
+    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AIHubTools Offers' }],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Offers & Deals for Developers - AIHubTools',
     description: 'Curated offers and free programs with step-by-step guides.',
-    images: [`${baseUrl}/og.png`],
+    images: [SITE_HERO_IMAGE],
   },
   alternates: { canonical: `${baseUrl}/offers` },
 }

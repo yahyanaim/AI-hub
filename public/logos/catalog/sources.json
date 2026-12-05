@@ -1,0 +1,339 @@
+{
+  "description": "Catalog resource logos, retrieved from product websites or published brand assets and converted to PNG for reliable display. Trademarks belong to their respective owners.",
+  "verifiedOn": "2026-12-05",
+  "assets": [
+    {
+      "file": "adobe-color.png",
+      "name": "Adobe Color",
+      "source": "https://t1.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://color.adobe.com&size=256",
+      "sourceSize": [
+        180,
+        180
+      ]
+    },
+    {
+      "file": "adobe-express.png",
+      "name": "Adobe Express",
+      "source": "https://main--federal--adobecom.aem.page/federal/assets/svgs/express.svg",
+      "sourceSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "file": "ambientcg.png",
+      "name": "ambientCG",
+      "source": "https://acg-media.struffelproductions.com/file/ambientCG-Web/media/icon/apple-touch-icon.png",
+      "sourceSize": [
+        180,
+        180
+      ]
+    },
+    {
+      "file": "art-institute-of-chicago.png",
+      "name": "Art Institute of Chicago",
+      "source": "https://t0.gstatic.com/faviconV2?client=SOCIAL&type=FAVICON&fallback_opts=TYPE,SIZE,URL&url=http://artic.edu&size=256",
+      "sourceSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "file": "awwwards.png",
+      "name": "Awwwards",
+      "source": "https://www.awwwards.com/apple-touch-icon.png",
+      "sourceSize": [
+        192,
+        192
+      ]
+    },
+    {
+      "file": "behance.png",
+      "name": "Behance",
+      "source": "https://www.behance.net/apple-touch-icon.png",
+      "sourceSize": [
+        144,
+        144
+      ]
+    },
+    {
+      "file": "color-hunt.png",
+      "name": "Color Hunt",
+      "source": "https://colorhunt.co/img/color-hunt-icon-ios.png",
+      "sourceSize": [
+        192,
+        192
+      ]
+    },
+    {
+      "file": "coolors.png",
+      "name": "Coolors",
+      "source": "https://coolors.co/assets/img/favicon.png",
+      "sourceSize": [
+        192,
+        192
+      ]
+    },
+    {
+      "file": "cs50-intro-to-programming-python.png",
+      "name": "CS50's Introduction to Programming with Python",
+      "source": "https://www.harvard.edu/wp-content/uploads/2020/10/cropped-logo-branding-compressed.png",
+      "sourceSize": [
+        512,
+        512
+      ]
+    },
+    {
+      "file": "design-bundles.png",
+      "name": "Design Bundles",
+      "source": "https://i.fbcd.co/assets/apple-touch-icon-db-5n0b3j1z6.avif",
+      "sourceSize": [
+        180,
+        180
+      ]
+    },
+    {
+      "file": "esa-multimedia.png",
+      "name": "ESA Multimedia",
+      "source": "https://www.esa.int/assets/images/full-logo.svg",
+      "sourceSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "file": "font-squirrel.png",
+      "name": "Font Squirrel",
+      "source": "https://www.fontsquirrel.com/apple-touch-icon.png?v=2",
+      "sourceSize": [
+        180,
+        180
+      ]
+    },
+    {
+      "file": "fontpair.png",
+      "name": "Fontpair",
+      "source": "https://fontpair.co/favicon.png",
+      "sourceSize": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "free-music-archive.png",
+      "name": "Free Music Archive",
+      "source": "https://freemusicarchive.org/img/favicon.svg",
+      "sourceSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "file": "hero-patterns.png",
+      "name": "Hero Patterns",
+      "source": "https://heropatterns.com/ (header SVG)",
+      "sourceSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "file": "iconpark.png",
+      "name": "IconPark",
+      "source": "https://lf-iconpark-cdn-cn.bytetos.com/obj/iconpark-site/bydesign/iconparksite/logo192.png",
+      "sourceSize": [
+        192,
+        192
+      ]
+    },
+    {
+      "file": "intro-to-linux.png",
+      "name": "Introduction to Linux",
+      "source": "https://training.linuxfoundation.org/wp-content/uploads/2018/07/cropped-unnamed-180x180.png",
+      "sourceSize": [
+        180,
+        180
+      ]
+    },
+    {
+      "file": "ira-design.png",
+      "name": "IRA Design",
+      "source": "https://iradesign.io/assets/img/apple-icon.png",
+      "sourceSize": [
+        76,
+        76
+      ]
+    },
+    {
+      "file": "liveportrait.png",
+      "name": "LivePortrait",
+      "source": "https://liveportrait.github.io/src/img/live-portrait.png",
+      "sourceSize": [
+        610,
+        82
+      ]
+    },
+    {
+      "file": "lost-type.png",
+      "name": "Lost Type",
+      "source": "https://www.losttype.com/images/lost_type_logo.png",
+      "sourceSize": [
+        494,
+        360
+      ]
+    },
+    {
+      "file": "material-symbols.png",
+      "name": "Material Symbols",
+      "source": "https://www.gstatic.com/images/branding/product/1x/google_fonts_64dp.png",
+      "sourceSize": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "mesh-gradient.png",
+      "name": "Mesh Gradient",
+      "source": "https://meshgradient.com/logo-sm.svg",
+      "sourceSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "file": "mixamo.png",
+      "name": "Mixamo",
+      "source": "https://www.mixamo.com/favicon.ico",
+      "sourceSize": [
+        48,
+        48
+      ]
+    },
+    {
+      "file": "motion-places.png",
+      "name": "Motion Places",
+      "source": "https://www.motionplaces.com/apple-touch-icon.png",
+      "sourceSize": [
+        180,
+        180
+      ]
+    },
+    {
+      "file": "motionvfx.png",
+      "name": "MotionVFX",
+      "source": "https://www.motionvfx.com/static/images/favicon.png?6580",
+      "sourceSize": [
+        64,
+        64
+      ]
+    },
+    {
+      "file": "nand-to-tetris.png",
+      "name": "From Nand to Tetris",
+      "source": "https://static.wixstatic.com/media/44046b_387f62dae530480dac9b1fa8f731bebf~mv2.png",
+      "sourceSize": [
+        846,
+        293
+      ]
+    },
+    {
+      "file": "natural-earth.png",
+      "name": "Natural Earth",
+      "source": "https://raw.githubusercontent.com/OSGeo/OSGeoLive-doc/master/doc/images/projects/naturalearth/logo_naturalearth.png",
+      "sourceSize": [
+        125,
+        42
+      ]
+    },
+    {
+      "file": "noaa-photo-library.png",
+      "name": "NOAA Photo Library",
+      "source": "https://www.nhc.noaa.gov/assets/images/NOAA_logo.png",
+      "sourceSize": [
+        490,
+        490
+      ]
+    },
+    {
+      "file": "owasp-api-security-top-10.png",
+      "name": "OWASP API Security Top 10 and Beyond!",
+      "source": "https://cdn.prod.website-files.com/63d467acbe98895030b5225e/666a6bc29a3265cfa66a08d9_APIsecUniversity-logo-p-500.png",
+      "sourceSize": [
+        500,
+        189
+      ]
+    },
+    {
+      "file": "rembg.png",
+      "name": "Rembg",
+      "source": "https://raw.githubusercontent.com/danielgatis/rembg/HEAD/logo.png",
+      "sourceSize": [
+        1536,
+        1024
+      ]
+    },
+    {
+      "file": "screely.png",
+      "name": "Screely",
+      "source": "https://lh3.googleusercontent.com/k6y3YY5GN1q9XMqS-UuvTtJ4x6QI0ne1ekJk35Xl-Ha-wR7JFutson0V3t94BQn4hzABtj7vkDq3eil-3LQpwFf5",
+      "sourceSize": [
+        128,
+        128
+      ]
+    },
+    {
+      "file": "sharp.png",
+      "name": "Sharp",
+      "source": "https://sharp.pixelplumbing.com/favicon.svg",
+      "sourceSize": [
+        256,
+        256
+      ]
+    },
+    {
+      "file": "sketchfab.png",
+      "name": "Sketchfab",
+      "source": "https://static.sketchfab.com/static/builds/web/dist/static/assets/images/favicon/e59d7f2ff579bbf9d20771b3d4d8c6a7-v2.png",
+      "sourceSize": [
+        180,
+        180
+      ]
+    },
+    {
+      "file": "storyblocks.png",
+      "name": "Storyblocks",
+      "source": "https://www.storyblocks.com/apple-touch-icon.png",
+      "sourceSize": [
+        100,
+        100
+      ]
+    },
+    {
+      "file": "ucla-rl-llm.png",
+      "name": "Reinforcement Learning of Large Language Models",
+      "source": "https://www.ucla.edu/img/apple-touch-icon.png",
+      "sourceSize": [
+        56,
+        56
+      ]
+    },
+    {
+      "file": "usgs-multimedia.png",
+      "name": "USGS Multimedia",
+      "source": "https://pubs.usgs.gov/static/img/USGS_logo.356d51b9.svg",
+      "sourceSize": [
+        512,
+        190
+      ]
+    },
+    {
+      "file": "velvetyne.png",
+      "name": "Velvetyne",
+      "source": "https://velvetyne.fr/greve/css/images/favicon.svg",
+      "sourceSize": [
+        256,
+        256
+      ]
+    }
+  ]
+}

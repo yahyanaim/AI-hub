@@ -28,6 +28,7 @@ jobs:
       - run: pnpm test:context
       - run: pnpm test:chat-output
       - run: pnpm test:chat-stream
+      - run: pnpm test:social
       - run: pnpm lint
       - run: pnpm tsc --noEmit
       - run: pnpm build

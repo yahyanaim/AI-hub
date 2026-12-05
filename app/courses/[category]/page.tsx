@@ -1,5 +1,5 @@
 import type { Metadata } from 'next'
-import { SITE_URL } from '@/lib/site'
+import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { redirect, notFound } from 'next/navigation'
 import { SEED_COURSES } from '@/lib/seed/courses'
 import { COURSE_CATEGORY_LABELS } from '@/types'
@@ -30,13 +30,13 @@ export async function generateMetadata({ params }: { params: { category: string 
         title: `${label} Courses - AIHubTools`,
         description: `Curated ${label.toLowerCase()} courses and roadmaps for developers.`,
         url: `${baseUrl}/courses/${category}`,
-        images: [{ url: `${baseUrl}/og.png`, width: 1200, height: 630, alt: 'AIHubTools Courses' }],
+        images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AIHubTools Courses' }],
       },
       twitter: {
         card: 'summary_large_image',
         title: `${label} Courses - AIHubTools`,
         description: `Curated ${label.toLowerCase()} courses and roadmaps for developers.`,
-        images: [`${baseUrl}/og.png`],
+        images: [SITE_HERO_IMAGE],
       },
       alternates: { canonical: `${baseUrl}/courses/${category}` },
     }
