@@ -37,15 +37,15 @@ The application uses **Next.js App Router** for both the web interface and API r
 
 ### Catalog
 
-The current seed contains **3,586 entries** across five collections:
+The current seed contains **3,588 entries** across five collections:
 
 | Collection | Entries | Route |
 | --- | ---: | --- |
 | AI tools | 1,343 | `/tools` |
-| Developer tools | 966 | `/dev-tools` |
+| Developer tools | 967 | `/dev-tools` |
 | Editing tools | 698 | `/edittools` |
 | Courses | 234 | `/courses` |
-| Offers & scholarships | 345 | `/offers` |
+| Offers & scholarships | 346 | `/offers` |
 
 Counts describe the seed data, not a live API. Some entries may be hidden by feature flags or card visibility rules. Run `pnpm seed:check` after catalog changes to validate IDs and slugs and print the latest counts.
 

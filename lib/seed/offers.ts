@@ -18995,4 +18995,56 @@ export const SEED_OFFERS: Offer[] = [
     createdAt: '2026-12-02T18:09:00.000Z',
     updatedAt: '2026-12-02T18:09:00.000Z',
   },
+  {
+    id: 'o351',
+    slug: 'grok-for-builders',
+    name: 'Grok for Builders — Ultra Access',
+    tagline: 'Ultra, early features and direct team access for builders',
+    description: 'A program for developers and open-source maintainers building with Grok. Members receive Ultra, early feature access and direct team contact. Ultra includes Grok Build, API, Chat, Imagine, Voice and Grok Bot through a shared usage pool. Duration and program quotas are not published.',
+    nameAr: 'Grok للمطورين — الوصول إلى Ultra',
+    taglineAr: 'اشتراك Ultra ومزايا مبكرة وتواصل مباشر مع الفريق',
+    descriptionAr: 'برنامج للمطورين ومشرفي المصدر المفتوح الذين يبنون باستخدام Grok. يحصل الأعضاء على Ultra ومزايا مبكرة وتواصل مع الفريق. يشمل Grok Build وAPI والمحادثة والصور والصوت وGrok Bot بحصة استخدام مشتركة. لم تُعلن مدة الاستفادة أو حصص البرنامج.',
+    url: 'https://grok.com/builders',
+    logoUrl: '/logos/grok.png',
+    category: 'ai-perks',
+    tags: ['grok', 'xai', 'ultra', 'open-source', 'developers', 'builder-program'],
+    steps: [
+      {
+        title: 'Read the official program page',
+        description: 'Review the benefits and target audience.',
+        url: 'https://grok.com/builders',
+      },
+      {
+        title: 'Sign in to apply',
+        description: 'Use the application entry point on Grok.',
+        url: 'https://grok.com/builders',
+      },
+      {
+        title: 'Check the participation terms',
+        description: 'Confirm the conditions presented during application.',
+      },
+    ],
+    stepsAr: [
+      {
+        title: 'راجع صفحة البرنامج الرسمية',
+        description: 'اطّلع على المزايا والفئة المستهدفة.',
+        url: 'https://grok.com/builders',
+      },
+      {
+        title: 'سجّل الدخول للتقديم',
+        description: 'ابدأ الطلب من صفحة Grok.',
+        url: 'https://grok.com/builders',
+      },
+      {
+        title: 'تحقق من شروط المشاركة',
+        description: 'راجع الشروط المعروضة أثناء التقديم.',
+      },
+    ],
+    upvotes: 0,
+    bookmarks: 0,
+    submittedBy: 'u1',
+    featured: true,
+    createdAt: '2026-12-05T17:38:26.000Z',
+    updatedAt: '2026-12-05T17:38:26.000Z',
+  },
 ]
