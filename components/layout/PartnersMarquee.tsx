@@ -37,7 +37,8 @@ function LogoRow({ items, reverse = false }: { items: MarqueeItem[]; reverse?: b
                 className={styles.logo}
               >
                 {/* eslint-disable-next-line @next/next/no-img-element -- small original favicons, no image optimizer */}
-                <img src={item.logoUrl} alt="" width={40} height={40} loading="lazy" decoding="async" />
+                <img src={item.logoUrl} alt="" width={32} height={32} loading="lazy" decoding="async" />
+                <span>{item.name}</span>
               </Link>
             ))}
           </div>
