@@ -2,9 +2,7 @@
 'use client'
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import dynamic from 'next/dynamic'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import { createPortal } from 'react-dom'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import type { Kit, KitField, KitInput, KitResult } from '@/lib/kits/types'
 import {
@@ -14,15 +12,14 @@ import {
   KIT_NOTES,
   workspaceFields,
 } from '@/lib/kits/workspace-config'
-import { RECENT_KITS, readKitList, saveKitList } from '@/lib/kits/preferences'
 import { takeKitFiles, validateKitFiles } from '@/lib/kits/file-handoff'
-import styles from './kits.module.css'
+import styles from './workbench.module.css'
+import { cn } from '@/lib/utils'
+import { workbenchAction, workbenchControls, workbenchProfile } from '@/lib/kits/workbench'
+import { KitPDFPreview, KitResultView } from './KitResultView'
+import { KitDocumentItems } from './KitDocumentItems'
 import { KitClock, KitRecorder } from './KitInteractive'
 
-const PDFPreview = dynamic(() => import('./PDFPreview'), {
-  ssr: false,
-  loading: () => <p className="p-6 text-sm text-muted-foreground">Loading PDF preview…</p>,
-})
 const noText = new Set(
   'image-metadata image-dimensions color-extractor image-palette exif-viewer exif-remover image-to-base64 file-hash encrypt-file decrypt-file password-generator passphrase-generator random-string secret-generator random-hex random-base64 pin-generator key-pair-generator rsa-key-generator ssh-key-generator browser-info http-headers-reference git-commands ascii-table regex-library font-inspector qr-scanner'.split(
     ' ',
@@ -127,7 +124,15 @@ function Field({
   )
 }
 
-export function KitWorkspace({ kit }: { kit: Kit }) {
+export function KitWorkspace({
+  kit,
+  toolbarTarget,
+  onStatusChange,
+}: {
+  kit: Kit
+  toolbarTarget?: HTMLElement | null
+  onStatusChange?: (message: string) => void
+}) {
   const fields = useMemo(() => workspaceFields(kit), [kit])
   const initialOptions = useMemo(
     () => Object.fromEntries(fields.map((f) => [f.key, f.value])),
@@ -144,6 +149,30 @@ export function KitWorkspace({ kit }: { kit: Kit }) {
     [copied, setCopied] = useState(false),
     [dragging, setDragging] = useState(false),
     [keyEvent, setKeyEvent] = useState('')
+  const profile = workbenchProfile(kit)
+  const canOpen = acceptsFiles(kit) || profile === 'editor'
+  const fileReadId = useRef(0)
+  const sourceIsFileText = useRef(false)
+  const groups = useMemo(() => workbenchControls(kit, fields), [kit, fields])
+  const [groupId, setGroupId] = useState(groups[0]?.id || 'settings')
+  const group = groups.find((item) => item.id === groupId) || groups[0]!
+  const [pane, setPane] = useState<'input' | 'output' | 'split'>('input')
+  const [zoom, setZoom] = useState(100)
+  const sourceUrls = useMemo(() => files.map((file) => URL.createObjectURL(file)), [files])
+  useEffect(() => () => sourceUrls.forEach((url) => URL.revokeObjectURL(url)), [sourceUrls])
+  useEffect(() => {
+    onStatusChange?.(
+      busy
+        ? progress || 'Processing…'
+        : error
+          ? 'Check your input'
+          : result
+            ? 'Result ready to export'
+            : files.length
+              ? files.length + ' file' + (files.length === 1 ? '' : 's') + ' · Ready'
+              : 'Ready',
+    )
+  }, [busy, progress, error, result, files.length, onStatusChange])
   const picker = useRef<HTMLInputElement | null>(null),
     abortRef = useRef<AbortController | null>(null)
   const urls = useMemo(
@@ -151,20 +180,18 @@ export function KitWorkspace({ kit }: { kit: Kit }) {
     [result],
   )
   useEffect(() => () => urls.forEach((url) => URL.revokeObjectURL(url)), [urls])
-  useEffect(() => () => abortRef.current?.abort(), [])
-  useEffect(() => {
-    try {
-      saveKitList(
-        RECENT_KITS,
-        [kit.slug, ...readKitList(RECENT_KITS).filter((s) => s !== kit.slug)].slice(0, 24),
-      )
-    } catch {
-      /* Optional local history. */
-    }
-  }, [kit.slug])
+  useEffect(
+    () => () => {
+      fileReadId.current++
+      abortRef.current?.abort()
+    },
+    [],
+  )
   useEffect(() => {
     const incoming = takeKitFiles(kit.slug)
-    if (incoming.length) setFiles(incoming)
+    if (incoming.length) choose(incoming)
+    // The page key owns this single-use file handoff.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [kit.slug])
   const secondaryInput =
     /diff|compare|weighted-average|ip-range-to-cidr|http-client|fetch-generator|axios-generator|curl-generator|httpie-generator|font-pairing|css-playground|csv-sort-filter|pdf-header-footer/.test(
@@ -176,12 +203,47 @@ export function KitWorkspace({ kit }: { kit: Kit }) {
       setError(message)
       return
     }
+    const request = ++fileReadId.current
+    sourceIsFileText.current = false
     setFiles(next)
+    if (profile === 'editor') {
+      setText('')
+      const file = next[0]
+      if (
+        file &&
+        file.size <= 2 * 1024 * 1024 &&
+        (/^text\//.test(file.type) ||
+          /\.(json|csv|tsv|txt|md|html|css|js|ts|sql|yml|yaml|xml|svg)$/i.test(file.name))
+      ) {
+        void file
+          .text()
+          .then((value) => {
+            if (fileReadId.current === request) {
+              sourceIsFileText.current = true
+              setText(value)
+            }
+          })
+          .catch(() => {
+            if (fileReadId.current === request) setError('The file could not be opened as text.')
+          })
+      }
+    }
     setResult(null)
+    setPane('input')
+    setZoom(100)
     setError('')
+  }
+  function editText(value: string) {
+    if (profile === 'editor' && files.length) {
+      fileReadId.current++
+      sourceIsFileText.current = false
+      setFiles([])
+    }
+    setText(value)
   }
   async function run(event: React.FormEvent) {
     event.preventDefault()
+    if (busy) return
     setBusy(true)
     setError('')
     setProgress('Processing on your device…')
@@ -191,14 +253,22 @@ export function KitWorkspace({ kit }: { kit: Kit }) {
     const timer = setTimeout(() => controller.abort(), 240000)
     try {
       const { runKit } = await import('@/lib/kits/runtime')
-      const input: KitInput = { text, secondary, options, files }
+      const input: KitInput = {
+        text,
+        secondary,
+        options,
+        files: sourceIsFileText.current ? [] : files,
+      }
       const output = await runKit(kit, input, {
         signal: controller.signal,
         progress: (message) => {
           if (!controller.signal.aborted) setProgress(message)
         },
       })
-      if (!controller.signal.aborted) setResult(output)
+      if (!controller.signal.aborted) {
+        setResult(output)
+        if (profile !== 'calculator') setPane('output')
+      }
     } catch (e) {
       setError(
         controller.signal.aborted
@@ -229,11 +299,21 @@ export function KitWorkspace({ kit }: { kit: Kit }) {
       setError((e as Error).message)
     }
   }
-  if (kit.engine === 'clock') return <KitClock kit={kit} />
-  if (kit.engine === 'recorder') return <KitRecorder kit={kit} />
+  if (kit.engine === 'clock')
+    return (
+      <div className={styles.interactiveStage}>
+        <KitClock kit={kit} />
+      </div>
+    )
+  if (kit.engine === 'recorder')
+    return (
+      <div className={styles.interactiveStage}>
+        <KitRecorder kit={kit} />
+      </div>
+    )
   if (kit.slug === 'keyboard-tester')
     return (
-      <section className="liquid-glass-card rounded-2xl p-8">
+      <section className="m-auto w-full max-w-3xl p-8">
         <p className="mb-5 text-sm text-muted-foreground">
           Focus the field below and press a key to inspect its browser event.
         </p>
@@ -263,23 +343,23 @@ export function KitWorkspace({ kit }: { kit: Kit }) {
         <pre className="mt-6 overflow-auto text-sm">{keyEvent || 'Waiting for a key…'}</pre>
       </section>
     )
-  const previewIndex =
-    result?.files?.findIndex((f) =>
-      f.blob.type.startsWith(
-        result.preview === 'audio' ? 'audio/' : result.preview === 'video' ? 'video/' : 'image/',
-      ),
-    ) ?? -1
-  const pdfIndex = result?.files?.findIndex((f) => f.blob.type === 'application/pdf') ?? -1
   const fileFirst = acceptsFiles(kit) && !showText(kit) && files.length === 0
+  const scientific =
+    kit.slug === 'scientific-calculator' || kit.slug === 'scientific-calculator-pro'
+  const outputText = result?.text ?? result?.markdown ?? result?.html ?? ''
   const filePicker = (
     <input
       ref={picker}
       type="file"
       multiple
-      accept={fileAccept(kit)}
-      onChange={(e) => {
-        if (e.target.files?.length) choose(Array.from(e.target.files))
-        e.target.value = ''
+      accept={
+        acceptsFiles(kit)
+          ? fileAccept(kit)
+          : '.txt,.md,.json,.csv,.tsv,.html,.css,.js,.ts,.sql,.yml,.yaml,.xml,.svg'
+      }
+      onChange={(event) => {
+        if (event.target.files?.length) choose(Array.from(event.target.files))
+        event.target.value = ''
       }}
       disabled={busy}
       className="sr-only"
@@ -287,383 +367,685 @@ export function KitWorkspace({ kit }: { kit: Kit }) {
       aria-label="Choose workspace files"
     />
   )
-  return (
+  function reset() {
+    fileReadId.current++
+    sourceIsFileText.current = false
+    setText('')
+    setSecondary('')
+    setFiles([])
+    setOptions(initialOptions)
+    setResult(null)
+    setError('')
+    setPane('input')
+    setZoom(100)
+    if (picker.current) picker.current.value = ''
+  }
+  function save(blob: Blob, name: string) {
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = name
+    link.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(outputText)
+      setCopied(true)
+      setTimeout(() => setCopied(false), 2000)
+    } catch {
+      setError('Clipboard access is unavailable. Select and copy the result manually.')
+    }
+  }
+  async function exportResult() {
+    if (!result) return
+    if (result.files && result.files.length > 1) {
+      await downloadBundle()
+      return
+    }
+    const first = result.files?.[0]
+    if (first) save(first.blob, first.name)
+    else save(new Blob([outputText], { type: 'text/plain;charset=utf-8' }), kit.slug + '.txt')
+  }
+  const actions = (
     <>
-      {filePicker}
-      {KIT_NOTES[kit.slug] && (
-        <p className="mb-5 rounded-xl bg-secondary/60 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
-          {KIT_NOTES[kit.slug]}
-        </p>
+      {canOpen && (
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => picker.current?.click()}
+          className={cn(styles.actionButton, 'liquid-glass-control')}
+        >
+          <FacetedGlyph kind="folder" size={13} />
+          Open
+        </button>
       )}
-      {fileFirst ? (
-        <section className={`liquid-glass-card ${styles.surface} rounded-2xl p-4 sm:p-6`}>
+      {busy ? (
+        <button
+          type="button"
+          onClick={() => abortRef.current?.abort()}
+          className={cn(styles.actionButton, 'liquid-glass-btn')}
+        >
+          <FacetedGlyph kind="spinner" size={13} className="animate-spin" />
+          Cancel
+        </button>
+      ) : (
+        <button
+          type="submit"
+          form="kit-workspace-form"
+          disabled={fileFirst}
+          className={cn(styles.actionButton, 'liquid-glass-btn-accent')}
+        >
+          <FacetedGlyph kind="wrench" size={13} />
+          {workbenchAction(kit)}
+        </button>
+      )}
+      <button
+        type="button"
+        disabled={busy}
+        onClick={reset}
+        aria-label="Reset tool"
+        title="Reset tool"
+        className={styles.iconButton}
+      >
+        <FacetedGlyph kind="refresh" size={13} />
+      </button>
+      {(['editor', 'generator', 'calculator'].includes(profile) || result?.text !== undefined) && (
+        <button
+          type="button"
+          disabled={!result || !outputText}
+          onClick={() => void copy()}
+          className={cn(styles.actionButton, 'liquid-glass-control')}
+        >
+          <FacetedGlyph kind={copied ? 'check' : 'copy'} size={13} />
+          {copied ? 'Copied' : 'Copy'}
+        </button>
+      )}
+      <button
+        type="button"
+        disabled={!result}
+        onClick={() => void exportResult()}
+        className={cn(styles.actionButton, 'liquid-glass-control')}
+      >
+        <FacetedGlyph kind="download" size={13} />
+        Export
+      </button>
+    </>
+  )
+  const sourceEditor = (
+    <div className={styles.editorPane}>
+      <label htmlFor="kit-primary-input" className={styles.editorLabel}>
+        {inputLabel(kit)}
+      </label>
+      <textarea
+        id="kit-primary-input"
+        aria-label={inputLabel(kit)}
+        value={text}
+        onChange={(event) => editText(event.target.value)}
+        disabled={busy}
+        spellCheck={false}
+        placeholder={sample(kit)}
+        className={styles.sourceText}
+      />
+      {secondaryInput && (
+        <>
+          <label htmlFor="kit-secondary-input" className={styles.editorLabel}>
+            {kit.slug === 'weighted-average'
+              ? 'Weights (one per value)'
+              : kit.slug === 'http-client'
+                ? 'Request body (optional)'
+                : kit.slug === 'csv-sort-filter'
+                  ? 'Keep rows containing (optional)'
+                  : 'Second input / comparison'}
+          </label>
+          <textarea
+            id="kit-secondary-input"
+            value={secondary}
+            onChange={(event) => setSecondary(event.target.value)}
+            disabled={busy}
+            spellCheck={false}
+            className={styles.sourceText}
+          />
+        </>
+      )}
+    </div>
+  )
+  const waitingOutput = (
+    <div className={styles.emptyOutput}>
+      <FacetedGlyph
+        kind={busy ? 'spinner' : 'file'}
+        size={26}
+        className={busy ? 'animate-spin' : ''}
+      />
+      <p>{busy ? progress : 'Your output appears here'}</p>
+    </div>
+  )
+  const output = result ? <KitResultView kit={kit} result={result} urls={urls} /> : waitingOutput
+  function inputPreview() {
+    const first = files[0],
+      url = sourceUrls[0]
+    if (first && url && first.type.startsWith('image/'))
+      return (
+        <div className={styles.canvasArea}>
+          <img
+            src={url}
+            alt="Original image"
+            className={styles.canvasImage}
+            style={{
+              width: zoom + '%',
+              height: zoom + '%',
+              maxWidth: 'none',
+              maxHeight: 'none',
+              flexShrink: 0,
+            }}
+          />
+        </div>
+      )
+    if (first && first.type === 'application/pdf')
+      return (
+        <div className="min-h-0 flex-1 overflow-auto p-4">
+          <KitPDFPreview file={first} />
+        </div>
+      )
+    if (first && url && first.type.startsWith('audio/'))
+      return (
+        <div className={styles.canvasArea}>
+          <audio controls src={url} className="w-full max-w-2xl" />
+        </div>
+      )
+    if (first && url && first.type.startsWith('video/'))
+      return (
+        <div className={styles.canvasArea}>
+          <video controls playsInline src={url} className="max-h-full max-w-full" />
+        </div>
+      )
+    if (files.length)
+      return (
+        <div className={styles.canvasArea}>
+          <div className="w-full max-w-xl space-y-3">
+            <h2 className="mb-5 text-center text-sm font-semibold">Selected files</h2>
+            {files.map((file, index) => (
+              <div key={index} className={styles.fileItem}>
+                <FacetedGlyph kind="file" size={18} />
+                <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                <span className="text-[10px] text-muted-foreground">
+                  {(file.size / 1024).toFixed(1)} KB
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )
+    return result ? (
+      output
+    ) : (
+      <div className={styles.emptyOutput}>
+        <FacetedGlyph kind={profile === 'generator' ? 'lock' : 'sliders'} size={30} />
+        <p>
+          {profile === 'generator'
+            ? 'Choose your settings, then generate'
+            : 'Adjust the settings to create your preview'}
+        </p>
+      </div>
+    )
+  }
+  const fieldView = (field: KitField) => (
+    <Field
+      key={field.key}
+      field={field}
+      value={options[field.key] ?? field.value}
+      disabled={busy}
+      onChange={(value) => setOptions((current) => ({ ...current, [field.key]: value }))}
+    />
+  )
+  const keypad = [
+    { label: 'sin', value: 'sin(' },
+    { label: 'cos', value: 'cos(' },
+    { label: 'tan', value: 'tan(' },
+    { label: '(', value: '(' },
+    { label: ')', value: ')' },
+    { label: 'ln', value: 'ln(' },
+    { label: 'log', value: 'log(' },
+    { label: '√', value: 'sqrt(' },
+    { label: 'x²', value: '^2' },
+    { label: 'xʸ', value: '^' },
+    { label: '7', value: '7' },
+    { label: '8', value: '8' },
+    { label: '9', value: '9' },
+    { label: '÷', value: '/' },
+    { label: 'AC', value: 'clear' },
+    { label: '4', value: '4' },
+    { label: '5', value: '5' },
+    { label: '6', value: '6' },
+    { label: '×', value: '*' },
+    { label: '⌫', value: 'backspace' },
+    { label: '1', value: '1' },
+    { label: '2', value: '2' },
+    { label: '3', value: '3' },
+    { label: '−', value: '-' },
+    { label: 'π', value: 'pi' },
+    { label: '0', value: '0' },
+    { label: '.', value: '.' },
+    { label: 'e', value: 'e' },
+    { label: '+', value: '+' },
+    { label: '=', value: 'equals' },
+  ]
+  return (
+    <div className={styles.toolWorkspace} data-profile={profile}>
+      {filePicker}
+      {toolbarTarget ? (
+        createPortal(actions, toolbarTarget)
+      ) : (
+        <div className={styles.stageBar}>{actions}</div>
+      )}
+      {error && (
+        <div
+          role="alert"
+          className={cn(
+            styles.inlineMessage,
+            'flex items-start gap-3 text-red-600 dark:text-red-400',
+          )}
+        >
+          <span className="flex-1 whitespace-pre-wrap break-words">{error}</span>
+          <button type="button" aria-label="Dismiss tool error" onClick={() => setError('')}>
+            <FacetedGlyph kind="close" size={12} />
+          </button>
+        </div>
+      )}
+      <form
+        id="kit-workspace-form"
+        aria-label={kit.name + ' controls'}
+        onSubmit={run}
+        className={fileFirst ? styles.emptyStage : styles.workbench}
+        data-profile={profile}
+        data-rail={groups.length > 1}
+        onDragOver={(event) => {
+          if (canOpen && event.dataTransfer.types.includes('Files')) {
+            event.preventDefault()
+            setDragging(true)
+          }
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDragging(false)
+        }}
+        onDrop={(event) => {
+          if (canOpen) {
+            event.preventDefault()
+            setDragging(false)
+            if (!busy && event.dataTransfer.files.length)
+              choose(Array.from(event.dataTransfer.files))
+          }
+        }}
+      >
+        {fileFirst ? (
           <div
-            className={`${styles.fileStage} ${dragging ? styles.dragging : ''}`}
-            onDragOver={(e) => {
-              e.preventDefault()
-              setDragging(true)
-            }}
-            onDragLeave={() => setDragging(false)}
-            onDrop={(e) => {
-              e.preventDefault()
-              setDragging(false)
-              choose(Array.from(e.dataTransfer.files))
-            }}
-            onPaste={(e) => {
-              if (e.clipboardData.files.length) {
-                e.preventDefault()
-                choose(Array.from(e.clipboardData.files))
+            className={cn(styles.dropCard, dragging && styles.dragging)}
+            tabIndex={0}
+            onPaste={(event) => {
+              if (event.clipboardData.files.length) {
+                event.preventDefault()
+                choose(Array.from(event.clipboardData.files))
               }
             }}
-            tabIndex={0}
           >
-            <span className="liquid-glass-control mb-6 flex h-20 w-20 items-center justify-center rounded-3xl text-brand-orange">
+            <span className={styles.dropIcon}>
               <FacetedGlyph
                 kind={
                   kit.engine === 'image'
                     ? 'image-plus'
-                    : kit.engine === 'pdf'
-                      ? 'file'
-                      : kit.engine === 'media'
-                        ? 'activity'
-                        : 'folder'
+                    : kit.engine === 'media'
+                      ? 'activity'
+                      : 'file'
                 }
-                size={35}
+                size={32}
               />
             </span>
-            <h2 className="font-heading text-xl font-bold tracking-tight sm:text-2xl">
-              {kit.engine === 'image'
-                ? 'Drop an image to get started'
-                : kit.engine === 'pdf'
-                  ? 'Drop your document here'
-                  : 'Drop your files here'}
+            <h2 className="text-2xl font-bold tracking-tight">
+              {fileAccept(kit) === 'image/*'
+                ? 'Drop a photo to get started'
+                : fileAccept(kit) === 'application/pdf'
+                  ? 'Drop your PDF to get started'
+                  : 'Drop your files to get started'}
             </h2>
-            <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
-              Open a file to start working in {kit.name}. Everything is processed on your device.
+            <p className="mx-auto mt-3 max-w-sm text-xs leading-relaxed text-muted-foreground">
+              {fileAccept(kit) === 'image/*'
+                ? 'JPEG, PNG, WebP, AVIF, GIF or a pasted screenshot'
+                : 'Choose a file from your device to open it in ' + kit.name + '.'}
             </p>
             <button
               type="button"
               onClick={() => picker.current?.click()}
-              className="liquid-glass-btn-accent mt-6 inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold"
+              className="liquid-glass-btn-accent mt-7 rounded-xl px-6 py-3 text-sm font-semibold"
             >
-              <FacetedGlyph kind="plus" size={14} />
               Choose files
             </button>
-            <p className="mt-5 text-[11px] text-muted-foreground">
-              Drag & drop · Up to 100 files · 128 MB combined
+            <p className="mt-6 text-[10px] text-muted-foreground">
+              Files stay on this device · Up to 100 files · 128 MB
             </p>
-            {error && (
-              <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
-                {error}
+            {KIT_NOTES[kit.slug] && (
+              <p className="mt-4 max-w-md text-xs leading-relaxed text-muted-foreground">
+                {KIT_NOTES[kit.slug]}
               </p>
             )}
           </div>
-        </section>
-      ) : (
-        <div className={styles.workspace}>
-          <form
-            onSubmit={run}
-            className={`liquid-glass-card ${styles.surface} rounded-2xl p-5 sm:p-6`}
-          >
-            <h2 className="mb-5 flex items-center gap-2 text-sm font-semibold">
-              <FacetedGlyph kind="sliders" size={16} /> Workspace
-            </h2>
-            {acceptsFiles(kit) && (
-              <div className="mb-5">
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => picker.current?.click()}
-                  onDragOver={(e) => {
-                    e.preventDefault()
-                    setDragging(true)
-                  }}
-                  onDragLeave={() => setDragging(false)}
-                  onDrop={(e) => {
-                    e.preventDefault()
-                    setDragging(false)
-                    if (!busy) choose(Array.from(e.dataTransfer.files))
-                  }}
-                  className={`flex min-h-36 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-5 text-center transition-colors ${dragging ? 'border-brand-orange bg-brand-orange/10' : 'border-border bg-background/30 hover:border-brand-orange/60'}`}
-                >
-                  <FacetedGlyph kind="attachment" size={24} />
-                  <span className="text-sm font-semibold">
-                    {files.length
-                      ? `${files.length} ${files.length === 1 ? 'file' : 'files'} selected`
-                      : 'Choose files or drop them here'}
-                  </span>
-                  <span className="text-[11px] text-muted-foreground">
-                    Up to 100 files · 128 MB combined · Processed on your device
-                  </span>
-                </button>
-                {files.length > 0 && (
-                  <div className="mt-3 flex items-start justify-between gap-3">
-                    <p className="break-all text-xs text-muted-foreground">
-                      {files
-                        .slice(0, 4)
-                        .map((f) => f.name)
-                        .join(', ')}
-                      {files.length > 4 ? ` +${files.length - 4} more` : ''}
-                    </p>
+        ) : (
+          <>
+            {groups.length > 1 && (
+              <nav aria-label="Editing tools" className={styles.toolRail}>
+                {groups.map((item) => (
+                  <button
+                    type="button"
+                    key={item.id}
+                    aria-label={item.label + ' settings'}
+                    title={item.label}
+                    aria-pressed={group.id === item.id}
+                    onClick={() => setGroupId(item.id)}
+                    className={styles.railButton}
+                  >
+                    <FacetedGlyph kind={item.icon} size={18} />
+                  </button>
+                ))}
+              </nav>
+            )}
+            <section
+              className={cn(styles.stage, dragging && styles.dragging)}
+              aria-label="Tool editing area"
+            >
+              <div className={styles.stageBar}>
+                {profile !== 'calculator' && profile !== 'generator' && (
+                  <div role="tablist" aria-label="Workspace views" className="flex gap-1">
                     <button
                       type="button"
-                      disabled={busy}
-                      onClick={() => {
-                        setFiles([])
-                        if (picker.current) picker.current.value = ''
-                      }}
-                      className="shrink-0 text-xs text-brand-orange"
+                      role="tab"
+                      aria-selected={pane === 'input'}
+                      onClick={() => setPane('input')}
+                      className={styles.stageTab}
                     >
-                      Clear
+                      {profile === 'editor'
+                        ? 'Input'
+                        : profile === 'document'
+                          ? 'Document'
+                          : 'Original'}
                     </button>
-                  </div>
-                )}
-              </div>
-            )}
-            {showText(kit) && (
-              <label className="mb-5 block text-xs font-medium text-muted-foreground">
-                {inputLabel(kit)}
-                <textarea
-                  value={text}
-                  onChange={(e) => setText(e.target.value)}
-                  disabled={busy}
-                  spellCheck={false}
-                  placeholder={sample(kit)}
-                  className="input mt-2 min-h-48 w-full resize-y font-mono text-sm leading-relaxed"
-                />
-              </label>
-            )}
-            {secondaryInput && (
-              <label className="mb-5 block text-xs font-medium text-muted-foreground">
-                {kit.slug === 'weighted-average'
-                  ? 'Weights (one per value)'
-                  : kit.slug === 'http-client'
-                    ? 'Request body (optional)'
-                    : kit.slug === 'csv-sort-filter'
-                      ? 'Keep rows containing (optional)'
-                      : 'Second input / comparison'}
-                <textarea
-                  value={secondary}
-                  onChange={(e) => setSecondary(e.target.value)}
-                  disabled={busy}
-                  spellCheck={false}
-                  className="input mt-2 min-h-28 w-full resize-y font-mono text-sm"
-                />
-              </label>
-            )}
-            {fields.length > 0 && (
-              <div className="mb-6 grid gap-4 sm:grid-cols-2">
-                {fields.map((f) => (
-                  <Field
-                    key={f.key}
-                    field={f}
-                    value={options[f.key] ?? f.value}
-                    disabled={busy}
-                    onChange={(value) => setOptions((o) => ({ ...o, [f.key]: value }))}
-                  />
-                ))}
-              </div>
-            )}
-            <div className="flex flex-wrap items-center gap-3">
-              <button
-                type="submit"
-                disabled={busy}
-                className="liquid-glass-btn-accent flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
-              >
-                <FacetedGlyph
-                  kind={busy ? 'spinner' : 'wrench'}
-                  size={16}
-                  className={busy ? 'animate-spin' : ''}
-                />
-                {busy ? 'Processing…' : kit.slug === 'http-client' ? 'Send request' : 'Run kit'}
-              </button>
-              {busy ? (
-                <button
-                  type="button"
-                  onClick={() => abortRef.current?.abort()}
-                  className="liquid-glass-btn rounded-full px-5 py-3 text-sm"
-                >
-                  Cancel
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setText('')
-                    setSecondary('')
-                    setFiles([])
-                    setOptions(initialOptions)
-                    setResult(null)
-                    setError('')
-                    if (picker.current) picker.current.value = ''
-                  }}
-                  className="px-2 py-2 text-xs text-muted-foreground hover:text-foreground"
-                >
-                  Reset
-                </button>
-              )}
-            </div>
-            {busy && (
-              <p role="status" className="mt-4 text-xs text-muted-foreground">
-                {progress}
-              </p>
-            )}
-            {error && (
-              <p
-                role="alert"
-                className="mt-4 whitespace-pre-wrap break-words text-sm text-red-600 dark:text-red-400"
-              >
-                {error}
-              </p>
-            )}
-          </form>
-          <section
-            aria-label="Kit result"
-            className={`liquid-glass-card ${styles.surface} min-w-0 rounded-2xl p-5 sm:p-6`}
-          >
-            <h2 className="mb-5 flex items-center gap-2 text-sm font-semibold">
-              <FacetedGlyph kind="check-circle" size={16} /> Result
-            </h2>
-            {!result && (
-              <div className="flex min-h-60 flex-col items-center justify-center gap-3 px-3 text-center">
-                <span className="liquid-glass-control flex h-14 w-14 items-center justify-center rounded-2xl">
-                  <FacetedGlyph kind={busy ? 'activity' : 'file'} size={25} />
-                </span>
-                <p className="text-sm font-medium">
-                  {busy ? 'Working on your device' : 'Your result will appear here'}
-                </p>
-                <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
-                  {busy ? progress : 'Add your input, adjust the settings and run the kit.'}
-                </p>
-              </div>
-            )}
-            {result && (
-              <>
-                {previewIndex >= 0 &&
-                  (result.preview === 'audio' ? (
-                    <audio controls src={urls[previewIndex]} className="mb-5 w-full" />
-                  ) : result.preview === 'video' ? (
-                    <video
-                      controls
-                      playsInline
-                      src={urls[previewIndex]}
-                      className="mb-5 max-h-96 w-full rounded-xl"
-                    />
-                  ) : (
-                    <img
-                      src={urls[previewIndex]}
-                      alt={`${kit.name} result`}
-                      className="mb-5 max-h-[480px] w-full rounded-xl bg-background/40 object-contain"
-                    />
-                  ))}
-                {pdfIndex >= 0 && result.files?.[pdfIndex] && (
-                  <PDFPreview file={result.files[pdfIndex]!.blob} />
-                )}
-                {result.html && (
-                  <iframe
-                    title={`${kit.name} preview`}
-                    sandbox={
-                      kit.slug === 'javascript-playground' || kit.slug === 'html-playground'
-                        ? 'allow-scripts'
-                        : ''
-                    }
-                    srcDoc={`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:"><style>body{margin:0;color:#172033;font-family:system-ui;overflow-wrap:anywhere}</style>${result.html}`}
-                    className="mb-5 h-72 w-full rounded-xl border border-border bg-white"
-                  />
-                )}
-                {result.markdown && (
-                  <div className="mb-5 max-h-[480px] space-y-3 overflow-auto rounded-xl bg-background/50 p-4 text-sm [&_h1]:text-2xl [&_h2]:text-xl [&_pre]:overflow-auto [&_pre]:bg-secondary [&_pre]:p-3 [&_a]:text-brand-orange">
-                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{result.markdown}</ReactMarkdown>
-                  </div>
-                )}
-                {result.text !== undefined && (
-                  <>
-                    <pre className="max-h-[480px] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-background/50 p-4 font-mono text-xs leading-relaxed">
-                      {result.text || 'No matches found.'}
-                    </pre>
-                    <div className="mt-3 flex gap-3">
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={pane === 'output'}
+                      onClick={() => setPane('output')}
+                      className={styles.stageTab}
+                    >
+                      {profile === 'canvas' || profile === 'document' ? 'Preview' : 'Output'}
+                    </button>
+                    {profile === 'editor' && (
                       <button
                         type="button"
-                        onClick={async () => {
-                          try {
-                            await navigator.clipboard.writeText(result.text || '')
-                            setCopied(true)
-                            setTimeout(() => setCopied(false), 2000)
-                          } catch {
-                            setError(
-                              'Clipboard access is unavailable. Select and copy the result manually.',
-                            )
-                          }
-                        }}
-                        className="liquid-glass-btn flex items-center gap-2 rounded-full px-4 py-2 text-xs"
+                        role="tab"
+                        aria-selected={pane === 'split'}
+                        onClick={() => setPane('split')}
+                        className={styles.stageTab}
                       >
-                        <FacetedGlyph kind={copied ? 'check' : 'copy'} size={13} />
-                        {copied ? 'Copied' : 'Copy result'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const url = URL.createObjectURL(
-                            new Blob([result.text || ''], { type: 'text/plain;charset=utf-8' }),
-                          )
-                          const a = document.createElement('a')
-                          a.href = url
-                          a.download = kit.slug + '.txt'
-                          a.click()
-                          setTimeout(() => URL.revokeObjectURL(url), 1000)
-                        }}
-                        className="liquid-glass-btn rounded-full px-4 py-2 text-xs"
-                      >
-                        Download text
-                      </button>
-                    </div>
-                  </>
-                )}
-                {result.files && result.files.length > 0 && (
-                  <div className="mt-5 space-y-2">
-                    {result.files.slice(0, 12).map((file, n) => (
-                      <a
-                        key={n}
-                        href={urls[n]}
-                        download={file.name}
-                        className="liquid-glass-btn flex items-center gap-2 rounded-xl px-4 py-3 text-xs"
-                      >
-                        <FacetedGlyph kind="download" size={15} />
-                        <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                        <span className="shrink-0 text-[10px] text-muted-foreground">
-                          {(file.blob.size / 1024).toFixed(1)} KB
-                        </span>
-                      </a>
-                    ))}
-                    {result.files.length > 1 && (
-                      <button
-                        onClick={downloadBundle}
-                        className="liquid-glass-btn-accent mt-2 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"
-                      >
-                        <FacetedGlyph kind="folder" size={15} /> Download all {result.files.length}{' '}
-                        files as ZIP
+                        Split
                       </button>
                     )}
                   </div>
                 )}
-              </>
-            )}
-          </section>
-        </div>
-      )}
-      {kit.engine === 'media' && (
-        <p className="mt-5 text-[11px] text-muted-foreground">
-          Media engine: FFmpeg ·{' '}
-          <a
-            href="https://github.com/ffmpegwasm/ffmpeg.wasm#license"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="underline underline-offset-2"
-          >
-            License and source
-          </a>
-        </p>
-      )}
-    </>
+                <span className={cn(styles.stageInfo, 'ml-auto')}>
+                  {files.length
+                    ? files[0]!.name + (files.length > 1 ? ' +' + (files.length - 1) : '')
+                    : profile === 'calculator'
+                      ? 'Calculate on your device'
+                      : text.length
+                        ? text.length.toLocaleString() + ' characters'
+                        : kit.name}
+                </span>
+                {showText(kit) && profile !== 'document' && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => {
+                      fileReadId.current++
+                      sourceIsFileText.current = false
+                      setFiles([])
+                      setText(sample(kit))
+                      setPane('input')
+                    }}
+                    className="shrink-0 text-[11px] font-medium text-brand-orange"
+                  >
+                    Sample
+                  </button>
+                )}
+              </div>
+              <div className={styles.stageArea}>
+                {profile === 'editor' ? (
+                  <div className={styles.editorGrid} data-split={pane === 'split'}>
+                    {pane !== 'output' && sourceEditor}
+                    {pane !== 'input' && (
+                      <section aria-label="Kit result" className={styles.editorPane}>
+                        <h2 className={styles.editorLabel}>Output</h2>
+                        {output}
+                      </section>
+                    )}
+                  </div>
+                ) : profile === 'calculator' ? (
+                  <div className={styles.formStage}>
+                    <div className={styles.formCard}>
+                      {showText(kit) && (
+                        <label className="mb-5 block text-xs font-medium text-muted-foreground">
+                          {scientific ? 'Expression · radians' : inputLabel(kit)}
+                          <textarea
+                            aria-label={scientific ? 'Calculator expression' : inputLabel(kit)}
+                            value={text}
+                            onChange={(event) => editText(event.target.value)}
+                            placeholder={sample(kit)}
+                            disabled={busy}
+                            rows={scientific ? 2 : 4}
+                            className="input mt-3 w-full resize-none font-mono text-lg"
+                          />
+                        </label>
+                      )}
+                      <div className={styles.numericFields}>{fields.map(fieldView)}</div>
+                      {secondaryInput && (
+                        <label className="mt-4 block text-xs">
+                          Weights
+                          <textarea
+                            value={secondary}
+                            onChange={(event) => setSecondary(event.target.value)}
+                            className="input mt-2 w-full"
+                          />
+                        </label>
+                      )}
+                      {scientific && (
+                        <div className={styles.calculatorKeys}>
+                          {keypad.map((key) => (
+                            <button
+                              key={key.label}
+                              type={key.value === 'equals' ? 'submit' : 'button'}
+                              disabled={busy}
+                              aria-label={
+                                key.value === 'backspace'
+                                  ? 'Delete last character'
+                                  : key.value === 'clear'
+                                    ? 'Clear expression'
+                                    : undefined
+                              }
+                              onClick={() => {
+                                if (key.value === 'equals') return
+                                setText((value) =>
+                                  key.value === 'clear'
+                                    ? ''
+                                    : key.value === 'backspace'
+                                      ? value.slice(0, -1)
+                                      : value + key.value,
+                                )
+                              }}
+                              className={cn(
+                                styles.calculatorKey,
+                                key.value === 'equals' && 'text-brand-orange',
+                              )}
+                            >
+                              {key.label}
+                            </button>
+                          ))}
+                        </div>
+                      )}
+                      {!scientific && (
+                        <button
+                          type="submit"
+                          disabled={busy}
+                          className="liquid-glass-btn-accent mt-7 w-full rounded-xl px-5 py-3 text-sm font-semibold"
+                        >
+                          Calculate
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ) : profile === 'document' && pane === 'input' ? (
+                  <div className={styles.formStage}>
+                    <div className={styles.formCard}>
+                      <KitDocumentItems value={text} onChange={setText} disabled={busy} />
+                    </div>
+                  </div>
+                ) : (
+                  <section aria-label="Kit result" className="flex min-h-0 flex-1 flex-col">
+                    {pane === 'output' ? output : inputPreview()}
+                  </section>
+                )}
+              </div>
+              {files[0]?.type.startsWith('image/') && pane === 'input' && (
+                <div className={styles.zoomBar}>
+                  <button
+                    type="button"
+                    aria-label="Zoom image out"
+                    disabled={zoom <= 25}
+                    onClick={() => setZoom((value) => Math.max(25, value - 25))}
+                    className={styles.iconButton}
+                  >
+                    −
+                  </button>
+                  <span>{zoom}%</span>
+                  <button
+                    type="button"
+                    aria-label="Zoom image in"
+                    disabled={zoom >= 200}
+                    onClick={() => setZoom((value) => Math.min(200, value + 25))}
+                    className={styles.iconButton}
+                  >
+                    +
+                  </button>
+                  <button type="button" onClick={() => setZoom(100)} className="px-2 text-xs">
+                    Fit
+                  </button>
+                </div>
+              )}
+            </section>
+            <aside
+              className={styles.inspector}
+              aria-label={profile === 'calculator' ? 'Calculation result' : 'Tool settings'}
+            >
+              {profile === 'calculator' ? (
+                <>
+                  <div className={styles.inspectorSection}>
+                    <h2 className={styles.inspectorHeading}>
+                      <FacetedGlyph kind="check-circle" size={14} />
+                      Result
+                    </h2>
+                    {output}
+                  </div>
+                </>
+              ) : (
+                <>
+                  <section className={styles.inspectorSection}>
+                    <h2 className={styles.inspectorHeading}>
+                      <FacetedGlyph kind="file" size={14} />
+                      {profile === 'document' ? 'Document details' : 'Document'}
+                    </h2>
+                    <p className="break-words text-xs leading-relaxed text-muted-foreground">
+                      {files.length
+                        ? files.length +
+                          ' file' +
+                          (files.length === 1 ? '' : 's') +
+                          ' · ' +
+                          (files.reduce((total, file) => total + file.size, 0) / 1024).toFixed(1) +
+                          ' KB'
+                        : text.length
+                          ? text.length.toLocaleString() +
+                            ' characters · ' +
+                            text.split('\n').length +
+                            ' lines'
+                          : 'No document yet.'}
+                    </p>
+                  </section>
+                  {showText(kit) && profile !== 'editor' && profile !== 'document' && (
+                    <section className={styles.inspectorSection}>
+                      <label className="block text-xs text-muted-foreground">
+                        {inputLabel(kit)}
+                        <textarea
+                          value={text}
+                          onChange={(event) => editText(event.target.value)}
+                          disabled={busy}
+                          spellCheck={false}
+                          placeholder={sample(kit)}
+                          className="input mt-3 min-h-28 w-full font-mono text-xs"
+                        />
+                      </label>
+                      {secondaryInput && (
+                        <label className="mt-4 block text-xs text-muted-foreground">
+                          Second input
+                          <textarea
+                            value={secondary}
+                            onChange={(event) => setSecondary(event.target.value)}
+                            disabled={busy}
+                            className="input mt-2 w-full text-xs"
+                          />
+                        </label>
+                      )}
+                    </section>
+                  )}
+                  {!!group.fields.length && (
+                    <section className={styles.inspectorSection}>
+                      <h2 className={styles.inspectorHeading}>
+                        <FacetedGlyph kind={group.icon} size={14} />
+                        {profile === 'document' ? 'Details' : group.label}
+                      </h2>
+                      <div className={styles.inspectorFields}>{group.fields.map(fieldView)}</div>
+                    </section>
+                  )}
+                </>
+              )}
+              {KIT_NOTES[kit.slug] && (
+                <section className={styles.inspectorSection}>
+                  <p className={styles.helpNote}>{KIT_NOTES[kit.slug]}</p>
+                </section>
+              )}
+              <section className={styles.inspectorSection}>
+                <details className={styles.helpNote}>
+                  <summary className="cursor-pointer font-semibold text-foreground">
+                    About this tool
+                  </summary>
+                  <p className="mt-3">{kit.description}</p>
+                  <p className="mt-3">
+                    {kit.slug === 'http-client'
+                      ? 'The endpoint you choose receives the request. Your browser enforces CORS.'
+                      : 'Processing happens on your device. Choose Export to keep a copy of the result.'}
+                  </p>
+                </details>
+              </section>
+              {kit.engine === 'media' && (
+                <div className={styles.inspectorSection}>
+                  <a
+                    href="https://github.com/ffmpegwasm/ffmpeg.wasm#license"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-[10px] text-muted-foreground underline underline-offset-2"
+                  >
+                    Media engine license and source
+                  </a>
+                </div>
+              )}
+            </aside>
+          </>
+        )}
+      </form>
+    </div>
   )
 }

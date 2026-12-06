@@ -43,7 +43,7 @@ The server chooses a fixed LaTeX prompt. Source is placed in an untrusted contex
 - Packages, browser memory, cache capacity and device speed constrain compilation. This is not a complete desktop TeX installation. Uploaded `.sty`, `.cls`, fonts and other assets can extend a project.
 - BibTeX is supported; Biber, shell escape and external programs are not configured. Use compatible bibliography settings or supply a prebuilt `.bbl`.
 - Text extraction and RTL copy/paste behavior vary between PDF readers. Review exported documents in the reader or downstream service you intend to use.
-- The math-only Kits tool remains separate from this document editor.
+- The LaTeX Kit embeds this document editor with a separate `kits-local` draft namespace; the chat AI form is hidden in Kits. The Career Advisor retains AI editing and its existing layout.
 
 Source and license links: `/licenses/latex-engine.txt`, with the AGPL and Amiri OFL texts alongside it. Original bidi source, documentation and license: `/latex-source/bidi-26.01.08.tds.zip`.
 

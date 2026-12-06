@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 import { KITS, KIT_CATEGORIES, kitHref } from '../lib/kits/catalog'
 import { workspaceFields } from '../lib/kits/workspace-config'
+import {
+  KIT_SIDEBAR_STARTERS,
+  workbenchAction,
+  workbenchControls,
+  workbenchProfile,
+} from '../lib/kits/workbench'
 import { TEXT_SLUGS, runText } from '../lib/kits/engines/text'
 import { DATA_SLUGS, runData } from '../lib/kits/engines/data'
 import { CALCULATOR_SLUGS, runCalculator, evaluateMath } from '../lib/kits/engines/calculator'
@@ -75,6 +81,32 @@ async function main() {
   check(KITS.length === 548, 'Verified 548-tool inventory')
   check(new Set(KITS.map((k) => k.slug)).size === KITS.length, 'Unique slugs')
   check(new Set(KITS.map(kitHref)).size === KITS.length, 'Unique URLs')
+  for (const kit of KITS) {
+    const fields = workspaceFields(kit)
+    const groups = workbenchControls(kit, fields)
+    assert.deepEqual(
+      groups.flatMap((group) => group.fields.map((field) => field.key)).sort(),
+      fields.map((field) => field.key).sort(),
+      kit.slug + ' retains all controls in its workspace',
+    )
+    checks++
+    check(!!workbenchProfile(kit), kit.slug + ' opens in a supported workbench')
+  }
+  for (const [category, slugs] of Object.entries(KIT_SIDEBAR_STARTERS)) {
+    for (const slug of slugs)
+      check(
+        KITS.some((kit) => kit.slug === slug && kit.category === category),
+        'Sidebar shortcut resolves: ' + slug,
+      )
+  }
+  check(
+    workbenchAction(KITS.find((kit) => kit.slug === 'photo-editor')!) === 'Apply changes',
+    'Photo editor is not misclassified as a converter',
+  )
+  check(
+    workbenchAction(KITS.find((kit) => kit.slug === 'jpg-to-png')!) === 'Convert',
+    'Image conversions retain their conversion action',
+  )
   // The dashboard must preserve the actual file across navigation, without storing or uploading it.
   const handoffFile = new File(['name,value\nAmina,3'], 'fixture.CSV')
   handOffKitFiles('csv-studio', [handoffFile])

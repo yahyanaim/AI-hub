@@ -2,16 +2,39 @@
 
 import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
-import { KIT_CATEGORIES, KITS } from '@/lib/kits/catalog'
+import { ThemeToggle } from '@/components/layout/ThemeToggle'
+import { KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
 import { cn } from '@/lib/utils'
-import styles from './kits.module.css'
+import { KIT_SIDEBAR_STARTERS } from '@/lib/kits/workbench'
+import styles from './workbench.module.css'
 
-export function KitsSidebar() {
+export function KitsSidebar({
+  collapsed,
+  onToggle,
+  onNavigate,
+}: {
+  collapsed: boolean
+  onToggle: () => void
+  onNavigate: () => void
+}) {
   const pathname = usePathname()
   const params = useSearchParams()
-  const [open, setOpen] = useState(false)
+  const [query, setQuery] = useState('')
+  const [expanded, setExpanded] = useState<Record<string, boolean>>({})
+  const navigation = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const category = pathname.split('/')[2]
+    if (!category) return
+    setExpanded({ [category]: true })
+    const frame = requestAnimationFrame(() =>
+      navigation.current
+        ?.querySelector('[data-active-kit="true"]')
+        ?.scrollIntoView({ block: 'nearest' }),
+    )
+    return () => cancelAnimationFrame(frame)
+  }, [pathname])
   const links = [
     {
       href: '/kits',
@@ -38,89 +61,193 @@ export function KitsSidebar() {
       active: params.get('view') === 'favorites',
     },
   ]
+  const normalized = query.trim().toLowerCase()
+  const navigate = () => {
+    setQuery('')
+    onNavigate()
+  }
   return (
-    <aside className={`${styles.sidebar} liquid-glass-sidebar rounded-2xl`}>
-      <div className="flex items-center justify-between gap-2 p-4 pb-3">
+    <aside
+      id="kits-sidebar"
+      aria-label="Kits sidebar"
+      className={cn(styles.appSidebar, 'liquid-glass-sidebar')}
+    >
+      <div className={styles.sidebarBrand}>
         <Link
           href="/kits"
-          onClick={() => setOpen(false)}
-          className="flex items-center gap-2 text-sm font-bold"
+          onClick={navigate}
+          aria-label="Kits by AIHubTools"
+          className="flex min-w-0 items-center gap-2.5"
         >
-          <span className="liquid-glass-control flex h-8 w-8 items-center justify-center rounded-lg text-brand-orange">
-            <FacetedGlyph kind="wrench" size={17} />
+          <span className="liquid-glass-control flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-brand-orange">
+            <FacetedGlyph kind="wrench" size={18} />
           </span>
-          Kits <span className="text-[10px] font-medium text-muted-foreground">by AIHubTools</span>
+          <span className={styles.sidebarLabel}>
+            <strong className="block text-sm">AIHubTools</strong>
+            <span className="text-[10px] text-muted-foreground">Kits workspace</span>
+          </span>
         </Link>
         <button
           type="button"
-          aria-label="Toggle Kits navigation"
-          aria-expanded={open}
-          aria-controls="kits-navigation"
-          onClick={() => setOpen(!open)}
-          className="rounded-lg p-2 lg:hidden"
+          onClick={onToggle}
+          aria-label={collapsed ? 'Expand Kits sidebar' : 'Collapse Kits sidebar'}
+          className={cn(styles.iconButton, styles.desktopCollapse)}
         >
-          <FacetedGlyph kind={open ? 'close' : 'menu'} size={15} />
+          <FacetedGlyph kind={collapsed ? 'chevron-right' : 'panel-close'} size={15} />
+        </button>
+        <button
+          type="button"
+          onClick={onNavigate}
+          aria-label="Close Kits navigation"
+          className={cn(styles.iconButton, styles.mobileClose)}
+        >
+          <FacetedGlyph kind="close" size={15} />
         </button>
       </div>
-      <div id="kits-navigation" className={cn(styles.sidebarBody, !open && styles.sidebarClosed)}>
-        <form
-          action="/kits"
-          className="liquid-glass-control mx-3 mb-4 flex items-center gap-2 rounded-xl px-3 py-2.5"
-        >
-          <FacetedGlyph kind="search" size={13} />
-          <input
-            name="q"
-            type="search"
-            aria-label="Find a kit from the sidebar"
-            placeholder="Find a tool…"
-            className="min-w-0 w-full bg-transparent text-xs outline-none"
-          />
-        </form>
-        <nav aria-label="Kits navigation" className="space-y-1 px-3">
+      <div className={styles.sidebarSearch}>
+        <FacetedGlyph kind="search" size={14} />
+        <input
+          id="kits-sidebar-search"
+          type="search"
+          value={query}
+          onChange={(event) => {
+            if (collapsed) onToggle()
+            setQuery(event.target.value)
+          }}
+          aria-label="Find a kit from the sidebar"
+          placeholder="Search tools…"
+          className={styles.sidebarLabel}
+        />
+      </div>
+      <nav ref={navigation} aria-label="Kits navigation" className={styles.sidebarScroll}>
+        <div className="mb-5 space-y-1">
           {links.map((link) => (
             <Link
               key={link.href}
               href={link.href}
-              onClick={() => setOpen(false)}
+              onClick={navigate}
+              title={link.label}
               aria-current={link.active ? 'page' : undefined}
               className={cn(styles.navLink, link.active && styles.navActive)}
             >
-              <FacetedGlyph kind={link.icon} size={14} />
-              {link.label}
+              <FacetedGlyph kind={link.icon} size={15} />
+              <span className={styles.sidebarLabel}>{link.label}</span>
               {link.label === 'All kits' && (
-                <span className="ml-auto text-[10px] opacity-60">{KITS.length}</span>
+                <span className={cn(styles.sidebarLabel, 'ml-auto text-[10px] opacity-60')}>
+                  {KITS.length}
+                </span>
               )}
             </Link>
           ))}
-          <p className="px-3 pb-1 pt-5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
-            Categories
-          </p>
-          {KIT_CATEGORIES.map((category) => {
-            const active = pathname.startsWith(`/kits/${category.slug}`)
-            return (
-              <Link
-                key={category.slug}
-                href={`/kits/${category.slug}`}
-                onClick={() => setOpen(false)}
-                aria-current={active ? 'page' : undefined}
-                className={cn(styles.navLink, active && styles.navActive)}
-              >
-                <FacetedGlyph kind={category.icon} size={14} />
-                {category.name}
-                <span className="ml-auto text-[10px] tabular-nums opacity-60">
-                  {KITS.filter((kit) => kit.category === category.slug).length}
-                </span>
-              </Link>
-            )
-          })}
-        </nav>
-        <div className="mx-4 mb-4 mt-5 border-t border-border pt-4 text-[10px] leading-relaxed text-muted-foreground">
-          <span className="mb-1 flex items-center gap-1.5 text-foreground">
-            <FacetedGlyph kind="lock" size={11} /> A workspace on your device
-          </span>
-          Free tools. No account required.
         </div>
-      </div>
+        <p
+          className={cn(
+            styles.sidebarLabel,
+            'mb-2 px-3 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground',
+          )}
+        >
+          Tools
+        </p>
+        {KIT_CATEGORIES.map((category) => {
+          const all = KITS.filter((kit) => kit.category === category.slug)
+          const featured = (KIT_SIDEBAR_STARTERS[category.slug] || []).flatMap((slug) =>
+            all.filter((kit) => kit.slug === slug),
+          )
+          const current = all.find((kit) => pathname === kitHref(kit))
+          const shortcuts = featured.length ? featured : all.slice(0, 3)
+          const tools = normalized
+            ? all.filter((kit) => (kit.name + ' ' + kit.slug).toLowerCase().includes(normalized))
+            : current && !shortcuts.some((kit) => kit.slug === current.slug)
+              ? [...shortcuts, current]
+              : shortcuts
+          if (normalized && !tools.length) return null
+          const active = pathname.startsWith('/kits/' + category.slug)
+          const isOpen = !collapsed && (normalized ? true : (expanded[category.slug] ?? active))
+          return (
+            <div key={category.slug} className="mb-1">
+              <div className={cn(styles.categoryRow, active && styles.navActive)}>
+                <Link
+                  href={'/kits/' + category.slug}
+                  title={category.name}
+                  onClick={navigate}
+                  className={styles.categoryLink}
+                >
+                  <FacetedGlyph kind={category.icon} size={15} />
+                  <span className={styles.sidebarLabel}>{category.name}</span>
+                  <span
+                    className={cn(
+                      styles.sidebarLabel,
+                      'ml-auto text-[10px] tabular-nums opacity-60',
+                    )}
+                  >
+                    {all.length}
+                  </span>
+                </Link>
+                {!collapsed && (
+                  <button
+                    type="button"
+                    aria-label={(isOpen ? 'Collapse ' : 'Expand ') + category.name}
+                    aria-expanded={isOpen}
+                    onClick={() => setExpanded((value) => ({ ...value, [category.slug]: !isOpen }))}
+                    className={styles.categoryToggle}
+                  >
+                    <FacetedGlyph kind={isOpen ? 'chevron-down' : 'chevron-right'} size={9} />
+                  </button>
+                )}
+              </div>
+              {isOpen && (
+                <ul className={styles.toolLinks}>
+                  {tools.map((kit) => (
+                    <li key={kit.slug}>
+                      <Link
+                        href={kitHref(kit)}
+                        prefetch={false}
+                        onClick={navigate}
+                        aria-current={pathname === kitHref(kit) ? 'page' : undefined}
+                        data-active-kit={pathname === kitHref(kit) ? 'true' : undefined}
+                        className={cn(
+                          styles.toolLink,
+                          pathname === kitHref(kit) && styles.toolLinkActive,
+                        )}
+                      >
+                        {kit.name}
+                      </Link>
+                    </li>
+                  ))}
+                  {!normalized && (
+                    <li>
+                      <Link
+                        href={'/kits/' + category.slug}
+                        onClick={navigate}
+                        className={cn(styles.toolLink, 'font-medium')}
+                      >
+                        All {all.length} →
+                      </Link>
+                    </li>
+                  )}
+                </ul>
+              )}
+            </div>
+          )
+        })}
+        {normalized &&
+          !KITS.some((kit) => (kit.name + ' ' + kit.slug).toLowerCase().includes(normalized)) && (
+            <p className="px-3 py-6 text-xs text-muted-foreground">No tools found.</p>
+          )}
+      </nav>
+      <footer className={styles.sidebarFooter}>
+        <Link href="/" title="Back to AIHubTools" className={styles.backToSite}>
+          <FacetedGlyph kind="chevron-left" size={13} />
+          <span className={styles.sidebarLabel}>Back to AIHubTools</span>
+        </Link>
+        <div className="flex items-center justify-between gap-2">
+          <div className={cn(styles.sidebarLabel, 'flex gap-3 text-[10px] text-muted-foreground')}>
+            <Link href="/support">Support</Link>
+            <Link href="/privacy">Privacy</Link>
+          </div>
+          <ThemeToggle />
+        </div>
+      </footer>
     </aside>
   )
 }

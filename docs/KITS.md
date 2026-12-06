@@ -1,6 +1,6 @@
 # Kits
 
-Kits adds 548 browser tools at `/kits`, using AIHubTools' existing fonts, orange accent, navigation, spacing and Liquid Glass classes. The inventory covers the 548 unique tool routes observed across Jellykit's public categories. Tool names describe their function; processors, UI and copy are implemented in this repository. No Jellykit source code, branding or hosted tool embeds are used.
+Kits adds 548 browser tools at `/kits`, using AIHubTools' existing fonts, orange accent and Liquid Glass surfaces in a dedicated application layout. The inventory covers the 548 unique tool routes observed across Jellykit's public categories. Tool names describe their function; processors, UI and copy are implemented in this repository. No Jellykit source code, branding or hosted tool embeds are used.
 
 ## Routes and modules
 
@@ -15,11 +15,23 @@ Kits adds 548 browser tools at `/kits`, using AIHubTools' existing fonts, orange
 
 Kits is independent of the external resource seeds and their vote/bookmark/account model. No database migration, API key or account is needed. All tool pages have canonical URLs and are listed in the sitemap. Unknown categories and mismatched tool/category combinations return 404.
 
+## Application layout
+
+All 548 tool routes use `KitsShell` and `KitToolFrame`. Kits opens as a full-height application with its own collapsible navigation, compact tool header, action bar and status bar. The public marketing navbar, promotion, footer and floating chat widget are hidden only on Kits routes. The dashboard and sponsor announcement remain inside this shell.
+
+The sidebar follows the reference site's category/shortcut arrangement: featured tools, the current tool when different, and a link to the full category. Search finds any of the 548 tools. On mobile the sidebar becomes a dismissible drawer; desktop collapse state survives tool navigation. Favorites and related tools are available in the tool header.
+
+`lib/kits/workbench.ts` assigns each registered tool to a workspace family. File/image/PDF tools use a canvas with settings on the right; text/code/data tools use an extended editor with input/output/split views; calculators use a values area and results inspector; generators use an output stage with settings; business documents have an editable line-item table. Studio tools group their controls into a narrow editing rail. Existing processors and their capability limits are retained.
+
+Open, Process/Format/Generate/Calculate, Reset, Copy and Export operate on the active workspace. Tool outputs render in the work area rather than a separate page card. Images and PDFs can be viewed immediately after opening. Small text files (up to 2 MB) open into the editor; larger files can still be processed from the selected file. Manual text changes take precedence over the original file.
+
+The LaTeX Kit reuses the complete local document editor from the Career Advisor in embedded mode. It hides the duplicate editor header and AI form; projects use the separate `kits-local` IndexedDB namespace. TeX engines load only on Compile. See [LaTeX architecture, runtime downloads and limits](LATEX.md).
+
 ## Processing and storage
 
 Text, code, data, security and calculation operations run in a dedicated worker with a 45-second timeout. Regular-expression execution can therefore be cancelled without locking the page. Image tools use Canvas. PDF editing and encryption use pdf-lib and LibPDF; PDF.js renders previews and extracts text. Media transformations use a dedicated single-thread FFmpeg worker, terminated after each operation. Recording uses browser permission prompts and MediaRecorder.
 
-Selected files and typed content remain in component memory. Resetting or leaving the workspace releases result object URLs and aborts pending work. Favorites and the last 24 opened tool slugs are saved to localStorage. File contents, passwords, encryption keys and request bodies are not persisted. Existing site analytics still record page visits.
+Selected files and typed content remain in component memory, except LaTeX projects, which explicitly save drafts and assets in browser IndexedDB. Resetting or leaving the workspace releases result object URLs and aborts pending work. Favorites and the last 24 opened tool slugs are saved to localStorage. File contents, passwords, encryption keys and request bodies are not persisted. Existing site analytics still record page visits.
 
 The HTTP client is intentionally an outbound network tool. Its workspace identifies the destination, requires an explicit Send request action, omits credentials and referrers, respects CORS, and limits displayed responses to 2 MB. HTML/CSS/JavaScript previews use sandboxed iframes with a separate CSP that prevents network access and access to the parent page.
 
@@ -36,7 +48,7 @@ Only `/kits` and the local runtime assets receive WebAssembly CSP permission. Ca
 The registry covers all 548 tools, with shared implementations for related operations. It does not claim every advanced feature or interface of another website. Important boundaries are shown directly in the relevant workspace:
 
 - Word and PowerPoint conversions export text, without reproducing original layouts.
-- HTML and Markdown to PDF simplify formatting. LaTeX supports math previews, not full TeX document compilation.
+- HTML and Markdown to PDF simplify formatting. The LaTeX document workspace supports pdfLaTeX/XeLaTeX within its available packages, browser memory and download limits.
 - PDF signatures are visual signatures, not certificate-based digital signatures.
 - PDF compression rasterizes selected pages; text, forms and links are flattened, and some inputs grow larger.
 - PDF redaction rebuilds rasterized pages after masking content. Blank-page detection is heuristic; outputs should be reviewed.

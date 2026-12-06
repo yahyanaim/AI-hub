@@ -40,6 +40,7 @@ type Suggestion = {
   after: string
 }
 type Props = {
+  embedded?: boolean
   owner: string
   aiAvailable: boolean
   aiUnavailableReason?: string
@@ -58,6 +59,7 @@ function download(blob: Blob, filename: string) {
 }
 
 export function LatexWorkspace({
+  embedded = false,
   owner,
   aiAvailable,
   aiUnavailableReason,
@@ -452,30 +454,32 @@ export function LatexWorkspace({
 
   return (
     <section ref={workspace} className={styles.workspace} aria-label="LaTeX editor">
-      <header
-        className="flex flex-wrap items-center gap-2 border-b border-border/70 px-3 py-3 sm:px-4"
-        style={{ paddingTop: 'max(.75rem, env(safe-area-inset-top))' }}
-      >
-        <span className="liquid-glass-control flex h-9 w-9 items-center justify-center rounded-xl text-brand-orange">
-          <FacetedGlyph kind="repository" size={18} />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-sm font-bold">LaTeX editor</h2>
-          <p className="text-[10px] text-muted-foreground">
-            Your source. Your PDF. On your device.
-          </p>
-        </div>
-        <button
-          className={styles.iconButton}
-          aria-label={fullscreen ? 'Exit full screen' : 'Expand LaTeX editor'}
-          onClick={onToggleFullscreen}
+      {!embedded && (
+        <header
+          className="flex flex-wrap items-center gap-2 border-b border-border/70 px-3 py-3 sm:px-4"
+          style={{ paddingTop: 'max(.75rem, env(safe-area-inset-top))' }}
         >
-          <FacetedGlyph kind={fullscreen ? 'panel-close' : 'panel'} size={16} />
-        </button>
-        <button className={styles.iconButton} aria-label="Close LaTeX editor" onClick={onClose}>
-          <FacetedGlyph kind="close" size={15} />
-        </button>
-      </header>
+          <span className="liquid-glass-control flex h-9 w-9 items-center justify-center rounded-xl text-brand-orange">
+            <FacetedGlyph kind="repository" size={18} />
+          </span>
+          <div className="min-w-0 flex-1">
+            <h2 className="text-sm font-bold">LaTeX editor</h2>
+            <p className="text-[10px] text-muted-foreground">
+              Your source. Your PDF. On your device.
+            </p>
+          </div>
+          <button
+            className={styles.iconButton}
+            aria-label={fullscreen ? 'Exit full screen' : 'Expand LaTeX editor'}
+            onClick={onToggleFullscreen}
+          >
+            <FacetedGlyph kind={fullscreen ? 'panel-close' : 'panel'} size={16} />
+          </button>
+          <button className={styles.iconButton} aria-label="Close LaTeX editor" onClick={onClose}>
+            <FacetedGlyph kind="close" size={15} />
+          </button>
+        </header>
+      )}
       {project ? (
         <>
           <div className="flex flex-wrap items-center gap-2 border-b border-border/60 px-3 py-2">
@@ -1020,7 +1024,7 @@ export function LatexWorkspace({
               </div>
             )}
           </div>
-          {!suggestion && (
+          {!embedded && !suggestion && (
             <div className="shrink-0 border-t border-border/60 bg-background/25 px-3 py-3">
               <div className="mb-2 flex items-center justify-between gap-2 text-[10px]">
                 <span className="flex items-center gap-1.5 font-semibold">
