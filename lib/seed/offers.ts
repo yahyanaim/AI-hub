@@ -19047,4 +19047,89 @@ export const SEED_OFFERS: Offer[] = [
     createdAt: '2026-12-05T17:38:26.000Z',
     updatedAt: '2026-12-05T17:38:26.000Z',
   },
+  {
+    id: 'o352',
+    slug: 'from-code-to-production-saas-kit',
+    name: 'From Code to Production – Clean Architecture SaaS Kit & Claude Code System',
+    tagline: 'Free 16-chapter SaaS engineering book, Clean Architecture repo, Liquid Glass UI, Master Prompt and Claude Code Multi-Agent Playbook',
+    description:
+      'A complete open-source engineering kit to design, secure, budget, and ship production-ready multi-tenant SaaS applications with AI agents instead of fragile vibe-coded demos. The bundle connects five practical resources: (1) the Clean Architecture SaaS Boilerplate repository on GitHub, a hardened TypeScript modular monolith featuring strict domain-port boundaries, workspace multi-tenancy (org_id), RBAC, rotating HttpOnly sessions, 2FA TOTP and Passkeys, CSRF and SSRF protection, verified raw-body Stripe webhooks, transactional outbox and background workers, SQLite-to-PostgreSQL parity, CLI developer tools (doctor, seed, db:reset, gen:feature), bilingual documentation with Archify 3.3 diagrams, and 48 automated test suites; (2) Saas Guide.pdf (From Code to Production, 86 pages across 16 chapters) covering MVP scoping, failure paths, relational data isolation, OWASP security headers, $0 to $100 monthly budget envelopes, atomic AI quota ledgers, backup restore drills, and a 12-gate launch audit; (3) Claude Code Multi Agent Orchestration.pdf, an implementation playbook for coordinating specialized Claude Code agents across architecture, vertical-slice coding, testing, and security review; (4) the adaptive SaaS Master Prompt (.md) that inspects your repository first, interviews you on your SaaS idea and workload assumptions, builds a Subsystem Activation Matrix, and delivers verified vertical slices gate by gate; and (5) the Vaso optical Liquid Glass UI library for high-contrast light and dark React interfaces.',
+    nameAr: 'من الكود إلى الإنتاج – حزمة بناء SaaS بالبنية النظيفة ومنظومة Claude Code',
+    taglineAr: 'كتاب هندسة SaaS مجاني من 16 فصلاً، ومستودع Clean Architecture، وواجهة Liquid Glass، وMaster Prompt ودليل الوكلاء المتعددين في Claude Code',
+    descriptionAr:
+      'حزمة هندسية مجانية ومفتوحة المصدر لتصميم وتأمين وضبط تكلفة وإطلاق تطبيقات SaaS متعددة المستأجرين جاهزة للإنتاج الفعلي باستخدام وكلاء الذكاء الاصطناعي بدلاً من النماذج العشوائية الهشة. تربط الحزمة خمسة موارد متكاملة: (1) مستودع قالب Clean Architecture SaaS على GitHub المبني كـ Modular Monolith محصّن بـ TypeScript مع فصل صارم لطبقات الـ Domain وعزل المستأجرين (org_id) وصلاحيات الأدوار والجلسات المحمية والمصادقة الثنائية ومفاتيح المرور وحماية CSRF وSSRF ومعالجة Webhooks الموقّعة لـ Stripe ونمط Transactional Outbox وطابور المهام الخلفية وتكافؤ SQLite وPostgreSQL وأدوات CLI وتوثيق ثنائي اللغة بمخططات Archify 3.3 و48 مجموعة اختبار آلية؛ (2) كتاب Saas Guide.pdf (From Code to Production في 86 صفحة و16 فصلاً) لتحديد الـ MVP ومسارات الفشل وعزل البيانات وترويسات الأمان وميزانيات التشغيل من 0 إلى 100 دولار شهرياً وحجز الحصص الذري لميزات الذكاء الاصطناعي واختبارات الاستعادة؛ (3) الدليل التطبيقي Claude Code Multi Agent Orchestration.pdf لتنسيق الوكلاء المتعددين في Claude Code بين التصميم وبناء الشرائح والاختبار والتدقيق الأمني؛ (4) ملف التوجيه المعماري SaaS Master Prompt (.md) الذي يفحص المستودع أولاً ويحاورك حول فكرة مشروعك وحجم الاستخدام المتوقع ويعتمد مصفوفة المكونات والميزانية قبل كتابة أي كود؛ و(5) مكتبة واجهات الزجاج السائل البصرية Vaso لبناء مكونات React عصرية عالية التباين والوضوح.',
+    url: 'https://github.com/yahyanaim/Architecture',
+    logoUrl: '/logos/clean-architecture.png',
+    category: 'guide',
+    tags: [
+      'free',
+      'saas',
+      'clean-architecture',
+      'claude-code',
+      'multi-agent',
+      'master-prompt',
+      'liquid-glass',
+      'open-source',
+      'guide',
+    ],
+    pricing: 'free',
+    steps: [
+      {
+        title: 'Clone & run the Clean Architecture SaaS starter on GitHub',
+        description:
+          'Clone the Clean Architecture repository and run npm ci, npm run seed, npm run doctor, and npm run dev at $0 local cost. Explore the domain/infrastructure/API layers, demo workspaces, CLI generators, bilingual docs (/docs), and 48 automated architecture and tenancy test suites so you never rebuild auth, RBAC, or billing foundations from scratch.',
+        url: 'https://github.com/yahyanaim/Architecture',
+      },
+      {
+        title: 'Inspect the Vaso Liquid Glass UI library',
+        description:
+          'Open the huozhi/vaso repository to review the optical refraction Liquid Glass React component API (radius, depth, blur, dispersion) powering the navigation bars, glass pills, inputs, and high-contrast light/dark SaaS surfaces.',
+        url: 'https://github.com/huozhi/vaso',
+      },
+      {
+        title: 'Download the SaaS Guide, Multi-Agent Playbook & Master Prompt from Google Drive',
+        description:
+          'Open the shared Saas Project Materials Google Drive folder to download Saas Guide.pdf (From Code to Production, 16 chapters), Claude Code Multi Agent Orchestration.pdf (implementation playbook), and the adaptive SaaS Master Prompt (.md).',
+        url: 'https://drive.google.com/drive/folders/1-y2bOKOWDAi_uYOGerOy9lEnI-xdKN7x?usp=sharing',
+      },
+      {
+        title: 'Build your SaaS gate-by-gate with Claude Code',
+        description:
+          'Place the Master Prompt as CLAUDE.md at the root of your Clean Architecture project and apply the Multi-Agent Orchestration playbook in Claude Code. Let Claude inspect the existing starter first, answer the six system discovery and workload questions, approve the Subsystem Activation Matrix and monthly cost envelope, then ship and verify each vertical slice up to the 12-gate launch audit.',
+        url: 'https://drive.google.com/drive/folders/1-y2bOKOWDAi_uYOGerOy9lEnI-xdKN7x?usp=sharing',
+      },
+    ],
+    stepsAr: [
+      {
+        title: 'استنسخ وشغّل قالب Clean Architecture SaaS من GitHub',
+        description:
+          'استنسخ المستودع الرسمي وشغّل npm ci وnpm run seed وnpm run doctor وnpm run dev محلياً بدون أي تكلفة. استعرض طبقات النطاق والبنية التحتية والـ API ومساحات العمل التجريبية والتوثيق ثنائي اللغة (/docs) و48 مجموعة اختبار آلية بدل إعادة بناء المصادقة والصلاحيات والفوترة من الصفر.',
+        url: 'https://github.com/yahyanaim/Architecture',
+      },
+      {
+        title: 'تعرّف على مكتبة واجهات الزجاج السائل Vaso',
+        description:
+          'افتح مستودع huozhi/vaso للاطلاع على خصائص مكتبة الانكسار البصري الزجاجي في React المستخدمة في أشرطة التنقل والشارات وحقول الإدخال والبطاقات عالية التباين في الوضعين الفاتح والداكن.',
+        url: 'https://github.com/huozhi/vaso',
+      },
+      {
+        title: 'حمّل كتاب الـ SaaS ودليل الوكلاء المتعددين والـ Master Prompt من Google Drive',
+        description:
+          'افتح مجلد Saas Project Materials العام على Google Drive وحمّل الملفات الثلاثة: كتاب Saas Guide.pdf (16 فصلاً)، والدليل التطبيقي Claude Code Multi Agent Orchestration.pdf، وملف التوجيه المعماري SaaS Master Prompt (.md).',
+        url: 'https://drive.google.com/drive/folders/1-y2bOKOWDAi_uYOGerOy9lEnI-xdKN7x?usp=sharing',
+      },
+      {
+        title: 'ابنِ مشروعك عبر البوابات المنظّمة في Claude Code',
+        description:
+          'احفظ ملف الـ Master Prompt باسم CLAUDE.md في جذر مشروع القالب وطبّق مسار دليل الوكلاء المتعددين داخل Claude Code؛ دع الوكيل يفحص القالب أولاً، ثم أجب عن أسئلة اكتشاف النظام وحجم الاستخدام الستة، واعتمد مصفوفة تفعيل المكونات والميزانية قبل بناء واختبار كل شريحة وصولاً إلى فحص الإطلاق من 12 بوابة.',
+        url: 'https://drive.google.com/drive/folders/1-y2bOKOWDAi_uYOGerOy9lEnI-xdKN7x?usp=sharing',
+      },
+    ],
+    upvotes: 0,
+    bookmarks: 0,
+    submittedBy: 'u1',
+    featured: true,
+    createdAt: '2026-12-06T21:00:00.000Z',
+    updatedAt: '2026-12-06T21:00:00.000Z',
+  },
 ]

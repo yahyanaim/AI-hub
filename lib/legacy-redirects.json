@@ -2895,7 +2895,8 @@
   "vercel-x-startup-perks": "startup-discounts",
   "microsoft-datacenter-academy-bootcamp-2027": "learning",
   "claude-for-open-source": "ai-perks",
-  "grok-for-builders": "ai-perks"
+  "grok-for-builders": "ai-perks",
+  "from-code-to-production-saas-kit": "guide"
  },
  "categories": {
   "coding": "/tools",
