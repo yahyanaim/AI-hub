@@ -13,13 +13,22 @@ import {
   sendApplicationInviteLink,
   updateApplicationStatus,
 } from '@/lib/server/mentoring/store'
-import { DEFAULT_ENGLISHCAMP_INVITE_URL } from '@/lib/server/mentoring/seed'
+import { DEFAULT_ENGLISHCAMP_INVITE_URL, ENGLISHCAMP_PROGRAM_ID } from '@/lib/server/mentoring/seed'
 import { evaluateApplicationSmart, type SmartEvaluationResult } from '@/lib/server/mentoring/evaluator'
 import { optimizeApplicantSelection } from '@/lib/server/mentoring/optimizer'
 import { sanitizeCsvCell } from '@/lib/server/mentoring/validation'
-import type { ApplicationStatus } from '@/types/mentoring'
+import type { ApplicationStatus, Program } from '@/types/mentoring'
 
 export const dynamic = 'force-dynamic'
+
+function isEarlyAccessBatchProgram(prog: Pick<Program, 'id' | 'slug' | 'title'> | null | undefined): boolean {
+  if (!prog) return false
+  return (
+    prog.id === ENGLISHCAMP_PROGRAM_ID ||
+    prog.slug === 'early-access' ||
+    prog.title.toLowerCase().includes('englishcamp')
+  )
+}
 
 export async function GET(req: NextRequest) {
   const auth = await requireAdminApi(req)
@@ -96,7 +105,7 @@ export async function GET(req: NextRequest) {
   for (const app of applications.slice(0, 100)) {
     evaluationsByApp[app.id] = evalsByAppId.get(app.id) ?? []
     const prog = progMap.get(app.programId)
-    if (prog) {
+    if (prog && !isEarlyAccessBatchProgram(prog)) {
       smartByApp[app.id] = evaluateApplicationSmart(app, prog, trackMap.get(app.trackId) ?? null)
     }
   }
@@ -138,6 +147,12 @@ export async function POST(req: NextRequest) {
     if (!app) return NextResponse.json({ error: 'Application not found.' }, { status: 404 })
     const prog = await getProgramById(app.programId)
     if (!prog) return NextResponse.json({ error: 'Program not found.' }, { status: 404 })
+    if (isEarlyAccessBatchProgram(prog)) {
+      return NextResponse.json(
+        { error: 'TOPSIS / Smart evaluation is not applicable to EnglishCamp Early Access.' },
+        { status: 400 }
+      )
+    }
     const track = await getTrackById(app.trackId)
     const smart = evaluateApplicationSmart(app, prog, track)
     return NextResponse.json({ ok: true, smart })
@@ -152,7 +167,7 @@ export async function POST(req: NextRequest) {
     for (const app of apps) {
       if (app.evaluationCount > 0) continue
       const prog = progMap.get(app.programId)
-      if (!prog) continue
+      if (!prog || isEarlyAccessBatchProgram(prog)) continue
       const smart = evaluateApplicationSmart(app, prog, trackMap.get(app.trackId) ?? null)
       const r = await scoreApplication({
         applicationId: app.id,
@@ -216,6 +231,15 @@ export async function POST(req: NextRequest) {
     ])
     if (!program) {
       return NextResponse.json({ error: 'Program not found.' }, { status: 404 })
+    }
+    if (isEarlyAccessBatchProgram(program)) {
+      return NextResponse.json(
+        {
+          error:
+            'TOPSIS selection is not applicable to EnglishCamp Early Access. Use the daily 20/day batch invite button instead.',
+        },
+        { status: 400 }
+      )
     }
 
     const plan = optimizeApplicantSelection({

@@ -308,23 +308,23 @@ export function OpenVoucherProgramTicket({
   onInspect?: () => void
 }) {
   return (
-    <div className="binance-ticket-wrap w-full min-w-0 max-w-full">
-      <article className="binance-ticket-shell binance-ticket-shell-ready flex min-h-[126px] w-full min-w-0 max-w-full items-stretch gap-1 sm:min-h-[148px] sm:gap-1.5">
+    <div className="binance-ticket-wrap h-full w-full min-w-0 max-w-full">
+      <article className="binance-ticket-shell binance-ticket-shell-ready flex h-full min-h-[124px] w-full min-w-0 max-w-full items-stretch gap-1 sm:min-h-[140px] sm:gap-1.5">
         {/* LEFT FROSTED WHITE CARD */}
         <div className="binance-ticket-inner relative flex min-w-0 flex-1 flex-col justify-between overflow-hidden rounded-[10px] py-2.5 pl-3 pr-2 sm:rounded-[11px] sm:py-3 sm:pl-3.5 sm:pr-3">
           <span aria-hidden="true" className="absolute inset-y-2.5 left-0 w-[3px] rounded-r-full bg-brand-orange sm:inset-y-3" />
 
           <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-1.5">
+            <div className="flex h-5 min-w-0 items-center gap-1.5">
               {prog.partner?.logoUrl &&
               (prog.partner.logoUrl.startsWith('/logos/') || prog.partner.logoUrl.startsWith('https://')) ? (
                 <Image
                   src={prog.partner.logoUrl}
                   alt={prog.partner.name}
-                  width={20}
-                  height={20}
+                  width={16}
+                  height={16}
                   unoptimized
-                  className="h-5 w-5 shrink-0 rounded-md object-contain"
+                  className="h-4 w-4 shrink-0 rounded object-contain"
                 />
               ) : (
                 <FacetedGlyph kind="key" className="h-3.5 w-3.5 shrink-0" />
@@ -339,14 +339,14 @@ export function OpenVoucherProgramTicket({
                 : `${prog.durationLabel} · Rolling review`}
             </p>
 
-            <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1 sm:mt-2">
-              <span className="inline-flex max-w-full min-w-0 items-center truncate rounded-md bg-brand-navy/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-foreground/85 dark:bg-white/[0.08] sm:px-2 sm:text-[10.5px]">
+            <div className="mt-1.5 flex min-w-0 flex-nowrap items-center gap-1 sm:mt-2">
+              <span className="inline-flex min-w-0 shrink items-center truncate rounded-md bg-brand-navy/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-foreground/85 dark:bg-white/[0.08] sm:px-2 sm:text-[10.5px]">
                 <span className="truncate">
                   {prog.partner?.name || 'Partner'} · {prog.trackCount} {prog.trackCount === 1 ? 'track' : 'tracks'}
                 </span>
               </span>
               {prog.totalSeats > 0 && (
-                <span className="inline-flex items-center rounded-md bg-brand-orange/12 px-1.5 py-0.5 text-[10px] font-semibold text-brand-orange sm:text-[10.5px]">
+                <span className="inline-flex shrink-0 whitespace-nowrap items-center rounded-md bg-brand-orange/12 px-1.5 py-0.5 text-[10px] font-semibold text-brand-orange sm:text-[10.5px]">
                   {prog.totalSeats} seats
                 </span>
               )}
@@ -430,7 +430,7 @@ export const UPCOMING_VOUCHER_TICKETS: UpcomingVoucherItem[] = [
     id: 'englishcamp-early-access',
     title: 'EnglishCamp Early Access',
     subtitle: 'Pre-inscription open · 20 invitations sent per day per batch',
-    trackTag: 'EnglishCamp · Early Adopters',
+    trackTag: 'EnglishCamp · A1–C1',
     value: '20/Day',
     unit: 'Batch',
     badge: 'Live · Open',
@@ -513,7 +513,7 @@ export function UpcomingVoucherTicket({
     <div
       aria-disabled={!isActivePreview || undefined}
       className={cn(
-        'w-full min-w-0 max-w-full',
+        'h-full w-full min-w-0 max-w-full',
         isActivePreview
           ? 'binance-ticket-wrap'
           : 'select-none opacity-55 grayscale-[45%] transition-none'
@@ -522,7 +522,7 @@ export function UpcomingVoucherTicket({
       <article
         onClick={isActivePreview ? onInspect : undefined}
         className={cn(
-          'binance-ticket-shell flex min-h-[124px] w-full min-w-0 max-w-full items-stretch gap-1 sm:min-h-[140px] sm:gap-1.5',
+          'binance-ticket-shell flex h-full min-h-[124px] w-full min-w-0 max-w-full items-stretch gap-1 sm:min-h-[140px] sm:gap-1.5',
           isActivePreview
             ? 'binance-ticket-shell-ready cursor-pointer'
             : 'binance-ticket-shell-locked cursor-not-allowed'
@@ -539,16 +539,16 @@ export function UpcomingVoucherTicket({
           />
 
           <div className="min-w-0">
-            <div className="flex min-w-0 items-center gap-1.5">
+            <div className="flex h-5 min-w-0 items-center gap-1.5">
               {item.logoUrl &&
               (item.logoUrl.startsWith('/logos/') || item.logoUrl.startsWith('https://')) ? (
                 <Image
                   src={item.logoUrl}
                   alt={item.title}
-                  width={20}
-                  height={20}
+                  width={16}
+                  height={16}
                   unoptimized
-                  className="h-5 w-5 shrink-0 rounded-md object-contain"
+                  className="h-4 w-4 shrink-0 rounded object-contain"
                 />
               ) : (
                 <FacetedGlyph
@@ -568,13 +568,13 @@ export function UpcomingVoucherTicket({
             <p className="mt-0.5 truncate text-left text-[10.5px] text-muted-foreground sm:text-[11px]">
               {item.subtitle}
             </p>
-            <div className="mt-1.5 flex min-w-0 flex-wrap items-center gap-1 sm:mt-2">
-              <span className="inline-flex max-w-full min-w-0 items-center truncate rounded-md bg-brand-navy/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-foreground/80 dark:bg-white/[0.07] sm:px-2 sm:text-[10.5px]">
+            <div className="mt-1.5 flex min-w-0 flex-nowrap items-center gap-1 sm:mt-2">
+              <span className="inline-flex min-w-0 shrink items-center truncate rounded-md bg-brand-navy/[0.06] px-1.5 py-0.5 text-[10px] font-medium text-foreground/80 dark:bg-white/[0.07] sm:px-2 sm:text-[10.5px]">
                 <span className="truncate">{item.trackTag}</span>
               </span>
               <span
                 className={cn(
-                  'inline-flex items-center rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider sm:text-[9.5px]',
+                  'inline-flex shrink-0 whitespace-nowrap items-center rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider sm:text-[9.5px]',
                   isLive
                     ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
                     : isActivePreview
@@ -659,7 +659,10 @@ export function UpcomingVoucherTicket({
           )}
           <span
             className={cn(
-              'relative font-heading text-[17px] font-extrabold leading-none tracking-tight sm:text-[21px]',
+              'relative whitespace-nowrap font-heading font-extrabold leading-none tracking-tight',
+              item.value.length > 4
+                ? 'text-[15px] sm:text-[18px]'
+                : 'text-[17px] sm:text-[21px]',
               isActivePreview ? 'text-white' : 'text-white/75'
             )}
           >

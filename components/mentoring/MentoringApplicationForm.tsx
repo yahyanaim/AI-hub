@@ -78,9 +78,14 @@ export function MentoringApplicationForm({
   const totalRequired = requiredFields.length + (tracks.length > 0 ? 1 : 0)
   const progressPct = totalRequired > 0 ? Math.round((completedRequired / totalRequired) * 100) : 100
 
+  const isEarlyAccess =
+    programTitle.toLowerCase().includes('englishcamp') ||
+    programTitle.toLowerCase().includes('pre-inscription') ||
+    programTitle.toLowerCase().includes('early access')
+
   if (!isOpen) {
     return (
-      <div className="liquid-glass-card mx-auto max-w-3xl overflow-hidden rounded-3xl">
+      <div className="liquid-glass-card w-full overflow-hidden rounded-3xl">
         <div className="h-1.5 w-full bg-gradient-to-r from-brand-orange via-orange-400 to-amber-400" />
         <div className="p-8 text-center text-sm text-slate-600 dark:text-slate-300">
           Applications for <strong>{programTitle}</strong> are not currently open.
@@ -91,14 +96,14 @@ export function MentoringApplicationForm({
 
   if (submittedRef) {
     return (
-      <div className="liquid-glass-card mx-auto max-w-3xl overflow-hidden rounded-3xl border border-emerald-500/30">
+      <div className="liquid-glass-card w-full overflow-hidden rounded-3xl border border-emerald-500/30">
         <div className="h-1.5 w-full bg-gradient-to-r from-brand-orange via-amber-400 to-emerald-500" />
         <div className="p-8 text-center sm:p-10">
           <div className="liquid-glass-badge mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
             <FacetedGlyph kind="check-circle" className="h-7 w-7" />
           </div>
           <h3 className="mt-4 font-heading text-xl font-bold text-slate-900 dark:text-white">
-            Thanks! Your response was submitted.
+            {isEarlyAccess ? 'Pre-Inscription Confirmed!' : 'Thanks! Your response was submitted.'}
           </h3>
           <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
             Reference code:{' '}
@@ -106,10 +111,10 @@ export function MentoringApplicationForm({
               {submittedRef}
             </span>
           </p>
-          <p className="mx-auto mt-3 max-w-md text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-            Our review committee will evaluate your application based on the program criteria and
-            notify you by email. Signed-in members can also track status updates in My Mentoring
-            Programs.
+          <p className="mx-auto mt-3 max-w-xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            {isEarlyAccess
+              ? 'You are now in the EnglishCamp Early Adopters queue. We release 20 invitations per day per batch. When your batch opens, we will email you the EnglishCamp inscription link so you can complete your registration and receive your access code directly from EnglishCamp.'
+              : 'Our review committee will evaluate your application based on the program criteria and notify you by email. Signed-in members can also track status updates in My Mentoring Programs.'}
           </p>
         </div>
       </div>
@@ -172,13 +177,14 @@ export function MentoringApplicationForm({
   let questionNumber = 0
 
   return (
-    <form onSubmit={handleSubmit} className="mx-auto max-w-3xl space-y-4">
+    <form onSubmit={handleSubmit} className="w-full space-y-4">
       {/* Liquid Glass Header Card (AIHubTools Brand Orange + Microsoft Forms Structure) */}
       <div className="liquid-glass-card overflow-hidden rounded-3xl">
         <div className="h-1.5 w-full bg-gradient-to-r from-brand-orange via-orange-400 to-amber-400" />
         <div className="bg-gradient-to-br from-brand-orange/12 via-white/40 to-amber-400/10 px-6 py-6 sm:px-8 dark:from-brand-orange/20 dark:via-white/[0.02] dark:to-amber-500/10">
           <div className="liquid-glass-badge inline-flex items-center gap-1.5 rounded-full bg-brand-orange/15 px-3 py-1 text-[11px] font-semibold text-brand-orange">
-            <FacetedGlyph kind="shield-check" className="h-3.5 w-3.5" /> Official Scholarship Application Form
+            <FacetedGlyph kind="shield-check" className="h-3.5 w-3.5" />{' '}
+            {isEarlyAccess ? 'Official Early Access Pre-Inscription Form' : 'Official Scholarship Application Form'}
           </div>
           <h2 className="mt-3 font-heading text-2xl font-bold tracking-tight text-slate-900 sm:text-[26px] dark:text-white">
             {programTitle}

@@ -278,6 +278,7 @@ export function AdminMentoringSection() {
   const [sendingInviteBatch, setSendingInviteBatch] = useState(false)
   const [copiedShareUrl, setCopiedShareUrl] = useState(false)
   const [scoringApp, setScoringApp] = useState<Application | null>(null)
+  const [viewingApp, setViewingApp] = useState<Application | null>(null)
   const [scoreInputs, setScoreInputs] = useState<Record<string, number>>({})
   const [scoreNote, setScoreNote] = useState('')
 
@@ -371,10 +372,24 @@ export function AdminMentoringSection() {
   const partnerName = (id: string) => partners.find((p) => p.id === id)?.name || id
   const programTitle = (id: string) => programs.find((p) => p.id === id)?.title || id
   const trackName = (id: string) => tracks.find((t) => t.id === id)?.name || id
+  const isEarlyAccessProgram = (p?: Pick<Program, 'id' | 'slug' | 'title'> | null) =>
+    Boolean(
+      p &&
+        (p.id === 'prog_englishcamp_early_access' ||
+          p.slug === 'early-access' ||
+          p.title.toLowerCase().includes('englishcamp'))
+    )
+  const isEarlyAccessProgramById = (programId: string) =>
+    isEarlyAccessProgram(programs.find((p) => p.id === programId))
+
+  const topsisPrograms = useMemo(
+    () => programs.filter((p) => !isEarlyAccessProgram(p)),
+    [programs]
+  )
 
   const activeOrProgram = useMemo(
-    () => programs.find((p) => p.id === orProgramId) ?? programs[0] ?? null,
-    [programs, orProgramId]
+    () => topsisPrograms.find((p) => p.id === orProgramId) ?? topsisPrograms[0] ?? null,
+    [topsisPrograms, orProgramId]
   )
 
   const orPlan = useMemo(() => {
@@ -420,19 +435,23 @@ export function AdminMentoringSection() {
   }
 
   const activeOrAppProgram = useMemo(
-    () => programs.find((p) => p.id === orAppProgramId) ?? programs[0] ?? null,
-    [programs, orAppProgramId]
+    () => topsisPrograms.find((p) => p.id === orAppProgramId) ?? topsisPrograms[0] ?? null,
+    [topsisPrograms, orAppProgramId]
+  )
+
+  const isFilteredToEarlyAccess = Boolean(
+    appProgramFilter && isEarlyAccessProgramById(appProgramFilter)
   )
 
   const orAppPlan = useMemo(() => {
-    if (tab !== 'applications' || !activeOrAppProgram) return null
+    if (tab !== 'applications' || !activeOrAppProgram || isFilteredToEarlyAccess) return null
     return optimizeApplicantSelection({
       program: activeOrAppProgram,
       tracks,
       applications,
       beneficiaries,
     })
-  }, [tab, activeOrAppProgram, tracks, applications, beneficiaries])
+  }, [tab, activeOrAppProgram, isFilteredToEarlyAccess, tracks, applications, beneficiaries])
 
   const handleApplyOptimalApplicants = async (targetStatus: 'shortlisted' | 'accepted') => {
     if (!activeOrAppProgram || !orAppPlan || orAppPlan.selectedApplicationIds.length === 0) return
@@ -1367,7 +1386,7 @@ export function AdminMentoringSection() {
                     }}
                     className="h-8 rounded-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-slate-900"
                   >
-                    {programs.map((p) => (
+                    {topsisPrograms.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.title}
                       </option>
@@ -1580,7 +1599,8 @@ export function AdminMentoringSection() {
                 ]}
               >
                 {paginateSlice(filteredApps, pages.applications, 10).map((a) => {
-                  const smart = smartByApp[a.id]
+                  const isEarly = isEarlyAccessProgramById(a.programId)
+                  const smart = isEarly ? undefined : smartByApp[a.id]
                   return (
                   <NexoraTableRow key={a.id}>
                     <NexoraTableCell>
@@ -1594,7 +1614,11 @@ export function AdminMentoringSection() {
                       <p className="text-[11px] text-slate-400">{trackName(a.trackId)}</p>
                     </NexoraTableCell>
                     <NexoraTableCell>
-                      {smart ? (
+                      {isEarly ? (
+                        <span className="liquid-glass-badge inline-flex rounded-full bg-purple-500/15 px-2.5 py-0.5 text-[10px] font-semibold text-purple-700 dark:text-purple-300">
+                          Early Access · FIFO
+                        </span>
+                      ) : smart ? (
                         <div className="flex items-center gap-1.5">
                           <span
                             className={`liquid-glass-badge inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${
@@ -1616,9 +1640,11 @@ export function AdminMentoringSection() {
                       )}
                     </NexoraTableCell>
                     <NexoraTableCell className="text-right font-mono font-semibold tabular-nums">
-                      {a.averageWeightedScore !== null && a.averageWeightedScore !== undefined
-                        ? `${a.averageWeightedScore}/100`
-                        : '—'}
+                      {isEarly
+                        ? 'Direct'
+                        : a.averageWeightedScore !== null && a.averageWeightedScore !== undefined
+                          ? `${a.averageWeightedScore}/100`
+                          : '—'}
                     </NexoraTableCell>
                     <NexoraTableCell>
                       <select
@@ -1666,22 +1692,32 @@ export function AdminMentoringSection() {
                               ? 'Resend Link'
                               : 'Send Link'}
                         </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            const prog = programs.find((p) => p.id === a.programId)
-                            const init: Record<string, number> = {}
-                            const suggested = smartByApp[a.id]?.suggestedScores
-                            for (const c of prog?.evaluationCriteria || []) {
-                              init[c.id] = suggested?.[c.id] ?? 7
-                            }
-                            setScoreInputs(init)
-                            setScoringApp(a)
-                          }}
-                          className={OUTLINE_BTN}
-                        >
-                          Evaluate
-                        </button>
+                        {isEarly ? (
+                          <button
+                            type="button"
+                            onClick={() => setViewingApp(a)}
+                            className={OUTLINE_BTN}
+                          >
+                            Details
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              const prog = programs.find((p) => p.id === a.programId)
+                              const init: Record<string, number> = {}
+                              const suggested = smartByApp[a.id]?.suggestedScores
+                              for (const c of prog?.evaluationCriteria || []) {
+                                init[c.id] = suggested?.[c.id] ?? 7
+                              }
+                              setScoreInputs(init)
+                              setScoringApp(a)
+                            }}
+                            className={OUTLINE_BTN}
+                          >
+                            Evaluate
+                          </button>
+                        )}
                       </div>
                     </NexoraTableCell>
                   </NexoraTableRow>
@@ -2223,7 +2259,7 @@ export function AdminMentoringSection() {
                     }}
                     className="h-8 rounded-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-slate-900"
                   >
-                    {programs.map((p) => (
+                    {topsisPrograms.map((p) => (
                       <option key={p.id} value={p.id}>
                         {p.title}
                       </option>
@@ -3038,6 +3074,119 @@ export function AdminMentoringSection() {
             />
           )
         })()}
+      </NexoraSheet>
+
+      <NexoraSheet
+        open={Boolean(viewingApp)}
+        onClose={() => setViewingApp(null)}
+        title={viewingApp ? viewingApp.applicantName : 'Early Adopter Details'}
+        description={
+          viewingApp
+            ? `${programTitle(viewingApp.programId)} · Ref ${viewingApp.referenceCode}`
+            : ''
+        }
+      >
+        {viewingApp && (
+          <div className="space-y-4 text-xs">
+            <div className="grid grid-cols-2 gap-2.5 rounded-xl border border-slate-200/80 bg-slate-50/70 p-3.5 dark:border-white/10 dark:bg-white/[0.03]">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Email
+                </p>
+                <p className="mt-0.5 break-all font-medium text-slate-900 dark:text-white">
+                  {viewingApp.applicantEmail}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Country / City
+                </p>
+                <p className="mt-0.5 font-medium text-slate-900 dark:text-white">
+                  {viewingApp.applicantCountry}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Track
+                </p>
+                <p className="mt-0.5 font-medium text-slate-900 dark:text-white">
+                  {trackName(viewingApp.trackId)}
+                </p>
+              </div>
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                  Submitted
+                </p>
+                <p className="mt-0.5 font-medium text-slate-900 dark:text-white">
+                  {new Date(viewingApp.submittedAt).toLocaleString()}
+                </p>
+              </div>
+              {viewingApp.applicantPhone && (
+                <div className="col-span-2">
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    WhatsApp / Phone
+                  </p>
+                  <p className="mt-0.5 font-medium text-slate-900 dark:text-white">
+                    {viewingApp.applicantPhone}
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="space-y-2 rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5 dark:border-white/10 dark:bg-white/[0.02]">
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                Formulaire Answers
+              </p>
+              {Object.entries(viewingApp.answers)
+                .filter(([k]) => !['full_name', 'email', 'phone', 'country', 'data_consent'].includes(k))
+                .map(([key, val]) => (
+                  <div key={key} className="border-t border-slate-200/60 pt-2 first:border-t-0 first:pt-0 dark:border-white/10">
+                    <p className="text-[10.5px] font-semibold capitalize text-slate-500">
+                      {key.replace(/_/g, ' ')}
+                    </p>
+                    <p className="mt-0.5 whitespace-pre-wrap text-slate-900 dark:text-slate-100">
+                      {Array.isArray(val) ? val.join(', ') : String(val || '—')}
+                    </p>
+                  </div>
+                ))}
+            </div>
+
+            {viewingApp.inviteLinkSentAt && (
+              <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-3 text-emerald-800 dark:text-emerald-200">
+                <p className="font-semibold">
+                  Inscription link sent ({viewingApp.inviteLinkSentCount || 1}×)
+                </p>
+                <p className="mt-0.5 text-[11px] opacity-85">
+                  Last sent: {new Date(viewingApp.inviteLinkSentAt).toLocaleString()}
+                </p>
+                {viewingApp.inviteLinkUrl && (
+                  <p className="mt-1 break-all font-mono text-[10.5px] opacity-85">
+                    {viewingApp.inviteLinkUrl}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <div className="flex justify-end gap-2 pt-2">
+              <button type="button" onClick={() => setViewingApp(null)} className={OUTLINE_BTN}>
+                Close
+              </button>
+              <button
+                type="button"
+                disabled={sendingInviteAppId === viewingApp.id}
+                onClick={() => void handleSendInviteLink(viewingApp)}
+                className={PRIMARY_BTN}
+              >
+                <FacetedGlyph kind="send" onAccent className="h-3.5 w-3.5" />
+                {sendingInviteAppId === viewingApp.id
+                  ? 'Sending...'
+                  : viewingApp.inviteLinkSentAt
+                    ? 'Resend Inscription Link'
+                    : 'Send Inscription Link'}
+              </button>
+            </div>
+          </div>
+        )}
       </NexoraSheet>
 
       <NexoraSheet

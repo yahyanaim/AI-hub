@@ -961,39 +961,96 @@ export function VoucherGuidePanel({
               )}
             </div>
 
-            {/* 6. HOW EVALUATION & SELECTION WORKS */}
-            <div className="rounded-2xl border border-brand-orange/30 bg-brand-orange/[0.06] p-4 shadow-[0_4px_14px_-8px_rgba(255,107,0,0.12),inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-md dark:border-brand-orange/30 dark:bg-brand-orange/[0.08] dark:shadow-none">
-              <div className="flex items-center gap-2">
-                <FacetedGlyph kind="sparkles" className="h-4 w-4 shrink-0 text-brand-orange" />
-                <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-foreground">
-                  Evaluation &amp; Selection
-                </h4>
-              </div>
-              <p className="mt-1 text-left text-[11px] text-muted-foreground">
-                Merit-based 3-stage selection for verified exam readiness:
-              </p>
+            {/* 6. HOW EVALUATION & SELECTION WORKS (or Early Access Daily Batch Process for EnglishCamp — no TOPSIS) */}
+            {isEnglishCamp ? (
+              <div className="rounded-2xl border border-purple-500/30 bg-purple-500/[0.06] p-4 shadow-[0_4px_14px_-8px_rgba(126,34,206,0.12),inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-md dark:border-purple-400/30 dark:bg-purple-500/[0.08] dark:shadow-none">
+                <div className="flex items-center gap-2">
+                  <FacetedGlyph kind="sparkles" className="h-4 w-4 shrink-0 text-purple-600 dark:text-purple-300" />
+                  <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-foreground">
+                    How Early Access Works
+                  </h4>
+                </div>
+                <p className="mt-1 text-left text-[11px] text-muted-foreground">
+                  Simple first-come, first-served daily batches — no exam or selection score required:
+                </p>
 
-              <div className="mt-2.5 space-y-2">
-                {EVALUATION_PILLARS.map((pillar) => (
-                  <div
-                    key={pillar.step}
-                    className="rounded-2xl border border-white/75 bg-white/60 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-md dark:border-white/10 dark:bg-white/[0.05] dark:shadow-none"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="font-heading text-xs font-bold text-foreground">
-                        {pillar.title}
+                <div className="mt-2.5 space-y-2">
+                  {[
+                    {
+                      step: '01',
+                      title: 'Step 1 · Pre-Inscription',
+                      tag: 'Direct',
+                      description:
+                        'Submit the 1-minute form to reserve your spot in the EnglishCamp Early Adopters queue.',
+                    },
+                    {
+                      step: '02',
+                      title: 'Step 2 · Daily Batch Release',
+                      tag: '20 / Day',
+                      description:
+                        'We release 20 invitations every day per batch in order of registration.',
+                    },
+                    {
+                      step: '03',
+                      title: 'Step 3 · Inscription Link → Access Code',
+                      tag: 'EnglishCamp',
+                      description:
+                        'You receive the EnglishCamp inscription link by email. Complete signup there to receive your access code directly from EnglishCamp.',
+                    },
+                  ].map((item) => (
+                    <div
+                      key={item.step}
+                      className="rounded-2xl border border-white/75 bg-white/60 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-md dark:border-white/10 dark:bg-white/[0.05] dark:shadow-none"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-heading text-xs font-bold text-foreground">
+                          {item.title}
+                        </p>
+                        <span className="shrink-0 font-mono text-[10px] font-semibold text-purple-600 dark:text-purple-300">
+                          {item.tag}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-left text-[11px] leading-snug text-muted-foreground">
+                        {item.description}
                       </p>
-                      <span className="shrink-0 font-mono text-[10px] font-semibold text-brand-orange">
-                        {pillar.weight}
-                      </span>
                     </div>
-                    <p className="mt-0.5 text-left text-[11px] leading-snug text-muted-foreground">
-                      {pillar.description}
-                    </p>
-                  </div>
-                ))}
+                  ))}
+                </div>
               </div>
-            </div>
+            ) : (
+              <div className="rounded-2xl border border-brand-orange/30 bg-brand-orange/[0.06] p-4 shadow-[0_4px_14px_-8px_rgba(255,107,0,0.12),inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-md dark:border-brand-orange/30 dark:bg-brand-orange/[0.08] dark:shadow-none">
+                <div className="flex items-center gap-2">
+                  <FacetedGlyph kind="sparkles" className="h-4 w-4 shrink-0 text-brand-orange" />
+                  <h4 className="font-heading text-xs font-bold uppercase tracking-wider text-foreground">
+                    Evaluation &amp; Selection
+                  </h4>
+                </div>
+                <p className="mt-1 text-left text-[11px] text-muted-foreground">
+                  Merit-based 3-stage selection for verified exam readiness:
+                </p>
+
+                <div className="mt-2.5 space-y-2">
+                  {EVALUATION_PILLARS.map((pillar) => (
+                    <div
+                      key={pillar.step}
+                      className="rounded-2xl border border-white/75 bg-white/60 px-3.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.85)] backdrop-blur-md dark:border-white/10 dark:bg-white/[0.05] dark:shadow-none"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="font-heading text-xs font-bold text-foreground">
+                          {pillar.title}
+                        </p>
+                        <span className="shrink-0 font-mono text-[10px] font-semibold text-brand-orange">
+                          {pillar.weight}
+                        </span>
+                      </div>
+                      <p className="mt-0.5 text-left text-[11px] leading-snug text-muted-foreground">
+                        {pillar.description}
+                      </p>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
 
             {/* Email Notification Status (for Upcoming Drops) */}
             {upcomingItem && userEmail && (

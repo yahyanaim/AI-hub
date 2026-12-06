@@ -22,7 +22,7 @@ export const DEFAULT_VOUCHER_DROPS: VoucherDropConfig[] = [
     id: 'englishcamp-early-access',
     title: 'EnglishCamp Early Access',
     subtitle: 'Pre-inscription open · 20 invitations sent per day per batch',
-    trackTag: 'EnglishCamp · Early Adopters',
+    trackTag: 'EnglishCamp · A1–C1',
     value: '20/Day',
     unit: 'Batch',
     badge: 'Live · Open',
