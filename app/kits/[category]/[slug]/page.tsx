@@ -5,6 +5,7 @@ import { KitWorkspace } from '@/components/kits/KitWorkspace'
 import { getKit, KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
 import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { safeJsonLd } from '@/lib/json-ld'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 
 export const generateStaticParams = () => KITS.map((k) => ({ category: k.category, slug: k.slug }))
 export function generateMetadata({
@@ -26,10 +27,10 @@ export default function KitPage({ params }: { params: { category: string; slug: 
   if (!kit || kit.category !== params.category) notFound()
   const category = KIT_CATEGORIES.find((c) => c.slug === kit.category)!
   return (
-    <div className="container-page py-8">
+    <div>
       <nav
         aria-label="Breadcrumb"
-        className="mb-6 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+        className="mb-5 flex flex-wrap items-center gap-2 border-b border-border pb-4 text-[11px] text-muted-foreground"
       >
         <Link href="/kits" className="hover:text-brand-orange">
           Kits
@@ -43,8 +44,17 @@ export default function KitPage({ params }: { params: { category: string; slug: 
           {kit.name}
         </span>
       </nav>
-      <header className="mb-7">
-        <h1 className="font-heading text-2xl font-bold tracking-tight sm:text-3xl">{kit.name}</h1>
+      <header className="mb-6">
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="liquid-glass-control flex h-10 w-10 items-center justify-center rounded-xl text-brand-orange">
+            <FacetedGlyph kind={category.icon} size={21} />
+          </span>
+          <h1 className="font-heading text-xl font-bold tracking-tight sm:text-2xl">{kit.name}</h1>
+          <span className="ml-auto flex items-center gap-1.5 rounded-full bg-secondary/60 px-3 py-1.5 text-[10px] text-muted-foreground">
+            <FacetedGlyph kind="lock" size={11} />
+            Local processing
+          </span>
+        </div>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground">
           {kit.description}
         </p>

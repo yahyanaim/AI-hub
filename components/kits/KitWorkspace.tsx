@@ -14,7 +14,9 @@ import {
   KIT_NOTES,
   workspaceFields,
 } from '@/lib/kits/workspace-config'
-import { RECENT_KITS, readKitList } from './KitsDirectory'
+import { RECENT_KITS, readKitList, saveKitList } from '@/lib/kits/preferences'
+import { takeKitFiles, validateKitFiles } from '@/lib/kits/file-handoff'
+import styles from './kits.module.css'
 import { KitClock, KitRecorder } from './KitInteractive'
 
 const PDFPreview = dynamic(() => import('./PDFPreview'), {
@@ -152,24 +154,26 @@ export function KitWorkspace({ kit }: { kit: Kit }) {
   useEffect(() => () => abortRef.current?.abort(), [])
   useEffect(() => {
     try {
-      localStorage.setItem(
+      saveKitList(
         RECENT_KITS,
-        JSON.stringify(
-          [kit.slug, ...readKitList(RECENT_KITS).filter((s) => s !== kit.slug)].slice(0, 24),
-        ),
+        [kit.slug, ...readKitList(RECENT_KITS).filter((s) => s !== kit.slug)].slice(0, 24),
       )
     } catch {
       /* Optional local history. */
     }
+  }, [kit.slug])
+  useEffect(() => {
+    const incoming = takeKitFiles(kit.slug)
+    if (incoming.length) setFiles(incoming)
   }, [kit.slug])
   const secondaryInput =
     /diff|compare|weighted-average|ip-range-to-cidr|http-client|fetch-generator|axios-generator|curl-generator|httpie-generator|font-pairing|css-playground|csv-sort-filter|pdf-header-footer/.test(
       kit.slug,
     )
   function choose(next: File[]) {
-    const total = next.reduce((n, f) => n + f.size, 0)
-    if (next.length > 100 || total > 128 * 1024 * 1024) {
-      setError('Choose up to 100 files with a combined size of 128 MB or less.')
+    const message = validateKitFiles(next)
+    if (message) {
+      setError(message)
       return
     }
     setFiles(next)
@@ -266,310 +270,387 @@ export function KitWorkspace({ kit }: { kit: Kit }) {
       ),
     ) ?? -1
   const pdfIndex = result?.files?.findIndex((f) => f.blob.type === 'application/pdf') ?? -1
+  const fileFirst = acceptsFiles(kit) && !showText(kit) && files.length === 0
+  const filePicker = (
+    <input
+      ref={picker}
+      type="file"
+      multiple
+      accept={fileAccept(kit)}
+      onChange={(e) => {
+        if (e.target.files?.length) choose(Array.from(e.target.files))
+        e.target.value = ''
+      }}
+      disabled={busy}
+      className="sr-only"
+      id="kit-files"
+      aria-label="Choose workspace files"
+    />
+  )
   return (
     <>
+      {filePicker}
       {KIT_NOTES[kit.slug] && (
         <p className="mb-5 rounded-xl bg-secondary/60 px-4 py-3 text-xs leading-relaxed text-muted-foreground">
           {KIT_NOTES[kit.slug]}
         </p>
       )}
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-        <form onSubmit={run} className="liquid-glass-card rounded-2xl p-5 sm:p-6">
-          <h2 className="mb-5 flex items-center gap-2 text-sm font-semibold">
-            <FacetedGlyph kind="sliders" size={16} /> Workspace
-          </h2>
-          {acceptsFiles(kit) && (
-            <div className="mb-5">
-              <input
-                ref={picker}
-                type="file"
-                multiple
-                accept={fileAccept(kit)}
-                onChange={(e) => choose(Array.from(e.target.files || []))}
-                disabled={busy}
-                className="sr-only"
-                id="kit-files"
-              />
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => picker.current?.click()}
-                onDragOver={(e) => {
-                  e.preventDefault()
-                  setDragging(true)
-                }}
-                onDragLeave={() => setDragging(false)}
-                onDrop={(e) => {
-                  e.preventDefault()
-                  setDragging(false)
-                  if (!busy) choose(Array.from(e.dataTransfer.files))
-                }}
-                className={`flex min-h-36 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-5 text-center transition-colors ${dragging ? 'border-brand-orange bg-brand-orange/10' : 'border-border bg-background/30 hover:border-brand-orange/60'}`}
-              >
-                <FacetedGlyph kind="attachment" size={24} />
-                <span className="text-sm font-semibold">
-                  {files.length
-                    ? `${files.length} ${files.length === 1 ? 'file' : 'files'} selected`
-                    : 'Choose files or drop them here'}
-                </span>
-                <span className="text-[11px] text-muted-foreground">
-                  Up to 100 files · 128 MB combined · Processed on your device
-                </span>
-              </button>
-              {files.length > 0 && (
-                <div className="mt-3 flex items-start justify-between gap-3">
-                  <p className="break-all text-xs text-muted-foreground">
-                    {files
-                      .slice(0, 4)
-                      .map((f) => f.name)
-                      .join(', ')}
-                    {files.length > 4 ? ` +${files.length - 4} more` : ''}
-                  </p>
-                  <button
-                    type="button"
-                    disabled={busy}
-                    onClick={() => {
-                      setFiles([])
-                      if (picker.current) picker.current.value = ''
-                    }}
-                    className="shrink-0 text-xs text-brand-orange"
-                  >
-                    Clear
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-          {showText(kit) && (
-            <label className="mb-5 block text-xs font-medium text-muted-foreground">
-              {inputLabel(kit)}
-              <textarea
-                value={text}
-                onChange={(e) => setText(e.target.value)}
-                disabled={busy}
-                spellCheck={false}
-                placeholder={sample(kit)}
-                className="input mt-2 min-h-48 w-full resize-y font-mono text-sm leading-relaxed"
-              />
-            </label>
-          )}
-          {secondaryInput && (
-            <label className="mb-5 block text-xs font-medium text-muted-foreground">
-              {kit.slug === 'weighted-average'
-                ? 'Weights (one per value)'
-                : kit.slug === 'http-client'
-                  ? 'Request body (optional)'
-                  : kit.slug === 'csv-sort-filter'
-                    ? 'Keep rows containing (optional)'
-                    : 'Second input / comparison'}
-              <textarea
-                value={secondary}
-                onChange={(e) => setSecondary(e.target.value)}
-                disabled={busy}
-                spellCheck={false}
-                className="input mt-2 min-h-28 w-full resize-y font-mono text-sm"
-              />
-            </label>
-          )}
-          {fields.length > 0 && (
-            <div className="mb-6 grid gap-4 sm:grid-cols-2">
-              {fields.map((f) => (
-                <Field
-                  key={f.key}
-                  field={f}
-                  value={options[f.key] ?? f.value}
-                  disabled={busy}
-                  onChange={(value) => setOptions((o) => ({ ...o, [f.key]: value }))}
-                />
-              ))}
-            </div>
-          )}
-          <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="submit"
-              disabled={busy}
-              className="liquid-glass-btn-accent flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
-            >
+      {fileFirst ? (
+        <section className={`liquid-glass-card ${styles.surface} rounded-2xl p-4 sm:p-6`}>
+          <div
+            className={`${styles.fileStage} ${dragging ? styles.dragging : ''}`}
+            onDragOver={(e) => {
+              e.preventDefault()
+              setDragging(true)
+            }}
+            onDragLeave={() => setDragging(false)}
+            onDrop={(e) => {
+              e.preventDefault()
+              setDragging(false)
+              choose(Array.from(e.dataTransfer.files))
+            }}
+            onPaste={(e) => {
+              if (e.clipboardData.files.length) {
+                e.preventDefault()
+                choose(Array.from(e.clipboardData.files))
+              }
+            }}
+            tabIndex={0}
+          >
+            <span className="liquid-glass-control mb-6 flex h-20 w-20 items-center justify-center rounded-3xl text-brand-orange">
               <FacetedGlyph
-                kind={busy ? 'spinner' : 'wrench'}
-                size={16}
-                className={busy ? 'animate-spin' : ''}
+                kind={
+                  kit.engine === 'image'
+                    ? 'image-plus'
+                    : kit.engine === 'pdf'
+                      ? 'file'
+                      : kit.engine === 'media'
+                        ? 'activity'
+                        : 'folder'
+                }
+                size={35}
               />
-              {busy ? 'Processing…' : kit.slug === 'http-client' ? 'Send request' : 'Run kit'}
+            </span>
+            <h2 className="font-heading text-xl font-bold tracking-tight sm:text-2xl">
+              {kit.engine === 'image'
+                ? 'Drop an image to get started'
+                : kit.engine === 'pdf'
+                  ? 'Drop your document here'
+                  : 'Drop your files here'}
+            </h2>
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-muted-foreground">
+              Open a file to start working in {kit.name}. Everything is processed on your device.
+            </p>
+            <button
+              type="button"
+              onClick={() => picker.current?.click()}
+              className="liquid-glass-btn-accent mt-6 inline-flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold"
+            >
+              <FacetedGlyph kind="plus" size={14} />
+              Choose files
             </button>
-            {busy ? (
-              <button
-                type="button"
-                onClick={() => abortRef.current?.abort()}
-                className="liquid-glass-btn rounded-full px-5 py-3 text-sm"
-              >
-                Cancel
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={() => {
-                  setText('')
-                  setSecondary('')
-                  setFiles([])
-                  setOptions(initialOptions)
-                  setResult(null)
-                  setError('')
-                  if (picker.current) picker.current.value = ''
-                }}
-                className="px-2 py-2 text-xs text-muted-foreground hover:text-foreground"
-              >
-                Reset
-              </button>
+            <p className="mt-5 text-[11px] text-muted-foreground">
+              Drag & drop · Up to 100 files · 128 MB combined
+            </p>
+            {error && (
+              <p role="alert" className="mt-4 text-sm text-red-600 dark:text-red-400">
+                {error}
+              </p>
             )}
           </div>
-          {busy && (
-            <p role="status" className="mt-4 text-xs text-muted-foreground">
-              {progress}
-            </p>
-          )}
-          {error && (
-            <p
-              role="alert"
-              className="mt-4 whitespace-pre-wrap break-words text-sm text-red-600 dark:text-red-400"
-            >
-              {error}
-            </p>
-          )}
-        </form>
-        <section
-          aria-label="Kit result"
-          className="liquid-glass-card min-w-0 rounded-2xl p-5 sm:p-6"
-        >
-          <h2 className="mb-5 flex items-center gap-2 text-sm font-semibold">
-            <FacetedGlyph kind="check-circle" size={16} /> Result
-          </h2>
-          {!result && (
-            <div className="flex min-h-60 flex-col items-center justify-center gap-3 px-3 text-center">
-              <span className="liquid-glass-control flex h-14 w-14 items-center justify-center rounded-2xl">
-                <FacetedGlyph kind={busy ? 'activity' : 'file'} size={25} />
-              </span>
-              <p className="text-sm font-medium">
-                {busy ? 'Working on your device' : 'Your result will appear here'}
-              </p>
-              <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
-                {busy ? progress : 'Add your input, adjust the settings and run the kit.'}
-              </p>
-            </div>
-          )}
-          {result && (
-            <>
-              {previewIndex >= 0 &&
-                (result.preview === 'audio' ? (
-                  <audio controls src={urls[previewIndex]} className="mb-5 w-full" />
-                ) : result.preview === 'video' ? (
-                  <video
-                    controls
-                    playsInline
-                    src={urls[previewIndex]}
-                    className="mb-5 max-h-96 w-full rounded-xl"
-                  />
-                ) : (
-                  <img
-                    src={urls[previewIndex]}
-                    alt={`${kit.name} result`}
-                    className="mb-5 max-h-[480px] w-full rounded-xl bg-background/40 object-contain"
-                  />
-                ))}
-              {pdfIndex >= 0 && result.files?.[pdfIndex] && (
-                <PDFPreview file={result.files[pdfIndex]!.blob} />
-              )}
-              {result.html && (
-                <iframe
-                  title={`${kit.name} preview`}
-                  sandbox={
-                    kit.slug === 'javascript-playground' || kit.slug === 'html-playground'
-                      ? 'allow-scripts'
-                      : ''
-                  }
-                  srcDoc={`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:"><style>body{margin:0;color:#172033;font-family:system-ui;overflow-wrap:anywhere}</style>${result.html}`}
-                  className="mb-5 h-72 w-full rounded-xl border border-border bg-white"
-                />
-              )}
-              {result.markdown && (
-                <div className="mb-5 max-h-[480px] space-y-3 overflow-auto rounded-xl bg-background/50 p-4 text-sm [&_h1]:text-2xl [&_h2]:text-xl [&_pre]:overflow-auto [&_pre]:bg-secondary [&_pre]:p-3 [&_a]:text-brand-orange">
-                  <ReactMarkdown remarkPlugins={[remarkGfm]}>{result.markdown}</ReactMarkdown>
-                </div>
-              )}
-              {result.text !== undefined && (
-                <>
-                  <pre className="max-h-[480px] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-background/50 p-4 font-mono text-xs leading-relaxed">
-                    {result.text || 'No matches found.'}
-                  </pre>
-                  <div className="mt-3 flex gap-3">
+        </section>
+      ) : (
+        <div className={styles.workspace}>
+          <form
+            onSubmit={run}
+            className={`liquid-glass-card ${styles.surface} rounded-2xl p-5 sm:p-6`}
+          >
+            <h2 className="mb-5 flex items-center gap-2 text-sm font-semibold">
+              <FacetedGlyph kind="sliders" size={16} /> Workspace
+            </h2>
+            {acceptsFiles(kit) && (
+              <div className="mb-5">
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => picker.current?.click()}
+                  onDragOver={(e) => {
+                    e.preventDefault()
+                    setDragging(true)
+                  }}
+                  onDragLeave={() => setDragging(false)}
+                  onDrop={(e) => {
+                    e.preventDefault()
+                    setDragging(false)
+                    if (!busy) choose(Array.from(e.dataTransfer.files))
+                  }}
+                  className={`flex min-h-36 w-full flex-col items-center justify-center gap-2 rounded-xl border border-dashed p-5 text-center transition-colors ${dragging ? 'border-brand-orange bg-brand-orange/10' : 'border-border bg-background/30 hover:border-brand-orange/60'}`}
+                >
+                  <FacetedGlyph kind="attachment" size={24} />
+                  <span className="text-sm font-semibold">
+                    {files.length
+                      ? `${files.length} ${files.length === 1 ? 'file' : 'files'} selected`
+                      : 'Choose files or drop them here'}
+                  </span>
+                  <span className="text-[11px] text-muted-foreground">
+                    Up to 100 files · 128 MB combined · Processed on your device
+                  </span>
+                </button>
+                {files.length > 0 && (
+                  <div className="mt-3 flex items-start justify-between gap-3">
+                    <p className="break-all text-xs text-muted-foreground">
+                      {files
+                        .slice(0, 4)
+                        .map((f) => f.name)
+                        .join(', ')}
+                      {files.length > 4 ? ` +${files.length - 4} more` : ''}
+                    </p>
                     <button
                       type="button"
-                      onClick={async () => {
-                        try {
-                          await navigator.clipboard.writeText(result.text || '')
-                          setCopied(true)
-                          setTimeout(() => setCopied(false), 2000)
-                        } catch {
-                          setError(
-                            'Clipboard access is unavailable. Select and copy the result manually.',
-                          )
-                        }
-                      }}
-                      className="liquid-glass-btn flex items-center gap-2 rounded-full px-4 py-2 text-xs"
-                    >
-                      <FacetedGlyph kind={copied ? 'check' : 'copy'} size={13} />
-                      {copied ? 'Copied' : 'Copy result'}
-                    </button>
-                    <button
-                      type="button"
+                      disabled={busy}
                       onClick={() => {
-                        const url = URL.createObjectURL(
-                          new Blob([result.text || ''], { type: 'text/plain;charset=utf-8' }),
-                        )
-                        const a = document.createElement('a')
-                        a.href = url
-                        a.download = kit.slug + '.txt'
-                        a.click()
-                        setTimeout(() => URL.revokeObjectURL(url), 1000)
+                        setFiles([])
+                        if (picker.current) picker.current.value = ''
                       }}
-                      className="liquid-glass-btn rounded-full px-4 py-2 text-xs"
+                      className="shrink-0 text-xs text-brand-orange"
                     >
-                      Download text
+                      Clear
                     </button>
                   </div>
-                </>
+                )}
+              </div>
+            )}
+            {showText(kit) && (
+              <label className="mb-5 block text-xs font-medium text-muted-foreground">
+                {inputLabel(kit)}
+                <textarea
+                  value={text}
+                  onChange={(e) => setText(e.target.value)}
+                  disabled={busy}
+                  spellCheck={false}
+                  placeholder={sample(kit)}
+                  className="input mt-2 min-h-48 w-full resize-y font-mono text-sm leading-relaxed"
+                />
+              </label>
+            )}
+            {secondaryInput && (
+              <label className="mb-5 block text-xs font-medium text-muted-foreground">
+                {kit.slug === 'weighted-average'
+                  ? 'Weights (one per value)'
+                  : kit.slug === 'http-client'
+                    ? 'Request body (optional)'
+                    : kit.slug === 'csv-sort-filter'
+                      ? 'Keep rows containing (optional)'
+                      : 'Second input / comparison'}
+                <textarea
+                  value={secondary}
+                  onChange={(e) => setSecondary(e.target.value)}
+                  disabled={busy}
+                  spellCheck={false}
+                  className="input mt-2 min-h-28 w-full resize-y font-mono text-sm"
+                />
+              </label>
+            )}
+            {fields.length > 0 && (
+              <div className="mb-6 grid gap-4 sm:grid-cols-2">
+                {fields.map((f) => (
+                  <Field
+                    key={f.key}
+                    field={f}
+                    value={options[f.key] ?? f.value}
+                    disabled={busy}
+                    onChange={(value) => setOptions((o) => ({ ...o, [f.key]: value }))}
+                  />
+                ))}
+              </div>
+            )}
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="submit"
+                disabled={busy}
+                className="liquid-glass-btn-accent flex items-center gap-2 rounded-full px-6 py-3 text-sm font-semibold disabled:cursor-wait disabled:opacity-60"
+              >
+                <FacetedGlyph
+                  kind={busy ? 'spinner' : 'wrench'}
+                  size={16}
+                  className={busy ? 'animate-spin' : ''}
+                />
+                {busy ? 'Processing…' : kit.slug === 'http-client' ? 'Send request' : 'Run kit'}
+              </button>
+              {busy ? (
+                <button
+                  type="button"
+                  onClick={() => abortRef.current?.abort()}
+                  className="liquid-glass-btn rounded-full px-5 py-3 text-sm"
+                >
+                  Cancel
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setText('')
+                    setSecondary('')
+                    setFiles([])
+                    setOptions(initialOptions)
+                    setResult(null)
+                    setError('')
+                    if (picker.current) picker.current.value = ''
+                  }}
+                  className="px-2 py-2 text-xs text-muted-foreground hover:text-foreground"
+                >
+                  Reset
+                </button>
               )}
-              {result.files && result.files.length > 0 && (
-                <div className="mt-5 space-y-2">
-                  {result.files.slice(0, 12).map((file, n) => (
-                    <a
-                      key={n}
-                      href={urls[n]}
-                      download={file.name}
-                      className="liquid-glass-btn flex items-center gap-2 rounded-xl px-4 py-3 text-xs"
-                    >
-                      <FacetedGlyph kind="download" size={15} />
-                      <span className="min-w-0 flex-1 truncate">{file.name}</span>
-                      <span className="shrink-0 text-[10px] text-muted-foreground">
-                        {(file.blob.size / 1024).toFixed(1)} KB
-                      </span>
-                    </a>
+            </div>
+            {busy && (
+              <p role="status" className="mt-4 text-xs text-muted-foreground">
+                {progress}
+              </p>
+            )}
+            {error && (
+              <p
+                role="alert"
+                className="mt-4 whitespace-pre-wrap break-words text-sm text-red-600 dark:text-red-400"
+              >
+                {error}
+              </p>
+            )}
+          </form>
+          <section
+            aria-label="Kit result"
+            className={`liquid-glass-card ${styles.surface} min-w-0 rounded-2xl p-5 sm:p-6`}
+          >
+            <h2 className="mb-5 flex items-center gap-2 text-sm font-semibold">
+              <FacetedGlyph kind="check-circle" size={16} /> Result
+            </h2>
+            {!result && (
+              <div className="flex min-h-60 flex-col items-center justify-center gap-3 px-3 text-center">
+                <span className="liquid-glass-control flex h-14 w-14 items-center justify-center rounded-2xl">
+                  <FacetedGlyph kind={busy ? 'activity' : 'file'} size={25} />
+                </span>
+                <p className="text-sm font-medium">
+                  {busy ? 'Working on your device' : 'Your result will appear here'}
+                </p>
+                <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
+                  {busy ? progress : 'Add your input, adjust the settings and run the kit.'}
+                </p>
+              </div>
+            )}
+            {result && (
+              <>
+                {previewIndex >= 0 &&
+                  (result.preview === 'audio' ? (
+                    <audio controls src={urls[previewIndex]} className="mb-5 w-full" />
+                  ) : result.preview === 'video' ? (
+                    <video
+                      controls
+                      playsInline
+                      src={urls[previewIndex]}
+                      className="mb-5 max-h-96 w-full rounded-xl"
+                    />
+                  ) : (
+                    <img
+                      src={urls[previewIndex]}
+                      alt={`${kit.name} result`}
+                      className="mb-5 max-h-[480px] w-full rounded-xl bg-background/40 object-contain"
+                    />
                   ))}
-                  {result.files.length > 1 && (
-                    <button
-                      onClick={downloadBundle}
-                      className="liquid-glass-btn-accent mt-2 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"
-                    >
-                      <FacetedGlyph kind="folder" size={15} /> Download all {result.files.length}{' '}
-                      files as ZIP
-                    </button>
-                  )}
-                </div>
-              )}
-            </>
-          )}
-        </section>
-      </div>
+                {pdfIndex >= 0 && result.files?.[pdfIndex] && (
+                  <PDFPreview file={result.files[pdfIndex]!.blob} />
+                )}
+                {result.html && (
+                  <iframe
+                    title={`${kit.name} preview`}
+                    sandbox={
+                      kit.slug === 'javascript-playground' || kit.slug === 'html-playground'
+                        ? 'allow-scripts'
+                        : ''
+                    }
+                    srcDoc={`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:"><style>body{margin:0;color:#172033;font-family:system-ui;overflow-wrap:anywhere}</style>${result.html}`}
+                    className="mb-5 h-72 w-full rounded-xl border border-border bg-white"
+                  />
+                )}
+                {result.markdown && (
+                  <div className="mb-5 max-h-[480px] space-y-3 overflow-auto rounded-xl bg-background/50 p-4 text-sm [&_h1]:text-2xl [&_h2]:text-xl [&_pre]:overflow-auto [&_pre]:bg-secondary [&_pre]:p-3 [&_a]:text-brand-orange">
+                    <ReactMarkdown remarkPlugins={[remarkGfm]}>{result.markdown}</ReactMarkdown>
+                  </div>
+                )}
+                {result.text !== undefined && (
+                  <>
+                    <pre className="max-h-[480px] overflow-auto whitespace-pre-wrap break-words rounded-xl bg-background/50 p-4 font-mono text-xs leading-relaxed">
+                      {result.text || 'No matches found.'}
+                    </pre>
+                    <div className="mt-3 flex gap-3">
+                      <button
+                        type="button"
+                        onClick={async () => {
+                          try {
+                            await navigator.clipboard.writeText(result.text || '')
+                            setCopied(true)
+                            setTimeout(() => setCopied(false), 2000)
+                          } catch {
+                            setError(
+                              'Clipboard access is unavailable. Select and copy the result manually.',
+                            )
+                          }
+                        }}
+                        className="liquid-glass-btn flex items-center gap-2 rounded-full px-4 py-2 text-xs"
+                      >
+                        <FacetedGlyph kind={copied ? 'check' : 'copy'} size={13} />
+                        {copied ? 'Copied' : 'Copy result'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const url = URL.createObjectURL(
+                            new Blob([result.text || ''], { type: 'text/plain;charset=utf-8' }),
+                          )
+                          const a = document.createElement('a')
+                          a.href = url
+                          a.download = kit.slug + '.txt'
+                          a.click()
+                          setTimeout(() => URL.revokeObjectURL(url), 1000)
+                        }}
+                        className="liquid-glass-btn rounded-full px-4 py-2 text-xs"
+                      >
+                        Download text
+                      </button>
+                    </div>
+                  </>
+                )}
+                {result.files && result.files.length > 0 && (
+                  <div className="mt-5 space-y-2">
+                    {result.files.slice(0, 12).map((file, n) => (
+                      <a
+                        key={n}
+                        href={urls[n]}
+                        download={file.name}
+                        className="liquid-glass-btn flex items-center gap-2 rounded-xl px-4 py-3 text-xs"
+                      >
+                        <FacetedGlyph kind="download" size={15} />
+                        <span className="min-w-0 flex-1 truncate">{file.name}</span>
+                        <span className="shrink-0 text-[10px] text-muted-foreground">
+                          {(file.blob.size / 1024).toFixed(1)} KB
+                        </span>
+                      </a>
+                    ))}
+                    {result.files.length > 1 && (
+                      <button
+                        onClick={downloadBundle}
+                        className="liquid-glass-btn-accent mt-2 flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-sm font-semibold"
+                      >
+                        <FacetedGlyph kind="folder" size={15} /> Download all {result.files.length}{' '}
+                        files as ZIP
+                      </button>
+                    )}
+                  </div>
+                )}
+              </>
+            )}
+          </section>
+        </div>
+      )}
       {kit.engine === 'media' && (
         <p className="mt-5 text-[11px] text-muted-foreground">
           Media engine: FFmpeg ·{' '}

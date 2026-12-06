@@ -13,6 +13,12 @@ import { FILE_SLUGS, runFiles } from '../lib/kits/engines/files'
 import { MEDIA_SLUGS, runMedia } from '../lib/kits/engines/media'
 import { DOCUMENT_SLUGS, runDocument } from '../lib/kits/engines/document'
 import type { KitEngine, KitInput, KitResult } from '../lib/kits/types'
+import {
+  handOffKitFiles,
+  takeKitFiles,
+  suggestedFileKits,
+  validateKitFiles,
+} from '../lib/kits/file-handoff'
 
 const support: Record<KitEngine, string[]> = {
   text: TEXT_SLUGS,
@@ -69,6 +75,52 @@ async function main() {
   check(KITS.length === 548, 'Verified 548-tool inventory')
   check(new Set(KITS.map((k) => k.slug)).size === KITS.length, 'Unique slugs')
   check(new Set(KITS.map(kitHref)).size === KITS.length, 'Unique URLs')
+  // The dashboard must preserve the actual file across navigation, without storing or uploading it.
+  const handoffFile = new File(['name,value\nAmina,3'], 'fixture.CSV')
+  handOffKitFiles('csv-studio', [handoffFile])
+  check(takeKitFiles('photo-editor').length === 0, 'Unrelated workspaces cannot take pending files')
+  check(
+    takeKitFiles('csv-studio')[0] === handoffFile,
+    'Navigation retains the original file object',
+  )
+  check(takeKitFiles('csv-studio').length === 0, 'Pending files are consumed once')
+  check(
+    suggestedFileKits([handoffFile])[0] === 'csv-studio',
+    'Uppercase extensions work without a MIME type',
+  )
+  const originalNow = Date.now
+  try {
+    handOffKitFiles('csv-studio', [handoffFile])
+    Date.now = () => originalNow() + 61000
+    check(takeKitFiles('csv-studio').length === 0, 'Abandoned file handoffs expire')
+  } finally {
+    Date.now = originalNow
+  }
+  check(!!validateKitFiles([]), 'Empty file selections are rejected')
+  check(
+    !!validateKitFiles(Array(101).fill(handoffFile)),
+    'Dashboard enforces the workspace file count limit',
+  )
+  check(
+    !!validateKitFiles([{ size: 129 * 1024 * 1024 } as File]),
+    'Dashboard enforces the workspace size limit',
+  )
+  for (const [name, type] of [
+    ['image.png', 'image/png'],
+    ['document.pdf', 'application/pdf'],
+    ['sound.wav', 'audio/wav'],
+    ['clip.mp4', 'video/mp4'],
+    ['data.json', 'application/json'],
+    ['archive.zip', 'application/zip'],
+    ['unknown.bin', ''],
+  ]) {
+    for (const slug of suggestedFileKits([{ name: name!, type: type! }])) {
+      check(
+        KITS.some((kit) => kit.slug === slug),
+        `File suggestion ${slug} has a canonical workspace`,
+      )
+    }
+  }
   for (const kit of KITS) {
     check(support[kit.engine]?.includes(kit.slug), `${kit.slug} has a processor`)
     check(

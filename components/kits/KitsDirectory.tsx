@@ -6,29 +6,21 @@ import { useRouter, useSearchParams } from 'next/navigation'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
 import { cn } from '@/lib/utils'
+import { useKitPreferences } from '@/lib/kits/preferences'
+import { KitsDashboard } from './KitsDashboard'
 
-const FAVORITES = 'aihubtools-kits-favorites'
-export function readKitList(key: string): string[] {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(key) || '[]')
-    return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []
-  } catch {
-    return []
-  }
-}
-export const RECENT_KITS = 'aihubtools-kits-recent'
 export function KitsDirectory({ category = 'all' }: { category?: string }) {
   const params = useSearchParams()
   const router = useRouter()
   const [query, setQuery] = useState(params.get('q') || '')
-  const [favorites, setFavorites] = useState<string[]>([])
-  const [recent, setRecent] = useState<string[]>([])
-  const [view, setView] = useState('all')
+  const { favorites, recent, toggleFavorite } = useKitPreferences()
+  const [view, setView] = useState(params.get('view') || 'all')
   const [limit, setLimit] = useState(36)
   useEffect(() => {
-    setFavorites(readKitList(FAVORITES))
-    setRecent(readKitList(RECENT_KITS))
-  }, [])
+    setQuery(params.get('q') || '')
+    setView(params.get('view') || 'all')
+    setLimit(36)
+  }, [params])
   const filtered = useMemo(
     () =>
       KITS.filter(
@@ -45,25 +37,22 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
     [category, query, view, favorites, recent],
   )
   const active = KIT_CATEGORIES.find((c) => c.slug === category)
-  function toggleFavorite(slug: string) {
-    setFavorites((prev) => {
-      const next = prev.includes(slug) ? prev.filter((s) => s !== slug) : [...prev, slug]
-      try {
-        localStorage.setItem(FAVORITES, JSON.stringify(next))
-      } catch {
-        /* Optional local preferences. */
-      }
-      return next
-    })
-  }
+  if (category === 'all' && !params.has('q') && !params.has('browse') && !params.has('view'))
+    return <KitsDashboard />
   return (
-    <div className="container-page py-8">
+    <div>
       <header className="mb-7">
         <div className="mb-3 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-brand-orange">
           <FacetedGlyph kind="wrench" size={15} /> Your everyday toolkit
         </div>
         <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-          {active ? `${active.name} kits` : 'Kits'}
+          {active
+            ? `${active.name} kits`
+            : view === 'favorites'
+              ? 'Your favorites'
+              : view === 'recent'
+                ? 'Recently opened'
+                : 'All kits'}
         </h1>
         <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
           {active?.description ||
@@ -86,6 +75,7 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
               setQuery(e.target.value)
               setLimit(36)
               const url = new URL(window.location.href)
+              if (category === 'all') url.searchParams.set('browse', 'all')
               if (e.target.value) url.searchParams.set('q', e.target.value)
               else url.searchParams.delete('q')
               window.history.replaceState(null, '', url.pathname + url.search)
@@ -105,6 +95,9 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
               onClick={() => {
                 setView(v)
                 setLimit(36)
+                const url = new URL(window.location.href)
+                url.searchParams.set('view', v)
+                window.history.replaceState(null, '', url.pathname + url.search)
               }}
               className={cn(
                 'rounded-full px-4 py-2 text-xs font-medium capitalize transition-colors',
@@ -118,40 +111,12 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
           ))}
         </div>
       </div>
-      <nav
-        aria-label="Kit categories"
-        className="mb-6 flex flex-wrap gap-2 border-b border-border pb-5"
-      >
-        <Link
-          href="/kits"
-          className={cn(
-            'rounded-full px-3 py-2 text-xs font-medium',
-            category === 'all' ? 'liquid-glass-pill-active' : 'liquid-glass-control',
-          )}
-        >
-          All <span className="ml-1 opacity-50">{KITS.length}</span>
-        </Link>
-        {KIT_CATEGORIES.map((c) => (
-          <Link
-            key={c.slug}
-            href={`/kits/${c.slug}`}
-            className={cn(
-              'flex items-center gap-1.5 rounded-full px-3 py-2 text-xs font-medium',
-              category === c.slug ? 'liquid-glass-pill-active' : 'liquid-glass-control',
-            )}
-          >
-            <FacetedGlyph kind={c.icon} size={12} />
-            {c.name}
-            <span className="opacity-50">{KITS.filter((k) => k.category === c.slug).length}</span>
-          </Link>
-        ))}
-      </nav>
       <p className="mb-4 text-xs text-muted-foreground" aria-live="polite">
         {filtered.length} {filtered.length === 1 ? 'kit' : 'kits'}
         {query ? ` matching “${query}”` : ''}
       </p>
       {filtered.length ? (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
           {filtered.slice(0, limit).map((kit) => {
             const categoryInfo = KIT_CATEGORIES.find((c) => c.slug === kit.category)!
             return (
@@ -216,7 +181,7 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
             onClick={() => {
               setQuery('')
               setView('all')
-              if (category !== 'all') router.push('/kits')
+              router.push('/kits?browse=all')
             }}
             className="liquid-glass-btn mt-5 rounded-full px-5 py-2 text-sm"
           >
