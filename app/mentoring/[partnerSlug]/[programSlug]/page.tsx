@@ -9,7 +9,6 @@ import { listPublicProgramsByPartnerSlug } from '@/lib/server/mentoring/store'
 import { isProgramOpenForApplications } from '@/lib/server/mentoring/validation'
 import { MentoringApplicationForm } from '@/components/mentoring/MentoringApplicationForm'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
-import { FacetedArt } from '@/components/ui/FacetedArt'
 
 export const dynamic = 'force-dynamic'
 
@@ -95,7 +94,7 @@ export default async function ProgramDetailPage({
   )
 
   return (
-    <div className="container-page py-8">
+    <div className="pb-16">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }}
@@ -113,95 +112,187 @@ export default async function ProgramDetailPage({
         }}
       />
 
-      {/* Courses-style AIHubTools Hero Banner (exact match to ListingHeader) */}
+      {/* Offer-Detail-style full-width translucent Hero Band (exact match to OfferDetail.tsx) */}
       <section
         aria-label={program.title}
-        className="relative mb-7 overflow-hidden rounded-2xl border border-slate-800/80 bg-brand-navy px-6 py-6 text-white shadow-sm dark:border-white/10 sm:px-8 sm:py-7"
+        className="border-b border-border/60 bg-gradient-to-b from-transparent via-white/35 to-white/60 dark:from-transparent dark:via-slate-900/25 dark:to-slate-900/45"
       >
-        {/* Subtle warm brand-orange ambient highlight on the right behind the vector art */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-12 top-1/2 h-56 w-56 -translate-y-1/2 rounded-full bg-brand-orange/15 blur-3xl"
-        />
+        <div className="container-page pb-16 pt-6 md:pb-20 md:pt-8">
+          {/* Breadcrumb */}
+          <nav
+            aria-label="Breadcrumb"
+            className="mb-5 flex flex-wrap items-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300"
+          >
+            <Link href="/my-mentoring" className="transition-colors hover:text-foreground">
+              Vouchers
+            </Link>
+            <span aria-hidden="true">/</span>
+            <Link
+              href={`/mentoring/${partner.slug}`}
+              className="transition-colors hover:text-foreground"
+            >
+              {partner.name}
+            </Link>
+            <span aria-hidden="true">/</span>
+            <span className="truncate font-semibold text-foreground">{program.title}</span>
+          </nav>
 
-        <div className="relative flex items-center justify-between gap-6">
-          <div className="min-w-0 flex-1">
-            <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
-              {hasPartnerLogo && (
-                <Image
-                  src={partner.logoUrl}
-                  alt={`${partner.name} logo`}
-                  width={32}
-                  height={32}
-                  unoptimized
-                  className="h-8 w-8 shrink-0 rounded-lg object-contain"
-                />
-              )}
-              <h1 className="font-heading text-2xl font-bold leading-tight tracking-tight text-white sm:text-[28px]">
+          <div className="flex items-center justify-between gap-8">
+            <div className="min-w-0 max-w-3xl flex-1">
+              {/* Provider logo + high-contrast badges row */}
+              <div className="mb-4 flex flex-wrap items-center gap-3">
+                {hasPartnerLogo && (
+                  <span className="inline-flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-1.5 shadow-sm dark:border-white/15 dark:bg-slate-900">
+                    <Image
+                      src={partner.logoUrl}
+                      alt={`${partner.name} logo`}
+                      width={44}
+                      height={44}
+                      unoptimized
+                      className="h-11 w-11 object-contain"
+                    />
+                  </span>
+                )}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center rounded-full border border-orange-300 bg-orange-100 px-3 py-1 text-xs font-bold text-orange-800 dark:border-brand-orange/40 dark:bg-brand-orange/20 dark:text-orange-200">
+                    {isEarlyAccess ? 'Early Access' : partner.name}
+                  </span>
+                  <span className="inline-flex items-center rounded-full border border-emerald-300 bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-800 dark:border-emerald-400/40 dark:bg-emerald-500/20 dark:text-emerald-200">
+                    {program.status === 'open' ? 'Free · Open Now' : program.status.replace(/_/g, ' ')}
+                  </span>
+                  <span className="inline-flex items-center rounded-full border border-purple-300 bg-purple-100 px-3 py-1 text-xs font-bold text-purple-800 dark:border-purple-400/40 dark:bg-purple-500/20 dark:text-purple-200">
+                    {isEarlyAccess ? '20 Invites / Day' : program.durationLabel}
+                  </span>
+                </div>
+              </div>
+
+              {/* Bold, high-contrast Title & Tagline */}
+              <h1 className="font-heading text-3xl font-extrabold tracking-tight text-slate-950 dark:text-white sm:text-4xl">
                 {program.title}
               </h1>
-              <span className="inline-flex items-center gap-1.5 rounded-md bg-brand-orange px-2.5 py-1 text-xs font-semibold leading-none text-brand-navy shadow-sm">
-                <svg
-                  aria-hidden="true"
-                  viewBox="0 0 16 16"
-                  fill="none"
-                  className="h-3.5 w-3.5 shrink-0"
+              <p className="mt-3 text-base font-normal leading-relaxed text-slate-700 dark:text-slate-200 sm:text-lg">
+                {isEarlyAccess
+                  ? 'Pre-register for EnglishCamp Early Access. Invitations are sent in daily batches of 20 invitations per day — when your batch opens, we email you the signup link so you can receive your access code directly from EnglishCamp.'
+                  : program.description}
+              </p>
+
+              {/* Primary CTA row */}
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <a
+                  href="#application-form"
+                  className="btn-primary rounded-full px-6 py-3 text-sm font-bold active:scale-[0.98]"
                 >
-                  <path d="M8 2 14 5.2 8 8.4 2 5.2 8 2Z" fill="currentColor" />
-                  <path
-                    d="M2.5 8.2 8 11.1 13.5 8.2M2.5 11 8 13.9 13.5 11"
-                    stroke="currentColor"
-                    strokeWidth="1.4"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  />
-                </svg>
-                {isEarlyAccess ? 'Early Access' : partner.name}
-              </span>
+                  {isEarlyAccess ? 'Start Pre-Inscription' : 'Apply Now'}
+                  <FacetedGlyph onAccent kind="arrow" className="h-4 w-4 rotate-90" />
+                </a>
+                <Link
+                  href="/my-mentoring"
+                  className="inline-flex items-center gap-2 rounded-full border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-800 shadow-xs transition hover:border-brand-orange/60 hover:text-brand-orange dark:border-white/15 dark:bg-slate-900 dark:text-slate-100"
+                >
+                  <FacetedGlyph kind="chevron-left" className="h-3.5 w-3.5" />
+                  All Vouchers
+                </Link>
+              </div>
             </div>
 
-            <p className="mt-2.5 max-w-2xl text-sm leading-relaxed text-slate-300 sm:text-[15px]">
-              {isEarlyAccess
-                ? 'Pre-register to join EnglishCamp as an Early Adopter. Invitations roll out daily in batches of 20 invitations per day.'
-                : program.description}
-            </p>
-
-            <p className="mt-3 flex flex-wrap items-center gap-2 text-xs text-slate-300 sm:text-sm">
-              <span>
-                <strong className="font-semibold text-white">
-                  {isEarlyAccess
-                    ? '20 invitations / day per batch:'
-                    : `${program.durationLabel}:`}
-                </strong>{' '}
-                {isEarlyAccess
-                  ? 'Fill the form below and we will email you the EnglishCamp inscription link to get your personal access code.'
-                  : `${tracks.length} ${tracks.length === 1 ? 'track' : 'tracks'} available · ${program.status === 'open' ? 'Applications open now' : program.status.replace(/_/g, ' ')}.`}
-              </span>
-              <Link
-                href="/my-mentoring"
-                className="liquid-glass-badge inline-flex items-center gap-1.5 rounded-full border-blue-400/50 bg-blue-600/80 px-3.5 py-1 text-xs font-semibold text-white shadow-[0_6px_18px_-6px_rgba(37,99,235,0.65)] transition-all duration-200 hover:-translate-y-px hover:border-blue-300/70 hover:bg-blue-500/90 hover:shadow-[0_10px_24px_-6px_rgba(59,130,246,0.75)] active:scale-[0.98]"
-              >
-                All Vouchers
-                <FacetedGlyph kind="arrow" onAccent className="h-3 w-3" />
-              </Link>
-            </p>
-          </div>
-
-          <div
-            aria-hidden="true"
-            className="hidden shrink-0 items-center justify-center sm:flex"
-          >
-            <FacetedArt
-              kind="banner-layers"
-              size={156}
-              className="h-[104px] w-[132px] md:h-[116px] md:w-[148px]"
-            />
+            {/* Offer-style hero right isometric visual */}
+            <div
+              aria-hidden="true"
+              className="relative hidden shrink-0 items-center justify-center md:flex"
+            >
+              <div className="pointer-events-none absolute inset-0 rounded-full bg-brand-orange/15 blur-3xl dark:bg-brand-orange/20" />
+              <Image
+                src="/illustrations/overflow/iso-48-chat-light.svg"
+                alt=""
+                width={196}
+                height={196}
+                priority
+                className="relative h-40 w-40 select-none object-contain drop-shadow-[0_14px_28px_rgba(15,23,42,0.12)] dark:hidden lg:h-48 lg:w-48"
+              />
+              <Image
+                src="/illustrations/overflow/iso-48-chat-dark.svg"
+                alt=""
+                width={196}
+                height={196}
+                priority
+                className="relative hidden h-40 w-40 select-none object-contain drop-shadow-[0_14px_28px_rgba(255,107,0,0.18)] dark:block lg:h-48 lg:w-48"
+              />
+            </div>
           </div>
         </div>
       </section>
 
+      {/* Offer-Detail-style Floating Key-Facts Strip overlapping the hero (-mt-10) */}
+      <div className="container-page relative z-10 -mt-10">
+        <div className="liquid-glass-nav rounded-2xl px-3 py-4 sm:flex sm:items-center sm:px-2 sm:py-5">
+          <div className="grid grid-cols-2 gap-y-4 sm:contents">
+            <a
+              href="#application-form"
+              className="group px-4 py-1 text-left sm:flex-1 sm:px-6"
+            >
+              <div className="font-heading text-base font-bold text-slate-950 underline decoration-slate-300 underline-offset-4 transition-colors group-hover:text-brand-orange group-hover:decoration-brand-orange dark:text-white dark:decoration-white/25">
+                {isEarlyAccess ? '20 / Day' : `${tracks.length} ${tracks.length === 1 ? 'Track' : 'Tracks'}`}
+              </div>
+              <div className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+                {isEarlyAccess ? 'Invitations per daily batch' : 'Available learning tracks'}
+              </div>
+            </a>
+
+            <span
+              aria-hidden="true"
+              className="hidden h-10 w-px shrink-0 bg-border/90 sm:block"
+            />
+
+            <div className="px-4 py-1 sm:flex-1 sm:px-6">
+              <div className="font-heading text-base font-bold text-slate-950 dark:text-white">
+                {isEarlyAccess ? 'A1–C1 Levels' : program.durationLabel}
+              </div>
+              <div className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+                {isEarlyAccess ? 'All English levels welcome' : 'Program duration'}
+              </div>
+            </div>
+
+            <span
+              aria-hidden="true"
+              className="hidden h-10 w-px shrink-0 bg-border/90 sm:block"
+            />
+
+            <div className="px-4 py-1 sm:flex-1 sm:px-6">
+              <div className="font-heading text-base font-bold text-slate-950 dark:text-white">
+                {isEarlyAccess ? 'Free Access' : program.voucherCoverageLabel || 'Sponsored'}
+              </div>
+              <div className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+                {isEarlyAccess ? 'No account needed to register' : 'Scholarship coverage'}
+              </div>
+            </div>
+
+            <span
+              aria-hidden="true"
+              className="hidden h-10 w-px shrink-0 bg-border/90 sm:block"
+            />
+
+            <div className="px-4 py-1 sm:flex-1 sm:px-6">
+              <div className="font-heading text-base font-bold text-slate-950 dark:text-white">
+                {isEarlyAccess
+                  ? 'Link → Code'
+                  : program.applicationDeadline
+                    ? new Date(program.applicationDeadline).toLocaleDateString('en-US', {
+                        month: 'short',
+                        day: 'numeric',
+                        year: 'numeric',
+                      })
+                    : 'Rolling'}
+              </div>
+              <div className="mt-1 text-xs font-medium text-slate-600 dark:text-slate-300">
+                {isEarlyAccess ? 'Access code sent by EnglishCamp' : 'Application window'}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
       {/* Main Application / Pre-Inscription Formulaire */}
-      <section id="application-form" className="scroll-mt-24">
+      <section id="application-form" className="container-page mt-8 scroll-mt-24">
         <MentoringApplicationForm
           programId={program.id}
           programTitle={program.title}
@@ -211,26 +302,26 @@ export default async function ProgramDetailPage({
         />
       </section>
 
-      {/* Compact Details & FAQ placed cleanly BELOW the form so it never blocks signup */}
+      {/* Compact Details & FAQ placed cleanly BELOW the form */}
       {(program.benefits.length > 0 || program.faq.length > 0) && (
         <section
           aria-label="Program details and FAQ"
-          className="mt-6 grid gap-4 md:grid-cols-2"
+          className="container-page mt-8 grid gap-4 md:grid-cols-2"
         >
           {program.benefits.length > 0 && (
-            <div className="liquid-glass-card rounded-2xl p-5">
-              <h2 className="flex items-center gap-2 font-heading text-sm font-bold text-foreground">
+            <div className="liquid-glass-card rounded-2xl p-6">
+              <h2 className="flex items-center gap-2 font-heading text-base font-bold text-slate-950 dark:text-white">
                 <FacetedGlyph kind="sparkles" className="h-4 w-4 text-brand-orange" />
                 What You Get
               </h2>
-              <ul className="mt-3 space-y-2 text-xs leading-relaxed text-muted-foreground">
+              <ul className="mt-3 space-y-2.5 text-sm leading-relaxed text-slate-800 dark:text-slate-200">
                 {program.benefits.map((b, i) => (
-                  <li key={i} className="flex items-start gap-2">
+                  <li key={i} className="flex items-start gap-2.5">
                     <FacetedGlyph
                       kind="check-circle"
-                      className="mt-0.5 h-3.5 w-3.5 shrink-0 text-brand-orange"
+                      className="mt-1 h-4 w-4 shrink-0 text-brand-orange"
                     />
-                    <span className="text-foreground/90">{b}</span>
+                    <span>{b}</span>
                   </li>
                 ))}
               </ul>
@@ -238,16 +329,18 @@ export default async function ProgramDetailPage({
           )}
 
           {program.faq.length > 0 && (
-            <div className="liquid-glass-card rounded-2xl p-5">
-              <h2 className="flex items-center gap-2 font-heading text-sm font-bold text-foreground">
+            <div className="liquid-glass-card rounded-2xl p-6">
+              <h2 className="flex items-center gap-2 font-heading text-base font-bold text-slate-950 dark:text-white">
                 <FacetedGlyph kind="shield-check" className="h-4 w-4 text-brand-orange" />
                 Quick Answers
               </h2>
-              <dl className="mt-3 space-y-3 text-xs">
+              <dl className="mt-3 space-y-3.5 text-sm">
                 {program.faq.map((item, i) => (
                   <div key={i}>
-                    <dt className="font-semibold text-foreground">{item.question}</dt>
-                    <dd className="mt-0.5 leading-relaxed text-muted-foreground">{item.answer}</dd>
+                    <dt className="font-bold text-slate-950 dark:text-white">{item.question}</dt>
+                    <dd className="mt-1 leading-relaxed text-slate-700 dark:text-slate-300">
+                      {item.answer}
+                    </dd>
                   </div>
                 ))}
               </dl>
