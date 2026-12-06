@@ -1,5 +1,6 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn } from '@/lib/utils'
@@ -11,7 +12,7 @@ export interface VoucherTicketBeneficiary {
   attendancePct: number
   assessmentScore: number
   certificationEarned: boolean
-  partner: { id?: string; name: string; slug?: string } | null
+  partner: { id?: string; name: string; slug?: string; logoUrl?: string } | null
   program: { id?: string; title: string; slug?: string; durationLabel?: string } | null
   track: {
     id?: string
@@ -315,7 +316,19 @@ export function OpenVoucherProgramTicket({
 
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1.5">
-              <FacetedGlyph kind="key" className="h-3.5 w-3.5 shrink-0" />
+              {prog.partner?.logoUrl &&
+              (prog.partner.logoUrl.startsWith('/logos/') || prog.partner.logoUrl.startsWith('https://')) ? (
+                <Image
+                  src={prog.partner.logoUrl}
+                  alt={prog.partner.name}
+                  width={20}
+                  height={20}
+                  unoptimized
+                  className="h-5 w-5 shrink-0 rounded-md object-contain"
+                />
+              ) : (
+                <FacetedGlyph kind="key" className="h-3.5 w-3.5 shrink-0" />
+              )}
               <h2 className="min-w-0 truncate font-heading text-[13px] font-bold leading-snug text-foreground sm:text-[14px]">
                 {prog.title}
               </h2>
@@ -378,10 +391,11 @@ export function OpenVoucherProgramTicket({
             className="pointer-events-none absolute -top-6 left-1/2 h-14 w-20 -translate-x-1/2 rounded-full bg-brand-orange/25 blur-xl"
           />
           <span className="relative font-heading text-[17px] font-extrabold leading-none tracking-tight text-white sm:text-[21px]">
-            {prog.voucherCoverageLabel?.match(/\d+%/)?.[0] || '100%'}
+            {prog.voucherCoverageLabel?.match(/\d+%/)?.[0] ||
+              (prog.voucherCoverageLabel?.toLowerCase().includes('20') ? '20/Day' : '100%')}
           </span>
           <span className="relative mt-1 text-[8.5px] font-bold uppercase tracking-[0.12em] text-brand-orange sm:text-[9.5px] sm:tracking-[0.14em]">
-            Voucher
+            {prog.voucherCoverageLabel?.toLowerCase().includes('early access') ? 'Batch' : 'Voucher'}
           </span>
           {prog.partner?.slug && (
             <Link
@@ -408,9 +422,23 @@ export interface UpcomingVoucherItem {
   featured?: boolean
   state?: 'disabled' | 'preview' | 'live'
   applyUrl?: string
+  logoUrl?: string
 }
 
 export const UPCOMING_VOUCHER_TICKETS: UpcomingVoucherItem[] = [
+  {
+    id: 'englishcamp-early-access',
+    title: 'EnglishCamp Early Access',
+    subtitle: 'Pre-inscription open · 20 invitations sent per day per batch',
+    trackTag: 'EnglishCamp · Early Adopters',
+    value: '20/Day',
+    unit: 'Batch',
+    badge: 'Live · Open',
+    featured: true,
+    state: 'live',
+    applyUrl: '/mentoring/englishcamp/early-access',
+    logoUrl: '/logos/englishcamp.png',
+  },
   {
     id: 'upcoming-cisco',
     title: 'Cisco Voucher',
@@ -512,10 +540,22 @@ export function UpcomingVoucherTicket({
 
           <div className="min-w-0">
             <div className="flex min-w-0 items-center gap-1.5">
-              <FacetedGlyph
-                kind={isActivePreview ? 'key' : 'lock'}
-                className={cn('h-3.5 w-3.5 shrink-0', !isActivePreview && 'opacity-65')}
-              />
+              {item.logoUrl &&
+              (item.logoUrl.startsWith('/logos/') || item.logoUrl.startsWith('https://')) ? (
+                <Image
+                  src={item.logoUrl}
+                  alt={item.title}
+                  width={20}
+                  height={20}
+                  unoptimized
+                  className="h-5 w-5 shrink-0 rounded-md object-contain"
+                />
+              ) : (
+                <FacetedGlyph
+                  kind={isActivePreview ? 'key' : 'lock'}
+                  className={cn('h-3.5 w-3.5 shrink-0', !isActivePreview && 'opacity-65')}
+                />
+              )}
               <h3
                 className={cn(
                   'min-w-0 truncate font-heading text-[13px] font-bold leading-snug sm:text-[14px]',
@@ -535,9 +575,11 @@ export function UpcomingVoucherTicket({
               <span
                 className={cn(
                   'inline-flex items-center rounded-md px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider sm:text-[9.5px]',
-                  isActivePreview
-                    ? 'bg-brand-orange/15 text-brand-orange'
-                    : 'bg-foreground/[0.07] text-muted-foreground'
+                  isLive
+                    ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                    : isActivePreview
+                      ? 'bg-brand-orange/15 text-brand-orange'
+                      : 'bg-foreground/[0.07] text-muted-foreground'
                 )}
               >
                 {item.badge}
@@ -579,10 +621,14 @@ export function UpcomingVoucherTicket({
             <span
               className={cn(
                 'shrink-0 font-mono text-[9.5px] font-bold uppercase tracking-wider sm:text-[10px]',
-                isActivePreview ? 'text-brand-orange' : 'opacity-70'
+                isLive
+                  ? 'text-emerald-600 dark:text-emerald-400'
+                  : isActivePreview
+                    ? 'text-brand-orange'
+                    : 'opacity-70'
               )}
             >
-              {isActivePreview ? 'Next Drop' : 'Locked'}
+              {isLive ? 'Live Now' : isActivePreview ? 'Next Drop' : 'Locked'}
             </span>
           </div>
         </div>
@@ -627,7 +673,27 @@ export function UpcomingVoucherTicket({
           >
             {item.unit}
           </span>
-          {isActivePreview ? (
+          {isLive && item.applyUrl ? (
+            item.applyUrl.startsWith('http') ? (
+              <a
+                href={item.applyUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={(e) => e.stopPropagation()}
+                className="relative mt-2 inline-flex h-6 w-full max-w-[68px] items-center justify-center rounded-lg bg-brand-orange text-[10px] font-bold text-white shadow-sm transition hover:brightness-110 sm:mt-2.5 sm:h-7 sm:max-w-[82px] sm:text-[11px]"
+              >
+                Join Now
+              </a>
+            ) : (
+              <Link
+                href={item.applyUrl}
+                onClick={(e) => e.stopPropagation()}
+                className="relative mt-2 inline-flex h-6 w-full max-w-[68px] items-center justify-center rounded-lg bg-brand-orange text-[10px] font-bold text-white shadow-sm transition hover:brightness-110 sm:mt-2.5 sm:h-7 sm:max-w-[82px] sm:text-[11px]"
+              >
+                Join Now
+              </Link>
+            )
+          ) : isActivePreview ? (
             <button
               type="button"
               onClick={(e) => {

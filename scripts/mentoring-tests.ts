@@ -16,6 +16,7 @@ import {
   listTracks,
   revealVoucherCodeAuthorized,
   scoreApplication,
+  sendApplicationInviteLink,
   submitApplication,
   updateApplicationStatus,
   updateBeneficiary,
@@ -37,6 +38,8 @@ import {
 import { getMentoringAnalytics } from '@/lib/server/mentoring/analytics'
 import { evaluateApplicationSmart } from '@/lib/server/mentoring/evaluator'
 import { storePrivateMentoringDocument } from '@/lib/server/mentoring/documents'
+import { DEFAULT_ENGLISHCAMP_INVITE_URL } from '@/lib/server/mentoring/seed'
+import { listVoucherDrops } from '@/lib/server/mentoring/voucher-drops'
 import type { FormField } from '@/types/mentoring'
 
 let passed = 0
@@ -783,6 +786,70 @@ async function main() {
     assert.ok(plan.selectedApplicationIds.includes('app_strong_t2'), 'Top T2 applicant must be selected')
     assert.equal(plan.selectedApplicationIds.includes('app_weak_t1'), false, 'Weak applicant must be waitlisted')
     assert.equal(plan.selectedApplicationIds.includes('app_rejected'), false, 'Rejected applicant must never be selected')
+  })
+
+  await run('14. EnglishCamp Early Access live seed, public pre-inscription & send_invite_link flow', async () => {
+    __resetMentoringMemoryStoreForTests()
+    const pub = await listPublicProgramsByPartnerSlug('englishcamp')
+    assert.ok(pub.partner, 'EnglishCamp partner must be publicly active')
+    assert.equal(pub.partner.logoUrl, '/logos/englishcamp.png')
+    assert.equal(pub.programs.length, 1)
+
+    const bundle = pub.programs[0]!
+    assert.equal(bundle.program.slug, 'early-access')
+    assert.equal(bundle.program.status, 'open')
+    assert.equal(bundle.tracks.length, 3)
+    assert.ok(bundle.formVersion, 'EnglishCamp lightweight formVersion must be attached')
+
+    // Unauthenticated Facebook visitor pre-inscribes (no userId, no CV required)
+    const submitRes = await submitApplication({
+      programId: bundle.program.id,
+      trackId: bundle.tracks[1]!.id,
+      answers: {
+        full_name: 'Salma El Idrissi',
+        email: 'salma.early@example.com',
+        phone: '+212612345678',
+        country: 'Morocco',
+        current_english_level: 'b1',
+        learning_goal: 'speaking',
+        weekly_hours: '4_6',
+        motivation: 'Want to practice English speaking every day.',
+        data_consent: true,
+      },
+    })
+    assert.equal(submitRes.ok, true, 'Public early-adopter pre-inscription should succeed without login')
+    if (!submitRes.ok) return
+
+    // Unsafe URL must be rejected
+    const badInvite = await sendApplicationInviteLink({
+      applicationId: submitRes.application.id,
+      inviteUrl: 'javascript:alert(1)',
+      actorId: 'admin',
+    })
+    assert.equal(badInvite.ok, false, 'Unsafe invite URL must be rejected')
+
+    // Official EnglishCamp inscription link succeeds and records tracking fields
+    const okInvite = await sendApplicationInviteLink({
+      applicationId: submitRes.application.id,
+      inviteUrl: DEFAULT_ENGLISHCAMP_INVITE_URL,
+      actorId: 'admin',
+      customNote: 'Batch #1 — 20 invitations per day',
+    })
+    assert.equal(okInvite.ok, true, 'Valid EnglishCamp invite link dispatch should succeed')
+    if (!okInvite.ok) return
+    assert.ok(okInvite.application.inviteLinkSentAt)
+    assert.equal(okInvite.application.inviteLinkSentCount, 1)
+    assert.equal(okInvite.application.inviteLinkUrl, DEFAULT_ENGLISHCAMP_INVITE_URL)
+    assert.equal(okInvite.application.status, 'accepted')
+
+    // Vouchers hub includes EnglishCamp Early Access live drop with 20/day cadence
+    const drops = await listVoucherDrops()
+    const ecDrop = drops.find((d) => d.id === 'englishcamp-early-access')
+    assert.ok(ecDrop, 'EnglishCamp drop must exist in voucher drops')
+    assert.equal(ecDrop.state, 'live')
+    assert.equal(ecDrop.applyUrl, '/mentoring/englishcamp/early-access')
+    assert.equal(ecDrop.logoUrl, '/logos/englishcamp.png')
+    assert.ok(ecDrop.subtitle.includes('20 invitations'))
   })
 
   console.log(`\nResults: ${passed} passed, ${failed} failed\n`)

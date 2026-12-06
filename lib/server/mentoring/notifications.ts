@@ -47,6 +47,10 @@ const TEMPLATES: Record<
     subject: 'Certification Voucher Ready: {{certificationName}}',
     body: 'Hello {{recipientName}},\n\nCongratulations on meeting the eligibility criteria! A certification exam voucher for {{certificationName}} has been assigned to your account. Sign in to your AIHubTools Mentoring Dashboard to securely view your voucher code.\n\nBest regards,\nAIHubTools Mentoring Team',
   },
+  early_access_invite: {
+    subject: 'Your {{partnerName}} Early Access Inscription Link Is Ready!',
+    body: 'Hello {{recipientName}},\n\nGreat news! You have been selected in today\'s daily batch (20 invitations per day) for {{programTitle}} (Track: {{trackName}}).\n\nStep 1 — Complete your inscription using the official {{partnerName}} link below:\n{{inviteUrl}}\n\nStep 2 — Once you complete your inscription on {{partnerName}}, your personal invitation/access code will be sent to you directly from {{partnerName}} to unlock your account.\n\n{{customNote}}\nReference code: {{referenceCode}}\n\nBest regards,\nAIHubTools & {{partnerName}} Team',
+  },
   announcement: {
     subject: 'Program Announcement: {{announcementTitle}}',
     body: 'Hello {{recipientName}},\n\n{{announcementBody}}\n\nBest regards,\nAIHubTools Mentoring Team',
@@ -113,6 +117,13 @@ const EVENT_BADGES: Record<
     color: '#ea580c',
     ctaLabel: 'Reveal Voucher Code',
   },
+  early_access_invite: {
+    label: 'Early Access Batch',
+    headline: 'Your inscription link is ready!',
+    bg: '#f3e8ff',
+    color: '#7e22ce',
+    ctaLabel: 'Complete Inscription & Get Code',
+  },
   announcement: {
     label: 'Program Update',
     headline: 'Cohort announcement',
@@ -130,7 +141,16 @@ function renderMentoringHtmlEmail(
 ): string {
   const meta = EVENT_BADGES[eventType]
   const baseUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'https://www.aihubtools.ma').replace(/\/$/, '')
-  const ctaUrl = eventType === 'rejected' ? `${baseUrl}/courses` : `${baseUrl}/my-mentoring`
+  const safeInviteUrl =
+    variables.inviteUrl && /^https?:\/\//i.test(variables.inviteUrl.trim())
+      ? variables.inviteUrl.trim()
+      : ''
+  const ctaUrl =
+    eventType === 'early_access_invite' && safeInviteUrl
+      ? safeInviteUrl
+      : eventType === 'rejected'
+        ? `${baseUrl}/courses`
+        : `${baseUrl}/my-mentoring`
 
   const detailRows: Array<[string, string]> = []
   if (variables.programTitle) detailRows.push(['Program', variables.programTitle])
@@ -140,6 +160,7 @@ function renderMentoringHtmlEmail(
   if (variables.sessionTitle) detailRows.push(['Session', variables.sessionTitle])
   if (variables.scheduledAt) detailRows.push(['Scheduled', variables.scheduledAt])
   if (variables.certificationName) detailRows.push(['Certification', variables.certificationName])
+  if (variables.batchCadence) detailRows.push(['Batch Cadence', variables.batchCadence])
 
   const detailTableHtml =
     detailRows.length > 0
@@ -168,7 +189,22 @@ function renderMentoringHtmlEmail(
             Assigned to ${escapeEmailHtml(recipientName)} · Sign in to your AIHubTools portal to securely unlock your code.
           </div>
         </div>`
-      : ''
+      : eventType === 'early_access_invite' && safeInviteUrl
+        ? `<div style="margin:18px 0;padding:18px 20px;border-radius:14px;background-color:#1e1038;border:1px solid #4c1d95;color:#ffffff;">
+            <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.1em;color:#c084fc;">
+              Early Access Daily Batch · 20 Invitations / Day
+            </div>
+            <div style="margin-top:6px;font-size:17px;font-weight:700;color:#ffffff;">
+              ${escapeEmailHtml(variables.partnerName || 'EnglishCamp')} — Complete Your Inscription
+            </div>
+            <div style="margin-top:6px;font-size:12.5px;line-height:1.5;color:#e2e8f0;">
+              Use the button below to finish your inscription on ${escapeEmailHtml(variables.partnerName || 'EnglishCamp')}. Once registered, ${escapeEmailHtml(variables.partnerName || 'EnglishCamp')} will send your personal access code directly to your email.
+            </div>
+            <div style="margin-top:10px;padding:8px 10px;border-radius:8px;background-color:rgba(255,255,255,0.08);font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;word-break:break-all;color:#f8fafc;">
+              ${escapeEmailHtml(safeInviteUrl)}
+            </div>
+          </div>`
+        : ''
 
   const paragraphsHtml = bodyText
     .split(/\n{2,}/)

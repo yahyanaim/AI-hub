@@ -10,8 +10,10 @@ import {
   listPrograms,
   listTracks,
   scoreApplication,
+  sendApplicationInviteLink,
   updateApplicationStatus,
 } from '@/lib/server/mentoring/store'
+import { DEFAULT_ENGLISHCAMP_INVITE_URL } from '@/lib/server/mentoring/seed'
 import { evaluateApplicationSmart, type SmartEvaluationResult } from '@/lib/server/mentoring/evaluator'
 import { optimizeApplicantSelection } from '@/lib/server/mentoring/optimizer'
 import { sanitizeCsvCell } from '@/lib/server/mentoring/validation'
@@ -42,6 +44,7 @@ export async function GET(req: NextRequest) {
       'Program ID',
       'Track ID',
       'Status',
+      'Invite Link Sent At',
       'Weighted Score',
       'Submitted At',
     ]
@@ -56,6 +59,7 @@ export async function GET(req: NextRequest) {
           a.programId,
           a.trackId,
           a.status,
+          a.inviteLinkSentAt ?? '',
           a.averageWeightedScore ?? '',
           a.submittedAt,
         ]
@@ -111,10 +115,14 @@ export async function POST(req: NextRequest) {
       | 'smart_evaluate'
       | 'apply_smart_unscored'
       | 'select_optimal'
+      | 'send_invite_link'
     programId?: string
     targetStatus?: 'shortlisted' | 'accepted'
     applicationId?: string
     applicationIds?: string[]
+    inviteUrl?: string
+    batchLimit?: number
+    markAccepted?: boolean
     scores?: Record<string, number>
     notes?: string
     newStatus?: ApplicationStatus
@@ -250,6 +258,89 @@ export async function POST(req: NextRequest) {
       expectedCompletions: plan.summary.expectedCompletions,
       tracksCovered: plan.summary.tracksCovered,
       errors,
+    })
+  }
+
+  if (body.action === 'send_invite_link') {
+    const inviteUrl = (body.inviteUrl || DEFAULT_ENGLISHCAMP_INVITE_URL).trim()
+    const markAccepted = body.markAccepted !== false
+
+    // Mode A: single application
+    if (body.applicationId) {
+      const res = await sendApplicationInviteLink({
+        applicationId: body.applicationId,
+        inviteUrl,
+        actorId: auth.admin.sub,
+        customNote: body.notes,
+        markAccepted,
+      })
+      if (!res.ok) return NextResponse.json({ error: res.error }, { status: res.status })
+      return NextResponse.json({
+        ok: true,
+        sentCount: 1,
+        failedCount: 0,
+        inviteUrl,
+        application: res.application,
+        notificationStatus: res.notification.status,
+      })
+    }
+
+    // Mode B: explicit list of applicationIds OR FIFO daily batch (default 20) for a program
+    let targetIds: string[] = []
+    if (Array.isArray(body.applicationIds) && body.applicationIds.length > 0) {
+      targetIds = body.applicationIds.slice(0, 20)
+    } else if (body.programId) {
+      const cap = Math.max(1, Math.min(20, Number(body.batchLimit) || 20))
+      const allProgApps = await listApplications({ programId: body.programId })
+      // Oldest uninvited early-adopter first (FIFO queue)
+      const queue = allProgApps
+        .filter(
+          (a) =>
+            !a.inviteLinkSentAt &&
+            a.status !== 'rejected' &&
+            a.status !== 'withdrawn'
+        )
+        .sort((a, b) => a.submittedAt.localeCompare(b.submittedAt))
+      targetIds = queue.slice(0, cap).map((a) => a.id)
+    } else {
+      return NextResponse.json(
+        { error: 'applicationId, applicationIds, or programId is required.' },
+        { status: 400 }
+      )
+    }
+
+    if (targetIds.length === 0) {
+      return NextResponse.json(
+        { error: 'No uninvited applicants waiting in this batch queue.' },
+        { status: 409 }
+      )
+    }
+
+    const results: Array<{ id: string; ok: boolean; emailStatus?: string; error?: string }> = []
+    for (const id of targetIds) {
+      const r = await sendApplicationInviteLink({
+        applicationId: id,
+        inviteUrl,
+        actorId: auth.admin.sub,
+        customNote: body.notes,
+        markAccepted,
+      })
+      if (r.ok) {
+        results.push({ id, ok: true, emailStatus: r.notification.status })
+      } else {
+        results.push({ id, ok: false, error: r.error })
+      }
+    }
+
+    const sentCount = results.filter((r) => r.ok).length
+    const failedCount = results.length - sentCount
+    return NextResponse.json({
+      ok: sentCount > 0,
+      sentCount,
+      failedCount,
+      inviteUrl,
+      results,
+      ...(sentCount === 0 ? { error: results[0]?.error || 'Failed to send invite links.' } : {}),
     })
   }
 

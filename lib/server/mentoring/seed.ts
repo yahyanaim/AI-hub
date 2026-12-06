@@ -234,6 +234,381 @@ export const DEFAULT_SETTINGS: MentoringSettings = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 }
 
+export const ENGLISHCAMP_PARTNER_ID = 'partner_englishcamp'
+export const ENGLISHCAMP_PROGRAM_ID = 'prog_englishcamp_early_access'
+export const ENGLISHCAMP_FORM_VERSION_ID = 'fv_englishcamp_early_v1'
+export const DEFAULT_ENGLISHCAMP_INVITE_URL =
+  'https://englishcamp.yahyanaim2001.workers.dev/invite?view=request'
+
+export const ENGLISHCAMP_APPLICATION_FIELDS: FormField[] = [
+  {
+    id: 'ec_sec_personal',
+    key: 'sec_personal',
+    type: 'section_header',
+    label: '1. Early Adopter Details',
+    helperText:
+      'Enter your details below. We send 20 early-access invitations per day in every batch.',
+    order: 1,
+    section: 'personal',
+  },
+  {
+    id: 'ec_full_name',
+    key: 'full_name',
+    type: 'short_text',
+    label: 'Full Name',
+    placeholder: 'e.g., Youssef Benali',
+    required: true,
+    order: 2,
+    section: 'personal',
+    minLength: 2,
+    maxLength: 100,
+  },
+  {
+    id: 'ec_email',
+    key: 'email',
+    type: 'email',
+    label: 'Email Address',
+    placeholder: 'you@example.com',
+    helperText:
+      'Your EnglishCamp inscription link will be sent here when your daily batch (20/day) opens.',
+    required: true,
+    order: 3,
+    section: 'personal',
+  },
+  {
+    id: 'ec_phone',
+    key: 'phone',
+    type: 'phone',
+    label: 'WhatsApp / Phone Number (Optional)',
+    placeholder: '+212 6XX XXX XXX',
+    required: false,
+    order: 4,
+    section: 'personal',
+  },
+  {
+    id: 'ec_country',
+    key: 'country',
+    type: 'short_text',
+    label: 'Country / City',
+    placeholder: 'e.g., Morocco — Casablanca',
+    required: true,
+    order: 5,
+    section: 'personal',
+    maxLength: 80,
+  },
+  {
+    id: 'ec_sec_profile',
+    key: 'sec_profile',
+    type: 'section_header',
+    label: '2. English Learning Profile',
+    helperText: 'Helps us tailor your EnglishCamp onboarding and batch placement.',
+    order: 6,
+    section: 'profile',
+  },
+  {
+    id: 'ec_level',
+    key: 'current_english_level',
+    type: 'dropdown',
+    label: 'Current English Level',
+    required: true,
+    order: 7,
+    section: 'profile',
+    options: [
+      { label: 'Beginner (A1)', value: 'a1' },
+      { label: 'Elementary (A2)', value: 'a2' },
+      { label: 'Intermediate (B1)', value: 'b1' },
+      { label: 'Upper-Intermediate (B2)', value: 'b2' },
+      { label: 'Advanced (C1)', value: 'c1' },
+    ],
+  },
+  {
+    id: 'ec_goal',
+    key: 'learning_goal',
+    type: 'dropdown',
+    label: 'Main Goal with EnglishCamp',
+    required: true,
+    order: 8,
+    section: 'profile',
+    options: [
+      { label: 'Speak English Confidently', value: 'speaking' },
+      { label: 'Career & Job Interviews', value: 'career' },
+      { label: 'IELTS / TOEFL Exam Prep', value: 'exams' },
+      { label: 'Academic Studies / Travel', value: 'academic' },
+      { label: 'Daily Practice & Vocabulary', value: 'daily' },
+    ],
+  },
+  {
+    id: 'ec_weekly_hours',
+    key: 'weekly_hours',
+    type: 'dropdown',
+    label: 'Daily / Weekly Practice Commitment',
+    required: true,
+    order: 9,
+    section: 'profile',
+    options: [
+      { label: '15–20 min/day (2–3 hrs/week)', value: '2_3' },
+      { label: '30–45 min/day (4–6 hrs/week)', value: '4_6' },
+      { label: '1 hr/day (7–10 hrs/week)', value: '7_10' },
+      { label: 'Intensive (10+ hrs/week)', value: '10_plus' },
+    ],
+  },
+  {
+    id: 'ec_motivation',
+    key: 'motivation',
+    type: 'long_text',
+    label: 'What do you want to achieve with EnglishCamp? (Optional)',
+    placeholder: 'Tell us briefly what you want to improve first (speaking, grammar, IELTS, job interviews...)',
+    required: false,
+    order: 10,
+    section: 'profile',
+    maxLength: 600,
+  },
+  {
+    id: 'ec_consent',
+    key: 'data_consent',
+    type: 'checkbox',
+    label:
+      'I agree to share my pre-inscription details with AIHubTools & EnglishCamp so I can receive my early-access inscription link when my daily batch (20/day) opens (Law 09-08 / GDPR).',
+    required: true,
+    order: 11,
+    section: 'consent',
+  },
+]
+
+export function buildEnglishCampSeedData(): {
+  template: FormTemplate
+  partner: Partner
+  program: Program
+  tracks: LearningTrack[]
+  formVersion: FormVersion
+} {
+  const now = new Date().toISOString()
+
+  const template: FormTemplate = {
+    id: 'tpl_englishcamp_early_v1',
+    name: 'EnglishCamp Early Adopters Pre-Inscription',
+    description:
+      'Lightweight early-adopter pre-inscription form for EnglishCamp daily batch invitations (20 invitations per day).',
+    fields: ENGLISHCAMP_APPLICATION_FIELDS,
+    isDefault: false,
+    createdAt: now,
+    updatedAt: now,
+  }
+
+  const partner: Partner = {
+    id: ENGLISHCAMP_PARTNER_ID,
+    name: 'EnglishCamp',
+    slug: 'englishcamp',
+    logoUrl: '/logos/englishcamp.png',
+    description:
+      'AI-powered interactive English learning platform with placement tests, structured CEFR study plans, speaking, listening, reading, and IELTS/TOEFL preparation.',
+    officialWebsite: 'https://englishcamp.yahyanaim2001.workers.dev',
+    country: 'Morocco & Global',
+    partnershipType: 'educational_license',
+    status: 'active',
+    availableCertifications: [
+      'EnglishCamp Early Access',
+      'CEFR A1–C1 Guided Route',
+      'IELTS & TOEFL Practice',
+    ],
+    internalNotes:
+      'Live Early Adopters pre-inscription program. Daily rollout of 20 invitations per day per batch. Admin sends EnglishCamp inscription link; EnglishCamp delivers the personal access code after signup.',
+    isPublic: true,
+    companyMatchSlugs: ['englishcamp'],
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  }
+
+  const formVersion: FormVersion = {
+    id: ENGLISHCAMP_FORM_VERSION_ID,
+    programId: ENGLISHCAMP_PROGRAM_ID,
+    versionNumber: 1,
+    title: 'EnglishCamp Early Access — Pre-Inscription Form',
+    description:
+      'Pre-register in under 1 minute. We send 20 early-access invitations per day per batch.',
+    fields: ENGLISHCAMP_APPLICATION_FIELDS,
+    createdAt: now,
+    createdBy: 'system-seed',
+  }
+
+  const program: Program = {
+    id: ENGLISHCAMP_PROGRAM_ID,
+    partnerId: partner.id,
+    slug: 'early-access',
+    title: 'EnglishCamp Early Access — Pre-Inscription',
+    description:
+      'Pre-register now to join EnglishCamp as an Early Adopter. Invitations are sent in daily batches of 20 invitations per day per batch. When your batch opens, we email you the official EnglishCamp inscription link so you can complete your registration and receive your personal access code directly from EnglishCamp.',
+    programType: 'educational_license',
+    totalSeats: 2000,
+    confirmedSeats: true,
+    voucherCoverageLabel: '20 Invites / Day · Early Access',
+    voucherConfirmed: true,
+    targetAudience:
+      'Students, job seekers, developers, and lifelong learners ready to level up their English from A1 to C1.',
+    eligibleCountries: ['Morocco', 'Global'],
+    durationLabel: '20 Invitations / Day · Batch Rollout',
+    eligibilityRequirements: [
+      'Open to motivated English learners at any level (A1 to C1)',
+      'Valid email address to receive your EnglishCamp inscription link & access code',
+      'Willingness to practice regularly during Early Access and share product feedback',
+    ],
+    selectionCriteriaSummary: [
+      'First-come, first-served daily rollout: 20 invitations sent per day per batch',
+      'Verified email & clear English learning goal',
+      'Balanced placement across A1–A2, B1–B2, and C1 tracks',
+    ],
+    benefits: [
+      'Early-adopter access to EnglishCamp (placement test, AI study plan, vocabulary, grammar, listening & reading)',
+      'Rolling daily batches — 20 invitations sent per day in every batch',
+      'Direct EnglishCamp inscription link sent by email when your batch opens',
+      'Personal invitation & access code delivered directly from EnglishCamp after completing inscription',
+    ],
+    termsAndConditions:
+      'Pre-inscription reserves your place in the EnglishCamp Early Adopters queue. Invitations roll out in daily batches of 20 invitations per day. Completing inscription via the link we send triggers your personal access code directly from EnglishCamp.',
+    faq: [
+      {
+        question: 'How fast will I receive my invitation?',
+        answer:
+          'We release 20 invitations per day in every batch on a rolling basis. As soon as your batch opens, we email you the official EnglishCamp inscription link.',
+      },
+      {
+        question: 'Where does my EnglishCamp access code come from?',
+        answer:
+          'AIHubTools sends you the official EnglishCamp inscription link. Once you complete your inscription on EnglishCamp using that link, EnglishCamp generates and sends your personal access code directly to your email.',
+      },
+      {
+        question: 'Is Early Access free to pre-register?',
+        answer:
+          'Yes! Early-adopter pre-inscription through AIHubTools is completely free.',
+      },
+    ],
+    status: 'open',
+    isPublic: true,
+    activeFormVersionId: formVersion.id,
+    evaluationCriteria: DEFAULT_EVALUATION_CRITERIA,
+    voucherEligibilityRules: {
+      minAttendancePct: 0,
+      minCompletionPct: 0,
+      minAssessmentScore: 0,
+      requireMentorApproval: false,
+    },
+    createdAt: now,
+    updatedAt: now,
+    deletedAt: null,
+  }
+
+  const tracks: LearningTrack[] = [
+    {
+      id: 'track_englishcamp_foundations',
+      programId: program.id,
+      partnerId: partner.id,
+      name: 'Foundations (A1–A2)',
+      slug: 'foundations-a1-a2',
+      description:
+        'Build everyday English essentials: core grammar, daily vocabulary, phonics, listening drills, and guided study habits.',
+      skillLevel: 'beginner',
+      prerequisites: ['No prior English certification required'],
+      learningObjectives: [
+        'Master essential grammar patterns and core everyday vocabulary',
+        'Build confidence reading and understanding everyday English',
+        'Establish a sustainable 15–30 minute daily learning habit',
+      ],
+      associatedCourses: ['EnglishCamp Placement Test', 'A1–A2 Core Foundations'],
+      associatedCertifications: ['EnglishCamp A2 Readiness'],
+      availableSeats: 700,
+      allocatedVouchers: 700,
+      assignedMentorIds: [],
+      durationLabel: '20 Invites / Day',
+      requiredAssignments: ['Placement Test', 'Daily Practice Streak'],
+      assessmentCriteria: 'Self-paced CEFR progression with interactive quizzes.',
+      minimumPassingScore: 60,
+      learningResources: [
+        { title: 'EnglishCamp Platform', url: 'https://englishcamp.yahyanaim2001.workers.dev' },
+      ],
+      officialExternalLinks: [
+        { title: 'EnglishCamp Inscription Portal', url: DEFAULT_ENGLISHCAMP_INVITE_URL },
+      ],
+      status: 'active',
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    },
+    {
+      id: 'track_englishcamp_fluency',
+      programId: program.id,
+      partnerId: partner.id,
+      name: 'Fluency & Career (B1–B2)',
+      slug: 'fluency-career-b1-b2',
+      description:
+        'Accelerate professional fluency with listening labs, shadowing, essay templates, workplace writing, and real-world conversations.',
+      skillLevel: 'intermediate',
+      prerequisites: ['Basic A2/B1 English comprehension'],
+      learningObjectives: [
+        'Speak and write clearly for tech, business, and job interviews',
+        'Strengthen listening comprehension with shadowing & audio drills',
+        'Eliminate common B1–B2 grammar and collocation mistakes',
+      ],
+      associatedCourses: ['EnglishCamp B1–B2 Fluency Route', 'Shadowing & Listening Lab'],
+      associatedCertifications: ['EnglishCamp B2 Fluency Milestone'],
+      availableSeats: 800,
+      allocatedVouchers: 800,
+      assignedMentorIds: [],
+      durationLabel: '20 Invites / Day',
+      requiredAssignments: ['Placement Test', 'Weekly Listening & Writing Sprint'],
+      assessmentCriteria: 'Continuous adaptive CEFR tracking across all skills.',
+      minimumPassingScore: 70,
+      learningResources: [
+        { title: 'EnglishCamp Platform', url: 'https://englishcamp.yahyanaim2001.workers.dev' },
+      ],
+      officialExternalLinks: [
+        { title: 'EnglishCamp Inscription Portal', url: DEFAULT_ENGLISHCAMP_INVITE_URL },
+      ],
+      status: 'active',
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    },
+    {
+      id: 'track_englishcamp_advanced',
+      programId: program.id,
+      partnerId: partner.id,
+      name: 'Advanced & IELTS / TOEFL (C1)',
+      slug: 'advanced-ielts-toefl-c1',
+      description:
+        'Targeted mock exams, academic writing, C1 idioms, text analysis, and high-score strategies for IELTS and TOEFL candidates.',
+      skillLevel: 'advanced',
+      prerequisites: ['Solid B2 English proficiency'],
+      learningObjectives: [
+        'Train on timed IELTS & TOEFL reading, listening, and writing tasks',
+        'Master C1 academic vocabulary, idioms, and precision grammar',
+        'Track weak areas automatically with adaptive weekly reports',
+      ],
+      associatedCourses: ['IELTS Prep Studio', 'TOEFL Prep Studio', 'C1 Academic Writing'],
+      associatedCertifications: ['IELTS / TOEFL Readiness'],
+      availableSeats: 500,
+      allocatedVouchers: 500,
+      assignedMentorIds: [],
+      durationLabel: '20 Invites / Day',
+      requiredAssignments: ['Diagnostic Placement', 'Timed Mock Exam'],
+      assessmentCriteria: 'Adaptive mock-exam readiness scoring.',
+      minimumPassingScore: 75,
+      learningResources: [
+        { title: 'EnglishCamp Platform', url: 'https://englishcamp.yahyanaim2001.workers.dev' },
+      ],
+      officialExternalLinks: [
+        { title: 'EnglishCamp Inscription Portal', url: DEFAULT_ENGLISHCAMP_INVITE_URL },
+      ],
+      status: 'active',
+      createdAt: now,
+      updatedAt: now,
+      deletedAt: null,
+    },
+  ]
+
+  return { template, partner, program, tracks, formVersion }
+}
+
 export function buildSeedMentoringData(): {
   templates: FormTemplate[]
   partners: Partner[]
@@ -499,11 +874,13 @@ export function buildSeedMentoringData(): {
     },
   ]
 
+  const ec = buildEnglishCampSeedData()
+
   return {
-    templates: [defaultTemplate],
-    partners: [ciscoPartner],
-    programs: [ciscoProgram],
-    tracks: ciscoTracks,
-    formVersions: [ciscoFormVersion],
+    templates: [defaultTemplate, ec.template],
+    partners: [ciscoPartner, ec.partner],
+    programs: [ciscoProgram, ec.program],
+    tracks: [...ciscoTracks, ...ec.tracks],
+    formVersions: [ciscoFormVersion, ec.formVersion],
   }
 }

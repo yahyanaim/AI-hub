@@ -269,6 +269,14 @@ export function AdminMentoringSection() {
 
   const [appSearch, setAppSearch] = useState('')
   const [appStatusFilter, setAppStatusFilter] = useState('')
+  const [appProgramFilter, setAppProgramFilter] = useState('')
+  const [inviteLinkUrl, setInviteLinkUrl] = useState(
+    'https://englishcamp.yahyanaim2001.workers.dev/invite?view=request'
+  )
+  const [inviteCustomNote, setInviteCustomNote] = useState('')
+  const [sendingInviteAppId, setSendingInviteAppId] = useState<string | null>(null)
+  const [sendingInviteBatch, setSendingInviteBatch] = useState(false)
+  const [copiedShareUrl, setCopiedShareUrl] = useState(false)
   const [scoringApp, setScoringApp] = useState<Application | null>(null)
   const [scoreInputs, setScoreInputs] = useState<Record<string, number>>({})
   const [scoreNote, setScoreNote] = useState('')
@@ -602,6 +610,79 @@ export function AdminMentoringSection() {
     await loadAll()
   }
 
+  const handleSendInviteLink = async (app: Application) => {
+    const url = inviteLinkUrl.trim()
+    if (!/^https?:\/\//i.test(url)) {
+      return flash('err', 'Please enter a valid https:// inscription URL before sending.')
+    }
+    setSendingInviteAppId(app.id)
+    try {
+      const res = await fetch('/api/admin/mentoring/applications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_invite_link',
+          applicationId: app.id,
+          inviteUrl: url,
+          notes: inviteCustomNote.trim() || undefined,
+          markAccepted: true,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) return flash('err', data.error || 'Failed to send inscription link.')
+      flash(
+        'ok',
+        `Inscription link sent to ${app.applicantName} (${app.applicantEmail}) — ${data.notificationStatus === 'sent' ? 'delivered via email' : 'logged (configure RESEND_API_KEY for live email)'}.`
+      )
+      await loadAll()
+    } finally {
+      setSendingInviteAppId(null)
+    }
+  }
+
+  const handleSendDailyInviteBatch = async (programId: string, pendingCount: number) => {
+    const url = inviteLinkUrl.trim()
+    if (!/^https?:\/\//i.test(url)) {
+      return flash('err', 'Please enter a valid https:// inscription URL before sending a batch.')
+    }
+    const batchSize = Math.min(20, pendingCount)
+    if (batchSize <= 0) {
+      return flash('err', 'No uninvited applicants waiting in the queue for this program.')
+    }
+    if (
+      typeof window !== 'undefined' &&
+      !window.confirm(
+        `Send the inscription link (${url}) to the next ${batchSize} uninvited early adopter(s) (FIFO daily batch, max 20/day)?`
+      )
+    ) {
+      return
+    }
+    setSendingInviteBatch(true)
+    try {
+      const res = await fetch('/api/admin/mentoring/applications', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          action: 'send_invite_link',
+          programId,
+          batchLimit: 20,
+          inviteUrl: url,
+          notes: inviteCustomNote.trim() || undefined,
+          markAccepted: true,
+        }),
+      })
+      const data = await res.json()
+      if (!res.ok) return flash('err', data.error || 'Batch invite send failed.')
+      flash(
+        'ok',
+        `Daily batch dispatched: ${data.sentCount} inscription link(s) sent${data.failedCount ? `, ${data.failedCount} failed` : ''}.`
+      )
+      await loadAll()
+    } finally {
+      setSendingInviteBatch(false)
+    }
+  }
+
   const handleAnalyticsFilter = async (filters: { partnerId?: string; programId?: string }) => {
     const qs = new URLSearchParams()
     if (filters.partnerId) qs.set('partnerId', filters.partnerId)
@@ -730,6 +811,7 @@ export function AdminMentoringSection() {
   }
 
   const filteredApps = applications.filter((a) => {
+    if (appProgramFilter && a.programId !== appProgramFilter) return false
     if (appStatusFilter && a.status !== appStatusFilter) return false
     if (appSearch.trim()) {
       const q = appSearch.toLowerCase()
@@ -741,6 +823,36 @@ export function AdminMentoringSection() {
     }
     return true
   })
+
+  const inviteTargetProgram =
+    programs.find((p) => p.id === appProgramFilter) ||
+    programs.find((p) => p.slug === 'early-access' || p.title.toLowerCase().includes('englishcamp')) ||
+    programs[0] ||
+    null
+
+  const inviteTargetPartner = inviteTargetProgram
+    ? partners.find((pt) => pt.id === inviteTargetProgram.partnerId) || null
+    : null
+
+  const inviteQueueApps = inviteTargetProgram
+    ? applications.filter(
+        (a) =>
+          a.programId === inviteTargetProgram.id &&
+          a.status !== 'rejected' &&
+          a.status !== 'withdrawn'
+      )
+    : []
+
+  const todayIsoPrefix = new Date().toISOString().slice(0, 10)
+  const invitedTotalCount = inviteQueueApps.filter((a) => Boolean(a.inviteLinkSentAt)).length
+  const invitedTodayCount = inviteQueueApps.filter((a) =>
+    a.inviteLinkSentAt?.startsWith(todayIsoPrefix)
+  ).length
+  const pendingInviteCount = inviteQueueApps.filter((a) => !a.inviteLinkSentAt).length
+  const publicFormShareUrl =
+    inviteTargetPartner && inviteTargetProgram
+      ? `${typeof window !== 'undefined' ? window.location.origin : 'https://www.aihubtools.ma'}/mentoring/${inviteTargetPartner.slug}/${inviteTargetProgram.slug}`
+      : ''
 
   const filteredVouchers = vouchers.filter((v) => {
     if (voucherStatusFilter !== 'all' && v.status !== voucherStatusFilter) return false
@@ -1154,6 +1266,93 @@ export function AdminMentoringSection() {
       {/* 5. APPLICATIONS */}
       {tab === 'applications' && (
         <div className="space-y-4">
+          {inviteTargetProgram && (
+            <NexoraPanel
+              title="Early Access Inscription Link Dispatcher (20 / Day Batch)"
+              hint="Send the EnglishCamp inscription link to early adopters individually or in daily batches of 20. EnglishCamp generates & emails their access code after inscription."
+              actions={
+                <>
+                  {publicFormShareUrl && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        void navigator.clipboard?.writeText(publicFormShareUrl)
+                        setCopiedShareUrl(true)
+                        setTimeout(() => setCopiedShareUrl(false), 2200)
+                        flash('ok', `Public form link copied: ${publicFormShareUrl}`)
+                      }}
+                      className={OUTLINE_BTN}
+                      title="Copy public pre-inscription link to share on Facebook"
+                    >
+                      <FacetedGlyph kind={copiedShareUrl ? 'check' : 'copy'} className="h-3.5 w-3.5" />
+                      {copiedShareUrl ? 'Form Link Copied' : 'Copy Public Form Link'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={sendingInviteBatch || pendingInviteCount === 0}
+                    onClick={() =>
+                      void handleSendDailyInviteBatch(inviteTargetProgram.id, pendingInviteCount)
+                    }
+                    className="btn-primary inline-flex h-8 items-center gap-1.5 rounded-full px-4 text-xs font-semibold disabled:opacity-45"
+                  >
+                    <FacetedGlyph kind="send" onAccent className="h-3.5 w-3.5" />
+                    {sendingInviteBatch
+                      ? 'Sending Batch...'
+                      : `Send Daily Batch (${Math.min(20, pendingInviteCount)} / 20)`}
+                  </button>
+                </>
+              }
+            >
+              <div className="grid gap-3 md:grid-cols-12">
+                <div className="md:col-span-5">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Inscription Link Sent in Email
+                  </label>
+                  <input
+                    type="url"
+                    value={inviteLinkUrl}
+                    onChange={(e) => setInviteLinkUrl(e.target.value)}
+                    placeholder="https://englishcamp.yahyanaim2001.workers.dev/invite?view=request"
+                    className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-brand-orange focus:outline-none dark:border-white/10 dark:bg-slate-900 dark:text-white"
+                  />
+                </div>
+                <div className="md:col-span-4">
+                  <label className="block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+                    Optional Note in Email
+                  </label>
+                  <input
+                    type="text"
+                    value={inviteCustomNote}
+                    onChange={(e) => setInviteCustomNote(e.target.value)}
+                    placeholder="e.g., Welcome to Batch #1! Complete signup to get your code."
+                    className="mt-1 h-9 w-full rounded-xl border border-slate-200 bg-white px-3 text-xs text-slate-900 focus:border-brand-orange focus:outline-none dark:border-white/10 dark:bg-slate-900 dark:text-white"
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2 md:col-span-3">
+                  <div className="liquid-glass-chip rounded-xl px-2.5 py-2 text-center">
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">Today</p>
+                    <p className="font-heading text-sm font-bold tabular-nums text-brand-orange">
+                      {invitedTodayCount}/20
+                    </p>
+                  </div>
+                  <div className="liquid-glass-chip rounded-xl px-2.5 py-2 text-center">
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">Invited</p>
+                    <p className="font-heading text-sm font-bold tabular-nums text-emerald-600 dark:text-emerald-400">
+                      {invitedTotalCount}
+                    </p>
+                  </div>
+                  <div className="liquid-glass-chip rounded-xl px-2.5 py-2 text-center">
+                    <p className="text-[10px] text-slate-500 dark:text-slate-400">Queue</p>
+                    <p className="font-heading text-sm font-bold tabular-nums text-slate-900 dark:text-white">
+                      {pendingInviteCount}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </NexoraPanel>
+          )}
+
           {orAppPlan && (
             <NexoraPanel
               title="Operations Research · Optimal Formulaire Selector"
@@ -1323,6 +1522,21 @@ export function AdminMentoringSection() {
                 />
               </div>
               <select
+                value={appProgramFilter}
+                onChange={(e) => {
+                  setAppProgramFilter(e.target.value)
+                  setPage('applications', 1)
+                }}
+                className="h-8 rounded-full border border-slate-200 bg-white px-3 text-xs dark:border-white/10 dark:bg-slate-900"
+              >
+                <option value="">All Programs</option>
+                {programs.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.title}
+                  </option>
+                ))}
+              </select>
+              <select
                 value={appStatusFilter}
                 onChange={(e) => {
                   setAppStatusFilter(e.target.value)
@@ -1420,22 +1634,55 @@ export function AdminMentoringSection() {
                       </select>
                     </NexoraTableCell>
                     <NexoraTableCell className="text-right">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          const prog = programs.find((p) => p.id === a.programId)
-                          const init: Record<string, number> = {}
-                          const suggested = smartByApp[a.id]?.suggestedScores
-                          for (const c of prog?.evaluationCriteria || []) {
-                            init[c.id] = suggested?.[c.id] ?? 7
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        {a.inviteLinkSentAt && (
+                          <span
+                            title={`Inscription link sent ${new Date(a.inviteLinkSentAt).toLocaleString()}${a.inviteLinkUrl ? ` → ${a.inviteLinkUrl}` : ''}`}
+                            className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                          >
+                            <FacetedGlyph kind="check" className="h-2.5 w-2.5" />
+                            Sent{a.inviteLinkSentCount && a.inviteLinkSentCount > 1 ? ` ×${a.inviteLinkSentCount}` : ''}
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          disabled={sendingInviteAppId === a.id}
+                          onClick={() => void handleSendInviteLink(a)}
+                          title={`Send inscription link (${inviteLinkUrl}) to ${a.applicantEmail}`}
+                          className={
+                            a.inviteLinkSentAt
+                              ? OUTLINE_BTN
+                              : 'btn-primary inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-semibold disabled:opacity-50'
                           }
-                          setScoreInputs(init)
-                          setScoringApp(a)
-                        }}
-                        className={OUTLINE_BTN}
-                      >
-                        Evaluate
-                      </button>
+                        >
+                          <FacetedGlyph
+                            kind="send"
+                            onAccent={!a.inviteLinkSentAt}
+                            className="h-3 w-3"
+                          />
+                          {sendingInviteAppId === a.id
+                            ? 'Sending...'
+                            : a.inviteLinkSentAt
+                              ? 'Resend Link'
+                              : 'Send Link'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const prog = programs.find((p) => p.id === a.programId)
+                            const init: Record<string, number> = {}
+                            const suggested = smartByApp[a.id]?.suggestedScores
+                            for (const c of prog?.evaluationCriteria || []) {
+                              init[c.id] = suggested?.[c.id] ?? 7
+                            }
+                            setScoreInputs(init)
+                            setScoringApp(a)
+                          }}
+                          className={OUTLINE_BTN}
+                        >
+                          Evaluate
+                        </button>
+                      </div>
                     </NexoraTableCell>
                   </NexoraTableRow>
                   )

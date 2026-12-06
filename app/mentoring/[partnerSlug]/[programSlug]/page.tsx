@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
+import Image from 'next/image'
 import Link from 'next/link'
 import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { safeJsonLd } from '@/lib/json-ld'
@@ -25,6 +26,8 @@ export async function generateMetadata({
     }
   }
   const url = `${SITE_URL}/mentoring/${partner.slug}/${bundle.program.slug}`
+  const isLocalLogo = partner.logoUrl?.startsWith('/logos/')
+  const ogImageUrl = isLocalLogo ? `${SITE_URL}${partner.logoUrl}` : SITE_HERO_IMAGE
   return {
     title: `${bundle.program.title} (${partner.name}) - AIHubTools`,
     description: bundle.program.description.slice(0, 160),
@@ -33,7 +36,15 @@ export async function generateMetadata({
       title: bundle.program.title,
       description: bundle.program.description.slice(0, 160),
       url,
-      images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AIHubTools homepage' }],
+      images: [
+        {
+          url: SITE_HERO_IMAGE,
+          width: 1200,
+          height: 630,
+          alt: `${bundle.program.title} — ${partner.name}`,
+        },
+        ...(isLocalLogo ? [{ url: ogImageUrl, width: 256, height: 256, alt: partner.name }] : []),
+      ],
     },
     twitter: {
       card: 'summary_large_image',
@@ -117,6 +128,19 @@ export default async function ProgramDetailPage({
 
         <div className="relative">
           <div className="flex flex-wrap items-center gap-2 text-xs">
+            {partner.logoUrl &&
+              (partner.logoUrl.startsWith('/logos/') || partner.logoUrl.startsWith('https://')) && (
+                <span className="liquid-glass-chip inline-flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl border-purple-400/35 bg-[#1B1033]/95 p-1.5 shadow-sm">
+                  <Image
+                    src={partner.logoUrl}
+                    alt={`${partner.name} logo`}
+                    width={32}
+                    height={32}
+                    unoptimized
+                    className="h-8 w-8 object-contain"
+                  />
+                </span>
+              )}
             <span className="liquid-glass-badge inline-flex items-center gap-1.5 rounded-full border-brand-orange/35 bg-brand-orange/15 px-3 py-1 font-semibold text-orange-700 dark:text-brand-orange">
               <FacetedGlyph kind="graduation" className="h-3.5 w-3.5" />
               {partner.name}

@@ -13,10 +13,23 @@ export interface VoucherDropConfig {
   badge: string
   state: VoucherDropState
   applyUrl?: string
+  logoUrl?: string
   updatedAt?: string
 }
 
 export const DEFAULT_VOUCHER_DROPS: VoucherDropConfig[] = [
+  {
+    id: 'englishcamp-early-access',
+    title: 'EnglishCamp Early Access',
+    subtitle: 'Pre-inscription open · 20 invitations sent per day per batch',
+    trackTag: 'EnglishCamp · Early Adopters',
+    value: '20/Day',
+    unit: 'Batch',
+    badge: 'Live · Open',
+    state: 'live',
+    applyUrl: '/mentoring/englishcamp/early-access',
+    logoUrl: '/logos/englishcamp.png',
+  },
   {
     id: 'upcoming-cisco',
     title: 'Cisco Voucher',
@@ -107,7 +120,8 @@ function mergeWithDefaults(stored: unknown): VoucherDropConfig[] {
     return {
       ...def,
       subtitle: typeof over.subtitle === 'string' && over.subtitle.trim() ? over.subtitle.trim().slice(0, 140) : def.subtitle,
-      applyUrl: typeof over.applyUrl === 'string' && over.applyUrl.trim() ? over.applyUrl.trim().slice(0, 260) : undefined,
+      applyUrl: typeof over.applyUrl === 'string' && over.applyUrl.trim() ? over.applyUrl.trim().slice(0, 260) : def.applyUrl,
+      logoUrl: def.logoUrl,
       state,
       badge,
       updatedAt: typeof over.updatedAt === 'string' ? over.updatedAt : undefined,
@@ -159,7 +173,9 @@ export async function updateVoucherDropState(input: {
 
   const defaultSubtitle =
     input.state === 'live'
-      ? 'Applications open now · 100% funded exam voucher'
+      ? DEFAULT_VOUCHER_DROPS[idx]!.state === 'live'
+        ? DEFAULT_VOUCHER_DROPS[idx]!.subtitle
+        : 'Applications open now · 100% funded exam voucher'
       : DEFAULT_VOUCHER_DROPS[idx]!.subtitle
 
   const updated: VoucherDropConfig = {

@@ -642,7 +642,7 @@ export default function MyMentoringPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
                     <h2 className="font-heading text-sm font-bold text-foreground">
-                      Upcoming Voucher Drops
+                      Live &amp; Upcoming Voucher Drops
                     </h2>
                     <span className="liquid-glass-chip rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold text-brand-orange">
                       {(data.voucherDrops && data.voucherDrops.length > 0 ? data.voucherDrops : UPCOMING_VOUCHER_TICKETS).length}

@@ -312,6 +312,9 @@ export interface Application {
   averageWeightedScore?: number | null
   evaluationCount: number
   internalNotes?: string
+  inviteLinkSentAt?: string
+  inviteLinkUrl?: string
+  inviteLinkSentCount?: number
   submittedAt: string
   updatedAt: string
   deletedAt?: string | null
@@ -443,6 +446,7 @@ export interface NotificationLog {
     | 'mentor_assigned'
     | 'session_scheduled'
     | 'voucher_assigned'
+    | 'early_access_invite'
     | 'announcement'
   recipientEmail: string
   subject: string

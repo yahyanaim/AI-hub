@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useState } from 'react'
 import { createPortal } from 'react-dom'
+import Image from 'next/image'
 import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { Avatar } from '@/components/ui/Avatar'
@@ -315,6 +316,22 @@ const UPCOMING_PROGRAM_DETAILS: Record<
     includes: string[]
   }
 > = {
+  'englishcamp-early-access': {
+    overview:
+      'Pre-register now for EnglishCamp Early Access! Invitations are released in daily batches of 20 invitations per day per batch. When your batch opens, we email you the official EnglishCamp inscription link so you can complete signup and receive your personal access code directly from EnglishCamp.',
+    duration: '20 Invitations / Day · Daily Batches',
+    tracks: [
+      { code: 'A1–A2', label: 'Foundations' },
+      { code: 'B1–B2', label: 'Fluency & Career' },
+      { code: 'C1', label: 'Advanced & IELTS / TOEFL' },
+    ],
+    includes: [
+      'Rolling daily batches: 20 invitations sent per day per batch',
+      'Official EnglishCamp inscription link emailed when your batch opens',
+      'Personal access code sent directly by EnglishCamp right after inscription',
+      'Free early-adopter access to placement test, study plans & interactive drills',
+    ],
+  },
   'upcoming-cisco': {
     overview:
       'Guided Cisco networking & cybersecurity cohort with mentoring and a 100% covered exam voucher.',
@@ -405,7 +422,13 @@ export function VoucherGuidePanel({
   const codeTag =
     application?.referenceCode ||
     (beneficiary?.voucher ? beneficiary.voucher.maskedCode : undefined) ||
-    (upcomingItem ? 'NEXT DROP' : openProgram ? `${openProgram.totalSeats || 'OPEN'} SEATS` : 'PROGRAM')
+    (upcomingItem
+      ? upcomingItem.state === 'live'
+        ? 'LIVE BATCH'
+        : 'NEXT DROP'
+      : openProgram
+        ? `${openProgram.totalSeats || 'OPEN'} SEATS`
+        : 'PROGRAM')
 
   const isUsedOrCertified = Boolean(
     beneficiary &&
@@ -450,6 +473,18 @@ export function VoucherGuidePanel({
     Boolean(partnerName?.toLowerCase().includes('cisco')) ||
     title.toLowerCase().includes('cisco')
 
+  const isEnglishCamp =
+    upcomingItem?.id === 'englishcamp-early-access' ||
+    Boolean(partnerName?.toLowerCase().includes('englishcamp')) ||
+    title.toLowerCase().includes('englishcamp')
+
+  const partnerLogoUrl =
+    beneficiary?.partner?.logoUrl ||
+    openProgram?.partner?.logoUrl ||
+    application?.partner?.logoUrl ||
+    upcomingItem?.logoUrl ||
+    (isEnglishCamp ? '/logos/englishcamp.png' : undefined)
+
   const programDuration =
     beneficiary?.program?.durationLabel ||
     openProgram?.durationLabel ||
@@ -473,50 +508,79 @@ export function VoucherGuidePanel({
     Boolean(beneficiary)
   )
 
-  const timelineSteps = [
-    {
-      num: '01',
-      label: 'Application Submitted',
-      meta: application ? formatDate(application.submittedAt) : upcomingItem ? 'Opens soon' : 'Step 1',
-      desc: application
-        ? `Ref ${application.referenceCode} logged for review.`
-        : 'Pick your track and submit your profile.',
-    },
-    {
-      num: '02',
-      label: 'Admissions Evaluation',
-      meta:
-        currentStageIdx > 1
-          ? 'Passed'
-          : currentStageIdx === 1
-            ? 'In Review'
-            : 'TOPSIS',
-      desc: 'Scored on fit, motivation & weekly commitment.',
-    },
-    {
-      num: '03',
-      label: 'Cohort & Mentor Sign-Off',
-      meta:
-        currentStageIdx > 2
-          ? 'Completed'
-          : beneficiary
-            ? `${Math.round(beneficiary.progressPct)}%`
-            : '80/75/70%',
-      desc: 'Finish labs, sessions & practice exams.',
-    },
-    {
-      num: '04',
-      label: 'Exam Voucher Issued',
-      meta: beneficiary?.voucher
-        ? isUsedOrCertified
-          ? 'Redeemed'
-          : 'Ready'
-        : `${coverageValue} Exam`,
-      desc: beneficiary?.voucher
-        ? 'Encrypted voucher unlocked in your vault.'
-        : 'AES-256 exam voucher unlocked upon sign-off.',
-    },
-  ]
+  const timelineSteps = isEnglishCamp
+    ? [
+        {
+          num: '01',
+          label: 'Pre-Inscription Submitted',
+          meta: application ? formatDate(application.submittedAt) : 'Open Now',
+          desc: application
+            ? `Ref ${application.referenceCode} queued for daily batch.`
+            : 'Fill the 1-minute Early Adopters form.',
+        },
+        {
+          num: '02',
+          label: 'Daily Batch Queue (20 / Day)',
+          meta: currentStageIdx > 1 ? 'Selected' : '20 / Day',
+          desc: 'We release 20 early-access invitations every day in each batch.',
+        },
+        {
+          num: '03',
+          label: 'Inscription Link Sent by Email',
+          meta: currentStageIdx >= 2 ? 'Sent' : 'Email Link',
+          desc: 'Receive the official EnglishCamp inscription link to create your account.',
+        },
+        {
+          num: '04',
+          label: 'Access Code from EnglishCamp',
+          meta: 'Direct Code',
+          desc: 'Complete signup on EnglishCamp to receive your personal access code.',
+        },
+      ]
+    : [
+        {
+          num: '01',
+          label: 'Application Submitted',
+          meta: application ? formatDate(application.submittedAt) : upcomingItem ? 'Opens soon' : 'Step 1',
+          desc: application
+            ? `Ref ${application.referenceCode} logged for review.`
+            : 'Pick your track and submit your profile.',
+        },
+        {
+          num: '02',
+          label: 'Admissions Evaluation',
+          meta:
+            currentStageIdx > 1
+              ? 'Passed'
+              : currentStageIdx === 1
+                ? 'In Review'
+                : 'TOPSIS',
+          desc: 'Scored on fit, motivation & weekly commitment.',
+        },
+        {
+          num: '03',
+          label: 'Cohort & Mentor Sign-Off',
+          meta:
+            currentStageIdx > 2
+              ? 'Completed'
+              : beneficiary
+                ? `${Math.round(beneficiary.progressPct)}%`
+                : '80/75/70%',
+          desc: 'Finish labs, sessions & practice exams.',
+        },
+        {
+          num: '04',
+          label: 'Exam Voucher Issued',
+          meta: beneficiary?.voucher
+            ? isUsedOrCertified
+              ? 'Redeemed'
+              : 'Ready'
+            : `${coverageValue} Exam`,
+          desc: beneficiary?.voucher
+            ? 'Encrypted voucher unlocked in your vault.'
+            : 'AES-256 exam voucher unlocked upon sign-off.',
+        },
+      ]
 
   const timelineProgressPct =
     currentStageIdx < 0 ? 25 : Math.min(100, Math.round(((currentStageIdx + 1) / timelineSteps.length) * 100))
@@ -535,14 +599,25 @@ export function VoucherGuidePanel({
           <div className="flex min-w-0 items-center gap-3.5">
             <span
               className={cn(
-                'liquid-glass-chip inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl shadow-sm',
-                isCisco
-                  ? 'border-sky-400/35 bg-[#041E3A] text-[#00BCEB]'
-                  : 'bg-brand-navy/95 text-brand-orange'
+                'liquid-glass-chip inline-flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-2xl shadow-sm',
+                isEnglishCamp
+                  ? 'border-purple-400/40 bg-[#1B1033] p-1.5'
+                  : isCisco
+                    ? 'border-sky-400/35 bg-[#041E3A] text-[#00BCEB]'
+                    : 'bg-brand-navy/95 text-brand-orange'
               )}
-              title={isCisco ? 'Cisco' : partnerName}
+              title={isEnglishCamp ? 'EnglishCamp' : isCisco ? 'Cisco' : partnerName}
             >
-              {isCisco ? (
+              {isEnglishCamp && partnerLogoUrl ? (
+                <Image
+                  src={partnerLogoUrl}
+                  alt="EnglishCamp"
+                  width={36}
+                  height={36}
+                  unoptimized
+                  className="h-9 w-9 object-contain"
+                />
+              ) : isCisco ? (
                 <CiscoBridgeIcon className="h-6 w-8" />
               ) : (
                 <FacetedGlyph
@@ -581,10 +656,12 @@ export function VoucherGuidePanel({
             <div className="flex items-center justify-between gap-3 rounded-2xl border border-white/75 bg-white/50 px-4 py-3 shadow-[0_4px_14px_-8px_rgba(15,23,42,0.12),inset_0_1px_0_rgba(255,255,255,0.9)] backdrop-blur-md dark:border-white/10 dark:bg-white/[0.04] dark:shadow-none">
               <div>
                 <span className="text-[11px] font-medium text-muted-foreground">
-                  Voucher Status
+                  {isEnglishCamp ? 'Early Access Rollout' : 'Voucher Status'}
                 </span>
                 <p className="mt-0.5 text-left font-heading text-xs font-bold text-foreground">
-                  {coverageValue} Exam Coverage · {programDuration}
+                  {isEnglishCamp
+                    ? '20 Invitations / Day · Per Batch'
+                    : `${coverageValue} Exam Coverage · ${programDuration}`}
                 </p>
               </div>
               <span

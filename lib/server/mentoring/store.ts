@@ -40,6 +40,7 @@ import {
   maskVoucherCode,
 } from '@/lib/server/mentoring/crypto'
 import {
+  buildEnglishCampSeedData,
   buildSeedMentoringData,
   DEFAULT_APPLICATION_FIELDS,
   DEFAULT_EVALUATION_CRITERIA,
@@ -60,6 +61,7 @@ import { dispatchMentoringNotification } from '@/lib/server/mentoring/notificati
 const PREFIX = 'aihunt:mentoring:'
 const K = {
   seeded: `${PREFIX}seeded:v1`,
+  seededEnglishCamp: `${PREFIX}seeded:englishcamp:v1`,
   settings: `${PREFIX}settings`,
   partners: `${PREFIX}partners`,
   programs: `${PREFIX}programs`,
@@ -152,6 +154,8 @@ const mem: MemState =
 export function __resetMentoringMemoryStoreForTests(): void {
   const fresh = createEmptyMemState()
   Object.assign(mem, fresh)
+  redisSeedConfirmed = false
+  redisEnglishCampSeedConfirmed = false
 }
 
 function shouldUseRedis(): boolean {
@@ -221,6 +225,40 @@ async function hSet<T extends { id: string }>(
 // ============================================================
 let seedPromise: Promise<void> | null = null
 let redisSeedConfirmed = false
+let englishCampSeedPromise: Promise<void> | null = null
+let redisEnglishCampSeedConfirmed = false
+
+async function ensureEnglishCampSeededInRedis(): Promise<void> {
+  if (redisEnglishCampSeedConfirmed) return
+  if (englishCampSeedPromise) return englishCampSeedPromise
+  englishCampSeedPromise = (async () => {
+    const already = await redisCommand<string | null>(['GET', K.seededEnglishCamp])
+    if (already === '1') {
+      redisEnglishCampSeedConfirmed = true
+      return
+    }
+    const lock = await redisCommandResult<string | null>(['SET', K.seededEnglishCamp, '1', 'NX'])
+    if (!lock.ok || lock.result !== 'OK') {
+      if (lock.ok) redisEnglishCampSeedConfirmed = true
+      return
+    }
+    const ec = buildEnglishCampSeedData()
+    const cmds: string[][] = [
+      ['HSETNX', K.templates, ec.template.id, JSON.stringify(ec.template)],
+      ['HSETNX', K.partners, ec.partner.id, JSON.stringify(ec.partner)],
+      ['HSETNX', K.programs, ec.program.id, JSON.stringify(ec.program)],
+      ['HSETNX', K.formVersions, ec.formVersion.id, JSON.stringify(ec.formVersion)],
+    ]
+    for (const tr of ec.tracks) {
+      cmds.push(['HSETNX', K.tracks, tr.id, JSON.stringify(tr)])
+    }
+    await redisPipeline(cmds)
+    redisEnglishCampSeedConfirmed = true
+  })().finally(() => {
+    englishCampSeedPromise = null
+  })
+  return englishCampSeedPromise
+}
 
 export async function ensureMentoringSeeded(): Promise<void> {
   if (!shouldUseRedis()) {
@@ -235,35 +273,41 @@ export async function ensureMentoringSeeded(): Promise<void> {
     return
   }
 
-  if (redisSeedConfirmed) return
-  if (seedPromise) return seedPromise
-  seedPromise = (async () => {
-    const already = await redisCommand<string | null>(['GET', K.seeded])
-    if (already === '1') {
-      redisSeedConfirmed = true
-      return
-    }
-    const lock = await redisCommandResult<string | null>(['SET', K.seeded, '1', 'NX'])
-    if (!lock.ok || lock.result !== 'OK') {
-      if (lock.ok) redisSeedConfirmed = true
-      return
-    }
+  if (!redisSeedConfirmed) {
+    if (!seedPromise) {
+      seedPromise = (async () => {
+        const already = await redisCommand<string | null>(['GET', K.seeded])
+        if (already === '1') {
+          redisSeedConfirmed = true
+          return
+        }
+        const lock = await redisCommandResult<string | null>(['SET', K.seeded, '1', 'NX'])
+        if (!lock.ok || lock.result !== 'OK') {
+          if (lock.ok) redisSeedConfirmed = true
+          return
+        }
 
-    const seed = buildSeedMentoringData()
-    const cmds: string[][] = [
-      ['SET', K.settings, JSON.stringify(DEFAULT_SETTINGS)],
-    ]
-    for (const t of seed.templates) cmds.push(['HSET', K.templates, t.id, JSON.stringify(t)])
-    for (const p of seed.partners) cmds.push(['HSET', K.partners, p.id, JSON.stringify(p)])
-    for (const pr of seed.programs) cmds.push(['HSET', K.programs, pr.id, JSON.stringify(pr)])
-    for (const tr of seed.tracks) cmds.push(['HSET', K.tracks, tr.id, JSON.stringify(tr)])
-    for (const fv of seed.formVersions) cmds.push(['HSET', K.formVersions, fv.id, JSON.stringify(fv)])
-    await redisPipeline(cmds)
-    redisSeedConfirmed = true
-  })().finally(() => {
-    seedPromise = null
-  })
-  return seedPromise
+        const seed = buildSeedMentoringData()
+        const cmds: string[][] = [
+          ['SET', K.settings, JSON.stringify(DEFAULT_SETTINGS)],
+          ['SET', K.seededEnglishCamp, '1'],
+        ]
+        for (const t of seed.templates) cmds.push(['HSET', K.templates, t.id, JSON.stringify(t)])
+        for (const p of seed.partners) cmds.push(['HSET', K.partners, p.id, JSON.stringify(p)])
+        for (const pr of seed.programs) cmds.push(['HSET', K.programs, pr.id, JSON.stringify(pr)])
+        for (const tr of seed.tracks) cmds.push(['HSET', K.tracks, tr.id, JSON.stringify(tr)])
+        for (const fv of seed.formVersions) cmds.push(['HSET', K.formVersions, fv.id, JSON.stringify(fv)])
+        await redisPipeline(cmds)
+        redisSeedConfirmed = true
+        redisEnglishCampSeedConfirmed = true
+      })().finally(() => {
+        seedPromise = null
+      })
+    }
+    await seedPromise
+  }
+
+  await ensureEnglishCampSeededInRedis()
 }
 
 // ============================================================
@@ -1587,6 +1631,152 @@ export async function updateApplicationStatus(input: {
   }
 
   return { ok: true, application: app, beneficiary: createdBeneficiary }
+}
+
+/**
+ * Sends an Early Access inscription link email (e.g., EnglishCamp signup link) to an applicant.
+ * The external platform (EnglishCamp) issues the access/invitation code after the user finishes
+ * inscription via this link. Tracks inviteLinkSentAt / inviteLinkUrl / inviteLinkSentCount on the
+ * application, optionally advances status to 'accepted' (without sending a duplicate generic email),
+ * and logs an audit entry.
+ */
+export async function sendApplicationInviteLink(input: {
+  applicationId: string
+  inviteUrl: string
+  actorId: string
+  customNote?: string
+  markAccepted?: boolean
+}): Promise<
+  | { ok: true; application: Application; notification: NotificationLog }
+  | { ok: false; status: number; error: string }
+> {
+  const cleanUrl = input.inviteUrl.trim()
+  if (!isSafeHttpUrl(cleanUrl)) {
+    return { ok: false, status: 400, error: 'A valid https:// or http:// inscription URL is required.' }
+  }
+
+  const app = await getApplicationById(input.applicationId)
+  if (!app) return { ok: false, status: 404, error: 'Application not found.' }
+
+  const [program, track, partner, settings] = await Promise.all([
+    getProgramById(app.programId),
+    getTrackById(app.trackId),
+    getPartnerById(app.partnerId),
+    getMentoringSettings(),
+  ])
+  if (!program || !track) {
+    return { ok: false, status: 404, error: 'Associated program or track not found.' }
+  }
+
+  const now = new Date().toISOString()
+  const nextCount = (app.inviteLinkSentCount ?? 0) + 1
+  const cleanNote = sanitizeText(input.customNote, 500)
+
+  const notification = await dispatchMentoringNotification(
+    {
+      idempotencyKey: `early_invite:${app.id}:${nextCount}`,
+      eventType: 'early_access_invite',
+      recipientEmail: app.applicantEmail,
+      recipientName: app.applicantName,
+      variables: {
+        partnerName: partner?.name || 'EnglishCamp',
+        programTitle: program.title,
+        trackName: track.name,
+        referenceCode: app.referenceCode,
+        inviteUrl: cleanUrl,
+        batchCadence: '20 invitations / day per batch',
+        customNote: cleanNote ? `Note: ${cleanNote}\n` : '',
+      },
+    },
+    {
+      hasSentBefore: hasNotificationIdemKey,
+      persistLog: saveNotificationLog,
+      replyTo: settings.defaultReplyToEmail,
+    }
+  )
+
+  if (notification.status === 'failed') {
+    return {
+      ok: false,
+      status: 502,
+      error: notification.error || 'Email delivery failed while sending inscription link.',
+    }
+  }
+
+  app.inviteLinkSentAt = now
+  app.inviteLinkUrl = cleanUrl
+  app.inviteLinkSentCount = nextCount
+
+  if (
+    input.markAccepted !== false &&
+    app.status !== 'accepted' &&
+    app.status !== 'rejected' &&
+    app.status !== 'withdrawn'
+  ) {
+    const prevStatus = app.status
+    const seatRes = await atomicReserveSeat(
+      program.id,
+      track.id,
+      program.totalSeats,
+      track.availableSeats
+    )
+    if (seatRes.ok) {
+      app.status = 'accepted'
+      app.statusHistory.push({
+        from: prevStatus,
+        to: 'accepted',
+        changedBy: input.actorId,
+        note: `Early-access inscription link sent (${cleanUrl})`,
+        changedAt: now,
+      })
+
+      const allBens = await hGetAll(K.beneficiaries, mem.beneficiaries)
+      const existingBen = allBens.find((b) => b.applicationId === app.id && !b.deletedAt)
+      if (!existingBen) {
+        const ben: Beneficiary = {
+          id: `ben_${randomUUID().slice(0, 10)}`,
+          applicationId: app.id,
+          partnerId: app.partnerId,
+          programId: app.programId,
+          trackId: app.trackId,
+          ...(app.userId ? { userId: app.userId } : {}),
+          fullName: app.applicantName,
+          email: app.applicantEmail,
+          country: app.applicantCountry,
+          status: 'enrolled',
+          progressPct: 0,
+          attendancePct: 0,
+          assessmentScore: 0,
+          completedAssignments: [],
+          mentorApprovedForVoucher: false,
+          certificationEarned: false,
+          enrolledAt: now,
+          updatedAt: now,
+          deletedAt: null,
+        }
+        await hSet(K.beneficiaries, ben, mem.beneficiaries)
+      }
+    }
+  }
+
+  app.updatedAt = now
+  await hSet(K.applications, app, mem.applications)
+
+  await recordMentoringAudit({
+    actorId: input.actorId,
+    actorRole: 'admin',
+    action: 'application.send_invite_link',
+    entityType: 'application',
+    entityId: app.id,
+    summary: `Sent early-access inscription link (#${nextCount}) to ${app.applicantEmail} (${app.referenceCode})`,
+    metadata: {
+      inviteUrl: cleanUrl,
+      emailStatus: notification.status,
+      sendCount: nextCount,
+    },
+  })
+
+  return { ok: true, application: app, notification }
 }
 
 // ============================================================
