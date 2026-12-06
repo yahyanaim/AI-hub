@@ -1,0 +1,71 @@
+AIHubTools LaTeX editor — third-party notices and sources
+
+Independent compiler program: TeXlyre BusyTeX assets-v1.4.1
+Upstream worker and pipeline are distributed unmodified.
+Source and release:
+https://github.com/TeXlyre/texlyre-busytex/releases/tag/assets-v1.4.1
+https://github.com/TeXlyre/texlyre-busytex
+Build instructions and compiler sources:
+https://github.com/TeXlyre/texlyre-busytex-build
+https://github.com/TeX-Live/texlive-source/tree/texlive-2026.0
+https://github.com/TeXlyre/texlyre-busytex-build/releases/download/fontconfig-2.13.96/fontconfig-2.13.96.tar.gz
+https://github.com/libexpat/libexpat/releases/tag/R_2_5_0
+Emscripten version: 5.0.4
+
+TeXlyre BusyTeX is licensed under AGPL-3.0-or-later.
+Full license: /licenses/texlyre-agpl-3.0.txt
+Distributed without warranty. See the license for its terms.
+
+Original AIHubTools worker bridge and asset preparation sources:
+https://github.com/yahyanaim/AI-hub/tree/main/lib/latex
+https://github.com/yahyanaim/AI-hub/blob/main/scripts/prepare-latex-assets.mjs
+https://github.com/yahyanaim/AI-hub/blob/main/scripts/latex-data.mjs
+The React editor exchanges files/results with the independent compiler using
+worker messages. No TeXlyre SDK is imported into the application bundle.
+
+TeX Live packages, fonts and runtime dependencies retain individual licenses:
+https://www.tug.org/texlive/copying.html
+The supplement repackages unmodified files from pinned upstream data packages,
+adds bidi from its official CTAN TDS archive, and regenerates the file index.
+No TeX package source has been edited.
+
+bidi 26.01.08 — LaTeX Project Public License 1.3c or later
+Copyright (c) 2007–2026 Vafa Khalighi
+Copyright (c) 2018–2020 bidi-tex GitHub Organization
+https://ctan.org/pkg/bidi
+Unmodified source, documentation and license: /latex-source/bidi-26.01.08.tds.zip
+Archive SHA-256: 0c191f8035ab9b10d454b436fb52a91eb22f8dfbbfc4a15c7d89d737c7174587
+
+Lezer Highlight — MIT License
+Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+https://github.com/lezer-parser/highlight
+The MIT permission and warranty terms below also apply.
+
+CodeMirror 6 — MIT License
+Copyright (C) 2018-2021 by Marijn Haverbeke <marijn@haverbeke.berlin> and others
+https://github.com/codemirror/dev
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in
+all copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+Arabic template font: Amiri Regular — SIL Open Font License 1.1
+https://github.com/aliftype/amiri
+Full license: /licenses/amiri-ofl.txt
+
+AI editing sends only selected source or the current file and instruction to
+AIHubTools' AI endpoint when requested. Compilation remains on the device.

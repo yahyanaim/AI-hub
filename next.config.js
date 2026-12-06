@@ -18,11 +18,15 @@ const APP_CSP = [
   "form-action 'self'",
 ].join('; ');
 
-// Only Kits and their local workers need WebAssembly. Other pages keep APP_CSP.
+// Kits and the scoped LaTeX editor policies allow WebAssembly; other pages retain APP_CSP.
 const KITS_CSP = APP_CSP
   .replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")
   .replace(/connect-src [^;]+/, "connect-src 'self' https:")
   .replace("frame-src 'self'", "frame-src 'self' blob:");
+
+// The editor loads a matched TeX runtime only when the user compiles a document.
+const LATEX_CSP = APP_CSP
+  .replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'");
 
 const nextConfig = {
   reactStrictMode: true,
@@ -66,6 +70,8 @@ const nextConfig = {
           { key: 'Content-Security-Policy', value: KITS_CSP },
         ],
       },
+      { source: '/chat', headers: [{ key: 'Content-Security-Policy', value: LATEX_CSP }] },
+      { source: '/latex-assets/:path*', headers: [{ key: 'Content-Security-Policy', value: LATEX_CSP }, { key: 'Cache-Control', value: isProd ? 'public, max-age=31536000, immutable' : 'no-store' }] },
       {
         source: '/kits-assets/:path*',
         headers: [{ key: 'Content-Security-Policy', value: KITS_CSP }, { key: 'Cache-Control', value: 'public, max-age=86400' }],
@@ -73,7 +79,7 @@ const nextConfig = {
       {
         // Enforced app-wide CSP; routes that return their own strict sandbox CSP
         // (/p/*, /api/portfolio/raw, receipt preview) are excluded to avoid dual CSP headers.
-        source: '/((?!p/|kits(?:/|$)|kits-assets/|api/portfolio/raw|api/admin/cv-credit-requests/receipt).*)',
+        source: '/((?!p/|chat(?:/|$)|latex-assets/|kits(?:/|$)|kits-assets/|api/portfolio/raw|api/admin/cv-credit-requests/receipt).*)',
         headers: [
           {
             key: 'Content-Security-Policy',

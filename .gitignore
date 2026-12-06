@@ -11,3 +11,5 @@ next-env.d.ts
 .vercel
 tsconfig.tsbuildinfo
 public/kits-assets/
+
+public/latex-assets/

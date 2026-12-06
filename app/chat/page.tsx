@@ -36,6 +36,14 @@ const RoadmapCalendarWorkspace = dynamic(
   }
 )
 
+const LatexWorkspace = dynamic(
+  () => import('@/components/chat/latex/LatexWorkspace').then((module) => module.LatexWorkspace),
+  {
+    ssr: false,
+    loading: () => <div className="flex h-full items-center justify-center p-6 text-xs text-muted-foreground">Opening LaTeX editor…</div>,
+  }
+)
+
 // Standalone AI Career Advisor (opened from the widget header logo). Mirrors
 // the ChatGPT layout: collapsible left sidebar with the per-account chat
 // history, bare content column, floating rounded composer. Requires the site
@@ -184,6 +192,22 @@ export default function ChatPage() {
   const [error, setError] = useState('')
   const [retryPrompt, setRetryPrompt] = useState<string | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(true)
+  const [latexOpen, setLatexOpen] = useState(false)
+  const [latexFullscreen, setLatexFullscreen] = useState(false)
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('tool') === 'latex') {
+      setLatexOpen(true)
+      setLatexFullscreen(true)
+      setSidebarOpen(false)
+    }
+  }, [])
+  function openLatexEditor() {
+    setLatexOpen(true)
+    setSidebarOpen(false)
+    setOpenDocId(null)
+    setOpenPortfolio(null)
+    setOpenRoadmapId(null)
+  }
   const [isMobile, setIsMobile] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -242,6 +266,12 @@ export default function ChatPage() {
   const [roadmapSaving, setRoadmapSaving] = useState(false)
   const [roadmapBuilderOpen, setRoadmapBuilderOpen] = useState(false)
   const [roadmapBuilderDefaults, setRoadmapBuilderDefaults] = useState<RoadmapBuilderDefaults | undefined>(undefined)
+  useEffect(() => {
+    if (openDocId || openPortfolio || openRoadmapId) {
+      setLatexOpen(false)
+      setLatexFullscreen(false)
+    }
+  }, [openDocId, openPortfolio, openRoadmapId])
   const [chatReschedulePreview, setChatReschedulePreview] = useState<{
     roadmapId: string
     preview: ReschedulePreview
@@ -2449,6 +2479,7 @@ export default function ChatPage() {
       >
         {cvBusy ? <FacetedGlyph kind="spinner" className="h-4 w-4 animate-spin" /> : <FacetedGlyph kind="attachment" className="h-4 w-4" />}
       </button>
+      <button type="button" onClick={openLatexEditor} className="liquid-glass-control flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-brand-orange" aria-label="Open LaTeX editor" title="Edit LaTeX files and compile a PDF locally"><FacetedGlyph kind="repository" size={14} /><span className="hidden sm:inline">LaTeX</span></button>
       <textarea
         ref={inputRef}
         rows={1}
@@ -2735,6 +2766,37 @@ export default function ChatPage() {
   )
 
   // ---- Not signed in: require the account --------------------------------
+  const latexPane = latexOpen && accountChecked ? (
+    <div className={cn(
+      'liquid-glass-sidebar flex min-h-0 flex-col overflow-hidden border-l border-white/60 dark:border-white/10',
+      latexFullscreen || !username
+        ? 'fixed inset-0 z-50 h-dvh w-full rounded-none'
+        : 'absolute inset-y-0 right-0 z-40 w-full md:relative md:z-auto md:h-full md:shrink-0 md:w-[min(1120px,76vw)]'
+    )}>
+      <LatexWorkspace
+        key={username || 'guest'}
+        owner={username || 'guest'}
+        aiAvailable={Boolean(username) && !chatLocked}
+        aiUnavailableReason={!username
+          ? 'Sign in to use AI assistance. Editing and PDF compilation work locally.'
+          : chatLocked
+            ? 'AI assistance is temporarily locked by the administrator. Local editing and compilation remain available.'
+            : undefined}
+        fullscreen={latexFullscreen || !username}
+        onToggleFullscreen={() => {
+          if (!username) {
+            setLatexOpen(false)
+            setLatexFullscreen(false)
+          } else setLatexFullscreen((value) => !value)
+        }}
+        onClose={() => { setLatexOpen(false); setLatexFullscreen(false) }}
+      />
+    </div>
+  ) : null
+
+  if (!accountChecked && latexOpen) return <div className="flex h-dvh items-center justify-center text-xs text-muted-foreground">Opening your LaTeX workspace…</div>
+  if (accountChecked && !username && latexOpen) return latexPane
+
   if (accountChecked && !username) {
     const submitChatAuth = async (e: React.FormEvent) => {
       e.preventDefault()
@@ -2899,6 +2961,7 @@ export default function ChatPage() {
               {signupBusy ? 'Please wait...' : signupMode === 'signup' ? 'Create account' : 'Sign in'}
             </button>
           </form>
+          <button type="button" onClick={openLatexEditor} className="liquid-glass-btn mt-4 flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold"><FacetedGlyph kind="repository" size={14} />Open LaTeX editor<span className="font-normal text-muted-foreground">· Local workspace</span></button>
         </div>
       </div>
     )
@@ -3234,10 +3297,11 @@ export default function ChatPage() {
         )}
       </div>
 
+      {latexPane}
       {/* ---- Document pane (ChatGPT canvas-style: sits beside the chat on
             desktop, full-screen on mobile) ---------------------------------- */}
       <AnimatePresence>
-        {openDoc && (
+        {openDoc && !latexOpen && (
           <motion.div
             key="doc-panel"
             initial={{ x: '100%' }}
@@ -3422,7 +3486,7 @@ export default function ChatPage() {
           </motion.div>
         )}
 
-        {openPortfolio && !openDoc && (
+        {openPortfolio && !openDoc && !latexOpen && (
           <motion.div
             key="portfolio-panel"
             initial={{ x: '100%' }}
@@ -3742,7 +3806,7 @@ export default function ChatPage() {
           </motion.div>
         )}
 
-        {openRoadmap && !openDoc && !openPortfolio && (
+        {openRoadmap && !openDoc && !openPortfolio && !latexOpen && (
           <motion.div
             key="roadmap-calendar-panel"
             initial={{ x: '100%' }}
