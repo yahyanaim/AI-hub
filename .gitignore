@@ -10,3 +10,4 @@ dist
 next-env.d.ts
 .vercel
 tsconfig.tsbuildinfo
+public/kits-assets/

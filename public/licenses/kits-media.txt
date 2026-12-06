@@ -1,0 +1,14 @@
+AIHubTools Kits media processing
+
+The unmodified @ffmpeg/core 0.12.10 binary is licensed under GPL-2.0-or-later.
+FFmpeg and enabled codecs retain their respective copyrights and licenses.
+The FFmpeg JavaScript wrapper @ffmpeg/ffmpeg 0.12.15 is MIT.
+
+Upstream project, source and build instructions:
+https://github.com/ffmpegwasm/ffmpeg.wasm
+https://ffmpeg.org/legal.html
+
+Pinned binary package:
+https://www.npmjs.com/package/@ffmpeg/core/v/0.12.10
+
+GPL version 2 is provided alongside this notice in ffmpeg-core-gpl-2.0.txt.

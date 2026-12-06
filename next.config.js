@@ -18,8 +18,21 @@ const APP_CSP = [
   "form-action 'self'",
 ].join('; ');
 
+// Only Kits and their local workers need WebAssembly. Other pages keep APP_CSP.
+const KITS_CSP = APP_CSP
+  .replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")
+  .replace(/connect-src [^;]+/, "connect-src 'self' https:")
+  .replace("frame-src 'self'", "frame-src 'self' blob:");
+
 const nextConfig = {
   reactStrictMode: true,
+  webpack(config) {
+    // LibPDF exposes optional cloud-signing adapters. Kits use local PDF
+    // operations only, so do not bundle Google Cloud SDKs into the browser.
+    config.resolve.alias['@google-cloud/kms'] = false;
+    config.resolve.alias['@google-cloud/secret-manager'] = false;
+    return config;
+  },
   experimental: {
     optimizePackageImports: ['lucide-react', 'framer-motion'],
   },
@@ -40,13 +53,27 @@ const nextConfig = {
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
         ],
+      },
+      {
+        source: '/((?!kits(?:/|$)).*)',
+        headers: [{ key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' }],
+      },
+      {
+        source: '/kits/:path*',
+        headers: [
+          { key: 'Permissions-Policy', value: 'camera=(self), microphone=(self), geolocation=(), display-capture=(self)' },
+          { key: 'Content-Security-Policy', value: KITS_CSP },
+        ],
+      },
+      {
+        source: '/kits-assets/:path*',
+        headers: [{ key: 'Content-Security-Policy', value: KITS_CSP }, { key: 'Cache-Control', value: 'public, max-age=86400' }],
       },
       {
         // Enforced app-wide CSP; routes that return their own strict sandbox CSP
         // (/p/*, /api/portfolio/raw, receipt preview) are excluded to avoid dual CSP headers.
-        source: '/((?!p/|api/portfolio/raw|api/admin/cv-credit-requests/receipt).*)',
+        source: '/((?!p/|kits(?:/|$)|kits-assets/|api/portfolio/raw|api/admin/cv-credit-requests/receipt).*)',
         headers: [
           {
             key: 'Content-Security-Policy',

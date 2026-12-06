@@ -20,6 +20,7 @@ const TOOLS_SELECTOR = [
 ]
 
 const NAV_LINKS = [
+  { href: '/kits', label: 'Kits' },
   { href: '/courses', label: 'Courses' },
   { href: '/offers', label: 'Offers' },
   { href: '/find-by-goal', label: 'Find by Goal' },

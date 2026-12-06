@@ -203,6 +203,13 @@ export default function RootLayout({
               itemListElement: [
                 {
                   '@type': 'SiteNavigationElement',
+                  position: 7,
+                  name: 'Kits',
+                  description: 'Free browser tools for images, PDFs, code, text and everyday work.',
+                  url: `${baseUrl}/kits`,
+                },
+                {
+                  '@type': 'SiteNavigationElement',
                   position: 1,
                   name: 'AI Tools',
                   description: `Browse ${roundDownTen(seedCounts.tools)} community-ranked AI tools by category and pricing.`,

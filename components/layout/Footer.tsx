@@ -150,6 +150,11 @@ export function Footer() {
                   </Link>
                 </li>
                 <li>
+                  <Link href="/kits" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                    Kits
+                  </Link>
+                </li>
+                <li>
                   <Link href="/courses" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     Courses
                   </Link>

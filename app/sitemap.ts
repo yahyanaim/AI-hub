@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next'
 import { SITE_URL } from '@/lib/site'
+import { KITS, KIT_CATEGORIES, kitHref } from '@/lib/kits/catalog'
 import { SEED_TOOLS, SEED_DEV_TOOLS, SEED_REPOS, SEED_COURSES, SEED_OFFERS } from '@/lib/seed'
 import { isPaidGuide, isEduCollegePage, GUIDES_ENABLED } from '@/lib/guides'
 import { DEVTOOL_CATEGORY_LABELS, OFFER_CATEGORY_LABELS, COURSE_CATEGORY_LABELS, TOOL_CATEGORY_LABELS } from '@/types'
@@ -39,6 +40,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${baseUrl}/tools`, lastModified: toolsMod, changeFrequency: 'daily' as const, priority: 0.9 },
     { url: `${baseUrl}/dev-tools`, lastModified: devToolsMod, changeFrequency: 'daily' as const, priority: 0.9 },
     { url: `${baseUrl}/edittools`, lastModified: reposMod, changeFrequency: 'daily' as const, priority: 0.9 },
+    { url: `${baseUrl}/kits`, changeFrequency: 'weekly' as const, priority: 0.9 },
     { url: `${baseUrl}/courses`, lastModified: coursesMod, changeFrequency: 'daily' as const, priority: 0.9 },
     { url: `${baseUrl}/offers`, lastModified: offersMod, changeFrequency: 'daily' as const, priority: 0.9 },
     { url: `${baseUrl}/support`, changeFrequency: 'monthly' as const, priority: 0.5 },
@@ -167,5 +169,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // NOTE: prompts intentionally omitted — no /prompts route exists yet.
   // Re-add when the route ships to avoid sitemap 404s.
 
-  return [...staticPages, ...toolPages, ...toolCategoryPages, ...devToolPages, ...devToolCategoryPages, ...repoPages, ...coursePages, ...courseCategoryPages, ...offerCategoryPages, ...offerPages, ...guidePages]
+  const kitPages = KITS.map(kit => ({ url: baseUrl + kitHref(kit), changeFrequency: 'monthly' as const, priority: 0.6 }))
+  const kitCategoryPages = KIT_CATEGORIES.map(category => ({ url: `${baseUrl}/kits/${category.slug}`, changeFrequency: 'weekly' as const, priority: 0.7 }))
+  return [...staticPages, ...toolPages, ...toolCategoryPages, ...devToolPages, ...devToolCategoryPages, ...repoPages, ...coursePages, ...courseCategoryPages, ...offerCategoryPages, ...offerPages, ...guidePages, ...kitPages, ...kitCategoryPages]
 }

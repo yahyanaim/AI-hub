@@ -1,0 +1,57 @@
+# Kits
+
+Kits adds 548 browser tools at `/kits`, using AIHubTools' existing fonts, orange accent, navigation, spacing and Liquid Glass classes. The inventory covers the 548 unique tool routes observed across Jellykit's public categories. Tool names describe their function; processors, UI and copy are implemented in this repository. No Jellykit source code, branding or hosted tool embeds are used.
+
+## Routes and modules
+
+- `/kits`: search, category navigation, favorites and recently opened tools.
+- `/kits/[category]`: a category's tools, with the same filtering interface.
+- `/kits/[category]/[slug]`: a tool's workspace, metadata and related tools.
+- `lib/kits/inventory.json`: unique names, slugs and primary categories.
+- `lib/kits/catalog.ts`: engine assignments and shared form definitions.
+- `lib/kits/workspace-config.ts`: tool-specific settings, file types and visible capability notes.
+- `lib/kits/engines/`: text, developer, data, calculation, security, image, PDF, files, design, documents and media processors.
+- `components/kits/`: directory, shared workspace, PDF preview, clocks and recorders.
+
+Kits is independent of the external resource seeds and their vote/bookmark/account model. No database migration, API key or account is needed. All tool pages have canonical URLs and are listed in the sitemap. Unknown categories and mismatched tool/category combinations return 404.
+
+## Processing and storage
+
+Text, code, data, security and calculation operations run in a dedicated worker with a 45-second timeout. Regular-expression execution can therefore be cancelled without locking the page. Image tools use Canvas. PDF editing and encryption use pdf-lib and LibPDF; PDF.js renders previews and extracts text. Media transformations use a dedicated single-thread FFmpeg worker, terminated after each operation. Recording uses browser permission prompts and MediaRecorder.
+
+Selected files and typed content remain in component memory. Resetting or leaving the workspace releases result object URLs and aborts pending work. Favorites and the last 24 opened tool slugs are saved to localStorage. File contents, passwords, encryption keys and request bodies are not persisted. Existing site analytics still record page visits.
+
+The HTTP client is intentionally an outbound network tool. Its workspace identifies the destination, requires an explicit Send request action, omits credentials and referrers, respects CORS, and limits displayed responses to 2 MB. HTML/CSS/JavaScript previews use sandboxed iframes with a separate CSP that prevents network access and access to the parent page.
+
+Uploads are limited to 100 files and 128 MB combined. Image outputs are limited to 8192 px per dimension and 24 megapixels. ZIP extraction is limited to 128 MB expanded, 64 MB per entry and 2,000 entries. Recordings stop after five minutes. Media operations have a three-minute engine timeout; the workspace has a four-minute cancellation timer. These are browser memory limits, not server upload limits.
+
+## Runtime assets
+
+`pnpm dev` and `pnpm build` run `scripts/prepare-kits-assets.mjs`. It copies the pinned PDF worker, character maps, standard fonts and FFmpeg assets from installed packages into `public/kits-assets/`. Generated assets are ignored by Git and rebuilt in CI/Vercel. Media assets are approximately 32 MB and load only when a media transformation runs.
+
+Only `/kits` and the local runtime assets receive WebAssembly CSP permission. Camera and microphone permissions are enabled only under `/kits`; other routes retain their restrictions. Optional LibPDF cloud-signing adapters are excluded from the bundle because Kits never uses cloud keys or signing services.
+
+## Capability boundaries
+
+The registry covers all 548 tools, with shared implementations for related operations. It does not claim every advanced feature or interface of another website. Important boundaries are shown directly in the relevant workspace:
+
+- Word and PowerPoint conversions export text, without reproducing original layouts.
+- HTML and Markdown to PDF simplify formatting. LaTeX supports math previews, not full TeX document compilation.
+- PDF signatures are visual signatures, not certificate-based digital signatures.
+- PDF compression rasterizes selected pages; text, forms and links are flattened, and some inputs grow larger.
+- PDF redaction rebuilds rasterized pages after masking content. Blank-page detection is heuristic; outputs should be reviewed.
+- Solid-background removal is color-based. Color-vision simulation is an approximation.
+- Audio conversion exports WAV. Video speed changes remove the audio track. Browser codec and recording support vary.
+- Font pairing previews system fonts. Salary calculations use a user-entered flat deduction rate, rather than jurisdiction-specific tax rules.
+
+PDF encryption uses AES-256. Password-encrypted text/files use AES-256-GCM with a fresh salt and IV and PBKDF2-SHA-256 at 310,000 iterations. The encrypted file format is versioned and authenticates its metadata. Incorrect PDF passwords are explicitly rejected before removing protection.
+
+## Verification and extension
+
+Run `pnpm test:kits`, `pnpm test:kits-media`, `pnpm lint`, `pnpm typecheck` and `pnpm build`. The Kits suite checks every registry mapping, many processor outputs, injection-sensitive paths, encryption and password failure cases, ZIP handling, PDF page operations and generated documents/audio. The media suite runs 35 operations against the actual pinned WebAssembly engine with generated fixtures. Browser checks are additionally required for rendering, workers, the Web Audio spectrogram, recording permissions and responsive layout.
+
+To add a tool, add its inventory entry, assign its engine, implement the operation, configure only its relevant fields, and add meaningful regression coverage. Do not add empty tool pages, remote Jellykit redirects or counters for unimplemented operations.
+
+## Third-party engines
+
+Dependencies retain their own licenses. In particular, `@ffmpeg/ffmpeg` is MIT and the separate, unmodified `@ffmpeg/core` 0.12.10 binary is GPL-2.0-or-later. Upstream source and build instructions are available in [ffmpeg.wasm](https://github.com/ffmpegwasm/ffmpeg.wasm); [FFmpeg](https://ffmpeg.org/) and its enabled codecs retain their respective notices. The media workspace links to the upstream license and source information. LibPDF is MIT, with Apache-2.0-derived fontbox code; pdf-lib is MIT; PDF.js is Apache-2.0. Other dependencies' package license files are authoritative.

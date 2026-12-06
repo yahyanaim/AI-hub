@@ -435,6 +435,7 @@ function isNonCatalogRoute(pathname: string | null): boolean {
   if (!pathname) return false
   return (
     pathname.startsWith('/chat') ||
+    pathname.startsWith('/kits') ||
     pathname.startsWith('/admin') ||
     pathname.startsWith('/about') ||
     pathname.startsWith('/support') ||
