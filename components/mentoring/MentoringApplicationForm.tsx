@@ -219,10 +219,13 @@ export function MentoringApplicationForm({
           <div className="liquid-glass-card rounded-3xl p-5 transition-all focus-within:ring-2 focus-within:ring-brand-orange/35 sm:p-6">
             <label className="block text-sm font-semibold text-slate-900 dark:text-white">
               <span className="mr-1.5 font-mono text-brand-orange">{questionNumber}.</span>
-              Select your preferred Learning Track <span className="text-brand-orange">*</span>
+              {isEarlyAccess ? 'Choose your English level & track' : 'Select your preferred Learning Track'}{' '}
+              <span className="text-brand-orange">*</span>
             </label>
             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Choose the certification pathway that best matches your current goals.
+              {isEarlyAccess
+                ? 'Pick the option that best matches your current English level.'
+                : 'Choose the certification pathway that best matches your current goals.'}
             </p>
             <div className="mt-3.5 space-y-2">
               {tracks.map((tr) => {
