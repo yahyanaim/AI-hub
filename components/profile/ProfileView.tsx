@@ -14,6 +14,8 @@ import { DevToolCard } from '@/components/cards/DevToolCard'
 import { RepoCard } from '@/components/cards/RepoCard'
 import { OfferCard } from '@/components/cards/OfferCard'
 import { CourseCard } from '@/components/cards/CourseCard'
+import { KitCard } from '@/components/kits/KitCard'
+import { kitsForActivity } from '@/lib/kits/interactions'
 import { cn, formatNumber, formatDate } from '@/lib/utils'
 
 type Tab = 'submitted' | 'upvoted' | 'bookmarked'
@@ -705,12 +707,14 @@ export function ProfileView({ username }: { username: string }) {
   const upvotedTools = tools.filter((t) => user.upvotedItems.includes(t.id))
   const upvotedDevTools = devTools.filter((d) => user.upvotedItems.includes(d.id))
   const upvotedRepos = repos.filter((r) => user.upvotedItems.includes(r.id))
+  const upvotedKits = kitsForActivity(user.upvotedItems)
 
   const bookmarkedTools = tools.filter((t) => user.bookmarkedItems.includes(t.id))
   const bookmarkedDevTools = devTools.filter((d) => user.bookmarkedItems.includes(d.id))
   const bookmarkedRepos = repos.filter((r) => user.bookmarkedItems.includes(r.id))
   const bookmarkedCourses = courses.filter((c) => user.bookmarkedItems.includes(c.id))
   const bookmarkedOffers = offers.filter((o) => user.bookmarkedItems.includes(o.id))
+  const bookmarkedKits = kitsForActivity(user.bookmarkedItems)
 
   const totalSubmitted =
     user.submittedTools.length +
@@ -1564,7 +1568,8 @@ export function ProfileView({ username }: { username: string }) {
               {upvotedTools.length > 0 && <Section items={upvotedTools} label="Tools" type="tool" />}
               {upvotedDevTools.length > 0 && <Section items={upvotedDevTools} label="Dev Tools" type="devtool" />}
               {upvotedRepos.length > 0 && <Section items={upvotedRepos} label="Repos" type="repo" />}
-              {upvotedTools.length === 0 && upvotedDevTools.length === 0 && upvotedRepos.length === 0 && (
+              {upvotedKits.length > 0 && <Section items={upvotedKits} label="Kits" type="kit" />}
+              {upvotedTools.length === 0 && upvotedDevTools.length === 0 && upvotedRepos.length === 0 && upvotedKits.length === 0 && (
                 <EmptyState message="No upvotes yet." />
               )}
             </div>
@@ -1577,11 +1582,13 @@ export function ProfileView({ username }: { username: string }) {
               {bookmarkedRepos.length > 0 && <Section items={bookmarkedRepos} label="Repos" type="repo" />}
               {bookmarkedCourses.length > 0 && <Section items={bookmarkedCourses} label="Courses" type="course" />}
               {bookmarkedOffers.length > 0 && <Section items={bookmarkedOffers} label="Offers" type="offer" />}
+              {bookmarkedKits.length > 0 && <Section items={bookmarkedKits} label="Kits" type="kit" />}
               {bookmarkedTools.length === 0 &&
                 bookmarkedDevTools.length === 0 &&
                 bookmarkedRepos.length === 0 &&
                 bookmarkedCourses.length === 0 &&
-                bookmarkedOffers.length === 0 && <EmptyState message="No bookmarks yet." />}
+                bookmarkedOffers.length === 0 &&
+                bookmarkedKits.length === 0 && <EmptyState message="No bookmarks yet." />}
             </div>
           )}
         </div>
@@ -1626,7 +1633,7 @@ function Section({
 }: {
   items: Array<{ id: string }>
   label: string
-  type: 'tool' | 'devtool' | 'prompt' | 'repo' | 'course' | 'offer'
+  type: 'tool' | 'devtool' | 'prompt' | 'repo' | 'course' | 'offer' | 'kit'
 }) {
   const [visible, setVisible] = useState(SECTION_PAGE)
   const shown = items.slice(0, visible)
@@ -1639,6 +1646,8 @@ function Section({
       </h3>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {shown.map((item) => {
+          if (type === 'kit')
+            return <KitCard key={item.id} kit={item as import('@/lib/kits/types').Kit & { id: string }} />
           if (type === 'tool')
             return <ToolCard key={item.id} tool={item as import('@/types').Tool} />
           if (type === 'devtool')

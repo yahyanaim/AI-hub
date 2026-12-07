@@ -22,6 +22,7 @@ import type {
   User,
   Comment,
   ItemType,
+  InteractionItemType,
   Pricing,
 } from '@/types'
 import { SEED_USERS } from '@/lib/seed/users'
@@ -334,8 +335,9 @@ interface AppContextValue {
   getUserByUsername: (username: string) => User | undefined
 
   // interactions
-  toggleUpvote: (itemType: ItemType, itemId: string) => void
-  toggleBookmark: (itemType: ItemType, itemId: string) => void
+  toggleUpvote: (itemType: InteractionItemType, itemId: string) => void
+  toggleBookmark: (itemType: InteractionItemType, itemId: string) => void
+  importKitBookmarks: (itemIds: readonly string[]) => void
   hasUpvoted: (itemId: string) => boolean
   hasBookmarked: (itemId: string) => boolean
   incrementCopies: (promptId: string) => void
@@ -374,7 +376,7 @@ interface AppContextValue {
   setAuthModalOpen: (open: boolean) => void
   paletteOpen: boolean
   setPaletteOpen: (open: boolean) => void
-  pendingAction: { type: string; itemType: ItemType; itemId: string } | null
+  pendingAction: { type: string; itemType: InteractionItemType; itemId: string } | null
   setPendingAction: (a: AppContextValue['pendingAction']) => void
   resolvePendingAction: () => void
 
@@ -947,7 +949,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   // ---------------- Interactions ----------------
   const toggleUpvote = useCallback(
-    (itemType: ItemType, itemId: string) => {
+    (itemType: InteractionItemType, itemId: string) => {
       setState((prev) => {
         if (!prev.currentUserId) return prev
         const user = prev.users.find((u) => u.id === prev.currentUserId)
@@ -982,7 +984,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
   )
 
   const toggleBookmark = useCallback(
-    (itemType: ItemType, itemId: string) => {
+    (itemType: InteractionItemType, itemId: string) => {
       setState((prev) => {
         if (!prev.currentUserId) return prev
         const user = prev.users.find((u) => u.id === prev.currentUserId)
@@ -1016,6 +1018,23 @@ export function AppProvider({ children }: { children: ReactNode }) {
     },
     []
   )
+
+  const importKitBookmarks = useCallback((itemIds: readonly string[]) => {
+    const ids = itemIds.filter((id) => /^kit:[a-z0-9-]+$/.test(id))
+    if (!ids.length) return
+    setState((prev) => {
+      const user = prev.users.find((entry) => entry.id === prev.currentUserId)
+      if (!user || ids.every((id) => user.bookmarkedItems.includes(id))) return prev
+      return {
+        ...prev,
+        users: prev.users.map((entry) =>
+          entry.id === user.id
+            ? { ...entry, bookmarkedItems: [...new Set([...entry.bookmarkedItems, ...ids])] }
+            : entry
+        ),
+      }
+    })
+  }, [])
 
   const upvotedSet = useMemo(
     () => new Set(currentUser?.upvotedItems ?? []),
@@ -1737,6 +1756,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
       if (type !== 'upvote' && type !== 'bookmark') return prev
       const list = type === 'upvote' ? user.upvotedItems : user.bookmarkedItems
       const already = list.includes(itemId)
+      // A guest Kit action requests an addition. Legacy favorite migration may
+      // have already added it during sign-in; never toggle that addition off.
+      if (itemType === 'kit' && already) return prev
       const nextUsers = prev.users.map((u) =>
         u.id === user.id
           ? type === 'upvote'
@@ -1814,6 +1836,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       getUserByUsername,
       toggleUpvote,
       toggleBookmark,
+      importKitBookmarks,
       hasUpvoted,
       hasBookmarked,
       incrementCopies,
@@ -1868,6 +1891,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       getUserByUsername,
       toggleUpvote,
       toggleBookmark,
+      importKitBookmarks,
       hasUpvoted,
       hasBookmarked,
       incrementCopies,

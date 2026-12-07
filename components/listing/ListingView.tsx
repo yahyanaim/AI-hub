@@ -506,7 +506,7 @@ function ListingViewInner<T extends { id: string }>({
  * Extracted so the static fallback and the interactive view render byte-identical
  * markup — the <h1> must exist in the prerendered HTML.
  */
-function ListingHeader({
+export function ListingHeader({
   config,
   activeCategory,
 }: {

@@ -114,6 +114,7 @@ export type EditToolCategory =
 export type Pricing = 'free' | 'freemium' | 'paid' | 'open-source'
 
 export type ItemType = 'tool' | 'devtool' | 'prompt' | 'repo' | 'course' | 'offer'
+export type InteractionItemType = ItemType | 'kit'
 
 export interface DevTool {
   id: string

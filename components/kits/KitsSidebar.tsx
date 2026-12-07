@@ -36,28 +36,10 @@ export function KitsSidebar({
   }, [pathname])
   const links = [
     {
-      href: '/kits',
-      label: 'Home',
-      icon: 'dashboard' as const,
-      active: pathname === '/kits' && !params.size,
-    },
-    {
       href: '/kits?browse=all',
       label: 'All kits',
       icon: 'grid' as const,
-      active: pathname === '/kits' && (params.has('browse') || params.has('q')),
-    },
-    {
-      href: '/kits?view=recent',
-      label: 'Recent',
-      icon: 'clock' as const,
-      active: params.get('view') === 'recent',
-    },
-    {
-      href: '/kits?view=favorites',
-      label: 'Favorites',
-      icon: 'bookmark' as const,
-      active: params.get('view') === 'favorites',
+      active: pathname === '/kits' && params.size > 0,
     },
   ]
   const normalized = query.trim().toLowerCase()
@@ -234,18 +216,6 @@ export function KitsSidebar({
             <p className="px-3 py-6 text-xs text-muted-foreground">No tools found.</p>
           )}
       </nav>
-      <footer className={styles.sidebarFooter}>
-        <Link href="/" title="Back to AIHubTools" className={styles.backToSite}>
-          <FacetedGlyph kind="chevron-left" size={13} />
-          <span className={styles.sidebarLabel}>Back to AIHubTools</span>
-        </Link>
-        <div className={styles.sidebarLabel}>
-          <nav aria-label="Kits footer" className="flex gap-3 text-[10px] text-muted-foreground">
-            <Link href="/support">Support</Link>
-            <Link href="/privacy">Privacy</Link>
-          </nav>
-        </div>
-      </footer>
     </aside>
   )
 }

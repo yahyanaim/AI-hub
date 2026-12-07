@@ -11,6 +11,7 @@ import { KIT_SIDEBAR_STARTERS } from '@/lib/kits/workbench'
 import type { Kit } from '@/lib/kits/types'
 import { cn } from '@/lib/utils'
 import { KitPreview } from './KitPreview'
+import { KitActions } from './KitActions'
 import styles from './category.module.css'
 
 const popular: Record<string, string[]> = {
@@ -92,7 +93,7 @@ export function KitCategoryPage({ category }: { category: string }) {
   const [query, setQuery] = useState(params.get('q') || '')
   const [sort, setSort] = useState<Sort>('Recommended')
   const [input, setInput] = useState('All')
-  const { favorites, recent, toggleFavorite } = useKitPreferences()
+  const { recent } = useKitPreferences()
   useEffect(() => setQuery(params.get('q') || ''), [params])
   const tools = useMemo(() => KITS.filter((kit) => kit.category === category), [category])
   const featured = useMemo(() => {
@@ -314,18 +315,7 @@ export function KitCategoryPage({ category }: { category: string }) {
                     <FacetedGlyph kind={info.icon} size={15} className="text-brand-orange" />
                     {inputType(kit)}
                   </span>
-                  <button
-                    type="button"
-                    aria-label={`${favorites.includes(kit.slug) ? 'Remove' : 'Save'} ${kit.name} ${favorites.includes(kit.slug) ? 'from' : 'to'} favorites`}
-                    aria-pressed={favorites.includes(kit.slug)}
-                    onClick={() => toggleFavorite(kit.slug)}
-                    className={cn(
-                      styles.favorite,
-                      favorites.includes(kit.slug) && 'text-brand-orange',
-                    )}
-                  >
-                    <FacetedGlyph kind="bookmark" size={13} />
-                  </button>
+                  <KitActions kit={kit} />
                 </div>
                 <h3 className="text-sm font-bold">
                   <Link href={kitHref(kit)} prefetch={false} className={styles.toolLink}>

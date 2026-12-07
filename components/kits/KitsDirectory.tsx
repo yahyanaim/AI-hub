@@ -1,19 +1,20 @@
 'use client'
 
-import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
-import { KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
-import { cn } from '@/lib/utils'
+import { KIT_CATEGORIES, KITS } from '@/lib/kits/catalog'
+import { ListingHeader } from '@/components/listing/ListingView'
+import { ChipFilter } from '@/components/layout/FilterBar'
 import { useKitPreferences } from '@/lib/kits/preferences'
 import { KitsDashboard } from './KitsDashboard'
+import { KitCard } from './KitCard'
 
 export function KitsDirectory({ category = 'all' }: { category?: string }) {
   const params = useSearchParams()
   const router = useRouter()
   const [query, setQuery] = useState(params.get('q') || '')
-  const { favorites, recent, toggleFavorite } = useKitPreferences()
+  const { favorites, recent } = useKitPreferences()
   const [view, setView] = useState(params.get('view') || 'all')
   const [limit, setLimit] = useState(36)
   useEffect(() => {
@@ -41,29 +42,24 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
     return <KitsDashboard />
   return (
     <div>
-      <header className="mb-7">
-        <div className="mb-3 inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-widest text-brand-orange">
-          <FacetedGlyph kind="wrench" size={15} /> Your everyday toolkit
-        </div>
-        <h1 className="font-heading text-3xl font-bold tracking-tight sm:text-4xl">
-          {active
-            ? `${active.name} kits`
-            : view === 'favorites'
-              ? 'Your favorites'
-              : view === 'recent'
-                ? 'Recently opened'
-                : 'All kits'}
-        </h1>
-        <p className="mt-3 max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-          {active?.description ||
-            'Small tools for the work in front of you. Edit images, organize PDFs, format code and get things done right here.'}
-        </p>
-        <p className="mt-3 flex items-center gap-1.5 text-xs text-muted-foreground">
-          <FacetedGlyph kind="lock" size={13} /> Free to use · Files stay on your device · No
-          account required
-        </p>
-      </header>
-      <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center">
+      <ListingHeader
+        config={{
+          title: active ? `${active.name} kits` : 'All kits',
+          eyebrow: 'Your everyday toolkit',
+          description:
+            active?.description ||
+            'Small tools for the work in front of you. Edit images, organize PDFs, format code and get things done right here.',
+          descriptionExtra: (
+            <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-300">
+              <FacetedGlyph kind="lock" size={13} />
+              Free to use · Files stay on your device · No account required
+            </p>
+          ),
+          categoryLabel: 'Collection',
+          categoryOptions: [],
+        }}
+      />
+      <div className="mb-6 space-y-3 border-b border-border pb-4">
         <div className="liquid-glass-control flex h-12 flex-1 items-center gap-3 rounded-2xl px-4">
           <FacetedGlyph kind="search" className="h-4 w-4 shrink-0" />
           <input
@@ -83,33 +79,23 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
             className="min-w-0 flex-1 bg-transparent text-sm outline-none"
           />
         </div>
-        <div
-          className="flex gap-1 rounded-full bg-secondary/50 p-1"
-          role="group"
-          aria-label="Kits collection"
-        >
-          {['all', 'favorites', 'recent'].map((v) => (
-            <button
-              key={v}
-              aria-pressed={view === v}
-              onClick={() => {
-                setView(v)
-                setLimit(36)
-                const url = new URL(window.location.href)
-                url.searchParams.set('view', v)
-                window.history.replaceState(null, '', url.pathname + url.search)
-              }}
-              className={cn(
-                'rounded-full px-4 py-2 text-xs font-medium capitalize transition-colors',
-                view === v
-                  ? 'liquid-glass-pill-active text-foreground'
-                  : 'text-muted-foreground hover:text-foreground',
-              )}
-            >
-              {v === 'all' ? 'All kits' : v}
-            </button>
-          ))}
-        </div>
+        <ChipFilter
+          label="Collection"
+          value={view}
+          options={[
+            { value: 'all', label: 'All kits' },
+            { value: 'favorites', label: 'Favorites' },
+            { value: 'recent', label: 'Recent' },
+          ]}
+          onChange={(value) => {
+            setView(value)
+            setLimit(36)
+            const url = new URL(window.location.href)
+            url.searchParams.set('browse', 'all')
+            url.searchParams.set('view', value)
+            window.history.replaceState(null, '', url.pathname + url.search)
+          }}
+        />
       </div>
       <p className="mb-4 text-xs text-muted-foreground" aria-live="polite">
         {filtered.length} {filtered.length === 1 ? 'kit' : 'kits'}
@@ -117,50 +103,9 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
       </p>
       {filtered.length ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.slice(0, limit).map((kit) => {
-            const categoryInfo = KIT_CATEGORIES.find((c) => c.slug === kit.category)!
-            return (
-              <article
-                key={kit.slug}
-                className="liquid-glass-card group relative flex min-h-[190px] flex-col rounded-2xl p-5 focus-within:ring-2 focus-within:ring-brand-orange/50"
-              >
-                <div className="mb-4 flex items-start justify-between">
-                  <span className="liquid-glass-control flex h-11 w-11 items-center justify-center rounded-xl">
-                    <FacetedGlyph kind={categoryInfo.icon} size={23} />
-                  </span>
-                  <button
-                    aria-label={`${favorites.includes(kit.slug) ? 'Remove' : 'Save'} ${kit.name} ${favorites.includes(kit.slug) ? 'from' : 'to'} favorites`}
-                    aria-pressed={favorites.includes(kit.slug)}
-                    onClick={() => toggleFavorite(kit.slug)}
-                    className={cn(
-                      'relative z-10 flex h-8 w-8 items-center justify-center rounded-full transition-colors hover:bg-brand-orange/10',
-                      favorites.includes(kit.slug) ? 'text-brand-orange' : 'text-muted-foreground',
-                    )}
-                  >
-                    <FacetedGlyph kind="bookmark" size={15} />
-                  </button>
-                </div>
-                <h2 className="text-sm font-bold leading-snug group-hover:text-brand-orange">
-                  <Link
-                    prefetch={false}
-                    href={kitHref(kit)}
-                    className="after:absolute after:inset-0 focus:outline-none"
-                  >
-                    {kit.name}
-                  </Link>
-                </h2>
-                <p className="mt-2 flex-1 text-xs leading-relaxed text-muted-foreground">
-                  {kit.description}
-                </p>
-                <div className="mt-4 flex items-center justify-between text-[11px] text-muted-foreground">
-                  <span>{categoryInfo.name}</span>
-                  <span className="flex items-center gap-1 text-brand-orange">
-                    Open kit <FacetedGlyph kind="arrow" size={12} />
-                  </span>
-                </div>
-              </article>
-            )
-          })}
+          {filtered.slice(0, limit).map((kit) => (
+            <KitCard key={kit.slug} kit={kit} />
+          ))}
         </div>
       ) : (
         <div className="liquid-glass-card rounded-2xl px-6 py-14 text-center">

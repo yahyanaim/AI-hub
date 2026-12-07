@@ -13,13 +13,15 @@ Kits adds 548 browser tools at `/kits`, using AIHubTools' existing fonts, orange
 - `lib/kits/engines/`: text, developer, data, calculation, security, image, PDF, files, design, documents and media processors.
 - `components/kits/`: directory, shared workspace, PDF preview, clocks and recorders.
 
-Kits is independent of the external resource seeds and their vote/bookmark/account model. No database migration, API key or account is needed. All tool pages have canonical URLs and are listed in the sitemap. Unknown categories and mismatched tool/category combinations return 404.
+Kits is independent of the external resource seeds. No database migration, API key or account is needed to run a tool. Upvotes and bookmarks use the site's existing signed-in account interactions. All tool pages have canonical URLs and are listed in the sitemap. Unknown categories and mismatched tool/category combinations return 404.
 
 ## Application layout
 
 All 548 tool routes use `KitsShell` and `KitToolFrame`. Kits keeps the site's primary navbar above a workspace with rounded collapsible navigation, a compact tool header, action bar and status bar. The shell measures the navbar height so editors fit the remaining viewport on desktop and mobile. Promotions, the public footer and the floating chat widget stay hidden on Kits routes. The dashboard and sponsor announcement remain inside this shell.
 
-The sidebar follows the reference site's category/shortcut arrangement: featured tools, the current tool when different, and a link to the full category. Search finds any of the 548 tools. On mobile the sidebar becomes a dismissible drawer; desktop collapse state survives tool navigation. Favorites and related tools are available in the tool header.
+The sidebar contains the All kits collection and tool categories/shortcuts: featured tools, the current tool when different, and a link to the full category. Search finds any of the 548 tools. On mobile the sidebar becomes a dismissible drawer; desktop collapse state survives tool navigation. Upvote, bookmark and related-tool controls are available in the tool header. Main-site navigation stays in the navbar; Favorites and Recent are collection filters rather than duplicate sidebar links.
+
+The All kits introduction reuses the AI Tools `ListingHeader`, and its All kits/Favorites/Recent choices reuse `ChipFilter`. The dashboard, sponsor placement and category layouts are unchanged.
 
 Clicking a category opens `KitCategoryPage`: category introduction, three featured workspaces, curated popular shortcuts and the full collection. The collection supports text search, input filters and recommended/popular/recent/alphabetical ordering. Featured and popular selections are editorial choices; recently used ordering reads local history. The arrow beside a sidebar category expands or collapses its shortcuts without leaving the current tool.
 
@@ -33,7 +35,9 @@ The LaTeX Kit reuses the complete local document editor from the Career Advisor 
 
 Text, code, data, security and calculation operations run in a dedicated worker with a 45-second timeout. Regular-expression execution can therefore be cancelled without locking the page. Image tools use Canvas. PDF editing and encryption use pdf-lib and LibPDF; PDF.js renders previews and extracts text. Media transformations use a dedicated single-thread FFmpeg worker, terminated after each operation. Recording uses browser permission prompts and MediaRecorder.
 
-Selected files and typed content remain in component memory, except LaTeX projects, which explicitly save drafts and assets in browser IndexedDB. Resetting or leaving the workspace releases result object URLs and aborts pending work. Favorites and the last 24 opened tool slugs are saved to localStorage. File contents, passwords, encryption keys and request bodies are not persisted. Existing site analytics still record page visits.
+Selected files and typed content remain in component memory, except LaTeX projects, which explicitly save drafts and assets in browser IndexedDB. Resetting or leaving the workspace releases result object URLs and aborts pending work. The last 24 opened tool slugs are saved to localStorage. File contents, passwords, encryption keys and request bodies are not persisted. Existing site analytics still record page visits.
+
+Kit reactions use namespaced `kit:<slug>` identifiers in the existing AppProvider user delta. They appear in the profile's Upvoted and Bookmarked tabs and the signed-in user's Favorites filter. Like the site's other catalogue reactions, persistence is currently per browser; there is no new server-side or cross-device reaction service. Existing anonymous Kit favorites are imported into the active account once, filtering removed tools and deduplicating IDs. A queued guest bookmark cannot undo an import during sign-in. Reaction counts derive from the user records in the current browser rather than fabricated totals.
 
 The HTTP client is intentionally an outbound network tool. Its workspace identifies the destination, requires an explicit Send request action, omits credentials and referrers, respects CORS, and limits displayed responses to 2 MB. HTML/CSS/JavaScript previews use sandboxed iframes with a separate CSP that prevents network access and access to the parent page.
 
@@ -62,7 +66,7 @@ PDF encryption uses AES-256. Password-encrypted text/files use AES-256-GCM with 
 
 ## Verification and extension
 
-Run `pnpm test:kits`, `pnpm test:kits-media`, `pnpm lint`, `pnpm typecheck` and `pnpm build`. The Kits suite checks every registry mapping, many processor outputs, injection-sensitive paths, encryption and password failure cases, ZIP handling, PDF page operations and generated documents/audio. The media suite runs 35 operations against the actual pinned WebAssembly engine with generated fixtures. Browser checks are additionally required for rendering, workers, the Web Audio spectrogram, recording permissions and responsive layout.
+Run `pnpm test:kits`, `pnpm test:kits-profile`, `pnpm test:kits-media`, `pnpm lint`, `pnpm typecheck` and `pnpm build`. The Kits suite checks every registry mapping, many processor outputs, injection-sensitive paths, encryption and password failure cases, ZIP handling, PDF page operations and generated documents/audio. The profile suite exercises the real AppProvider and shared buttons with synthetic local users, covering auth gating, queued actions, migration, account isolation and reload persistence. The media suite runs 35 operations against the actual pinned WebAssembly engine with generated fixtures. Browser checks are additionally required for rendering, workers, the Web Audio spectrogram, recording permissions and responsive layout.
 
 To add a tool, add its inventory entry, assign its engine, implement the operation, configure only its relevant fields, and add meaningful regression coverage. Do not add empty tool pages, remote Jellykit redirects or counters for unimplemented operations.
 

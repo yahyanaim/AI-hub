@@ -4,15 +4,15 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
-import { RECENT_KITS, readKitList, saveKitList, useKitPreferences } from '@/lib/kits/preferences'
+import { RECENT_KITS, readKitList, saveKitList } from '@/lib/kits/preferences'
 import type { Kit } from '@/lib/kits/types'
 import { KitWorkspace } from './KitWorkspace'
 import { KitLatexWorkbench } from './KitLatexWorkbench'
+import { KitActions } from './KitActions'
 import styles from './workbench.module.css'
 
 export function KitToolFrame({ kit }: { kit: Kit }) {
   const category = KIT_CATEGORIES.find((item) => item.slug === kit.category)!
-  const { favorites, toggleFavorite } = useKitPreferences()
   const [relatedOpen, setRelatedOpen] = useState(false)
   const [status, setStatus] = useState('Ready')
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
@@ -35,16 +35,7 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
           </nav>
           <h1>{kit.name}</h1>
         </div>
-        <button
-          type="button"
-          onClick={() => toggleFavorite(kit.slug)}
-          aria-label={`${favorites.includes(kit.slug) ? 'Remove from' : 'Add to'} favorites`}
-          aria-pressed={favorites.includes(kit.slug)}
-          className={styles.iconButton}
-          data-active={favorites.includes(kit.slug)}
-        >
-          <FacetedGlyph kind="bookmark" size={16} />
-        </button>
+        <KitActions kit={kit} />
         <button
           type="button"
           onClick={() => setRelatedOpen((value) => !value)}

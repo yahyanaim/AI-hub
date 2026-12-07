@@ -1,6 +1,8 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useApp } from '@/lib/store'
+import { kitItemId, kitsForActivity } from './interactions'
 
 export const FAVORITE_KITS = 'aihubtools-kits-favorites'
 export const RECENT_KITS = 'aihubtools-kits-recent'
@@ -25,11 +27,12 @@ export function saveKitList(key: string, value: string[]) {
 }
 
 export function useKitPreferences() {
-  const [favorites, setFavorites] = useState<string[]>([])
+  const { currentUser, importKitBookmarks } = useApp()
+  const [legacyFavorites, setLegacyFavorites] = useState<string[]>([])
   const [recent, setRecent] = useState<string[]>([])
   useEffect(() => {
     const sync = () => {
-      setFavorites(readKitList(FAVORITE_KITS))
+      setLegacyFavorites(readKitList(FAVORITE_KITS))
       setRecent(readKitList(RECENT_KITS))
     }
     sync()
@@ -40,11 +43,15 @@ export function useKitPreferences() {
       window.removeEventListener(CHANGE_EVENT, sync)
     }
   }, [])
-  function toggleFavorite(slug: string) {
-    const current = readKitList(FAVORITE_KITS)
-    const next = current.includes(slug) ? current.filter((s) => s !== slug) : [...current, slug]
-    saveKitList(FAVORITE_KITS, next)
-    setFavorites(next)
-  }
-  return { favorites, recent, toggleFavorite }
+  useEffect(() => {
+    if (!currentUser) return
+    const legacy = readKitList(FAVORITE_KITS)
+    if (!legacy.length) return
+    importKitBookmarks(kitsForActivity(legacy.map(kitItemId)).map((kit) => kit.id))
+    saveKitList(FAVORITE_KITS, [])
+  }, [currentUser, importKitBookmarks])
+  const favorites = currentUser
+    ? kitsForActivity(currentUser.bookmarkedItems).map((kit) => kit.slug)
+    : legacyFavorites
+  return { favorites, recent }
 }

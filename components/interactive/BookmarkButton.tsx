@@ -3,10 +3,10 @@
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn } from '@/lib/utils'
 import { useApp } from '@/lib/store'
-import type { ItemType } from '@/types'
+import type { InteractionItemType } from '@/types'
 
 interface BookmarkButtonProps {
-  itemType: ItemType
+  itemType: InteractionItemType
   itemId: string
   variant?: 'icon' | 'detail'
   className?: string

@@ -30,6 +30,7 @@ jobs:
       - run: pnpm test:chat-stream
       - run: pnpm test:social
       - run: pnpm test:kits
+      - run: pnpm test:kits-profile
       - run: pnpm test:latex
       - run: pnpm test:kits-media
       - run: pnpm lint

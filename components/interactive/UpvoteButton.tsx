@@ -3,10 +3,10 @@
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn, formatNumber } from '@/lib/utils'
 import { useApp } from '@/lib/store'
-import type { ItemType } from '@/types'
+import type { InteractionItemType } from '@/types'
 
 interface UpvoteButtonProps {
-  itemType: ItemType
+  itemType: InteractionItemType
   itemId: string
   count: number
   variant?: 'card' | 'detail'
