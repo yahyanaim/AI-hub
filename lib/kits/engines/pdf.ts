@@ -95,15 +95,60 @@ export async function runPDF(
     return textPdf(text, input)
   }
   if (slug === 'docx-to-pdf') {
+    const file = requireFile(input)
+    if (file.size > 30 * 1024 * 1024) {
+      throw new Error('DOCX file exceeds the 30 MB browser safety limit.')
+    }
     const mammoth = await import('mammoth')
     const result = await mammoth.extractRawText({
-      arrayBuffer: await requireFile(input).arrayBuffer(),
+      arrayBuffer: await file.arrayBuffer(),
     })
     return textPdf(result.value, input)
   }
   if (slug === 'pptx-to-pdf') {
-    const { unzipSync } = await import('fflate'),
-      files = unzipSync(new Uint8Array(await requireFile(input).arrayBuffer()))
+    const file = requireFile(input)
+    if (file.size > 30 * 1024 * 1024) {
+      throw new Error('PPTX file exceeds the 30 MB browser safety limit.')
+    }
+    const { unzip } = await import('fflate')
+    const rawBytes = new Uint8Array(await file.arrayBuffer())
+    let entryCount = 0
+    let slideCount = 0
+    let extractedBytes = 0
+    const MAX_ARCHIVE_ENTRIES = 2000
+    const MAX_SLIDES = 250
+    const MAX_SLIDE_XML_BYTES = 4 * 1024 * 1024
+    const MAX_TOTAL_EXTRACTED_BYTES = 32 * 1024 * 1024
+
+    const files = await new Promise<Record<string, Uint8Array>>((resolve, reject) =>
+      unzip(
+        rawBytes,
+        {
+          filter: (entry) => {
+            entryCount++
+            if (entryCount > MAX_ARCHIVE_ENTRIES) {
+              throw new Error('PPTX archive exceeds the 2,000-entry browser safety limit.')
+            }
+            if (!/^ppt\/slides\/slide\d+\.xml$/.test(entry.name)) {
+              return false
+            }
+            slideCount++
+            extractedBytes += entry.originalSize
+            if (
+              slideCount > MAX_SLIDES ||
+              entry.originalSize > MAX_SLIDE_XML_BYTES ||
+              extractedBytes > MAX_TOTAL_EXTRACTED_BYTES
+            ) {
+              throw new Error(
+                'PPTX slide XML exceeds browser safety limits (max 250 slides, 4 MB per slide, 32 MB total).',
+              )
+            }
+            return true
+          },
+        },
+        (error, data) => (error ? reject(error) : resolve(data)),
+      ),
+    )
     const slides = Object.keys(files)
       .filter((k) => /^ppt\/slides\/slide\d+\.xml$/.test(k))
       .sort((a, b) => Number(a.match(/slide(\d+)/)?.[1]) - Number(b.match(/slide(\d+)/)?.[1]))

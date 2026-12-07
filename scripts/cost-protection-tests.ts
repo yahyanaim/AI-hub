@@ -368,22 +368,36 @@ async function run() {
       // Goal-match triggers global budget; test 1st passes budget (returns 503 if no key, or 400 on bad goal), wait:
       // Let's test global budget on /api/chat (with NVIDIA_API_KEY dummy)
       const prevKey = process.env.NVIDIA_API_KEY
-      process.env.NVIDIA_API_KEY = 'dummy'
+      delete process.env.NVIDIA_API_KEY
+      // Invalid payload must return 400 WITHOUT burning the global daily quota
+      const rBad = await chatPost(
+        new Request('http://localhost/api/chat', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.200', 'user-agent': BROWSER_UA, cookie: makeUserCookie('global_u0') },
+          body: JSON.stringify({}),
+        })
+      )
+      // 1st valid request consumes the global daily quota of 1 (returns 500 due to missing test key)
       const r1 = await chatPost(
         new Request('http://localhost/api/chat', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.201', 'user-agent': BROWSER_UA, cookie: makeUserCookie('global_u1') },
-          body: JSON.stringify({}), // invalid payload, but budget already acquired and released
+          body: JSON.stringify({ messages: [{ role: 'user', content: 'hello' }] }),
         })
       )
+      // 2nd valid request from a different IP must now be blocked with 503
       const r2 = await chatPost(
         new Request('http://localhost/api/chat', {
           method: 'POST',
           headers: { 'content-type': 'application/json', 'x-vercel-forwarded-for': '198.51.100.202', 'user-agent': BROWSER_UA, cookie: makeUserCookie('global_u2') },
-          body: JSON.stringify({ messages: [{ role: 'user', content: 'hello' }] }),
+          body: JSON.stringify({ messages: [{ role: 'user', content: 'hello again' }] }),
         })
       )
-      check('global-budget: 2nd request from different IP blocked with 503 when global daily=1', r1.status === 400 && r2.status === 503, { s1: r1.status, s2: r2.status })
+      check(
+        'global-budget: invalid payload (400) does not burn quota; 2nd valid request blocked with 503 when global daily=1',
+        rBad.status === 400 && r1.status === 500 && r2.status === 503,
+        { sBad: rBad.status, s1: r1.status, s2: r2.status }
+      )
       if (prevKey === undefined) delete process.env.NVIDIA_API_KEY
       else process.env.NVIDIA_API_KEY = prevKey
     } finally {

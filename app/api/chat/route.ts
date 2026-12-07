@@ -192,6 +192,64 @@ export async function POST(request: Request) {
       return jsonErr({ error: bot.error }, bot.status)
     }
 
+    // Validate request payload BEFORE acquiring AI execution budget so malformed
+    // 400 requests and canned prompt-extraction refusals never burn global quota.
+    const body = await request.json().catch(() => null)
+    const { messages } = body ?? {}
+    const isLatexRequest = body?.mode === 'latex'
+    const latex = isLatexRequest ? readLatexAiContext(body?.latex) : null
+    if (isLatexRequest && !latex) {
+      return jsonErr({ error: 'Select LaTeX source of up to 14,000 characters and try again.' }, 400)
+    }
+
+    if (
+      !Array.isArray(messages) ||
+      messages.length === 0 ||
+      messages.length > MAX_MESSAGES_COUNT ||
+      messages.some(
+        (m: unknown) =>
+          !m ||
+          typeof m !== 'object' ||
+          typeof (m as { role?: unknown }).role !== 'string' ||
+          typeof (m as { content?: unknown }).content !== 'string' ||
+          ((m as { content: string }).content ?? '').length > MAX_MESSAGE_CHARS
+      )
+    ) {
+      return jsonErr(
+        { error: `Invalid messages payload (max ${MAX_MESSAGES_COUNT} messages, ${MAX_MESSAGE_CHARS} characters each).` },
+        400
+      )
+    }
+
+    // Requests for the hidden instructions (in any wording or language the
+    // detector knows) get a refusal without calling the model at all: the
+    // output guard cannot see translations or paraphrases (OWASP LLM07).
+    const latestUserText =
+      [...messages].reverse().find((m: { role: string }) => m.role === 'user')?.content ?? ''
+    const cannedReply = isPromptExtractionRequest(String(latestUserText))
+      ? PROMPT_LEAK_REFUSAL
+      : isModelIdentityRequest(String(latestUserText))
+        ? MODEL_IDENTITY_REPLY
+        : null
+    if (cannedReply) {
+      console.warn('[chat] canned reply before model call', { kind: cannedReply === PROMPT_LEAK_REFUSAL ? 'extraction' : 'identity' })
+      const enc = new TextEncoder()
+      const frame = (obj: unknown) => enc.encode(`data: ${JSON.stringify(obj)}\n\n`)
+      const refusal = new ReadableStream({
+        start(c) {
+          c.enqueue(frame({ choices: [{ delta: { content: cannedReply } }] }))
+          c.enqueue(frame({ sig: signAssistantReply(cannedReply) }))
+          c.enqueue(enc.encode('data: [DONE]\n\n'))
+          c.close()
+        },
+      })
+      const refusalRes = new Response(refusal, {
+        headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' },
+      })
+      attachVisitorCookie(refusalRes, identity)
+      return refusalRes
+    }
+
     const cfg = getBudgetConfig()
     const now = new Date()
     const min = utcMinuteKey(now)
@@ -227,68 +285,6 @@ export async function POST(request: Request) {
     }
     releaseBudget = budget.release
     renewBudget = budget.renew
-
-    const body = await request.json().catch(() => null)
-    const { messages } = body ?? {}
-    const isLatexRequest = body?.mode === 'latex'
-    const latex = isLatexRequest ? readLatexAiContext(body?.latex) : null
-    if (isLatexRequest && !latex) {
-      await releaseBudget()
-      releaseBudget = null
-      return jsonErr({ error: 'Select LaTeX source of up to 14,000 characters and try again.' }, 400)
-    }
-
-    if (
-      !Array.isArray(messages) ||
-      messages.length === 0 ||
-      messages.length > MAX_MESSAGES_COUNT ||
-      messages.some(
-        (m: unknown) =>
-          !m ||
-          typeof m !== 'object' ||
-          typeof (m as { role?: unknown }).role !== 'string' ||
-          typeof (m as { content?: unknown }).content !== 'string' ||
-          ((m as { content: string }).content ?? '').length > MAX_MESSAGE_CHARS
-      )
-    ) {
-      await releaseBudget()
-      releaseBudget = null
-      return jsonErr(
-        { error: `Invalid messages payload (max ${MAX_MESSAGES_COUNT} messages, ${MAX_MESSAGE_CHARS} characters each).` },
-        400
-      )
-    }
-
-    // Requests for the hidden instructions (in any wording or language the
-    // detector knows) get a refusal without calling the model at all: the
-    // output guard cannot see translations or paraphrases (OWASP LLM07).
-    const latestUserText =
-      [...messages].reverse().find((m: { role: string }) => m.role === 'user')?.content ?? ''
-    const cannedReply = isPromptExtractionRequest(String(latestUserText))
-      ? PROMPT_LEAK_REFUSAL
-      : isModelIdentityRequest(String(latestUserText))
-        ? MODEL_IDENTITY_REPLY
-        : null
-    if (cannedReply) {
-      await releaseBudget()
-      releaseBudget = null
-      console.warn('[chat] canned reply before model call', { kind: cannedReply === PROMPT_LEAK_REFUSAL ? 'extraction' : 'identity' })
-      const enc = new TextEncoder()
-      const frame = (obj: unknown) => enc.encode(`data: ${JSON.stringify(obj)}\n\n`)
-      const refusal = new ReadableStream({
-        start(c) {
-          c.enqueue(frame({ choices: [{ delta: { content: cannedReply } }] }))
-          c.enqueue(frame({ sig: signAssistantReply(cannedReply) }))
-          c.enqueue(enc.encode('data: [DONE]\n\n'))
-          c.close()
-        },
-      })
-      const refusalRes = new Response(refusal, {
-        headers: { 'Content-Type': 'text/event-stream', 'Cache-Control': 'no-cache', Connection: 'keep-alive' },
-      })
-      attachVisitorCookie(refusalRes, identity)
-      return refusalRes
-    }
 
     const API_KEY = process.env.NVIDIA_API_KEY || process.env.DAHL_API_KEY
     if (!API_KEY) {

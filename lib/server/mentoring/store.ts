@@ -62,6 +62,7 @@ const PREFIX = 'aihunt:mentoring:'
 const K = {
   seeded: `${PREFIX}seeded:v1`,
   seededEnglishCamp: `${PREFIX}seeded:englishcamp:v1`,
+  indexesReady: `${PREFIX}idx:ready:v1`,
   settings: `${PREFIX}settings`,
   partners: `${PREFIX}partners`,
   programs: `${PREFIX}programs`,
@@ -84,6 +85,23 @@ const K = {
   programSeatCount: (programId: string) => `${PREFIX}seats:prog:${programId}`,
   trackSeatCount: (trackId: string) => `${PREFIX}seats:track:${trackId}`,
   voucherLock: (voucherId: string) => `${PREFIX}lock:voucher:${voucherId}`,
+  idxTracksByProgram: (programId: string) => `${PREFIX}idx:tracks:prog:${programId}`,
+  idxAppsByProgram: (programId: string) => `${PREFIX}idx:apps:prog:${programId}`,
+  idxAppsByEmail: (emailHash: string) => `${PREFIX}idx:apps:email:${emailHash}`,
+  idxEvalsByApp: (applicationId: string) => `${PREFIX}idx:evals:app:${applicationId}`,
+  idxBensByProgram: (programId: string) => `${PREFIX}idx:bens:prog:${programId}`,
+}
+
+/**
+ * Thrown whenever a Redis write fails so Mentoring mutations NEVER report false
+ * success to users or admins when persistence did not actually occur.
+ */
+export class MentoringPersistenceError extends Error {
+  readonly status = 503
+  constructor(message = 'Temporary storage error. Changes could not be saved.') {
+    super(message)
+    this.name = 'MentoringPersistenceError'
+  }
 }
 
 // ============================================================
@@ -113,6 +131,7 @@ interface MemState {
   programSeatCounts: Map<string, number>
   trackSeatCounts: Map<string, number>
   voucherLocks: Set<string>
+  indexes: Map<string, Set<string>>
 }
 
 function createEmptyMemState(): MemState {
@@ -139,6 +158,7 @@ function createEmptyMemState(): MemState {
     programSeatCounts: new Map(),
     trackSeatCounts: new Map(),
     voucherLocks: new Set(),
+    indexes: new Map(),
   }
 }
 
@@ -150,12 +170,21 @@ const mem: MemState =
   globalForMentoring.__aihuntMentoringMem ??
   (globalForMentoring.__aihuntMentoringMem = createEmptyMemState())
 
+let forcePersistFailureForTests = false
+
 /** Test helper: resets in-memory mentoring store cleanly between test suites. */
 export function __resetMentoringMemoryStoreForTests(): void {
   const fresh = createEmptyMemState()
   Object.assign(mem, fresh)
   redisSeedConfirmed = false
   redisEnglishCampSeedConfirmed = false
+  redisIndexesReady = false
+  forcePersistFailureForTests = false
+}
+
+/** Test helper: simulates a Redis write failure in hSet to verify fail-closed persistence. */
+export function __setMentoringPersistFailureForTests(shouldFail: boolean): void {
+  forcePersistFailureForTests = shouldFail
 }
 
 function shouldUseRedis(): boolean {
@@ -208,16 +237,121 @@ async function hGet<T>(redisKey: string, id: string, memMap: Map<string, T>): Pr
   }
 }
 
+async function hGetMany<T>(
+  redisKey: string,
+  ids: string[],
+  memMap: Map<string, T>
+): Promise<T[]> {
+  if (ids.length === 0) return []
+  if (!shouldUseRedis()) {
+    const out: T[] = []
+    for (const id of ids) {
+      const item = memMap.get(id)
+      if (item) out.push(item)
+    }
+    return out
+  }
+  const raw = await redisCommand<Array<string | null> | null>(['HMGET', redisKey, ...ids])
+  if (!Array.isArray(raw)) return []
+  const items: T[] = []
+  for (const entry of raw) {
+    if (!entry) continue
+    try {
+      items.push(JSON.parse(entry) as T)
+    } catch {
+      // skip corrupted
+    }
+  }
+  return items
+}
+
+async function sAddIndex(indexKey: string, memberId: string): Promise<void> {
+  if (!shouldUseRedis()) {
+    let set = mem.indexes.get(indexKey)
+    if (!set) {
+      set = new Set()
+      mem.indexes.set(indexKey, set)
+    }
+    set.add(memberId)
+    return
+  }
+  await redisCommandResult(['SADD', indexKey, memberId]).catch(() => null)
+}
+
+async function sMembersIndex(indexKey: string): Promise<string[] | null> {
+  if (!shouldUseRedis()) {
+    const set = mem.indexes.get(indexKey)
+    return set ? Array.from(set) : []
+  }
+  const res = await redisCommandResult<string[]>(['SMEMBERS', indexKey])
+  if (!res.ok) return null
+  return Array.isArray(res.result) ? res.result : []
+}
+
+let indexesBackfillPromise: Promise<boolean> | null = null
+let redisIndexesReady = false
+
+async function ensureMentoringIndexesReady(): Promise<boolean> {
+  if (!shouldUseRedis()) return true
+  if (redisIndexesReady) return true
+  if (indexesBackfillPromise) return indexesBackfillPromise
+  indexesBackfillPromise = (async () => {
+    const ready = await redisCommandResult<string | null>(['GET', K.indexesReady])
+    if (ready.ok && ready.result === '1') {
+      redisIndexesReady = true
+      return true
+    }
+    const [tracks, apps, evals, bens] = await Promise.all([
+      hGetAll<LearningTrack>(K.tracks, mem.tracks),
+      hGetAll<Application>(K.applications, mem.applications),
+      hGetAll<CandidateEvaluation>(K.evaluations, mem.evaluations),
+      hGetAll<Beneficiary>(K.beneficiaries, mem.beneficiaries),
+    ])
+    const cmds: string[][] = []
+    for (const tr of tracks) {
+      cmds.push(['SADD', K.idxTracksByProgram(tr.programId), tr.id])
+    }
+    for (const a of apps) {
+      cmds.push(['SADD', K.idxAppsByProgram(a.programId), a.id])
+      if (a.applicantEmail) {
+        cmds.push(['SADD', K.idxAppsByEmail(hashIdentifier(a.applicantEmail.toLowerCase())), a.id])
+      }
+    }
+    for (const ev of evals) {
+      cmds.push(['SADD', K.idxEvalsByApp(ev.applicationId), ev.id])
+    }
+    for (const b of bens) {
+      cmds.push(['SADD', K.idxBensByProgram(b.programId), b.id])
+    }
+    cmds.push(['SET', K.indexesReady, '1'])
+    const results = await redisPipeline(cmds)
+    const ok = results.length === cmds.length && results.every((r) => !r.error)
+    if (ok) redisIndexesReady = true
+    return ok
+  })().finally(() => {
+    indexesBackfillPromise = null
+  })
+  return indexesBackfillPromise
+}
+
 async function hSet<T extends { id: string }>(
   redisKey: string,
   item: T,
   memMap: Map<string, T>
 ): Promise<void> {
+  if (forcePersistFailureForTests) {
+    throw new MentoringPersistenceError(`Simulated persistence failure for ${redisKey}.`)
+  }
   if (!shouldUseRedis()) {
     memMap.set(item.id, item)
     return
   }
-  await redisCommand(['HSET', redisKey, item.id, JSON.stringify(item)])
+  const res = await redisCommandResult<number>(['HSET', redisKey, item.id, JSON.stringify(item)])
+  if (!res.ok) {
+    throw new MentoringPersistenceError(
+      `Failed to persist record to ${redisKey}: ${res.error || 'Redis write error'}`
+    )
+  }
 }
 
 // ============================================================
@@ -251,9 +385,14 @@ async function ensureEnglishCampSeededInRedis(): Promise<void> {
     ]
     for (const tr of ec.tracks) {
       cmds.push(['HSETNX', K.tracks, tr.id, JSON.stringify(tr)])
+      cmds.push(['SADD', K.idxTracksByProgram(tr.programId), tr.id])
     }
-    await redisPipeline(cmds)
-    redisEnglishCampSeedConfirmed = true
+    const pipeRes = await redisPipeline(cmds)
+    if (pipeRes.length === cmds.length && pipeRes.every((r) => !r.error)) {
+      redisEnglishCampSeedConfirmed = true
+    } else {
+      await redisCommand(['DEL', K.seededEnglishCamp]).catch(() => null)
+    }
   })().finally(() => {
     englishCampSeedPromise = null
   })
@@ -268,7 +407,10 @@ export async function ensureMentoringSeeded(): Promise<void> {
     for (const t of seed.templates) mem.templates.set(t.id, t)
     for (const p of seed.partners) mem.partners.set(p.id, p)
     for (const pr of seed.programs) mem.programs.set(pr.id, pr)
-    for (const tr of seed.tracks) mem.tracks.set(tr.id, tr)
+    for (const tr of seed.tracks) {
+      mem.tracks.set(tr.id, tr)
+      await sAddIndex(K.idxTracksByProgram(tr.programId), tr.id)
+    }
     for (const fv of seed.formVersions) mem.formVersions.set(fv.id, fv)
     return
   }
@@ -295,11 +437,18 @@ export async function ensureMentoringSeeded(): Promise<void> {
         for (const t of seed.templates) cmds.push(['HSET', K.templates, t.id, JSON.stringify(t)])
         for (const p of seed.partners) cmds.push(['HSET', K.partners, p.id, JSON.stringify(p)])
         for (const pr of seed.programs) cmds.push(['HSET', K.programs, pr.id, JSON.stringify(pr)])
-        for (const tr of seed.tracks) cmds.push(['HSET', K.tracks, tr.id, JSON.stringify(tr)])
+        for (const tr of seed.tracks) {
+          cmds.push(['HSET', K.tracks, tr.id, JSON.stringify(tr)])
+          cmds.push(['SADD', K.idxTracksByProgram(tr.programId), tr.id])
+        }
         for (const fv of seed.formVersions) cmds.push(['HSET', K.formVersions, fv.id, JSON.stringify(fv)])
-        await redisPipeline(cmds)
-        redisSeedConfirmed = true
-        redisEnglishCampSeedConfirmed = true
+        const pipeRes = await redisPipeline(cmds)
+        if (pipeRes.length === cmds.length && pipeRes.every((r) => !r.error)) {
+          redisSeedConfirmed = true
+          redisEnglishCampSeedConfirmed = true
+        } else {
+          await redisCommand(['DEL', K.seeded, K.seededEnglishCamp]).catch(() => null)
+        }
       })().finally(() => {
         seedPromise = null
       })
@@ -878,7 +1027,13 @@ export async function listTracks(opts?: {
   includeDeleted?: boolean
 }): Promise<LearningTrack[]> {
   await ensureMentoringSeeded()
-  const all = await hGetAll(K.tracks, mem.tracks)
+  let all: LearningTrack[]
+  if (opts?.programId && (await ensureMentoringIndexesReady())) {
+    const ids = await sMembersIndex(K.idxTracksByProgram(opts.programId))
+    all = ids !== null ? await hGetMany(K.tracks, ids, mem.tracks) : await hGetAll(K.tracks, mem.tracks)
+  } else {
+    all = await hGetAll(K.tracks, mem.tracks)
+  }
   return all
     .filter((t) => (opts?.includeDeleted ? true : !t.deletedAt))
     .filter((t) => (opts?.programId ? t.programId === opts.programId : true))
@@ -930,7 +1085,15 @@ export async function createTrack(
     deletedAt: null,
   }
 
-  await hSet(K.tracks, track, mem.tracks)
+  try {
+    await hSet(K.tracks, track, mem.tracks)
+    await sAddIndex(K.idxTracksByProgram(track.programId), track.id)
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to save track.',
+    }
+  }
   await recordMentoringAudit({
     actorId,
     actorRole: 'admin',
@@ -1265,9 +1428,28 @@ export async function submitApplication(input: {
     deletedAt: null,
   }
 
-  await hSet(K.applications, application, mem.applications)
-  for (const doc of docsToBind) {
-    await saveMentoringDocument({ ...doc, applicationId: application.id })
+  try {
+    await hSet(K.applications, application, mem.applications)
+    await Promise.all([
+      sAddIndex(K.idxAppsByProgram(application.programId), application.id),
+      sAddIndex(K.idxAppsByEmail(hashIdentifier(applicantEmail)), application.id),
+    ])
+    for (const doc of docsToBind) {
+      await saveMentoringDocument({ ...doc, applicationId: application.id })
+    }
+  } catch (err) {
+    // Roll back duplicate locks so the applicant can safely retry after a transient storage failure
+    for (const key of acquired) {
+      await releaseDuplicateLock(program.id, key)
+    }
+    return {
+      ok: false,
+      status: 503,
+      error:
+        err instanceof MentoringPersistenceError
+          ? 'Could not save your application due to a temporary storage issue. Please try again.'
+          : 'Failed to save your application. Please try again.',
+    }
   }
 
   // Fail-soft confirmation email (never invalidates submission)
@@ -1304,7 +1486,24 @@ export async function listApplications(filters?: {
   email?: string
 }): Promise<Application[]> {
   await ensureMentoringSeeded()
-  let items = (await hGetAll(K.applications, mem.applications)).filter((a) => !a.deletedAt)
+  let rawItems: Application[]
+  if (filters?.email && (await ensureMentoringIndexesReady())) {
+    const emailHash = hashIdentifier(filters.email.trim().toLowerCase())
+    const ids = await sMembersIndex(K.idxAppsByEmail(emailHash))
+    rawItems =
+      ids !== null
+        ? await hGetMany(K.applications, ids, mem.applications)
+        : await hGetAll(K.applications, mem.applications)
+  } else if (filters?.programId && (await ensureMentoringIndexesReady())) {
+    const ids = await sMembersIndex(K.idxAppsByProgram(filters.programId))
+    rawItems =
+      ids !== null
+        ? await hGetMany(K.applications, ids, mem.applications)
+        : await hGetAll(K.applications, mem.applications)
+  } else {
+    rawItems = await hGetAll(K.applications, mem.applications)
+  }
+  let items = rawItems.filter((a) => !a.deletedAt)
   if (filters?.partnerId) items = items.filter((a) => a.partnerId === filters.partnerId)
   if (filters?.programId) items = items.filter((a) => a.programId === filters.programId)
   if (filters?.trackId) items = items.filter((a) => a.trackId === filters.trackId)
@@ -1351,6 +1550,14 @@ export async function listAllEvaluations(): Promise<CandidateEvaluation[]> {
 export async function listEvaluationsByApplication(
   applicationId: string
 ): Promise<CandidateEvaluation[]> {
+  if (await ensureMentoringIndexesReady()) {
+    const ids = await sMembersIndex(K.idxEvalsByApp(applicationId))
+    if (ids !== null) {
+      return (await hGetMany(K.evaluations, ids, mem.evaluations)).filter(
+        (e) => e.applicationId === applicationId
+      )
+    }
+  }
   const all = await listAllEvaluations()
   return all.filter((e) => e.applicationId === applicationId)
 }
@@ -1392,7 +1599,15 @@ export async function scoreApplication(input: {
     updatedAt: now,
   }
 
-  await hSet(K.evaluations, evaluation, mem.evaluations)
+  try {
+    await hSet(K.evaluations, evaluation, mem.evaluations)
+    await sAddIndex(K.idxEvalsByApp(app.id), evaluation.id)
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to save evaluation.',
+    }
+  }
 
   const updatedEvals = [
     ...existingEvals.filter((e) => e.id !== evaluation.id),
@@ -1416,7 +1631,14 @@ export async function scoreApplication(input: {
     })
   }
   app.updatedAt = now
-  await hSet(K.applications, app, mem.applications)
+  try {
+    await hSet(K.applications, app, mem.applications)
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Failed to update application score.',
+    }
+  }
 
   await recordMentoringAudit({
     actorId: input.reviewerId,
@@ -1525,36 +1747,48 @@ export async function updateApplicationStatus(input: {
     }
 
     const now = new Date().toISOString()
-    if (existingBen) {
-      createdBeneficiary = {
-        ...existingBen,
-        status: 'enrolled',
-        updatedAt: now,
+    try {
+      if (existingBen) {
+        createdBeneficiary = {
+          ...existingBen,
+          status: 'enrolled',
+          updatedAt: now,
+        }
+        await hSet(K.beneficiaries, createdBeneficiary, mem.beneficiaries)
+      } else {
+        createdBeneficiary = {
+          id: `ben_${randomUUID().slice(0, 12)}`,
+          applicationId: app.id,
+          partnerId: app.partnerId,
+          programId: app.programId,
+          trackId: app.trackId,
+          userId: app.userId,
+          fullName: app.applicantName,
+          email: app.applicantEmail,
+          country: app.applicantCountry,
+          status: 'enrolled',
+          progressPct: 0,
+          attendancePct: 0,
+          assessmentScore: 0,
+          completedAssignments: [],
+          mentorApprovedForVoucher: false,
+          certificationEarned: false,
+          enrolledAt: now,
+          updatedAt: now,
+          deletedAt: null,
+        }
+        await hSet(K.beneficiaries, createdBeneficiary, mem.beneficiaries)
+        await sAddIndex(K.idxBensByProgram(createdBeneficiary.programId), createdBeneficiary.id)
       }
-      await hSet(K.beneficiaries, createdBeneficiary, mem.beneficiaries)
-    } else {
-      createdBeneficiary = {
-        id: `ben_${randomUUID().slice(0, 12)}`,
-        applicationId: app.id,
-        partnerId: app.partnerId,
-        programId: app.programId,
-        trackId: app.trackId,
-        userId: app.userId,
-        fullName: app.applicantName,
-        email: app.applicantEmail,
-        country: app.applicantCountry,
-        status: 'enrolled',
-        progressPct: 0,
-        attendancePct: 0,
-        assessmentScore: 0,
-        completedAssignments: [],
-        mentorApprovedForVoucher: false,
-        certificationEarned: false,
-        enrolledAt: now,
-        updatedAt: now,
-        deletedAt: null,
+    } catch (err) {
+      return {
+        ok: false,
+        status: 503,
+        error:
+          err instanceof Error
+            ? err.message
+            : 'Could not save beneficiary record due to a temporary storage error.',
       }
-      await hSet(K.beneficiaries, createdBeneficiary, mem.beneficiaries)
     }
   } else if (prevStatus === 'accepted' && input.newStatus !== 'accepted') {
     // Release seat capacity when reverting an accepted application
@@ -1597,7 +1831,18 @@ export async function updateApplicationStatus(input: {
     changedAt: now,
   })
   app.updatedAt = now
-  await hSet(K.applications, app, mem.applications)
+  try {
+    await hSet(K.applications, app, mem.applications)
+  } catch (err) {
+    return {
+      ok: false,
+      status: 503,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Could not persist application status due to a temporary storage error.',
+    }
+  }
 
   await recordMentoringAudit({
     actorId: input.actorId,
@@ -1754,13 +1999,36 @@ export async function sendApplicationInviteLink(input: {
           updatedAt: now,
           deletedAt: null,
         }
-        await hSet(K.beneficiaries, ben, mem.beneficiaries)
+        try {
+          await hSet(K.beneficiaries, ben, mem.beneficiaries)
+          await sAddIndex(K.idxBensByProgram(ben.programId), ben.id)
+        } catch (err) {
+          return {
+            ok: false,
+            status: 503,
+            error:
+              err instanceof Error
+                ? err.message
+                : 'Could not persist enrolled beneficiary record due to a temporary storage error.',
+          }
+        }
       }
     }
   }
 
   app.updatedAt = now
-  await hSet(K.applications, app, mem.applications)
+  try {
+    await hSet(K.applications, app, mem.applications)
+  } catch (err) {
+    return {
+      ok: false,
+      status: 503,
+      error:
+        err instanceof Error
+          ? err.message
+          : 'Could not save invite tracking state due to a temporary storage error.',
+    }
+  }
 
   await recordMentoringAudit({
     actorId: input.actorId,
@@ -1791,7 +2059,17 @@ export async function listBeneficiaries(filters?: {
   email?: string
 }): Promise<Beneficiary[]> {
   await ensureMentoringSeeded()
-  let items = (await hGetAll(K.beneficiaries, mem.beneficiaries)).filter((b) => !b.deletedAt)
+  let rawItems: Beneficiary[]
+  if (filters?.programId && (await ensureMentoringIndexesReady())) {
+    const ids = await sMembersIndex(K.idxBensByProgram(filters.programId))
+    rawItems =
+      ids !== null
+        ? await hGetMany(K.beneficiaries, ids, mem.beneficiaries)
+        : await hGetAll(K.beneficiaries, mem.beneficiaries)
+  } else {
+    rawItems = await hGetAll(K.beneficiaries, mem.beneficiaries)
+  }
+  let items = rawItems.filter((b) => !b.deletedAt)
   if (filters?.partnerId) items = items.filter((b) => b.partnerId === filters.partnerId)
   if (filters?.programId) items = items.filter((b) => b.programId === filters.programId)
   if (filters?.trackId) items = items.filter((b) => b.trackId === filters.trackId)

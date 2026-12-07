@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   __resetMentoringMemoryStoreForTests,
+  __setMentoringPersistFailureForTests,
   assignVoucherToBeneficiary,
   createMentor,
   createPartner,
@@ -850,6 +851,42 @@ async function main() {
     assert.equal(ecDrop.applyUrl, '/mentoring/englishcamp/early-access')
     assert.equal(ecDrop.logoUrl, '/logos/englishcamp.png')
     assert.ok(ecDrop.subtitle.includes('20 invitations'))
+  })
+
+  await run('15. Mentoring persistence fails closed (503) on storage error and rolls back duplicate lock', async () => {
+    __resetMentoringMemoryStoreForTests()
+    const pub = await listPublicProgramsByPartnerSlug('englishcamp')
+    const bundle = pub.programs[0]!
+    const payload = {
+      programId: bundle.program.id,
+      trackId: bundle.tracks[0]!.id,
+      answers: {
+        full_name: 'Amine Fail Closed',
+        email: 'amine.retry@example.com',
+        country: 'Morocco',
+        current_english_level: 'a2',
+        learning_goal: 'speaking',
+        weekly_hours: '4_6',
+        data_consent: true,
+      },
+    }
+
+    // Simulate Redis HSET failure -> must NEVER report success
+    __setMentoringPersistFailureForTests(true)
+    const failed = await submitApplication(payload)
+    assert.equal(failed.ok, false, 'Failed persistence must return ok: false')
+    if (!failed.ok) {
+      assert.equal(failed.status, 503, 'Persistence failure must return HTTP 503')
+    }
+    const storedAfterFail = await listApplications({ programId: bundle.program.id })
+    assert.equal(storedAfterFail.length, 0, 'No application should exist after failed write')
+
+    // After storage recovers, the SAME applicant must NOT be blocked by a leaked duplicate lock
+    __setMentoringPersistFailureForTests(false)
+    const retried = await submitApplication(payload)
+    assert.equal(retried.ok, true, 'Retry after storage recovery must succeed (duplicate lock rolled back)')
+    const storedAfterRetry = await listApplications({ email: 'amine.retry@example.com' })
+    assert.equal(storedAfterRetry.length, 1, 'Indexed email lookup must find the persisted application')
   })
 
   console.log(`\nResults: ${passed} passed, ${failed} failed\n`)

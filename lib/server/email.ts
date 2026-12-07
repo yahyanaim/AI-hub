@@ -1,6 +1,6 @@
 import 'server-only'
 import { randomUUID } from 'node:crypto'
-import { isRedisConfigured, redisCommand } from '@/lib/server/redis'
+import { isRedisConfigured, redisCommand, redisEval } from '@/lib/server/redis'
 import { utcDayKey, utcMonthKey } from '@/lib/server/quota'
 
 export type EmailProviderName = 'resend' | 'none'
@@ -233,28 +233,112 @@ async function getMonthlyEmailCount(month: string): Promise<number> {
   return Number.isFinite(parsed) ? parsed : 0
 }
 
-async function incrementEmailCounts(day: string, month: string): Promise<{ daily: number; monthly: number }> {
+const RESERVE_EMAIL_QUOTA_LUA = `
+local dayKey = KEYS[1]
+local monthKey = KEYS[2]
+local dayCap = tonumber(ARGV[1])
+local monthCap = tonumber(ARGV[2])
+local dayTtl = tonumber(ARGV[3])
+local monthTtl = tonumber(ARGV[4])
+local curDay = tonumber(redis.call('GET', dayKey) or '0')
+local curMonth = tonumber(redis.call('GET', monthKey) or '0')
+if curMonth >= monthCap then
+  return {0, curDay, curMonth, 'monthly'}
+end
+if curDay >= dayCap then
+  return {0, curDay, curMonth, 'daily'}
+end
+local nextDay = redis.call('INCR', dayKey)
+if nextDay == 1 then redis.call('EXPIRE', dayKey, dayTtl) end
+local nextMonth = redis.call('INCR', monthKey)
+if nextMonth == 1 then redis.call('EXPIRE', monthKey, monthTtl) end
+return {1, nextDay, nextMonth, 'ok'}
+`
+
+const REFUND_EMAIL_QUOTA_LUA = `
+local dayKey = KEYS[1]
+local monthKey = KEYS[2]
+local curDay = tonumber(redis.call('GET', dayKey) or '0')
+local curMonth = tonumber(redis.call('GET', monthKey) or '0')
+if curDay > 0 then curDay = redis.call('DECR', dayKey) end
+if curMonth > 0 then curMonth = redis.call('DECR', monthKey) end
+return {curDay, curMonth}
+`
+
+type QuotaReserveResult =
+  | { allowed: true; daily: number; monthly: number }
+  | { allowed: false; daily: number; monthly: number; reason: 'daily' | 'monthly' | 'storage_error' }
+
+/**
+ * Atomically checks and reserves one daily + monthly email slot BEFORE calling Resend,
+ * preventing concurrent requests from racing past the free-tier quota.
+ */
+async function reserveEmailQuotaSlot(
+  day: string,
+  month: string,
+  dailyCap: number,
+  monthlyCap: number
+): Promise<QuotaReserveResult> {
   if (!isRedisConfigured()) {
-    const daily = (memDailyCounts.get(day) ?? 0) + 1
-    const monthly = (memMonthlyCounts.get(month) ?? 0) + 1
-    memDailyCounts.set(day, daily)
-    memMonthlyCounts.set(month, monthly)
-    return { daily, monthly }
+    const curDaily = memDailyCounts.get(day) ?? 0
+    const curMonthly = memMonthlyCounts.get(month) ?? 0
+    if (curMonthly >= monthlyCap) {
+      return { allowed: false, daily: curDaily, monthly: curMonthly, reason: 'monthly' }
+    }
+    if (curDaily >= dailyCap) {
+      return { allowed: false, daily: curDaily, monthly: curMonthly, reason: 'daily' }
+    }
+    const nextDaily = curDaily + 1
+    const nextMonthly = curMonthly + 1
+    memDailyCounts.set(day, nextDaily)
+    memMonthlyCounts.set(month, nextMonthly)
+    return { allowed: true, daily: nextDaily, monthly: nextMonthly }
+  }
+
+  const dayKey = `${EMAIL_DAILY_KEY_PREFIX}${day}`
+  const monthKey = `${EMAIL_MONTHLY_KEY_PREFIX}${month}`
+  const res = await redisEval<[number, number, number, string]>(
+    RESERVE_EMAIL_QUOTA_LUA,
+    [dayKey, monthKey],
+    [dailyCap, monthlyCap, 60 * 60 * 48, 60 * 60 * 24 * 35]
+  )
+  if (!Array.isArray(res) || res.length < 4) {
+    // Fail closed when Redis is configured but unreachable so quota cannot be bypassed
+    return { allowed: false, daily: dailyCap, monthly: monthlyCap, reason: 'storage_error' }
+  }
+  const ok = Number(res[0]) === 1
+  const daily = Number(res[1]) || 0
+  const monthly = Number(res[2]) || 0
+  if (ok) return { allowed: true, daily, monthly }
+  return {
+    allowed: false,
+    daily,
+    monthly,
+    reason: res[3] === 'monthly' ? 'monthly' : 'daily',
+  }
+}
+
+async function refundEmailQuotaSlot(day: string, month: string): Promise<{ daily: number; monthly: number }> {
+  if (!isRedisConfigured()) {
+    const nextDaily = Math.max(0, (memDailyCounts.get(day) ?? 0) - 1)
+    const nextMonthly = Math.max(0, (memMonthlyCounts.get(month) ?? 0) - 1)
+    memDailyCounts.set(day, nextDaily)
+    memMonthlyCounts.set(month, nextMonthly)
+    return { daily: nextDaily, monthly: nextMonthly }
   }
   const dayKey = `${EMAIL_DAILY_KEY_PREFIX}${day}`
   const monthKey = `${EMAIL_MONTHLY_KEY_PREFIX}${month}`
-  const [dailyRaw, monthlyRaw] = await Promise.all([
-    redisCommand<number>(['incr', dayKey]),
-    redisCommand<number>(['incr', monthKey]),
-  ])
-  await Promise.all([
-    redisCommand(['expire', dayKey, String(60 * 60 * 48)]).catch(() => null),
-    redisCommand(['expire', monthKey, String(60 * 60 * 24 * 35)]).catch(() => null),
-  ])
-  return {
-    daily: typeof dailyRaw === 'number' ? dailyRaw : 1,
-    monthly: typeof monthlyRaw === 'number' ? monthlyRaw : 1,
-  }
+  const res = await redisEval<[number, number]>(REFUND_EMAIL_QUOTA_LUA, [dayKey, monthKey], [])
+  if (!Array.isArray(res)) return { daily: 0, monthly: 0 }
+  return { daily: Math.max(0, Number(res[0]) || 0), monthly: Math.max(0, Number(res[1]) || 0) }
+}
+
+/** Test helper: resets in-memory email quota counters cleanly between unit tests. */
+export function __resetEmailMemoryStateForTests(): void {
+  memDailyCounts.clear()
+  memMonthlyCounts.clear()
+  memUserBudgets.clear()
+  memEmailLogs.length = 0
 }
 
 async function recordEmailLog(entry: EmailLogEntry): Promise<void> {
@@ -398,11 +482,14 @@ export async function sendTransactionalEmail(input: SendEmailInput): Promise<Sen
 
   const effectiveDailyCap = input.criticalAuth ? dailyLimit : Math.max(1, dailyLimit - 5)
   const effectiveMonthlyCap = input.criticalAuth ? monthlyLimit : Math.max(10, monthlyLimit - 20)
-  if (currentDaily >= effectiveDailyCap || currentMonthly >= effectiveMonthlyCap) {
+  const reservation = await reserveEmailQuotaSlot(day, month, effectiveDailyCap, effectiveMonthlyCap)
+  if (!reservation.allowed) {
     const errMsg =
-      currentMonthly >= effectiveMonthlyCap
-        ? `Monthly free-tier email cap reached (${currentMonthly}/${monthlyLimit}).`
-        : `Daily free-tier email cap reached (${currentDaily}/${dailyLimit}).`
+      reservation.reason === 'storage_error'
+        ? 'Email quota check failed due to temporary storage unavailability.'
+        : reservation.reason === 'monthly'
+          ? `Monthly free-tier email cap reached (${reservation.monthly}/${monthlyLimit}).`
+          : `Daily free-tier email cap reached (${reservation.daily}/${dailyLimit}).`
     await recordEmailLog({
       id: `em_${randomUUID().slice(0, 10)}`,
       category: input.category,
@@ -417,9 +504,9 @@ export async function sendTransactionalEmail(input: SendEmailInput): Promise<Sen
       sent: false,
       status: 'quota_exceeded',
       provider: 'resend',
-      dailyUsed: currentDaily,
+      dailyUsed: reservation.daily,
       dailyLimit,
-      monthlyUsed: currentMonthly,
+      monthlyUsed: reservation.monthly,
       monthlyLimit,
       error: errMsg,
     }
@@ -463,8 +550,8 @@ export async function sendTransactionalEmail(input: SendEmailInput): Promise<Sen
   }
 
   const nextCounts = ok
-    ? await incrementEmailCounts(day, month)
-    : { daily: currentDaily, monthly: currentMonthly }
+    ? { daily: reservation.daily, monthly: reservation.monthly }
+    : await refundEmailQuotaSlot(day, month)
   if (ok && budgetUsername && isUserBudgetCategory(input.category)) {
     await recordUserEmailBudgetUse(budgetUsername, input.category, month)
   }
