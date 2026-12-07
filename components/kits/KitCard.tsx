@@ -2,7 +2,6 @@
 
 import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
-import { PricingBadge } from '@/components/ui/Badges'
 import { KIT_CATEGORIES, kitHref } from '@/lib/kits/catalog'
 import type { Kit } from '@/lib/kits/types'
 import { cn } from '@/lib/utils'
@@ -38,9 +37,11 @@ export function KitCard({
       {preview && <KitPreview kit={kit} />}
       <div className="flex flex-1 flex-col p-5">
         <div className="relative mb-3 flex items-start gap-3.5">
-          <span className="liquid-glass-control flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-brand-orange">
-            <FacetedGlyph kind={category.icon} size={28} />
-          </span>
+          {!preview && (
+            <span className="liquid-glass-control flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-brand-orange">
+              <FacetedGlyph kind={category.icon} size={28} />
+            </span>
+          )}
           <div className="min-w-0 flex-1">
             <Heading
               className="line-clamp-2 break-words font-heading text-base font-bold text-foreground transition-colors group-hover:text-brand-orange"
@@ -57,12 +58,6 @@ export function KitCard({
         <p className="mb-3 h-[2.85rem] overflow-hidden line-clamp-2 text-sm leading-relaxed text-muted-foreground">
           {kit.description}
         </p>
-        <div className="mb-3 flex h-[26px] flex-nowrap items-center gap-1.5 overflow-hidden">
-          <span className="liquid-glass-badge inline-flex shrink-0 items-center whitespace-nowrap rounded-full border-brand-orange/35 bg-brand-orange/15 px-2.5 py-0.5 text-[11px] font-medium text-orange-700 dark:border-brand-orange/35 dark:bg-brand-orange/20 dark:text-brand-orange">
-            {category.name}
-          </span>
-          <PricingBadge pricing="free" />
-        </div>
         <div className="relative z-20 mt-auto flex items-center justify-between border-t border-border/50 pt-3">
           <Link
             prefetch={false}

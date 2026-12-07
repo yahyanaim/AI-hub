@@ -79,32 +79,6 @@
   outline: none;
   font-size: 0.75rem;
 }
-.sortRow,
-.inputRow {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.4rem;
-  margin-bottom: 1rem;
-}
-.inputRow {
-  padding-top: 1rem;
-  border-top: 1px solid hsl(var(--border) / 0.65);
-}
-.filterButton {
-  padding: 0.5rem 0.75rem;
-  border-radius: 0.7rem;
-  color: hsl(var(--muted-foreground));
-  font-size: 0.7rem;
-  transition:
-    color 0.18s,
-    background 0.18s;
-}
-.filterButton:hover,
-.filterButton[aria-pressed='true'] {
-  color: hsl(var(--foreground));
-  background-color: hsl(var(--secondary) / 0.65);
-}
 @media (max-width: 1200px) {
   .toolsGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -132,8 +106,7 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .popularLink,
-  .filterButton {
+  .popularLink {
     transition: none;
   }
 }

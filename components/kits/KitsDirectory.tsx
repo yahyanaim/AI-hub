@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { KIT_CATEGORIES, KITS } from '@/lib/kits/catalog'
@@ -9,6 +9,7 @@ import { ChipFilter } from '@/components/layout/FilterBar'
 import { useKitPreferences } from '@/lib/kits/preferences'
 import { KitsDashboard } from './KitsDashboard'
 import { KitCard } from './KitCard'
+import { KitPagination, useKitPagination } from './KitPagination'
 
 export function KitsDirectory({ category = 'all' }: { category?: string }) {
   const params = useSearchParams()
@@ -16,11 +17,10 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
   const [query, setQuery] = useState(params.get('q') || '')
   const { favorites, recent } = useKitPreferences()
   const [view, setView] = useState(params.get('view') || 'all')
-  const [limit, setLimit] = useState(36)
+  const collection = useRef<HTMLDivElement>(null)
   useEffect(() => {
     setQuery(params.get('q') || '')
     setView(params.get('view') || 'all')
-    setLimit(36)
   }, [params])
   const filtered = useMemo(
     () =>
@@ -38,7 +38,14 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
     [category, query, view, favorites, recent],
   )
   const active = KIT_CATEGORIES.find((c) => c.slug === category)
-  if (category === 'all' && !params.has('q') && !params.has('browse') && !params.has('view'))
+  const pagination = useKitPagination(filtered.length, collection)
+  if (
+    category === 'all' &&
+    !params.has('q') &&
+    !params.has('browse') &&
+    !params.has('view') &&
+    !params.has('page')
+  )
     return <KitsDashboard />
   return (
     <div>
@@ -59,7 +66,7 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
           categoryOptions: [],
         }}
       />
-      <div className="mb-6 space-y-3 border-b border-border pb-4">
+      <div ref={collection} className="mb-6 scroll-mt-6 space-y-3 border-b border-border pb-4">
         <div className="liquid-glass-control flex h-12 flex-1 items-center gap-3 rounded-2xl px-4">
           <FacetedGlyph kind="search" className="h-4 w-4 shrink-0" />
           <input
@@ -69,8 +76,8 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
             value={query}
             onChange={(e) => {
               setQuery(e.target.value)
-              setLimit(36)
               const url = new URL(window.location.href)
+              url.searchParams.delete('page')
               if (category === 'all') url.searchParams.set('browse', 'all')
               if (e.target.value) url.searchParams.set('q', e.target.value)
               else url.searchParams.delete('q')
@@ -89,21 +96,23 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
           ]}
           onChange={(value) => {
             setView(value)
-            setLimit(36)
             const url = new URL(window.location.href)
+            url.searchParams.delete('page')
             url.searchParams.set('browse', 'all')
             url.searchParams.set('view', value)
             window.history.replaceState(null, '', url.pathname + url.search)
           }}
         />
       </div>
-      <p className="mb-4 text-xs text-muted-foreground" aria-live="polite">
-        {filtered.length} {filtered.length === 1 ? 'kit' : 'kits'}
+      <p className="mb-4 text-sm text-muted-foreground" aria-live="polite">
+        <span className="font-semibold text-foreground">{filtered.length}</span>{' '}
+        {filtered.length === 1 ? 'kit' : 'kits'}
         {query ? ` matching “${query}”` : ''}
+        {' · '}Page {pagination.page} of {pagination.totalPages}
       </p>
       {filtered.length ? (
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-          {filtered.slice(0, limit).map((kit) => (
+          {filtered.slice(pagination.start, pagination.end).map((kit) => (
             <KitCard key={kit.slug} kit={kit} />
           ))}
         </div>
@@ -134,16 +143,7 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
           </button>
         </div>
       )}
-      {limit < filtered.length && (
-        <div className="mt-8 text-center">
-          <button
-            onClick={() => setLimit((v) => v + 36)}
-            className="liquid-glass-btn rounded-full px-6 py-2.5 text-sm font-semibold"
-          >
-            Show more kits
-          </button>
-        </div>
-      )}
+      <KitPagination pagination={pagination} />
     </div>
   )
 }

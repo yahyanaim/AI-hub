@@ -1,10 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { ListingHeader } from '@/components/listing/ListingView'
+import { ChipFilter, ClearButton, Dropdown } from '@/components/layout/FilterBar'
 import { KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
 import { useKitPreferences } from '@/lib/kits/preferences'
 import { acceptsFiles } from '@/lib/kits/workspace-config'
@@ -12,6 +13,7 @@ import { KIT_SIDEBAR_STARTERS } from '@/lib/kits/workbench'
 import type { Kit } from '@/lib/kits/types'
 import { cn } from '@/lib/utils'
 import { KitCard } from './KitCard'
+import { KitPagination, useKitPagination } from './KitPagination'
 import styles from './category.module.css'
 
 const popular: Record<string, string[]> = {
@@ -91,10 +93,32 @@ export function KitCategoryPage({ category }: { category: string }) {
   const title = category === 'images' ? 'Image tools' : info.name + ' tools'
   const params = useSearchParams()
   const [query, setQuery] = useState(params.get('q') || '')
-  const [sort, setSort] = useState<Sort>('Recommended')
-  const [input, setInput] = useState('All')
+  const [sort, setSort] = useState<Sort>(
+    sortOptions.find((option) => option === params.get('sort')) || 'Recommended',
+  )
+  const [input, setInput] = useState(params.get('input') || 'All')
+  const collection = useRef<HTMLElement>(null)
   const { recent } = useKitPreferences()
-  useEffect(() => setQuery(params.get('q') || ''), [params])
+  useEffect(() => {
+    setQuery(params.get('q') || '')
+    setSort(sortOptions.find((option) => option === params.get('sort')) || 'Recommended')
+    setInput(params.get('input') || 'All')
+  }, [params])
+  const updateFilters = (changes: Record<string, string>) => {
+    const url = new URL(window.location.href)
+    for (const [key, value] of Object.entries(changes)) {
+      if (value) url.searchParams.set(key, value)
+      else url.searchParams.delete(key)
+    }
+    url.searchParams.delete('page')
+    window.history.replaceState(null, '', url.pathname + url.search)
+  }
+  const clearFilters = () => {
+    setQuery('')
+    setSort('Recommended')
+    setInput('All')
+    updateFilters({ q: '', sort: '', input: '' })
+  }
   const tools = useMemo(() => KITS.filter((kit) => kit.category === category), [category])
   const featured = useMemo(() => {
     const slugs = KIT_SIDEBAR_STARTERS[category] || []
@@ -140,6 +164,7 @@ export function KitCategoryPage({ category }: { category: string }) {
         return rank(a) - rank(b)
       })
   }, [featured, shortcuts, tools, input, query, sort, recent])
+  const pagination = useKitPagination(filtered.length, collection)
 
   return (
     <div className={styles.categoryPage}>
@@ -218,7 +243,7 @@ export function KitCategoryPage({ category }: { category: string }) {
         </section>
       )}
 
-      <section aria-labelledby="category-all-tools">
+      <section ref={collection} className="scroll-mt-6" aria-labelledby="category-all-tools">
         <div className={styles.collectionHeading}>
           <h2 id="category-all-tools" className={styles.sectionTitle}>
             All {info.name} tools
@@ -232,58 +257,58 @@ export function KitCategoryPage({ category }: { category: string }) {
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value)
-                const url = new URL(window.location.href)
-                if (event.target.value) url.searchParams.set('q', event.target.value)
-                else url.searchParams.delete('q')
-                window.history.replaceState(null, '', url.pathname + url.search)
+                updateFilters({ q: event.target.value })
               }}
             />
           </label>
         </div>
-        <div className={styles.sortRow} role="group" aria-label="Sort tools">
-          <span className="mr-2 text-[11px] text-muted-foreground">Sort</span>
-          {sortOptions.map((option) => (
-            <button
-              type="button"
-              key={option}
-              aria-pressed={sort === option}
-              onClick={() => setSort(option)}
-              className={cn(styles.filterButton, sort === option && 'liquid-glass-pill-active')}
-            >
-              {option}
-            </button>
-          ))}
-        </div>
-        {inputs.length > 1 && (
-          <div className={styles.inputRow} role="group" aria-label="Filter by input">
-            <button
-              type="button"
-              aria-pressed={input === 'All'}
-              onClick={() => setInput('All')}
-              className={cn(styles.filterButton, input === 'All' && 'liquid-glass-pill-active')}
-            >
-              All
-            </button>
-            {inputs.map(([kind, count]) => (
-              <button
-                type="button"
-                key={kind}
-                aria-pressed={input === kind}
-                onClick={() => setInput(kind)}
-                className={cn(styles.filterButton, input === kind && 'liquid-glass-pill-active')}
-              >
-                Works with {kind} <span className="ml-1 opacity-60">{count}</span>
-              </button>
-            ))}
+        <div className="mb-6 space-y-3 border-b border-border pb-4">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Sort tools">
+            <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+              <FacetedGlyph kind="sliders" className="h-3.5 w-3.5" /> Sort
+            </span>
+            <Dropdown
+              label=""
+              value={sort}
+              options={sortOptions.map((option) => ({ value: option, label: option }))}
+              onChange={(value) => {
+                setSort(value as Sort)
+                updateFilters({ sort: value === 'Recommended' ? '' : value })
+              }}
+            />
+            {(query || input !== 'All' || sort !== 'Recommended') && (
+              <div className="ml-auto">
+                <ClearButton onClick={clearFilters} />
+              </div>
+            )}
           </div>
-        )}
-        <p className="mb-4 text-[11px] text-muted-foreground" aria-live="polite">
-          {filtered.length} {filtered.length === 1 ? 'tool' : 'tools'}
+          {inputs.length > 1 && (
+            <ChipFilter
+              label="Filter by input"
+              value={input}
+              options={[
+                { value: 'All', label: 'All' },
+                ...inputs.map(([kind, count]) => ({
+                  value: kind,
+                  label: `Works with ${kind} (${count})`,
+                })),
+              ]}
+              onChange={(value) => {
+                setInput(value)
+                updateFilters({ input: value === 'All' ? '' : value })
+              }}
+            />
+          )}
+        </div>
+        <p className="mb-4 text-sm text-muted-foreground" aria-live="polite">
+          <span className="font-semibold text-foreground">{filtered.length}</span>{' '}
+          {filtered.length === 1 ? 'tool' : 'tools'}
           {query ? ` matching “${query}”` : ''}
+          {' · '}Page {pagination.page} of {pagination.totalPages}
         </p>
         {filtered.length ? (
           <ul className={styles.toolsGrid}>
-            {filtered.map((kit) => (
+            {filtered.slice(pagination.start, pagination.end).map((kit) => (
               <li key={kit.slug} className="min-w-0">
                 <KitCard kit={kit} inputLabel={inputType(kit)} headingLevel={3} />
               </li>
@@ -294,19 +319,14 @@ export function KitCategoryPage({ category }: { category: string }) {
             <p className="text-sm font-semibold">No matching tools</p>
             <button
               type="button"
-              onClick={() => {
-                setQuery('')
-                setInput('All')
-                const url = new URL(window.location.href)
-                url.searchParams.delete('q')
-                window.history.replaceState(null, '', url.pathname + url.search)
-              }}
+              onClick={clearFilters}
               className="liquid-glass-btn mt-4 rounded-xl px-4 py-2 text-xs"
             >
               Clear filters
             </button>
           </div>
         )}
+        <KitPagination pagination={pagination} />
       </section>
     </div>
   )
