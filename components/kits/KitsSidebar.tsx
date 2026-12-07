@@ -57,16 +57,13 @@ export function KitsSidebar({
         <Link
           href="/kits"
           onClick={navigate}
-          aria-label="Kits by AIHubTools"
+          aria-label="Kits workspace"
           className="flex min-w-0 items-center gap-2.5"
         >
           <span className="liquid-glass-control flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-brand-orange">
             <FacetedGlyph kind="wrench" size={18} />
           </span>
-          <span className={styles.sidebarLabel}>
-            <strong className="block text-sm">AIHubTools</strong>
-            <span className="text-[10px] text-muted-foreground">Kits workspace</span>
-          </span>
+          <h2 className={cn(styles.sidebarLabel, styles.sidebarTitle)}>Kits workspace</h2>
         </Link>
         <button
           type="button"
@@ -101,7 +98,7 @@ export function KitsSidebar({
         />
       </div>
       <nav ref={navigation} aria-label="Kits navigation" className={styles.sidebarScroll}>
-        <div className="mb-5 space-y-1">
+        <div className="mb-3 space-y-1">
           {links.map((link) => (
             <Link
               key={link.href}
@@ -145,7 +142,7 @@ export function KitsSidebar({
           const active = pathname.startsWith('/kits/' + category.slug)
           const isOpen = !collapsed && (normalized ? true : (expanded[category.slug] ?? active))
           return (
-            <div key={category.slug} className="mb-1">
+            <div key={category.slug} className={styles.categoryGroup}>
               <div className={cn(styles.categoryRow, active && styles.navActive)}>
                 <Link
                   href={'/kits/' + category.slug}
