@@ -13,9 +13,10 @@ export const dynamic = 'force-dynamic'
 export async function generateMetadata({
   params,
 }: {
-  params: { partnerSlug: string }
+  params: Promise<{ partnerSlug: string }>
 }): Promise<Metadata> {
-  const { partner, programs } = await listPublicProgramsByPartnerSlug(params.partnerSlug)
+  const { partnerSlug } = await params
+  const { partner, programs } = await listPublicProgramsByPartnerSlug(partnerSlug)
   if (!partner || programs.length === 0) {
     return {
       title: 'Mentoring Program Not Available',
@@ -45,9 +46,10 @@ export async function generateMetadata({
 export default async function PartnerMentoringPage({
   params,
 }: {
-  params: { partnerSlug: string }
+  params: Promise<{ partnerSlug: string }>
 }) {
-  const { partner, programs } = await listPublicProgramsByPartnerSlug(params.partnerSlug)
+  const { partnerSlug } = await params
+  const { partner, programs } = await listPublicProgramsByPartnerSlug(partnerSlug)
   if (!partner || programs.length === 0) {
     notFound()
   }

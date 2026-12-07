@@ -22,9 +22,10 @@ async function findOffer(category: string, slug: string) {
 export async function generateMetadata({
   params,
 }: {
-  params: { category: string; slug: string }
+  params: Promise<{ category: string; slug: string }>
 }): Promise<Metadata> {
-  const offer = await findOffer(params.category, params.slug)
+  const { category, slug } = await params
+  const offer = await findOffer(category, slug)
   if (!offer) return { title: 'Offer Not Found', robots: { index: false, follow: false } }
   const title = seoTitle(offer.name, offer.tagline)
   const seoDescriptionText = seoDescriptionWithName(offer.name, offer.description, offer.tagline)
@@ -61,9 +62,9 @@ export async function generateMetadata({
 export default async function OfferDetailPage({
   params,
 }: {
-  params: { category: string; slug: string }
+  params: Promise<{ category: string; slug: string }>
 }) {
-  const { category, slug } = params
+  const { category, slug } = await params
   // Renamed category: competition → forstartups (keep old links working)
   if (category === 'competition') {
     const moved = findOfferBySlug(slug)

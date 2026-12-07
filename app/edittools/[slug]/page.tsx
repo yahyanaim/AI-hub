@@ -13,8 +13,9 @@ export async function generateStaticParams() {
   return []
 }
 
-export async function generateMetadata({ params }: { params: { slug: string } }): Promise<Metadata> {
-  const repo = SEED_REPOS.find((r) => r.slug === params.slug)
+export async function generateMetadata({ params }: { params: Promise<{ slug: string }> }): Promise<Metadata> {
+  const { slug } = await params
+  const repo = SEED_REPOS.find((r) => r.slug === slug)
   if (!repo) return { title: 'Editing Tool Not Found', robots: { index: false, follow: false } }
   const title = seoTitle(repo.name, repo.tagline)
   const seoDescriptionText = seoDescriptionWithName(repo.name, repo.description, repo.tagline)
@@ -45,9 +46,9 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 export default async function EditToolDetailPage({
   params,
 }: {
-  params: { slug: string }
+  params: Promise<{ slug: string }>
 }) {
-  const { slug } = params
+  const { slug } = await params
   const repo = SEED_REPOS.find((r) => r.slug === slug)
   // Unknown slugs 404 at the middleware layer; this is the fallback.
   if (!repo) notFound()

@@ -7,13 +7,14 @@ import { safeJsonLd } from '@/lib/json-ld'
 
 export const generateStaticParams = () =>
   KITS.map((kit) => ({ category: kit.category, slug: kit.slug }))
-export function generateMetadata({
+export async function generateMetadata({
   params,
 }: {
-  params: { category: string; slug: string }
-}): Metadata {
-  const kit = getKit(params.slug)
-  if (!kit || kit.category !== params.category) return {}
+  params: Promise<{ category: string; slug: string }>
+}): Promise<Metadata> {
+  const { category, slug } = await params
+  const kit = getKit(slug)
+  if (!kit || kit.category !== category) return {}
   return {
     title: kit.name + ' — Free Kit',
     description: kit.description,
@@ -21,9 +22,10 @@ export function generateMetadata({
     openGraph: { title: kit.name + ' — AIHubTools Kits', images: [SITE_HERO_IMAGE] },
   }
 }
-export default function KitPage({ params }: { params: { category: string; slug: string } }) {
-  const kit = getKit(params.slug)
-  if (!kit || kit.category !== params.category) notFound()
+export default async function KitPage({ params }: { params: Promise<{ category: string; slug: string }> }) {
+  const { category, slug } = await params
+  const kit = getKit(slug)
+  if (!kit || kit.category !== category) notFound()
   return (
     <>
       <KitToolFrame key={kit.slug} kit={kit} />

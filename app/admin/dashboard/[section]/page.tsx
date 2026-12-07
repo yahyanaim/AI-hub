@@ -31,9 +31,10 @@ const VALID_SECTIONS: ReadonlySet<AdminSectionId> = new Set<AdminSectionId>([
 export default async function AdminDashboardSectionPage({
   params,
 }: {
-  params: { section: string }
+  params: Promise<{ section: string }>
 }) {
-  const cookieStore = cookies()
+  const { section } = await params
+  const cookieStore = await cookies()
   const token = cookieStore.get(ADMIN_COOKIE)?.value
   const admin = await verifyAdminJwt(token)
 
@@ -41,7 +42,7 @@ export default async function AdminDashboardSectionPage({
     redirect('/admin/login')
   }
 
-  const rawSection = params.section as AdminSectionId
+  const rawSection = section as AdminSectionId
   if (!VALID_SECTIONS.has(rawSection)) {
     redirect('/admin/dashboard')
   }

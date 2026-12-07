@@ -5,9 +5,10 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(
   _req: Request,
-  { params }: { params: { slug: string } }
+  { params }: { params: Promise<{ slug: string }> }
 ) {
-  const { partner, programs } = await listPublicProgramsByPartnerSlug(params.slug)
+  const { slug } = await params
+  const { partner, programs } = await listPublicProgramsByPartnerSlug(slug)
   if (!partner || programs.length === 0) {
     return NextResponse.json(
       { partner: null, programs: [] },

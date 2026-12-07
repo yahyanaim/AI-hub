@@ -10,8 +10,9 @@ const NO_STORE = { 'Cache-Control': 'no-store' }
 
 export async function POST(
   req: NextRequest,
-  context: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await context.params
   if (isCrossSiteRequest(req)) {
     return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE })
   }
@@ -29,7 +30,7 @@ export async function POST(
     )
   }
 
-  const roadmap = await getUserRoadmapById(user.username, context.params.id)
+  const roadmap = await getUserRoadmapById(user.username, id)
   if (!roadmap) {
     return NextResponse.json({ error: 'not-found' }, { status: 404, headers: NO_STORE })
   }

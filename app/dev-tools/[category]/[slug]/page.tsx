@@ -17,9 +17,9 @@ export async function generateStaticParams() {
 export async function generateMetadata({
   params,
 }: {
-  params: { category: string; slug: string }
+  params: Promise<{ category: string; slug: string }>
 }): Promise<Metadata> {
-  const { category, slug } = params
+  const { category, slug } = await params
   const tool = findDevToolBySlug(slug)
   if (!tool) return { title: 'Dev Tool Not Found', robots: { index: false, follow: false } }
 
@@ -65,9 +65,9 @@ export async function generateMetadata({
 export default async function DevToolDetailPage({
   params,
 }: {
-  params: { category: string; slug: string }
+  params: Promise<{ category: string; slug: string }>
 }) {
-  const { category, slug } = params
+  const { category, slug } = await params
   const tool = findDevToolBySlug(slug)
 
   if (!tool) notFound()

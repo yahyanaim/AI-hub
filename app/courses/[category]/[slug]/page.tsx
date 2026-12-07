@@ -16,8 +16,8 @@ export function generateStaticParams() {
   return []
 }
 
-export async function generateMetadata({ params }: { params: { category: string; slug: string } }): Promise<Metadata> {
-  const { category, slug } = params
+export async function generateMetadata({ params }: { params: Promise<{ category: string; slug: string }> }): Promise<Metadata> {
+  const { category, slug } = await params
   const course = findCourseByCategorySlug(category, slug)
 
   if (!course) return { title: 'Course Not Found', robots: { index: false, follow: false } }
@@ -48,8 +48,8 @@ export async function generateMetadata({ params }: { params: { category: string;
   }
 }
 
-export default async function CourseDetailPage({ params }: { params: { category: string; slug: string } }) {
-  const { category, slug } = params
+export default async function CourseDetailPage({ params }: { params: Promise<{ category: string; slug: string }> }) {
+  const { category, slug } = await params
   const course = findCourseByCategorySlug(category, slug)
 
   if (!course) {

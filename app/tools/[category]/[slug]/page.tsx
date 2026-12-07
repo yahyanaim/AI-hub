@@ -21,9 +21,10 @@ async function findTool(category: string, slug: string) {
 export async function generateMetadata({
   params,
 }: {
-  params: { category: string; slug: string }
+  params: Promise<{ category: string; slug: string }>
 }): Promise<Metadata> {
-  const tool = await findTool(params.category, params.slug)
+  const { category, slug } = await params
+  const tool = await findTool(category, slug)
   if (!tool) return { title: 'Tool Not Found', robots: { index: false, follow: false } }
   const title = seoTitle(tool.name, tool.tagline)
   const seoDescriptionText = seoDescriptionWithName(tool.name, tool.description, tool.tagline)
@@ -54,9 +55,9 @@ export async function generateMetadata({
 export default async function ToolDetailPage({
   params,
 }: {
-  params: { category: string; slug: string }
+  params: Promise<{ category: string; slug: string }>
 }) {
-  const { category, slug } = params
+  const { category, slug } = await params
   const tool = await findTool(category, slug)
   // Unknown slugs 404 at the middleware layer; this is the fallback.
   if (!tool) notFound()

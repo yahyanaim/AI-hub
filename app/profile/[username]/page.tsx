@@ -11,8 +11,9 @@ export async function generateStaticParams() {
 
 const baseUrl = SITE_URL
 
-export async function generateMetadata({ params }: { params: { username: string } }): Promise<Metadata> {
-  const user = SEED_USERS.find((u) => u.username === params.username)
+export async function generateMetadata({ params }: { params: Promise<{ username: string }> }): Promise<Metadata> {
+  const { username } = await params
+  const user = SEED_USERS.find((u) => u.username === username)
   if (!user) return { title: 'User Not Found', robots: { index: false, follow: false } }
   return {
     title: user.displayName,
@@ -38,8 +39,8 @@ export async function generateMetadata({ params }: { params: { username: string 
 export default async function ProfilePage({
   params,
 }: {
-  params: { username: string }
+  params: Promise<{ username: string }>
 }) {
-  const { username } = params
+  const { username } = await params
   return <ProfileView username={username} />
 }

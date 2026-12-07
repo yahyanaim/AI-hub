@@ -9,9 +9,10 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { docId: string } }
+  { params }: { params: Promise<{ docId: string }> }
 ) {
-  const doc = await getMentoringDocumentById(params.docId)
+  const { docId } = await params
+  const doc = await getMentoringDocumentById(docId)
   if (!doc) {
     return NextResponse.json({ error: 'Document not found.' }, { status: 404 })
   }

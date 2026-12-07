@@ -89,10 +89,17 @@ async function main() {
   checks++
   assert.throws(() => validateProjectFiles([{ path: 'main.tex', text: 'x'.repeat(524289) }]))
   checks++
-  // Forge a ZIP's declared expanded size; reject before inflating untrusted data.
-  const huge = zipSync({ 'large.tex': strToU8('tiny') })
+  // Forge a deflated ZIP entry's declared expanded size within DEFLATE's 1032:1 theoretical bound
+  // (so it passes fflate's header sanity check and must be caught by our 32 MB project limit).
+  const incompressible = new Uint8Array(45_000)
+  let seed = 0x12345678
+  for (let i = 0; i < incompressible.length; i++) {
+    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0
+    incompressible[i] = seed >>> 24
+  }
+  const huge = zipSync({ 'large.tex': [incompressible, { level: 6 }] })
   const central = huge.findIndex(
-    (_, i) =>
+    (_: number, i: number) =>
       huge[i] === 0x50 && huge[i + 1] === 0x4b && huge[i + 2] === 0x01 && huge[i + 3] === 0x02,
   )
   new DataView(huge.buffer).setUint32(central + 24, 40 * 1024 * 1024, true)

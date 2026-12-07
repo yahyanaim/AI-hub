@@ -27,7 +27,7 @@ async function test(name: string, run: () => Promise<void>) {
 }
 
 function harness(scenario: Scenario) {
-  const state = { releases: 0, models: [] as string[], signals: [] as AbortSignal[], cooldown: [] as string[], cancelled: 0, payloads: [] as { messages: { content: string }[] }[] }
+  const state = { acquires: 0, releases: 0, models: [] as string[], signals: [] as AbortSignal[], cooldown: [] as string[], cancelled: 0, payloads: [] as { messages: { content: string }[] }[] }
   const noop = () => {}
   const mocks: Record<string, unknown> = {
     'next/server': { NextResponse: { json: (body: unknown, options?: ResponseInit) => Response.json(body, options) } },
@@ -46,7 +46,10 @@ function harness(scenario: Scenario) {
     '@/lib/server/bot-guard': { checkExpensiveAiBotGuard: async () => ({ ok: true }) },
     '@/lib/server/chat-lock': { isChatLocked: async () => false },
     '@/lib/server/quota': {
-      acquireAiExecutionBudget: async () => ({ ok: true, release: async () => { state.releases++ }, renew: async () => true }),
+      acquireAiExecutionBudget: async () => {
+        state.acquires++
+        return { ok: true, release: async () => { state.releases++ }, renew: async () => true }
+      },
       secondsUntilNextUtcDay: () => 100, secondsUntilNextUtcMonth: () => 100,
       utcDayKey: () => 'day', utcHourKey: () => 'hour', utcMinuteKey: () => 'minute', utcMonthKey: () => 'month',
     },
@@ -126,13 +129,14 @@ async function main() {
       assert(!JSON.stringify(turns).includes('Do not send this unrelated CV'))
       assert.equal(state.releases, 1)
     })
-    await test('oversized LaTeX requests fail before any provider call and release their budget', async () => {
+    await test('oversized LaTeX requests fail before acquiring AI budget or calling any provider', async () => {
       const { state, POST, fakeFetch } = harness('healthy')
       globalThis.fetch = fakeFetch
       const response = await POST(new Request('https://review.invalid/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ mode: 'latex', latex: { fileName: 'main.tex', source: 'x'.repeat(14001), scope: 'file' }, messages: [{ role: 'user', content: 'Fix this' }] }) }))
       assert.equal(response.status, 400)
+      assert.equal(state.acquires, 0)
       assert.equal(state.models.length, 0)
-      assert.equal(state.releases, 1)
+      assert.equal(state.releases, 0)
     })
     for (const scenario of ['loop', 'protocol', 'eof', 'length'] as const) {
       await test(`actual route replaces ${scenario} output with a clean backup reply`, async () => {

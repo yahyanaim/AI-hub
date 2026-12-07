@@ -38,8 +38,12 @@ const CATEGORY_TO_HUB: Record<string, string> = {
   rag: '/edittools?category=rag',
 }
 
-export async function generateMetadata({ params }: { params: { category: string } }): Promise<Metadata> {
-  const cat = params.category
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ category: string }>
+}): Promise<Metadata> {
+  const { category: cat } = await params
   const name = cat.charAt(0).toUpperCase() + cat.slice(1)
   return {
     title: `${name} Tools & Resources`,
@@ -47,12 +51,13 @@ export async function generateMetadata({ params }: { params: { category: string 
   }
 }
 
-export default function CategoryPage({
+export default async function CategoryPage({
   params,
 }: {
-  params: { category: string }
+  params: Promise<{ category: string }>
 }) {
-  const target = CATEGORY_TO_HUB[params.category]
+  const { category } = await params
+  const target = CATEGORY_TO_HUB[category]
   if (target) {
     redirect(target)
   }

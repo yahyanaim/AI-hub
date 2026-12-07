@@ -6,11 +6,12 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(
   _req: NextRequest,
-  context: { params: { username: string } }
+  context: { params: Promise<{ username: string }> }
 ) {
+  const { username } = await context.params
   const [profile, emailStatus] = await Promise.all([
-    getUserProfile(context.params.username),
-    getUserEmailStatus(context.params.username).catch(() => ({ emailVerified: false })),
+    getUserProfile(username),
+    getUserEmailStatus(username).catch(() => ({ emailVerified: false })),
   ])
   return NextResponse.json(
     { ok: true, profile, emailVerified: Boolean(emailStatus.emailVerified) },

@@ -13,14 +13,15 @@ const NO_STORE = { 'Cache-Control': 'no-store' }
 
 export async function GET(
   req: NextRequest,
-  context: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await context.params
   const user = await getActiveUserSessionFromRequest(req)
   if (!user) {
     return NextResponse.json({ error: 'unauthorized' }, { status: 401, headers: NO_STORE })
   }
 
-  const roadmap = await getUserRoadmapById(user.username, context.params.id)
+  const roadmap = await getUserRoadmapById(user.username, id)
   if (!roadmap) {
     return NextResponse.json({ error: 'not-found' }, { status: 404, headers: NO_STORE })
   }
@@ -29,8 +30,9 @@ export async function GET(
 
 export async function PATCH(
   req: NextRequest,
-  context: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await context.params
   if (isCrossSiteRequest(req)) {
     return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE })
   }
@@ -55,7 +57,7 @@ export async function PATCH(
       ? (body.status as SessionStatus)
       : undefined
 
-  const res = await patchUserRoadmapSession(user.username, context.params.id, {
+  const res = await patchUserRoadmapSession(user.username, id, {
     sessionId: typeof body.sessionId === 'string' ? body.sessionId : undefined,
     status: statusVal,
     notes: typeof body.notes === 'string' ? body.notes : undefined,
@@ -70,8 +72,9 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  context: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
+  const { id } = await context.params
   if (isCrossSiteRequest(req)) {
     return NextResponse.json({ error: 'forbidden-cross-site' }, { status: 403, headers: NO_STORE })
   }
@@ -86,7 +89,7 @@ export async function DELETE(
     return NextResponse.json({ error: 'rate-limited' }, { status: 429, headers: NO_STORE })
   }
 
-  const res = await deleteUserRoadmap(user.username, context.params.id)
+  const res = await deleteUserRoadmap(user.username, id)
   if (!res.ok) {
     return NextResponse.json({ error: 'delete-failed' }, { status: 503, headers: NO_STORE })
   }

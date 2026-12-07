@@ -14,8 +14,8 @@ export function generateStaticParams() {
   return Object.keys(DEVTOOL_CATEGORY_LABELS).map((category) => ({ category }))
 }
 
-export async function generateMetadata({ params }: { params: { category: string } }): Promise<Metadata> {
-  const { category } = params
+export async function generateMetadata({ params }: { params: Promise<{ category: string }> }): Promise<Metadata> {
+  const { category } = await params
 
   const label = DEVTOOL_CATEGORY_LABELS[category as keyof typeof DEVTOOL_CATEGORY_LABELS]
   if (label) {
@@ -52,8 +52,8 @@ export async function generateMetadata({ params }: { params: { category: string 
   return { title: 'Dev Tools Not Found', robots: { index: false, follow: false } }
 }
 
-export default function DevToolCategoryPage({ params }: { params: { category: string } }) {
-  const { category } = params
+export default async function DevToolCategoryPage({ params }: { params: Promise<{ category: string }> }) {
+  const { category } = await params
 
   const label = DEVTOOL_CATEGORY_LABELS[category as keyof typeof DEVTOOL_CATEGORY_LABELS]
   if (!label) {

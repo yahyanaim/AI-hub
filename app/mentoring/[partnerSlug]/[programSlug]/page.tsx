@@ -15,10 +15,11 @@ export const dynamic = 'force-dynamic'
 export async function generateMetadata({
   params,
 }: {
-  params: { partnerSlug: string; programSlug: string }
+  params: Promise<{ partnerSlug: string; programSlug: string }>
 }): Promise<Metadata> {
-  const { partner, programs } = await listPublicProgramsByPartnerSlug(params.partnerSlug)
-  const bundle = programs.find((b) => b.program.slug === params.programSlug)
+  const { partnerSlug, programSlug } = await params
+  const { partner, programs } = await listPublicProgramsByPartnerSlug(partnerSlug)
+  const bundle = programs.find((b) => b.program.slug === programSlug)
   if (!partner || !bundle) {
     return {
       title: 'Program Not Found',
@@ -58,10 +59,11 @@ export async function generateMetadata({
 export default async function ProgramDetailPage({
   params,
 }: {
-  params: { partnerSlug: string; programSlug: string }
+  params: Promise<{ partnerSlug: string; programSlug: string }>
 }) {
-  const { partner, programs } = await listPublicProgramsByPartnerSlug(params.partnerSlug)
-  const bundle = programs.find((b) => b.program.slug === params.programSlug)
+  const { partnerSlug, programSlug } = await params
+  const { partner, programs } = await listPublicProgramsByPartnerSlug(partnerSlug)
+  const bundle = programs.find((b) => b.program.slug === programSlug)
   if (!partner || !bundle) {
     notFound()
   }

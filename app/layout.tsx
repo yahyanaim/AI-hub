@@ -12,7 +12,7 @@ import { SupportReminder } from '@/components/layout/SupportReminder'
 import { GlobalModals } from '@/components/layout/GlobalModals'
 import { Analytics } from '@vercel/analytics/react'
 import { PageviewTracker } from '@/components/analytics/PageviewTracker'
-import dynamic from 'next/dynamic'
+import { ChatBotClient as ChatBot } from '@/components/chat/ChatBotClient'
 import { safeJsonLd } from '@/lib/json-ld'
 import seedCounts from '@/lib/seed-counts.json'
 
@@ -34,13 +34,6 @@ const arabic = Noto_Kufi_Arabic({
 })
 
 const baseUrl = SITE_URL
-
-// Lazy-load the chatbot so it never blocks LCP on landing pages.
-// It renders only after hydration on the client.
-const ChatBot = dynamic(() => import('@/components/chat/ChatBot').then((m) => m.ChatBot), {
-  ssr: false,
-  loading: () => null,
-})
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),

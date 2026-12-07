@@ -5,9 +5,9 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(
   _req: NextRequest,
-  context: { params: Promise<{ slug: string }> | { slug: string } }
+  context: { params: Promise<{ slug: string }> }
 ) {
-  const resolved = await Promise.resolve(context.params)
+  const resolved = await context.params
   const slug = resolved?.slug?.trim() || ''
   if (!slug) {
     return new NextResponse('Portfolio not found.', {

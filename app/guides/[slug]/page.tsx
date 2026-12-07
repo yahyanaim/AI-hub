@@ -6,8 +6,9 @@ import { GuideLanding } from '@/components/guides/GuideLanding'
 import { safeJsonLd } from '@/lib/json-ld'
 import { SITE_URL, buildItemOgImage } from '@/lib/site'
 
+// Next.js 15 requires a static string literal for `dynamic`.
 // Same as app/guides/page.tsx: real 404s while guides are disabled.
-export const dynamic = GUIDES_ENABLED ? 'auto' : 'force-dynamic'
+export const dynamic = 'force-dynamic'
 
 export function generateStaticParams() {
   if (!GUIDES_ENABLED) return []
@@ -22,9 +23,10 @@ function findGuide(slug: string) {
 export async function generateMetadata({
   params,
 }: {
-  params: { slug: string }
+  params: Promise<{ slug: string }>
 }): Promise<Metadata> {
-  const guide = findGuide(params.slug)
+  const { slug } = await params
+  const guide = findGuide(slug)
   if (!guide) return { title: 'Guide Not Found', robots: { index: false, follow: false } }
   // Guides are not launched yet (GUIDES_ENABLED = false): keep the route out of
   // the index until it ships.
@@ -54,9 +56,10 @@ export async function generateMetadata({
   }
 }
 
-export default function GuideDetailPage({ params }: { params: { slug: string } }) {
+export default async function GuideDetailPage({ params }: { params: Promise<{ slug: string }> }) {
+  const { slug } = await params
   if (!GUIDES_ENABLED) notFound()
-  const guide = findGuide(params.slug)
+  const guide = findGuide(slug)
   if (!guide) notFound()
 
   const price = GUIDE_PRICE_LABEL(guide)

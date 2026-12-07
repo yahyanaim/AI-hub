@@ -5,9 +5,10 @@ export const dynamic = 'force-dynamic'
 
 export async function GET(
   _req: Request,
-  { params }: { params: { programId: string } }
+  { params }: { params: Promise<{ programId: string }> }
 ) {
-  const bundle = await getPublicProgramById(params.programId)
+  const { programId } = await params
+  const bundle = await getPublicProgramById(programId)
   if (!bundle) {
     return NextResponse.json({ error: 'Program not found.' }, { status: 404 })
   }

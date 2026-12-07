@@ -19,8 +19,8 @@ export function generateStaticParams() {
   return Object.keys(OFFER_CATEGORY_LABELS).map((category) => ({ category }))
 }
 
-export async function generateMetadata({ params }: { params: { category: string } }): Promise<Metadata> {
-  const { category } = params
+export async function generateMetadata({ params }: { params: Promise<{ category: string }> }): Promise<Metadata> {
+  const { category } = await params
 
   const label = OFFER_CATEGORY_LABELS[category as keyof typeof OFFER_CATEGORY_LABELS]
   if (label) {
@@ -58,8 +58,8 @@ export async function generateMetadata({ params }: { params: { category: string 
   return { title: 'Offers Not Found', robots: { index: false, follow: false } }
 }
 
-export default function OfferCategoryPage({ params }: { params: { category: string } }) {
-  const { category } = params
+export default async function OfferCategoryPage({ params }: { params: Promise<{ category: string }> }) {
+  const { category } = await params
 
   // Renamed category: competition → forstartups (keep old links working)
   if (category === 'competition') {
