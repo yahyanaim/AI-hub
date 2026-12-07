@@ -17,9 +17,11 @@ Kits is independent of the external resource seeds and their vote/bookmark/accou
 
 ## Application layout
 
-All 548 tool routes use `KitsShell` and `KitToolFrame`. Kits opens as a full-height application with its own collapsible navigation, compact tool header, action bar and status bar. The public marketing navbar, promotion, footer and floating chat widget are hidden only on Kits routes. The dashboard and sponsor announcement remain inside this shell.
+All 548 tool routes use `KitsShell` and `KitToolFrame`. Kits keeps the site's primary navbar above a workspace with rounded collapsible navigation, a compact tool header, action bar and status bar. The shell measures the navbar height so editors fit the remaining viewport on desktop and mobile. Promotions, the public footer and the floating chat widget stay hidden on Kits routes. The dashboard and sponsor announcement remain inside this shell.
 
 The sidebar follows the reference site's category/shortcut arrangement: featured tools, the current tool when different, and a link to the full category. Search finds any of the 548 tools. On mobile the sidebar becomes a dismissible drawer; desktop collapse state survives tool navigation. Favorites and related tools are available in the tool header.
+
+Clicking a category opens `KitCategoryPage`: category introduction, three featured workspaces, curated popular shortcuts and the full collection. The collection supports text search, input filters and recommended/popular/recent/alphabetical ordering. Featured and popular selections are editorial choices; recently used ordering reads local history. The arrow beside a sidebar category expands or collapses its shortcuts without leaving the current tool.
 
 `lib/kits/workbench.ts` assigns each registered tool to a workspace family. File/image/PDF tools use a canvas with settings on the right; text/code/data tools use an extended editor with input/output/split views; calculators use a values area and results inspector; generators use an output stage with settings; business documents have an editable line-item table. Studio tools group their controls into a narrow editing rail. Existing processors and their capability limits are retained.
 

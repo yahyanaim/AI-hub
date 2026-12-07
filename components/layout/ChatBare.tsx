@@ -2,14 +2,19 @@
 
 import { usePathname } from 'next/navigation'
 
-// The advisor, Kits workspace and private /admin/* pages render in their own
-// shell with no public site chrome — strip Navbar, footer, support bar and widget.
-export function ChatBare({ children }: { children: React.ReactNode }) {
+// Kits keeps the site navbar; its workspace hides the other marketing chrome.
+// The advisor and private admin pages retain their standalone shells.
+export function ChatBare({
+  children,
+  showInKits = false,
+}: {
+  children: React.ReactNode
+  showInKits?: boolean
+}) {
   const pathname = usePathname()
   if (
     pathname === '/chat' ||
-    pathname === '/kits' ||
-    pathname?.startsWith('/kits/') ||
+    (!showInKits && (pathname === '/kits' || pathname?.startsWith('/kits/'))) ||
     pathname?.startsWith('/admin')
   )
     return null

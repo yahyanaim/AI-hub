@@ -1,7 +1,7 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
-import { KitsDirectory } from '@/components/kits/KitsDirectory'
+import { KitCategoryPage } from '@/components/kits/KitCategoryPage'
 import { KIT_CATEGORIES } from '@/lib/kits/catalog'
 import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 
@@ -20,7 +20,7 @@ export default function KitsCategory({ params }: { params: { category: string } 
   if (!KIT_CATEGORIES.some((c) => c.slug === params.category)) notFound()
   return (
     <Suspense>
-      <KitsDirectory category={params.category} />
+      <KitCategoryPage key={params.category} category={params.category} />
     </Suspense>
   )
 }

@@ -4,7 +4,6 @@ import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
-import { ThemeToggle } from '@/components/layout/ThemeToggle'
 import { KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
 import { cn } from '@/lib/utils'
 import { KIT_SIDEBAR_STARTERS } from '@/lib/kits/workbench'
@@ -240,12 +239,11 @@ export function KitsSidebar({
           <FacetedGlyph kind="chevron-left" size={13} />
           <span className={styles.sidebarLabel}>Back to AIHubTools</span>
         </Link>
-        <div className="flex items-center justify-between gap-2">
-          <div className={cn(styles.sidebarLabel, 'flex gap-3 text-[10px] text-muted-foreground')}>
+        <div className={styles.sidebarLabel}>
+          <nav aria-label="Kits footer" className="flex gap-3 text-[10px] text-muted-foreground">
             <Link href="/support">Support</Link>
             <Link href="/privacy">Privacy</Link>
-          </div>
-          <ThemeToggle />
+          </nav>
         </div>
       </footer>
     </aside>

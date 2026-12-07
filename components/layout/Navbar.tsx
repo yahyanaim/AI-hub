@@ -65,7 +65,7 @@ export function Navbar() {
   }, [toolsOpen])
 
   return (
-    <header className="sticky top-0 z-40 px-3 pt-3 sm:px-5 sm:pt-4">
+    <header data-site-navbar className="sticky top-0 z-40 px-3 pt-3 sm:px-5 sm:pt-4">
       <div className="liquid-glass-nav mx-auto flex w-full max-w-7xl items-center gap-4 rounded-[22px] px-4 py-2">
         {/* Left side: Logo */}
         <div className="flex items-center gap-2.5">

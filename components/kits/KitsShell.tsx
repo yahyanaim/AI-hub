@@ -1,6 +1,6 @@
 'use client'
 
-import { Suspense, useEffect, useState } from 'react'
+import { Suspense, useEffect, useRef, useState } from 'react'
 import { usePathname } from 'next/navigation'
 import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
@@ -12,6 +12,19 @@ export function KitsShell({ children }: { children: React.ReactNode }) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [compact, setCompact] = useState(false)
+  const shell = useRef<HTMLDivElement>(null)
+  const content = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const navbar = document.querySelector<HTMLElement>('[data-site-navbar]')
+    if (!navbar) return
+    const update = () => {
+      shell.current?.style.setProperty('--kits-navbar-height', navbar.offsetHeight + 'px')
+    }
+    update()
+    const observer = new ResizeObserver(update)
+    observer.observe(navbar)
+    return () => observer.disconnect()
+  }, [])
   useEffect(() => {
     const media = window.matchMedia('(max-width: 1023px)')
     const update = () => setCompact(media.matches)
@@ -20,7 +33,10 @@ export function KitsShell({ children }: { children: React.ReactNode }) {
     return () => media.removeEventListener('change', update)
   }, [])
   const toolPage = pathname.split('/').filter(Boolean).length > 2
-  useEffect(() => setMobileOpen(false), [pathname])
+  useEffect(() => {
+    setMobileOpen(false)
+    content.current?.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  }, [pathname])
   useEffect(() => {
     if (!mobileOpen) return
     const close = (event: KeyboardEvent) => {
@@ -30,7 +46,12 @@ export function KitsShell({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener('keydown', close)
   }, [mobileOpen])
   return (
-    <div className={styles.appShell} data-collapsed={collapsed} data-mobile-open={mobileOpen}>
+    <div
+      ref={shell}
+      className={styles.appShell}
+      data-collapsed={collapsed}
+      data-mobile-open={mobileOpen}
+    >
       <header className={styles.mobileHeader}>
         <button
           type="button"
@@ -61,7 +82,11 @@ export function KitsShell({ children }: { children: React.ReactNode }) {
           onNavigate={() => setMobileOpen(false)}
         />
       </Suspense>
-      <div className={toolPage ? styles.toolPage : styles.directoryPage} id="kits-content">
+      <div
+        ref={content}
+        className={toolPage ? styles.toolPage : styles.directoryPage}
+        id="kits-content"
+      >
         {children}
       </div>
     </div>
