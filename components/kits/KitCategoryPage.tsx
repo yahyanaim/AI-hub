@@ -4,14 +4,14 @@ import Link from 'next/link'
 import { useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
+import { ListingHeader } from '@/components/listing/ListingView'
 import { KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
 import { useKitPreferences } from '@/lib/kits/preferences'
 import { acceptsFiles } from '@/lib/kits/workspace-config'
 import { KIT_SIDEBAR_STARTERS } from '@/lib/kits/workbench'
 import type { Kit } from '@/lib/kits/types'
 import { cn } from '@/lib/utils'
-import { KitPreview } from './KitPreview'
-import { KitActions } from './KitActions'
+import { KitCard } from './KitCard'
 import styles from './category.module.css'
 
 const popular: Record<string, string[]> = {
@@ -154,31 +154,28 @@ export function KitCategoryPage({ category }: { category: string }) {
           <FacetedGlyph kind="lock" size={11} /> Local
         </span>
       </nav>
-      <header className={cn(styles.hero, 'liquid-glass-card')}>
-        <div className={styles.heroContent}>
-          <p className="mb-5 flex items-center gap-2 text-xs text-muted-foreground">
-            <span className="liquid-glass-control rounded-md px-2 py-1 font-mono text-foreground">
-              {number}
-            </span>
-            Category
-          </p>
-          <h1>{title}</h1>
-          <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted-foreground sm:text-base">
-            {info.description}
-          </p>
-          <div className="mt-6 flex flex-wrap items-center gap-4 text-xs">
-            <span className="liquid-glass-control rounded-lg px-3 py-2 font-semibold">
-              {tools.length} tools
-            </span>
-            <span className="inline-flex items-center gap-2 text-muted-foreground">
-              <FacetedGlyph kind="lock" size={12} /> Runs in your browser
-            </span>
-          </div>
-        </div>
-        <div className={styles.heroArt} aria-hidden="true">
-          <FacetedGlyph kind={info.icon} size={160} />
-        </div>
-      </header>
+      <ListingHeader
+        className="mb-0"
+        config={{
+          title,
+          eyebrow: `${tools.length} tools`,
+          description: info.description,
+          descriptionExtra: (
+            <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-300">
+              <FacetedGlyph kind="lock" size={13} /> Runs in your browser
+            </p>
+          ),
+          categoryLabel: 'Category',
+          categoryOptions: [],
+        }}
+        art={
+          <FacetedGlyph
+            kind={info.icon}
+            size={148}
+            className="h-[104px] w-[132px] text-brand-orange md:h-[116px] md:w-[148px]"
+          />
+        }
+      />
 
       <section aria-labelledby="category-featured">
         <h2 id="category-featured" className={styles.sectionTitle}>
@@ -186,29 +183,7 @@ export function KitCategoryPage({ category }: { category: string }) {
         </h2>
         <div className={styles.featuredGrid}>
           {featured.map((kit) => (
-            <Link
-              key={kit.slug}
-              href={kitHref(kit)}
-              prefetch={false}
-              className={cn(styles.featuredCard, 'liquid-glass-card')}
-            >
-              <div className="flex items-center justify-between px-4 py-3 text-[10px] text-muted-foreground">
-                <span>{info.name}</span>
-                <span>Featured</span>
-              </div>
-              <KitPreview kit={kit} />
-              <div className="flex flex-1 flex-col p-5">
-                <h3 className="text-base font-bold tracking-tight group-hover:text-brand-orange">
-                  {kit.name}
-                </h3>
-                <p className="mt-2 flex-1 text-xs leading-relaxed text-muted-foreground">
-                  {kit.description}
-                </p>
-                <span className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-brand-orange">
-                  Open <FacetedGlyph kind="arrow" size={12} />
-                </span>
-              </div>
-            </Link>
+            <KitCard key={kit.slug} kit={kit} preview headingLevel={3} />
           ))}
         </div>
       </section>
@@ -309,22 +284,8 @@ export function KitCategoryPage({ category }: { category: string }) {
         {filtered.length ? (
           <ul className={styles.toolsGrid}>
             {filtered.map((kit) => (
-              <li key={kit.slug} className={cn(styles.toolCard, 'liquid-glass-card')}>
-                <div className="mb-4 flex items-center justify-between gap-3">
-                  <span className="inline-flex items-center gap-2 text-[10px] text-muted-foreground">
-                    <FacetedGlyph kind={info.icon} size={15} className="text-brand-orange" />
-                    {inputType(kit)}
-                  </span>
-                  <KitActions kit={kit} />
-                </div>
-                <h3 className="text-sm font-bold">
-                  <Link href={kitHref(kit)} prefetch={false} className={styles.toolLink}>
-                    {kit.name}
-                  </Link>
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                  {kit.description}
-                </p>
+              <li key={kit.slug} className="min-w-0">
+                <KitCard kit={kit} inputLabel={inputType(kit)} headingLevel={3} />
               </li>
             ))}
           </ul>

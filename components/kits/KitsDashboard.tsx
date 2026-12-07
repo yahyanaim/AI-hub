@@ -8,7 +8,7 @@ import { getKit, KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
 import { handOffKitFiles, suggestedFileKits, validateKitFiles } from '@/lib/kits/file-handoff'
 import { useKitPreferences } from '@/lib/kits/preferences'
 import type { Kit } from '@/lib/kits/types'
-import { KitPreview } from './KitPreview'
+import { KitCard } from './KitCard'
 import styles from './kits.module.css'
 
 const featured: Record<string, string[]> = {
@@ -366,23 +366,7 @@ export function KitsDashboard() {
             </div>
             <div className="grid gap-4 sm:grid-cols-2">
               {picks.map((kit) => (
-                <Link
-                  prefetch={false}
-                  href={kitHref(kit)}
-                  key={kit.slug}
-                  className="liquid-glass-card group rounded-2xl"
-                >
-                  <KitPreview kit={kit} />
-                  <div className="p-4">
-                    <h3 className="flex items-center justify-between gap-2 text-sm font-bold group-hover:text-brand-orange">
-                      {kit.name}
-                      <FacetedGlyph kind="arrow" size={13} />
-                    </h3>
-                    <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
-                      {kit.description}
-                    </p>
-                  </div>
-                </Link>
+                <KitCard key={kit.slug} kit={kit} preview headingLevel={3} />
               ))}
             </div>
             <div className="mt-3 grid sm:grid-cols-2">

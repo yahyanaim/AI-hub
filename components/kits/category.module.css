@@ -13,33 +13,6 @@
   color: hsl(var(--muted-foreground));
   font-size: 0.7rem;
 }
-.hero {
-  position: relative;
-  overflow: hidden;
-  border-radius: 1.5rem;
-  padding: clamp(1.5rem, 4vw, 3rem);
-}
-.heroContent {
-  position: relative;
-  z-index: 1;
-}
-.hero h1 {
-  max-width: 80%;
-  font-size: clamp(2.5rem, 5vw, 4.75rem);
-  font-weight: 700;
-  line-height: 1.05;
-  letter-spacing: -0.055em;
-  text-wrap: balance;
-}
-.heroArt {
-  position: absolute;
-  right: -1rem;
-  bottom: -1.5rem;
-  color: #f97316;
-  opacity: 0.12;
-  transform: rotate(-8deg) scale(1.5);
-  pointer-events: none;
-}
 .sectionTitle {
   display: flex;
   align-items: center;
@@ -60,17 +33,6 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
-}
-.featuredCard {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  overflow: hidden;
-  border-radius: 1.25rem;
-}
-.featuredCard:hover h3,
-.toolLink:hover {
-  color: #ec762a;
 }
 .popularList {
   display: grid;
@@ -143,35 +105,6 @@
   color: hsl(var(--foreground));
   background-color: hsl(var(--secondary) / 0.65);
 }
-.toolCard {
-  position: relative;
-  min-width: 0;
-  padding: 1.25rem;
-  border-radius: 1rem;
-}
-.toolLink::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: 1rem;
-}
-.favorite {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  border-radius: 0.6rem;
-}
-.favorite:hover {
-  background: rgb(249 115 22 / 0.1);
-}
-.toolCard:focus-within {
-  outline: 2px solid #f97316;
-  outline-offset: 2px;
-}
 @media (max-width: 1200px) {
   .toolsGrid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -185,12 +118,6 @@
   .toolsGrid,
   .popularList {
     grid-template-columns: minmax(0, 1fr);
-  }
-  .heroArt {
-    opacity: 0.07;
-  }
-  .hero h1 {
-    max-width: 100%;
   }
   .breadcrumb {
     gap: 0.6rem;

@@ -509,9 +509,13 @@ function ListingViewInner<T extends { id: string }>({
 export function ListingHeader({
   config,
   activeCategory,
+  art,
+  className,
 }: {
   config: ListingConfig<never>
   activeCategory?: string
+  art?: React.ReactNode
+  className?: string
 }) {
   if (!config.title) return null
   const isDataCamp =
@@ -598,7 +602,10 @@ export function ListingHeader({
   return (
     <section
       aria-label={config.title}
-      className="relative mb-7 overflow-hidden rounded-2xl border border-slate-800/80 bg-brand-navy px-6 py-6 text-white shadow-sm dark:border-white/10 sm:px-8 sm:py-7"
+      className={cn(
+        'relative mb-7 overflow-hidden rounded-2xl border border-slate-800/80 bg-brand-navy px-6 py-6 text-white shadow-sm dark:border-white/10 sm:px-8 sm:py-7',
+        className
+      )}
     >
       {/* Subtle warm brand-orange ambient highlight on the right behind the vector art */}
       <div
@@ -644,11 +651,13 @@ export function ListingHeader({
           aria-hidden="true"
           className="hidden shrink-0 items-center justify-center sm:flex"
         >
-          <FacetedArt
-            kind="banner-layers"
-            size={156}
-            className="h-[104px] w-[132px] md:h-[116px] md:w-[148px]"
-          />
+          {art ?? (
+            <FacetedArt
+              kind="banner-layers"
+              size={156}
+              className="h-[104px] w-[132px] md:h-[116px] md:w-[148px]"
+            />
+          )}
         </div>
       </div>
     </section>
