@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
 import { RECENT_KITS, readKitList, saveKitList } from '@/lib/kits/preferences'
@@ -10,6 +11,57 @@ import { KitWorkspace } from './KitWorkspace'
 import { KitLatexWorkbench } from './KitLatexWorkbench'
 import { KitActions } from './KitActions'
 import styles from './workbench.module.css'
+import { IMAGE_TOOL_WORKBENCH_SLUGS } from '@/lib/kits/image-tools/config'
+import { FILE_TOOL_WORKBENCH_SLUGS } from '@/lib/kits/file-tools/fields'
+const TotpWorkbench = dynamic(
+  () => import('./developer-tools/TotpWorkbench').then((module) => module.TotpWorkbench),
+  { ssr: false },
+)
+const ChmodWorkbench = dynamic(
+  () => import('./developer-tools/ChmodWorkbench').then((module) => module.ChmodWorkbench),
+  { ssr: false },
+)
+const FileToolsWorkbench = dynamic(
+  () => import('./file-tools/FileToolsWorkbench').then((module) => module.FileToolsWorkbench),
+  { ssr: false },
+)
+
+const ImageToolsWorkbench = dynamic(
+  () => import('./image-tools/ImageToolsWorkbench').then((module) => module.ImageToolsWorkbench),
+  { ssr: false },
+)
+const PrintDocumentWorkbench = dynamic(
+  () =>
+    import('./pdf-tools/PrintDocumentWorkbench').then((module) => module.PrintDocumentWorkbench),
+  { ssr: false },
+)
+
+const PdfViewerWorkbench = dynamic(
+  () => import('./pdf-tools/PdfViewerWorkbench').then((module) => module.PdfViewerWorkbench),
+  { ssr: false },
+)
+
+const PdfEditorWorkbench = dynamic(
+  () => import('./PdfEditorWorkbench').then((module) => module.PdfEditorWorkbench),
+  {
+    ssr: false,
+    loading: () => <p className="p-6 text-sm text-muted-foreground">Opening PDF editor…</p>,
+  },
+)
+const ImageEditorWorkbench = dynamic(
+  () => import('./ImageEditorWorkbench').then((module) => module.ImageEditorWorkbench),
+  {
+    ssr: false,
+    loading: () => <p className="p-6 text-sm text-muted-foreground">Opening image editor…</p>,
+  },
+)
+const DataStudioWorkbench = dynamic(
+  () => import('./DataStudioWorkbench').then((module) => module.DataStudioWorkbench),
+  {
+    ssr: false,
+    loading: () => <p className="p-6 text-sm text-muted-foreground">Opening data studio…</p>,
+  },
+)
 
 export function KitToolFrame({ kit }: { kit: Kit }) {
   const category = KIT_CATEGORIES.find((item) => item.slug === kit.category)!
@@ -91,6 +143,70 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
       <div className={styles.workspaceBody}>
         {kit.slug === 'latex-editor' ? (
           <KitLatexWorkbench />
+        ) : kit.slug === 'totp-generator' ? (
+          <TotpWorkbench kit={kit} toolbarTarget={toolbar} onStatusChange={setStatus} />
+        ) : kit.slug === 'chmod-calculator' ? (
+          <ChmodWorkbench kit={kit} toolbarTarget={toolbar} onStatusChange={setStatus} />
+        ) : FILE_TOOL_WORKBENCH_SLUGS.includes(kit.slug) ? (
+          <FileToolsWorkbench
+            key={kit.slug}
+            kit={kit}
+            toolbarTarget={toolbar}
+            onStatusChange={setStatus}
+          />
+        ) : IMAGE_TOOL_WORKBENCH_SLUGS.has(kit.slug) ? (
+          <ImageToolsWorkbench
+            key={kit.slug}
+            kit={kit}
+            toolbarTarget={toolbar}
+            onStatusChange={setStatus}
+          />
+        ) : ['pdf-viewer', 'pdf-presentation', 'pdf-screenshot', 'pdf-compare'].includes(
+            kit.slug,
+          ) ? (
+          <PdfViewerWorkbench
+            key={kit.slug}
+            kit={kit}
+            toolbarTarget={toolbar}
+            onStatusChange={setStatus}
+          />
+        ) : ['text-to-pdf', 'html-to-pdf', 'markdown-to-pdf', 'docx-to-pdf'].includes(kit.slug) ? (
+          <PrintDocumentWorkbench
+            key={kit.slug}
+            kit={kit}
+            toolbarTarget={toolbar}
+            onStatusChange={setStatus}
+          />
+        ) : ['csv-studio', 'json-studio', 'json-viewer'].includes(kit.slug) ? (
+          <DataStudioWorkbench
+            key={kit.slug}
+            kit={kit}
+            toolbarTarget={toolbar}
+            onStatusChange={setStatus}
+          />
+        ) : ['photo-editor', 'screenshot-studio'].includes(kit.slug) ? (
+          <ImageEditorWorkbench
+            key={kit.slug}
+            kit={kit}
+            toolbarTarget={toolbar}
+            onStatusChange={setStatus}
+          />
+        ) : [
+            'pdf-editor',
+            'pdf-studio',
+            'pdf-annotate',
+            'pdf-sign',
+            'pdf-organizer',
+            'pdf-merge',
+            'pdf-reorder',
+            'pdf-redact',
+          ].includes(kit.slug) ? (
+          <PdfEditorWorkbench
+            key={kit.slug}
+            kit={kit}
+            toolbarTarget={toolbar}
+            onStatusChange={setStatus}
+          />
         ) : (
           <KitWorkspace
             key={kit.slug}

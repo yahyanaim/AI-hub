@@ -37,9 +37,18 @@ jobs:
       - run: pnpm test:roadmap
       - run: pnpm test:social
       - run: pnpm test:kits
+      - run: pnpm test:kits-editors
+      - run: pnpm test:kits-parity
+      - run: pnpm test:kits-features
+      - run: pnpm test:kits-live
+      - run: pnpm test:kits-workspace
       - run: pnpm test:kits-profile
       - run: pnpm test:latex
       - run: pnpm test:kits-media
+      - run: sudo apt-get update && sudo apt-get install -y poppler-utils
+      - run: pnpm test:kits-expanded
+      - run: pnpm test:kits-components
+      - run: pnpm test:kits-pdf-render
       - run: pnpm lint
       - run: pnpm tsc --noEmit
       - run: pnpm build

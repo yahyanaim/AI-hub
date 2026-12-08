@@ -1,7 +1,8 @@
+import { fancyVariants, camelHashtags, socialCounts } from '../social-text'
 import type { KitInput, KitResult } from '../types'
 import { escapeHtml, inputText, num, opt, shuffle, textResult } from '../common'
+import { textWords as words, sentenceMetrics, paragraphMetrics, lineMetrics } from '../text-metrics'
 
-const words = (text: string) => text.match(/[\p{L}\p{N}]+(?:['’][\p{L}\p{N}]+)*/gu) || []
 const parts = (text: string) =>
   text
     .replace(/([a-z\d])([A-Z])/g, '$1 $2')
@@ -74,9 +75,9 @@ const handlers: Record<string, (t: string, i: KitInput) => unknown> = {
     lines: t ? t.split('\n').length : 0,
     readingMinutes: +(words(t).length / 200).toFixed(2),
   }),
-  'sentence-counter': (t) => t.match(/[^.!?]+(?:[.!?]+|$)/g)?.filter((v) => v.trim()).length || 0,
-  'paragraph-counter': (t) => t.split(/\n\s*\n/).filter((v) => v.trim()).length,
-  'line-counter': (t) => (t ? t.split('\n').length : 0),
+  'sentence-counter': sentenceMetrics,
+  'paragraph-counter': paragraphMetrics,
+  'line-counter': lineMetrics,
   'text-cleaner': (t) =>
     [
       ...new Set(
@@ -124,23 +125,43 @@ const handlers: Record<string, (t: string, i: KitInput) => unknown> = {
       .replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '')
       .replace(/<style\b[^>]*>[\s\S]*?<\/style>/gi, '')
       .replace(/<[^>]+>/g, ''),
-  'smart-quotes': (t) =>
-    t
-      .replace(/(^|[\s(])"/g, '$1“')
-      .replace(/"/g, '”')
-      .replace(/(^|[\s(])'/g, '$1‘')
-      .replace(/'/g, '’'),
-  'line-numbers': (t) =>
-    t
+  'smart-quotes': (t, i) =>
+    opt(i, 'mode', 'straight') === 'curly'
+      ? t
+          .replace(/(^|[\s(])"/g, '$1“')
+          .replace(/"/g, '”')
+          .replace(/(^|[\s(])'/g, '$1‘')
+          .replace(/'/g, '’')
+      : t.replace(/[“”„‟]/g, '"').replace(/[‘’‚‛]/g, "'"),
+  'line-numbers': (t, i) => {
+    if (opt(i, 'mode', 'add') === 'remove')
+      return t
+        .split('\n')
+        .map((line) => line.replace(/^\s*\d+(?:[.:)][ \t]?|[ \t]{1,2})/, ''))
+        .join('\n')
+    const start = num(i, 'start', 1)
+    if (!Number.isSafeInteger(start) || start < 0 || start > 1_000_000)
+      throw new Error('Start numbering at a whole number between 0 and 1,000,000.')
+    return t
       .split('\n')
-      .map((v, n) => `${n + 1}  ${v}`)
-      .join('\n'),
+      .map((line, index) => `${start + index}  ${line}`)
+      .join('\n')
+  },
   'whitespace-visualizer': (t) => t.replace(/ /g, '·').replace(/\t/g, '→   ').replace(/\n/g, '↵\n'),
   'find-replace': (t, i) => {
     const f = opt(i, 'find')
     if (!f) throw new Error('Enter text to find.')
+    if (opt(i, 'mode', 'literal') === 'regex') {
+      let flags = opt(i, 'flags', 'g')
+      if (!/^[dgimsuvy]*$/.test(flags))
+        throw new Error('Use valid JavaScript regular-expression flags.')
+      if (opt(i, 'caseSensitive') === 'false' && !flags.includes('i')) flags += 'i'
+      return t.replace(new RegExp(f, flags), opt(i, 'replace'))
+    }
     return opt(i, 'caseSensitive') === 'false'
-      ? t.replace(new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), opt(i, 'replace'))
+      ? t.replace(new RegExp(f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), () =>
+          opt(i, 'replace'),
+        )
       : t.split(f).join(opt(i, 'replace'))
   },
   'case-converter': (t, i) => caseConvert(t, opt(i, 'case')),
@@ -153,8 +174,23 @@ const handlers: Record<string, (t: string, i: KitInput) => unknown> = {
         return m ? [`${'  '.repeat(m[1]!.length - 1)}- [${m[2]}](#${parts(m[2]!).join('-')})`] : []
       })
       .join('\n'),
-  'markdown-link-extractor': (t) =>
-    Array.from(t.matchAll(/\[([^\]]+)\]\(([^)]+)\)/g), (m) => `${m[1]}\t${m[2]}`).join('\n'),
+  'markdown-link-extractor': async (t) => {
+    const { marked } = await import('marked')
+    const tokens = marked.lexer(t)
+    const links: string[][] = []
+    marked.walkTokens(tokens, (token) => {
+      if ((token.type === 'link' || token.type === 'image') && typeof token.href === 'string')
+        links.push([token.type, String(token.text || ''), token.href])
+      if (links.length > 50000) throw new Error('Extract up to 50,000 links at a time.')
+    })
+    for (const [label, definition] of Object.entries(tokens.links)) {
+      links.push(['reference', label, definition.href])
+      if (links.length > 50000) throw new Error('Extract up to 50,000 links at a time.')
+    }
+    return [['Type', 'Text', 'URL'], ...links]
+      .map((row) => row.map((value) => value.replace(/[\t\r\n]/g, ' ')).join('\t'))
+      .join('\n')
+  },
   'markdown-formatter': (t) =>
     t
       .split('\n')
@@ -199,38 +235,29 @@ const handlers: Record<string, (t: string, i: KitInput) => unknown> = {
         .slice(0, 100),
     )
   },
-  'lorem-ipsum': (_, i) =>
-    Array.from(
-      { length: Math.min(100, num(i, 'count', 3)) },
-      () =>
-        'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer vitae justo et erat interdum tincidunt. Nulla facilisi. Sed posuere, quam non aliquam tincidunt, lectus sem consequat felis, vitae consequat sapien arcu at lorem.',
-    ).join('\n\n'),
-  'social-character-counter': (t) => ({
-    characters: Array.from(t).length,
-    limits: {
-      X: 280,
-      InstagramCaption: 2200,
-      LinkedInPost: 3000,
-      TikTokCaption: 4000,
-      YouTubeTitle: 100,
-    },
-    remaining: {
-      X: 280 - Array.from(t).length,
-      Instagram: 2200 - Array.from(t).length,
-      LinkedIn: 3000 - Array.from(t).length,
-    },
-  }),
+  'lorem-ipsum': (_, i) => {
+    const count = num(i, 'count', 3),
+      mode = opt(i, 'mode', 'paragraphs'),
+      paragraph =
+        'Lorem ipsum dolor sit amet, consectetur adipiscing elit. Integer vitae justo et erat interdum tincidunt. Nulla facilisi. Sed posuere, quam non aliquam tincidunt, lectus sem consequat felis, vitae consequat sapien arcu at lorem.'
+    if (!Number.isSafeInteger(count) || count < 1 || count > 10000)
+      throw new Error('Choose between 1 and 10,000 paragraphs, sentences or words.')
+    if (mode === 'words') {
+      const words = paragraph.split(/\s+/)
+      return Array.from({ length: count }, (_, index) => words[index % words.length]).join(' ')
+    }
+    if (mode === 'sentences') {
+      const sentences = paragraph.match(/[^.!?]+[.!?]/g)!.map((sentence) => sentence.trim())
+      return Array.from({ length: count }, (_, index) => sentences[index % sentences.length]).join(
+        ' ',
+      )
+    }
+    return Array.from({ length: count }, () => paragraph).join('\n\n')
+  },
+  'social-character-counter': socialCounts,
   'caption-formatter': (t) => t.trim().replace(/\n\s*\n/g, '\n\u2800\n'),
   'line-break-formatter': (t) => t.trim().replace(/\n\s*\n/g, '\n\u2800\n'),
-  'hashtag-formatter': (t) =>
-    [
-      ...new Set(
-        t
-          .split(/[\s,]+/)
-          .filter(Boolean)
-          .map((v) => '#' + v.replace(/^#+/, '').replace(/[^\p{L}\p{N}_]/gu, '')),
-      ),
-    ].join(' '),
+  'hashtag-formatter': camelHashtags,
   'thread-splitter': (t, i) => {
     const length = Math.max(20, Math.min(10000, num(i, 'count', 280))) - 12
     const chunks: string[] = []
@@ -252,7 +279,12 @@ const handlers: Record<string, (t: string, i: KitInput) => unknown> = {
     return chunks.map((v, n) => `${n + 1}/${chunks.length}\n${v}`).join('\n\n')
   },
   'bold-text-generator': (t) => styled(t, 0x1d41a, 0x1d400, 0x1d7ce),
-  'fancy-text-generator': (t) => styled(t, 0x1d5ee, 0x1d5d4, 0x1d7ec),
+  'fancy-text-generator': (t, i) => {
+    const variants = fancyVariants(t)
+    return opt(i, 'style', 'All styles') === 'All styles'
+      ? variants
+      : variants[opt(i, 'style')] || variants.Bold
+  },
   'italic-text-generator': (t) => styled(t, 0x1d622, 0x1d608),
   'cursive-text-generator': (t) => styled(t, 0x1d4ea, 0x1d4d0),
   'strikethrough-text': (t) => Array.from(t, (c) => c + '\u0336').join(''),
@@ -304,7 +336,7 @@ export const TEXT_SLUGS = [
 ]
 export async function runText(slug: string, input: KitInput): Promise<KitResult> {
   const text = await inputText(input)
-  if (handlers[slug]) return textResult(handlers[slug]!(text, input))
+  if (handlers[slug]) return textResult(await handlers[slug]!(text, input))
   if (slug === 'text-diff' || slug === 'markdown-diff') {
     const a = text.split('\n')
     const b = input.secondary.split('\n')

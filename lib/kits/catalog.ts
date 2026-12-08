@@ -82,7 +82,7 @@ const calcExtras = set(
   'aspect-ratio dpi-calculator statistics-calculator standard-deviation percentile-calculator px-to-rem viewport-calculator grid-calculator golden-ratio spacing-calculator clamp-generator responsive-font-calculator type-scale salary-calculator roi-calculator freelance-rate-calculator profit-margin markup-calculator break-even-calculator revenue-calculator commission-calculator roas-calculator conversion-rate ctr-calculator cpm-calculator cpc-calculator invoice-hours',
 )
 const docs = set(
-  'invoice-generator receipt-generator quote-generator bill-generator expense-report packing-slip purchase-order proforma-invoice credit-note',
+  'invoice-generator receipt-generator quote-generator bill-generator expense-report packing-slip purchase-order proforma-invoice credit-note invoice-hours',
 )
 const clocks = set('stopwatch timer pomodoro-timer countdown-timer world-clock')
 const recorders = set('screen-recorder webcam-recorder voice-recorder webcam-photo')
