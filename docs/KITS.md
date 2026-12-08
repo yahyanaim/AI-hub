@@ -17,7 +17,7 @@ Kits is independent of the external resource seeds. No database migration, API k
 
 ## Application layout
 
-All 548 tool routes use `KitsShell` and `KitToolFrame`. Kits keeps the site's primary navbar above a workspace with rounded collapsible navigation, a compact tool header, action bar and status bar. The shell measures the navbar height so editors fit the remaining viewport on desktop and mobile. Promotions, the public footer and the floating chat widget stay hidden on Kits routes. The dashboard and sponsor announcement remain inside this shell.
+All 548 tool routes use `KitsShell` and `KitToolFrame`. Kits keeps the site's primary navbar above a workspace with rounded collapsible navigation, a compact tool header, action bar and status bar. The shell measures the navbar height so editors fit the remaining viewport on desktop and mobile. The public footer appears below the directory on `/kits`. Promotions and the floating chat widget stay hidden on Kits routes. The dashboard and sponsor announcement remain inside this shell.
 
 The sidebar contains the All kits collection and tool categories/shortcuts: featured tools, the current tool when different, and a link to the full category. Search finds any of the 548 tools. On mobile the sidebar becomes a dismissible drawer; desktop collapse state survives tool navigation. Upvote, bookmark and related-tool controls are available in the tool header. Main-site navigation stays in the navbar; Favorites and Recent are collection filters rather than duplicate sidebar links.
 
