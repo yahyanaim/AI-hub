@@ -129,6 +129,8 @@ async function main() {
     )
   })
   const require = createRequire(import.meta.url)
+  // Use the same bundled fonts on macOS and CI instead of platform font fallbacks.
+  process.env.DISABLE_SYSTEM_FONTS_LOAD = '1'
   let native: any
   try {
     native = require('@napi-rs/canvas')
@@ -139,6 +141,12 @@ async function main() {
       )
     } catch {
       throw new Error('Native pixel tests require @napi-rs/canvas (test-only).')
+    }
+  }
+  for (const family of ['Arial', 'Impact', 'sans-serif', 'system-ui']) {
+    for (const weight of ['Regular', 'Bold']) {
+      const file = path.resolve('public/fonts', `PlusJakartaSans-${weight}.ttf`)
+      assert.ok(native.GlobalFonts.registerFromPath(file, family), `Could not register ${file}`)
     }
   }
   const registry = new Map<string, Blob>()
