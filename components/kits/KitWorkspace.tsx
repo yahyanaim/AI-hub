@@ -1,8 +1,9 @@
 /* eslint-disable @next/next/no-img-element -- Blob previews stay on the user's device. */
 'use client'
 
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
+import dynamic from 'next/dynamic'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import type { Kit, KitField, KitInput, KitResult } from '@/lib/kits/types'
 import {
@@ -10,6 +11,7 @@ import {
   fileAccept,
   inputLabel,
   KIT_NOTES,
+  updateKitOption,
   workspaceFields,
 } from '@/lib/kits/workspace-config'
 import { takeKitFiles, validateKitFiles } from '@/lib/kits/file-handoff'
@@ -17,8 +19,17 @@ import styles from './workbench.module.css'
 import { cn } from '@/lib/utils'
 import { workbenchAction, workbenchControls, workbenchProfile } from '@/lib/kits/workbench'
 import { KitPDFPreview, KitResultView } from './KitResultView'
-import { KitDocumentItems } from './KitDocumentItems'
+import { DocumentItemsEditor } from './document-tools/DocumentItemsEditor'
 import { KitClock, KitRecorder } from './KitInteractive'
+import { supportsLiveKitPreview } from '@/lib/kits/live-preview'
+import { useLiveKitPreview } from './useLiveKitPreview'
+const KitSqlEditor = dynamic(
+  () => import('./developer-tools/KitSqlEditor').then((module) => module.KitSqlEditor),
+  {
+    ssr: false,
+    loading: () => <p className="p-4 text-xs text-muted-foreground">Opening SQL editor…</p>,
+  },
+)
 
 const noText = new Set(
   'image-metadata image-dimensions color-extractor image-palette exif-viewer exif-remover image-to-base64 file-hash encrypt-file decrypt-file password-generator passphrase-generator random-string secret-generator random-hex random-base64 pin-generator key-pair-generator rsa-key-generator ssh-key-generator browser-info http-headers-reference git-commands ascii-table regex-library font-inspector qr-scanner'.split(
@@ -133,10 +144,9 @@ export function KitWorkspace({
   toolbarTarget?: HTMLElement | null
   onStatusChange?: (message: string) => void
 }) {
-  const fields = useMemo(() => workspaceFields(kit), [kit])
   const initialOptions = useMemo(
-    () => Object.fromEntries(fields.map((f) => [f.key, f.value])),
-    [fields],
+    () => Object.fromEntries(workspaceFields(kit).map((f) => [f.key, f.value])),
+    [kit],
   )
   const [text, setText] = useState(''),
     [secondary, setSecondary] = useState(''),
@@ -149,14 +159,38 @@ export function KitWorkspace({
     [copied, setCopied] = useState(false),
     [dragging, setDragging] = useState(false),
     [keyEvent, setKeyEvent] = useState('')
+  const [livePending, setLivePending] = useState(false)
+  const fields = useMemo(() => workspaceFields(kit, options), [kit, options])
   const profile = workbenchProfile(kit)
+  const livePreview = supportsLiveKitPreview(kit)
+  const liveActive = livePreview && !files.length && text.length + secondary.length <= 500000
   const canOpen = acceptsFiles(kit) || profile === 'editor'
   const fileReadId = useRef(0)
   const sourceIsFileText = useRef(false)
   const groups = useMemo(() => workbenchControls(kit, fields), [kit, fields])
   const [groupId, setGroupId] = useState(groups[0]?.id || 'settings')
   const group = groups.find((item) => item.id === groupId) || groups[0]!
-  const [pane, setPane] = useState<'input' | 'output' | 'split'>('input')
+  const [pane, setPane] = useState<'input' | 'output' | 'split'>(
+    livePreview && profile === 'editor' ? 'split' : 'input',
+  )
+  const executePreview = useCallback(
+    async (signal: AbortSignal) => {
+      const { runKit } = await import('@/lib/kits/runtime')
+      if (signal.aborted) throw new Error('Preview cancelled.')
+      return runKit(kit, { text, secondary, options, files: [] }, { signal })
+    },
+    [kit, text, secondary, options],
+  )
+  useLiveKitPreview({
+    enabled: liveActive && !busy,
+    execute: executePreview,
+    onResult: setResult,
+    onError: (message) => {
+      setError(message)
+      if (message) setResult(null)
+    },
+    onPending: setLivePending,
+  })
   const [zoom, setZoom] = useState(100)
   const sourceUrls = useMemo(() => files.map((file) => URL.createObjectURL(file)), [files])
   useEffect(() => () => sourceUrls.forEach((url) => URL.revokeObjectURL(url)), [sourceUrls])
@@ -164,15 +198,17 @@ export function KitWorkspace({
     onStatusChange?.(
       busy
         ? progress || 'Processing…'
-        : error
-          ? 'Check your input'
-          : result
-            ? 'Result ready to export'
-            : files.length
-              ? files.length + ' file' + (files.length === 1 ? '' : 's') + ' · Ready'
-              : 'Ready',
+        : livePending
+          ? 'Updating preview…'
+          : error
+            ? 'Check your input'
+            : result
+              ? 'Result ready to export'
+              : files.length
+                ? files.length + ' file' + (files.length === 1 ? '' : 's') + ' · Ready'
+                : 'Ready',
     )
-  }, [busy, progress, error, result, files.length, onStatusChange])
+  }, [busy, progress, livePending, error, result, files.length, onStatusChange])
   const picker = useRef<HTMLInputElement | null>(null),
     abortRef = useRef<AbortController | null>(null)
   const urls = useMemo(
@@ -229,7 +265,7 @@ export function KitWorkspace({
       }
     }
     setResult(null)
-    setPane('input')
+    setPane(livePreview && profile === 'editor' ? 'split' : 'input')
     setZoom(100)
     setError('')
   }
@@ -243,7 +279,7 @@ export function KitWorkspace({
   }
   async function run(event: React.FormEvent) {
     event.preventDefault()
-    if (busy) return
+    if (busy || liveActive) return
     setBusy(true)
     setError('')
     setProgress('Processing on your device…')
@@ -267,7 +303,7 @@ export function KitWorkspace({
       })
       if (!controller.signal.aborted) {
         setResult(output)
-        if (profile !== 'calculator') setPane('output')
+        if (profile !== 'calculator' && !livePreview) setPane('output')
       }
     } catch (e) {
       setError(
@@ -373,10 +409,10 @@ export function KitWorkspace({
     setText('')
     setSecondary('')
     setFiles([])
-    setOptions(initialOptions)
+    setOptions({ ...initialOptions })
     setResult(null)
     setError('')
-    setPane('input')
+    setPane(livePreview && profile === 'editor' ? 'split' : 'input')
     setZoom(100)
     if (picker.current) picker.current.value = ''
   }
@@ -430,15 +466,17 @@ export function KitWorkspace({
           Cancel
         </button>
       ) : (
-        <button
-          type="submit"
-          form="kit-workspace-form"
-          disabled={fileFirst}
-          className={cn(styles.actionButton, 'liquid-glass-btn-accent')}
-        >
-          <FacetedGlyph kind="wrench" size={13} />
-          {workbenchAction(kit)}
-        </button>
+        !liveActive && (
+          <button
+            type="submit"
+            form="kit-workspace-form"
+            disabled={fileFirst}
+            className={cn(styles.actionButton, 'liquid-glass-btn-accent')}
+          >
+            <FacetedGlyph kind="wrench" size={13} />
+            {workbenchAction(kit)}
+          </button>
+        )
       )}
       <button
         type="button"
@@ -453,7 +491,7 @@ export function KitWorkspace({
       {(['editor', 'generator', 'calculator'].includes(profile) || result?.text !== undefined) && (
         <button
           type="button"
-          disabled={!result || !outputText}
+          disabled={livePending || !result || !outputText}
           onClick={() => void copy()}
           className={cn(styles.actionButton, 'liquid-glass-control')}
         >
@@ -463,7 +501,7 @@ export function KitWorkspace({
       )}
       <button
         type="button"
-        disabled={!result}
+        disabled={livePending || !result}
         onClick={() => void exportResult()}
         className={cn(styles.actionButton, 'liquid-glass-control')}
       >
@@ -477,16 +515,27 @@ export function KitWorkspace({
       <label htmlFor="kit-primary-input" className={styles.editorLabel}>
         {inputLabel(kit)}
       </label>
-      <textarea
-        id="kit-primary-input"
-        aria-label={inputLabel(kit)}
-        value={text}
-        onChange={(event) => editText(event.target.value)}
-        disabled={busy}
-        spellCheck={false}
-        placeholder={sample(kit)}
-        className={styles.sourceText}
-      />
+      {['sql-formatter', 'sql-minifier'].includes(kit.slug) ? (
+        <KitSqlEditor
+          value={text}
+          onChange={editText}
+          disabled={busy}
+          dialect={options.dialect}
+          ariaLabel={inputLabel(kit)}
+          placeholder={sample(kit)}
+        />
+      ) : (
+        <textarea
+          id="kit-primary-input"
+          aria-label={inputLabel(kit)}
+          value={text}
+          onChange={(event) => editText(event.target.value)}
+          disabled={busy}
+          spellCheck={false}
+          placeholder={sample(kit)}
+          className={styles.sourceText}
+        />
+      )}
       {secondaryInput && (
         <>
           <label htmlFor="kit-secondary-input" className={styles.editorLabel}>
@@ -521,7 +570,62 @@ export function KitWorkspace({
     </div>
   )
   const output = result ? <KitResultView kit={kit} result={result} urls={urls} /> : waitingOutput
+  function orderedFiles() {
+    function move(index: number, delta: number) {
+      if (busy) return
+      const ordered = [...files],
+        other = index + delta
+      if (other < 0 || other >= ordered.length) return
+      ;[ordered[index], ordered[other]] = [ordered[other]!, ordered[index]!]
+      setFiles(ordered)
+      setResult(null)
+    }
+    return (
+      <div className={styles.canvasArea}>
+        <ol className="w-full max-w-xl space-y-3" aria-label="File order">
+          {files.map((file, index) => (
+            <li key={index} className={styles.fileItem}>
+              <span className="text-xs text-muted-foreground">{index + 1}</span>
+              <FacetedGlyph kind="file" size={18} />
+              <span className="min-w-0 flex-1 truncate">{file.name}</span>
+              <button
+                type="button"
+                disabled={busy || index === 0}
+                aria-label={`Move ${file.name} up`}
+                onClick={() => move(index, -1)}
+                className="liquid-glass-control rounded-md px-2 py-1 disabled:opacity-30"
+              >
+                ↑
+              </button>
+              <button
+                type="button"
+                disabled={busy || index === files.length - 1}
+                aria-label={`Move ${file.name} down`}
+                onClick={() => move(index, 1)}
+                className="liquid-glass-control rounded-md px-2 py-1 disabled:opacity-30"
+              >
+                ↓
+              </button>
+              <button
+                type="button"
+                disabled={busy}
+                aria-label={`Remove ${file.name}`}
+                onClick={() => {
+                  setFiles(files.filter((_, n) => n !== index))
+                  setResult(null)
+                }}
+                className="liquid-glass-control rounded-md px-2 py-1"
+              >
+                ×
+              </button>
+            </li>
+          ))}
+        </ol>
+      </div>
+    )
+  }
   function inputPreview() {
+    if (files.length > 1) return orderedFiles()
     const first = files[0],
       url = sourceUrls[0]
     if (first && url && first.type.startsWith('image/'))
@@ -595,7 +699,7 @@ export function KitWorkspace({
       field={field}
       value={options[field.key] ?? field.value}
       disabled={busy}
-      onChange={(value) => setOptions((current) => ({ ...current, [field.key]: value }))}
+      onChange={(value) => setOptions((current) => updateKitOption(kit, current, field.key, value))}
     />
   )
   const keypad = [
@@ -794,9 +898,13 @@ export function KitWorkspace({
                     ? files[0]!.name + (files.length > 1 ? ' +' + (files.length - 1) : '')
                     : profile === 'calculator'
                       ? 'Calculate on your device'
-                      : text.length
-                        ? text.length.toLocaleString() + ' characters'
-                        : kit.name}
+                      : liveActive
+                        ? livePending
+                          ? 'Updating preview…'
+                          : 'Live preview'
+                        : text.length
+                          ? text.length.toLocaleString() + ' characters'
+                          : kit.name}
                 </span>
                 {showText(kit) && profile !== 'document' && (
                   <button
@@ -807,7 +915,7 @@ export function KitWorkspace({
                       sourceIsFileText.current = false
                       setFiles([])
                       setText(sample(kit))
-                      setPane('input')
+                      setPane(livePreview && profile === 'editor' ? 'split' : 'input')
                     }}
                     className="shrink-0 text-[11px] font-medium text-brand-orange"
                   >
@@ -888,7 +996,7 @@ export function KitWorkspace({
                           ))}
                         </div>
                       )}
-                      {!scientific && (
+                      {!scientific && !liveActive && (
                         <button
                           type="submit"
                           disabled={busy}
@@ -902,7 +1010,12 @@ export function KitWorkspace({
                 ) : profile === 'document' && pane === 'input' ? (
                   <div className={styles.formStage}>
                     <div className={styles.formCard}>
-                      <KitDocumentItems value={text} onChange={setText} disabled={busy} />
+                      <DocumentItemsEditor
+                        kit={kit}
+                        value={text}
+                        onChange={setText}
+                        disabled={busy}
+                      />
                     </div>
                   </div>
                 ) : (

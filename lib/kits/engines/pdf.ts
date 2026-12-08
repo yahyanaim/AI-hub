@@ -52,121 +52,36 @@ async function decryptBytes(file: File, password: string) {
   pdf.removeProtection()
   return pdf.save()
 }
-async function textPdf(text: string, input: KitInput): Promise<KitResult> {
-  const { jsPDF } = await import('jspdf'),
-    doc = new jsPDF({
-      unit: 'pt',
-      format: [num(input, 'width', 595.28), num(input, 'height', 841.89)],
-    })
-  const margin = num(input, 'margin', 40),
-    fontSize = num(input, 'fontSize', 12),
-    pageWidth = doc.internal.pageSize.getWidth(),
-    pageHeight = doc.internal.pageSize.getHeight()
-  doc.setFontSize(fontSize)
-  const lines = doc.splitTextToSize(text, pageWidth - margin * 2) as string[]
-  let y = margin + fontSize
-  for (const line of lines) {
-    if (y > pageHeight - margin) {
-      doc.addPage()
-      y = margin + fontSize
-    }
-    doc.text(line, margin, y)
-    y += fontSize * 1.5
-  }
-  return { files: [{ name: 'document.pdf', blob: doc.output('blob') }] }
-}
 export async function runPDF(
   slug: string,
   input: KitInput,
   context: KitContext = {},
+  renderPDF: typeof openRenderedPDF = openRenderedPDF,
 ): Promise<KitResult> {
-  if (['text-to-pdf', 'markdown-to-pdf', 'html-to-pdf'].includes(slug)) {
-    let text = await inputText(input)
-    if (slug === 'html-to-pdf') {
-      const document = new DOMParser().parseFromString(text, 'text/html')
-      document.querySelectorAll('script,style').forEach((e) => e.remove())
-      text = document.body.textContent || ''
-    }
-    if (slug === 'markdown-to-pdf')
-      text = text
-        .replace(/^#{1,6}\s+/gm, '')
-        .replace(/\*\*(.*?)\*\*/g, '$1')
-        .replace(/\[([^\]]+)\]\(([^)]+)\)/g, '$1 ($2)')
-    return textPdf(text, input)
-  }
-  if (slug === 'docx-to-pdf') {
-    const file = requireFile(input)
-    if (file.size > 30 * 1024 * 1024) {
-      throw new Error('DOCX file exceeds the 30 MB browser safety limit.')
-    }
-    const mammoth = await import('mammoth')
-    const result = await mammoth.extractRawText({
-      arrayBuffer: await file.arrayBuffer(),
+  if (['text-to-pdf', 'markdown-to-pdf', 'html-to-pdf', 'docx-to-pdf'].includes(slug)) {
+    const { preparePrintDocument } = await import('../pdf-tools/print-document')
+    const document = await preparePrintDocument(slug, input, {
+      paper: opt(input, 'paper', 'A4'),
+      landscape: opt(input, 'orientation') === 'landscape',
+      margin: num(input, 'margin', 18),
+      fontSize: num(input, 'fontSize', 12),
     })
-    return textPdf(result.value, input)
-  }
-  if (slug === 'pptx-to-pdf') {
-    const file = requireFile(input)
-    if (file.size > 30 * 1024 * 1024) {
-      throw new Error('PPTX file exceeds the 30 MB browser safety limit.')
+    return {
+      html: document.html,
+      files: [
+        { name: document.title + '.html', blob: new Blob([document.html], { type: 'text/html' }) },
+      ],
+      text: [
+        'Use Print / Save PDF to save this formatted document through your browser.',
+        ...document.warnings,
+      ].join('\n'),
     }
-    const { unzip } = await import('fflate')
-    const rawBytes = new Uint8Array(await file.arrayBuffer())
-    let entryCount = 0
-    let slideCount = 0
-    let extractedBytes = 0
-    const MAX_ARCHIVE_ENTRIES = 2000
-    const MAX_SLIDES = 250
-    const MAX_SLIDE_XML_BYTES = 4 * 1024 * 1024
-    const MAX_TOTAL_EXTRACTED_BYTES = 32 * 1024 * 1024
-
-    const files = await new Promise<Record<string, Uint8Array>>((resolve, reject) =>
-      unzip(
-        rawBytes,
-        {
-          filter: (entry) => {
-            entryCount++
-            if (entryCount > MAX_ARCHIVE_ENTRIES) {
-              throw new Error('PPTX archive exceeds the 2,000-entry browser safety limit.')
-            }
-            if (!/^ppt\/slides\/slide\d+\.xml$/.test(entry.name)) {
-              return false
-            }
-            slideCount++
-            extractedBytes += entry.originalSize
-            if (
-              slideCount > MAX_SLIDES ||
-              entry.originalSize > MAX_SLIDE_XML_BYTES ||
-              extractedBytes > MAX_TOTAL_EXTRACTED_BYTES
-            ) {
-              throw new Error(
-                'PPTX slide XML exceeds browser safety limits (max 250 slides, 4 MB per slide, 32 MB total).',
-              )
-            }
-            return true
-          },
-        },
-        (error, data) => (error ? reject(error) : resolve(data)),
-      ),
-    )
-    const slides = Object.keys(files)
-      .filter((k) => /^ppt\/slides\/slide\d+\.xml$/.test(k))
-      .sort((a, b) => Number(a.match(/slide(\d+)/)?.[1]) - Number(b.match(/slide(\d+)/)?.[1]))
-    if (!slides.length) throw new Error('No slides were found in this PPTX file.')
-    const text = slides
-      .map((name, n) => {
-        const xml = new DOMParser().parseFromString(
-          new TextDecoder().decode(files[name]),
-          'application/xml',
-        )
-        return `Slide ${n + 1}\n${Array.from(xml.getElementsByTagName('a:t'), (e) => e.textContent).join('\n')}`
-      })
-      .join('\n\n')
-    const result = await textPdf(text, input)
-    result.text = 'Text-only PDF export. Slide layouts, animations and charts are not reproduced.'
-    return result
   }
+  if (slug === 'pptx-to-pdf') return (await import('../pdf-tools/pptx')).pptxToPdf(input)
   const { PDFDocument, degrees, rgb, PDFName } = await import('pdf-lib')
+  const { inspectPdfResources, pageDetails, pdfVersionInfo, PAPER_SIZES, embeddedImageRgba } =
+    await import('../pdf-tools/inspect')
+  const { fitPdfPage, nonWhiteBounds } = await import('../pdf-tools/geometry')
   if (slug === 'images-to-pdf') {
     if (!input.files.length) throw new Error('Choose one or more images.')
     const doc = await PDFDocument.create()
@@ -182,6 +97,16 @@ export async function runPDF(
   }
   const file = requireFile(input),
     password = opt(input, 'password')
+  if (slug === 'pdf-compress' && opt(input, 'compressionMode') === 'lossless') {
+    const document = await PDFDocument.load(await decryptBytes(file, password)),
+      result = await document.save({ useObjectStreams: true })
+    return result.length >= file.size && opt(input, 'keepLarger') !== 'true'
+      ? {
+          files: [{ name: file.name, blob: file }],
+          text: 'Lossless rewriting did not reduce this PDF. The original is retained.',
+        }
+      : fileResult(filename(file.name, '.pdf'), result, 'application/pdf')
+  }
   if (
     [
       'pdf-protect',
@@ -211,36 +136,50 @@ export async function runPDF(
     if (slug !== 'pdf-unlock') {
       const newPassword = opt(input, 'newPassword')
       if (newPassword.length < 8) throw new Error('Use a new password of at least 8 characters.')
+      const ownerPassword = opt(input, 'ownerPassword') || newPassword
+      if (ownerPassword.length < 8)
+        throw new Error('Use an owner password of at least 8 characters.')
+      const permissions = Object.fromEntries(
+        [
+          'print',
+          'printHighQuality',
+          'copy',
+          'modify',
+          'annotate',
+          'fillForms',
+          'assemble',
+          'accessibility',
+        ].map((key) => [
+          key,
+          opt(
+            input,
+            'allow_' + key,
+            slug === 'pdf-restrict' && key !== 'accessibility' ? 'false' : 'true',
+          ) === 'true',
+        ]),
+      )
       doc.setProtection({
         userPassword: slug === 'pdf-restrict' ? '' : newPassword,
-        ownerPassword: newPassword,
+        ownerPassword,
         algorithm: 'AES-256',
-        ...(slug === 'pdf-restrict'
-          ? {
-              permissions: {
-                print: false,
-                modify: false,
-                copy: false,
-                annotate: false,
-                assemble: false,
-                fillForms: false,
-                printHighQuality: false,
-              },
-            }
-          : {}),
+        permissions,
       })
     }
     return fileResult(filename(file.name, '.pdf'), await doc.save(), 'application/pdf')
   }
   const renderedSlugs = new Set(
-    'pdf-to-text pdf-to-html pdf-word-counter pdf-to-images pdf-to-webp pdf-to-jpg pdf-to-png pdf-screenshot pdf-images pdf-redact pdf-compress pdf-delete-blank pdf-compare pdf-fonts pdf-color-space'.split(
+    'pdf-to-text pdf-to-html pdf-word-counter pdf-to-images pdf-to-webp pdf-to-jpg pdf-to-png pdf-screenshot pdf-images pdf-redact pdf-compress pdf-delete-blank pdf-compare'.split(
       ' ',
     ),
   )
   if (renderedSlugs.has(slug)) {
-    const source = await openRenderedPDF(file, password)
+    const source = await renderPDF(file, password)
     try {
-      const indices = pageIndices(opt(input, 'pages'), source.numPages)
+      const selectedIndices = pageIndices(opt(input, 'pages'), source.numPages)
+      const indices =
+        slug === 'pdf-redact'
+          ? Array.from({ length: source.numPages }, (_, index) => index)
+          : selectedIndices
       const textOnly = ['pdf-to-text', 'pdf-to-html', 'pdf-word-counter', 'pdf-compare'].includes(
         slug,
       )
@@ -261,6 +200,12 @@ export async function runPDF(
             pages: source.numPages,
             words: text.match(/\p{L}[\p{L}\p{N}'’]*/gu)?.length || 0,
             characters: Array.from(text).length,
+            readingMinutes: (text.match(/\p{L}[\p{L}\p{N}'’]*/gu)?.length || 0) / 200,
+            perPage: pages.map((text, index) => ({
+              page: indices[index]! + 1,
+              words: text.match(/\p{L}[\p{L}\p{N}'’]*/gu)?.length || 0,
+              characters: Array.from(text).length,
+            })),
           })
         if (slug === 'pdf-to-html')
           return fileResult(
@@ -270,7 +215,12 @@ export async function runPDF(
           )
         if (slug === 'pdf-compare') {
           if (!input.files[1]) throw new Error('Choose two PDF files.')
-          const other = await runPDF('pdf-to-text', { ...input, files: [input.files[1]!] })
+          const other = await runPDF(
+            'pdf-to-text',
+            { ...input, files: [input.files[1]!] },
+            context,
+            renderPDF,
+          )
           const { runText } = await import('./text')
           return runText('text-diff', { ...input, files: [], text, secondary: other.text || '' })
         }
@@ -278,32 +228,6 @@ export async function runPDF(
           text ||
             'No selectable text was found. Scanned pages require OCR, which this tool does not perform.',
         )
-      }
-      if (slug === 'pdf-fonts' || slug === 'pdf-color-space') {
-        const output: unknown[] = []
-        for (const index of indices) {
-          const page = await source.getPage(index + 1)
-          if (slug === 'pdf-fonts') {
-            const content = await page.getTextContent()
-            output.push({ page: index + 1, fonts: content.styles })
-          } else {
-            const ops = await page.getOperatorList()
-            const pdfjs = await import('pdfjs-dist')
-            output.push({
-              page: index + 1,
-              RGBOperations: ops.fnArray.filter(
-                (n) => n === pdfjs.OPS.setFillRGBColor || n === pdfjs.OPS.setStrokeRGBColor,
-              ).length,
-              CMYKOperations: ops.fnArray.filter(
-                (n) => n === pdfjs.OPS.setFillCMYKColor || n === pdfjs.OPS.setStrokeCMYKColor,
-              ).length,
-              grayOperations: ops.fnArray.filter(
-                (n) => n === pdfjs.OPS.setFillGray || n === pdfjs.OPS.setStrokeGray,
-              ).length,
-            })
-          }
-        }
-        return textResult(output)
       }
       const doc = await PDFDocument.create(),
         files: KitFile[] = [],
@@ -315,83 +239,118 @@ export async function runPDF(
           viewport = page.getViewport({ scale: num(input, 'scale', 1.5) }),
           c = canvas(Math.ceil(viewport.width), Math.ceil(viewport.height)),
           context2d = ctx(c)
-        await page.render({ canvasContext: context2d, viewport }).promise
-        if (slug === 'pdf-delete-blank') {
-          const pixels = context2d.getImageData(0, 0, c.width, c.height).data
-          let dark = 0
-          for (let p = 0; p < pixels.length; p += 16)
-            if (pixels[p]! < 245 || pixels[p + 1]! < 245 || pixels[p + 2]! < 245) dark++
-          if (dark / (pixels.length / 16) > 0.0005) kept.push(index)
-          continue
-        }
-        if (slug === 'pdf-redact') {
-          const scale = num(input, 'scale', 1.5)
-          context2d.fillStyle = '#000000'
-          context2d.fillRect(
-            num(input, 'x', 40) * scale,
-            c.height - (num(input, 'y', 40) + num(input, 'boxHeight', 30)) * scale,
-            num(input, 'boxWidth', 180) * scale,
-            num(input, 'boxHeight', 30) * scale,
-          )
-        }
-        if (slug === 'pdf-images') {
-          const ops = await page.getOperatorList()
-          const pdfjs = await import('pdfjs-dist')
-          let imageNumber = 0
-          for (let n = 0; n < ops.fnArray.length; n++)
-            if (ops.fnArray[n] === pdfjs.OPS.paintImageXObject) {
-              const objectId = ops.argsArray[n][0]
-              const image = await new Promise<{
-                width: number
-                height: number
-                bitmap?: ImageBitmap
-                data?: Uint8ClampedArray
-              }>((resolve) => page.objs.get(objectId, resolve))
-              if (image.bitmap) {
-                const target = canvas(image.width, image.height)
-                ctx(target).drawImage(image.bitmap, 0, 0)
-                files.push({
-                  name: `page-${index + 1}-image-${++imageNumber}.png`,
-                  blob: await canvasBlob(target),
-                })
+        try {
+          await page.render({ canvasContext: context2d, viewport }).promise
+          if (slug === 'pdf-delete-blank') {
+            const pixels = context2d.getImageData(0, 0, c.width, c.height).data
+            let dark = 0
+            for (let p = 0; p < pixels.length; p += 16)
+              if (pixels[p]! < 245 || pixels[p + 1]! < 245 || pixels[p + 2]! < 245) dark++
+            if (dark / (pixels.length / 16) > 0.0005) kept.push(index)
+            continue
+          }
+          if (slug === 'pdf-redact' && selectedIndices.includes(index)) {
+            const scale = num(input, 'scale', 1.5)
+            context2d.fillStyle = '#000000'
+            context2d.fillRect(
+              num(input, 'x', 40) * scale,
+              c.height - (num(input, 'y', 40) + num(input, 'boxHeight', 30)) * scale,
+              num(input, 'boxWidth', 180) * scale,
+              num(input, 'boxHeight', 30) * scale,
+            )
+          }
+          if (slug === 'pdf-images') {
+            const ops = await page.getOperatorList()
+            const pdfjs = await import('pdfjs-dist')
+            let imageNumber = 0
+            for (let n = 0; n < ops.fnArray.length; n++)
+              if (
+                ops.fnArray[n] === pdfjs.OPS.paintImageXObject ||
+                ops.fnArray[n] === pdfjs.OPS.paintInlineImageXObject
+              ) {
+                const objectId = ops.argsArray[n][0]
+                const image =
+                  ops.fnArray[n] === pdfjs.OPS.paintInlineImageXObject
+                    ? objectId
+                    : await new Promise<{
+                        width: number
+                        height: number
+                        bitmap?: ImageBitmap
+                        data?: Uint8ClampedArray
+                        kind?: number
+                      }>((resolve) => page.objs.get(objectId, resolve))
+                if (image.bitmap || image.data) {
+                  const target = canvas(image.width, image.height)
+                  if (image.bitmap) ctx(target).drawImage(image.bitmap, 0, 0)
+                  else {
+                    const context = ctx(target),
+                      pixels = context.createImageData(image.width, image.height)
+                    pixels.data.set(embeddedImageRgba(image))
+                    context.putImageData(pixels, 0, 0)
+                  }
+                  files.push({
+                    name: `page-${index + 1}-image-${++imageNumber}.png`,
+                    blob: await canvasBlob(target),
+                  })
+                  target.width = target.height = 1
+                }
               }
-            }
-          continue
+            continue
+          }
+          const format =
+            slug === 'pdf-to-images'
+              ? opt(input, 'imageFormat', 'png')
+              : slug === 'pdf-to-webp'
+                ? 'webp'
+                : slug === 'pdf-to-jpg' || slug === 'pdf-compress'
+                  ? 'jpeg'
+                  : 'png'
+          const blob = await canvasBlob(c, format, num(input, 'quality', 75) / 100)
+          if (slug === 'pdf-redact' || slug === 'pdf-compress') {
+            const embedded =
+                format === 'jpeg'
+                  ? await doc.embedJpg(new Uint8Array(await blob.arrayBuffer()))
+                  : await doc.embedPng(new Uint8Array(await blob.arrayBuffer())),
+              out = doc.addPage([viewport.width / viewport.scale, viewport.height / viewport.scale])
+            out.drawImage(embedded, { width: out.getWidth(), height: out.getHeight() })
+          } else files.push({ name: `page-${index + 1}.${format}`, blob })
+          if (slug === 'pdf-screenshot') break
+          await new Promise((resolve) => setTimeout(resolve, 0))
+        } finally {
+          c.width = c.height = 1
+          page.cleanup()
         }
-        const format =
-          slug === 'pdf-to-webp'
-            ? 'webp'
-            : slug === 'pdf-to-jpg' || slug === 'pdf-compress'
-              ? 'jpeg'
-              : 'png'
-        const blob = await canvasBlob(c, format, num(input, 'quality', 75) / 100)
-        if (slug === 'pdf-redact' || slug === 'pdf-compress') {
-          const embedded =
-              format === 'jpeg'
-                ? await doc.embedJpg(new Uint8Array(await blob.arrayBuffer()))
-                : await doc.embedPng(new Uint8Array(await blob.arrayBuffer())),
-            out = doc.addPage([viewport.width / viewport.scale, viewport.height / viewport.scale])
-          out.drawImage(embedded, { width: out.getWidth(), height: out.getHeight() })
-        } else files.push({ name: `page-${index + 1}.${format}`, blob })
-        if (slug === 'pdf-screenshot') break
-        await new Promise((resolve) => setTimeout(resolve, 0))
       }
       if (slug === 'pdf-delete-blank') {
         const original = await PDFDocument.load(await decryptBytes(file, password)),
           result = await PDFDocument.create()
+        for (const page of original.getPageIndices())
+          if (!selectedIndices.includes(page)) kept.push(page)
+        kept.sort((a, b) => a - b)
         if (!kept.length)
           throw new Error('All selected pages were detected as blank. No output was created.')
         for (const p of await result.copyPages(original, kept)) result.addPage(p)
         return fileResult('nonblank-pages.pdf', await result.save(), 'application/pdf')
       }
-      if (slug === 'pdf-redact' || slug === 'pdf-compress')
+      if (slug === 'pdf-redact' || slug === 'pdf-compress') {
+        const bytes = await doc.save()
+        if (
+          slug === 'pdf-compress' &&
+          bytes.length >= file.size &&
+          opt(input, 'keepLarger') !== 'true'
+        )
+          return {
+            files: [{ name: file.name, blob: file }],
+            text: 'The selected settings did not reduce file size. The original file is retained; choose lower quality or scale to try again.',
+          }
         return {
-          ...fileResult(filename(file.name, '.pdf'), await doc.save(), 'application/pdf'),
+          ...fileResult(filename(file.name, '.pdf'), bytes, 'application/pdf'),
           text:
             slug === 'pdf-redact'
-              ? 'Selected pages were rasterized after redaction so covered content is removed from the exported PDF.'
+              ? 'All pages were rasterized and selected areas redacted so covered content and shared resources are removed from the exported PDF.'
               : 'Image-based export. Selectable text, forms and links are flattened. Compression depends on the source document.',
         }
+      }
       return files.length
         ? { files, preview: 'image' }
         : textResult('No extractable embedded images were found.')
@@ -399,8 +358,16 @@ export async function runPDF(
       await source.destroy()
     }
   }
+  if (slug === 'pdf-version') {
+    const original = new Uint8Array(await file.arrayBuffer())
+    const document = await PDFDocument.load(original, {
+      ignoreEncryption: true,
+      updateMetadata: false,
+    })
+    return textResult({ ...pdfVersionInfo(document, original), encrypted: document.isEncrypted })
+  }
   const bytes = await decryptBytes(file, password),
-    source = await PDFDocument.load(bytes),
+    source = await PDFDocument.load(bytes, { updateMetadata: false }),
     count = source.getPageCount(),
     selected = pageIndices(opt(input, 'pages'), count)
   if (slug === 'pdf-viewer' || slug === 'pdf-presentation')
@@ -408,38 +375,82 @@ export async function runPDF(
       files: [{ name: file.name, blob: file }],
       text: `${count} pages. Open the PDF preview to read or present it.`,
     }
-  if (slug === 'pdf-page-counter') return textResult({ pages: count })
-  if (slug === 'pdf-version')
-    return textResult({ header: new TextDecoder().decode(bytes.slice(0, 16)).split(/[\r\n]/)[0] })
-  if (['pdf-inspector', 'pdf-page-dimensions', 'pdf-size-analyzer', 'pdf-structure'].includes(slug))
+  if (slug === 'pdf-fonts' || slug === 'pdf-color-space') {
+    const resources = inspectPdfResources(source)
+    return textResult(
+      slug === 'pdf-fonts'
+        ? resources.fonts
+        : { images: resources.images, annotations: resources.annotations },
+    )
+  }
+  if (slug === 'pdf-page-counter')
+    return textResult({
+      pages: count,
+      paperSizes: source.getPages().map((page, index) => pageDetails(page, index)),
+    })
+  if (
+    ['pdf-inspector', 'pdf-page-dimensions', 'pdf-size-analyzer', 'pdf-structure'].includes(slug)
+  ) {
+    const resources = ['pdf-size-analyzer', 'pdf-structure'].includes(slug)
+      ? inspectPdfResources(source)
+      : {}
+    if (slug === 'pdf-inspector' && opt(input, 'editMetadata') === 'true') {
+      if (opt(input, 'title')) source.setTitle(opt(input, 'title'))
+      if (opt(input, 'author')) source.setAuthor(opt(input, 'author'))
+      if (opt(input, 'subject')) source.setSubject(opt(input, 'subject'))
+      if (opt(input, 'keywords'))
+        source.setKeywords(
+          opt(input, 'keywords')
+            .split(',')
+            .map((value) => value.trim())
+            .filter(Boolean),
+        )
+      if (opt(input, 'creator')) source.setCreator(opt(input, 'creator'))
+      return {
+        ...fileResult(filename(file.name, '.pdf'), await source.save(), 'application/pdf'),
+        ...textResult({
+          title: source.getTitle(),
+          author: source.getAuthor(),
+          subject: source.getSubject(),
+          keywords: source.getKeywords(),
+          creator: source.getCreator(),
+        }),
+      }
+    }
+    let attachments: { name: string; bytes?: number }[] | undefined
+    if (slug === 'pdf-structure') {
+      const { PDF } = await import('@libpdf/core')
+      const document = await PDF.load(bytes)
+      attachments = Array.from(document.getAttachments(), ([name, attachment]) => ({
+        name,
+        bytes: attachment.size,
+      }))
+    }
     return textResult({
       pages: count,
       bytes: file.size,
+      attachments,
       title: source.getTitle(),
       author: source.getAuthor(),
       subject: source.getSubject(),
       creator: source.getCreator(),
       producer: source.getProducer(),
-      dimensions: source
-        .getPages()
-        .map((page, n) => ({
-          page: n + 1,
-          ...page.getSize(),
-          rotation: page.getRotation().angle,
-          cropBox: page.getCropBox(),
-        })),
+      dimensions: source.getPages().map(pageDetails),
+      ...(['pdf-size-analyzer', 'pdf-structure'].includes(slug) ? resources : {}),
+      ...(slug === 'pdf-structure'
+        ? pdfVersionInfo(source, new Uint8Array(await file.arrayBuffer()))
+        : {}),
       ...(slug === 'pdf-structure'
         ? {
-            objects: source.context
-              .enumerateIndirectObjects()
-              .map(([ref, object]) => ({
-                ref: ref.toString(),
-                type: object.constructor.name,
-                serializedBytes: object.sizeInBytes(),
-              })),
+            objects: source.context.enumerateIndirectObjects().map(([ref, object]) => ({
+              ref: ref.toString(),
+              type: object.constructor.name,
+              serializedBytes: object.sizeInBytes(),
+            })),
           }
         : {}),
     })
+  }
   let output = source
   if (['pdf-merge', 'pdf-interleave'].includes(slug)) {
     if (input.files.length < 2) throw new Error('Choose at least two PDF files.')
@@ -456,11 +467,29 @@ export async function runPDF(
         for (const page of await output.copyPages(doc, doc.getPageIndices())) output.addPage(page)
   } else if (slug === 'pdf-split') {
     const files: KitFile[] = []
-    for (const p of selected) {
+    const mode = opt(input, 'splitMode', 'individual')
+    const size = num(input, 'groupSize', 2)
+    if (!Number.isSafeInteger(size) || size < 1 || size > 10000)
+      throw new Error('Choose 1–10,000 pages per group.')
+    const groups =
+      mode === 'ranges'
+        ? opt(input, 'groups')
+            .split(/\n+/)
+            .filter((group) => group.trim())
+            .map((group) => pageIndices(group, count))
+        : mode === 'every-n'
+          ? Array.from({ length: Math.ceil(selected.length / size) }, (_, index) =>
+              selected.slice(index * size, (index + 1) * size),
+            )
+          : mode === 'individual'
+            ? selected.map((page) => [page])
+            : null
+    if (!groups?.length) throw new Error('Choose a split mode and at least one page group.')
+    for (const [index, group] of groups.entries()) {
       const doc = await PDFDocument.create()
-      doc.addPage((await doc.copyPages(source, [p]))[0]!)
+      for (const page of await doc.copyPages(source, group)) doc.addPage(page)
       files.push({
-        name: `page-${p + 1}.pdf`,
+        name: mode === 'individual' ? `page-${group[0]! + 1}.pdf` : `group-${index + 1}.pdf`,
         blob: new Blob([await doc.save()], { type: 'application/pdf' }),
       })
     }
@@ -493,14 +522,8 @@ export async function runPDF(
     output = await PDFDocument.create()
     for (const p of await output.copyPages(source, indices)) output.addPage(p)
   } else if (slug === 'pdf-remove-metadata') {
-    source.setTitle('')
-    source.setAuthor('')
-    source.setSubject('')
-    source.setKeywords([])
-    source.setCreator('')
-    source.setProducer('')
-    source.context.trailerInfo.Info = undefined
-    source.catalog.delete(PDFName.of('Metadata'))
+    const { removePdfMetadata } = await import('../pdf-tools/metadata')
+    removePdfMetadata(source)
   } else if (slug === 'pdf-flatten') source.getForm().flatten()
   else if (slug === 'pdf-n-up' || slug === 'pdf-booklet') {
     output = await PDFDocument.create()
@@ -515,94 +538,235 @@ export async function runPDF(
         indices.push(padded[right--]!, padded[left++]!, padded[left++]!, padded[right--]!)
       }
     }
-    const columns =
-        slug === 'pdf-booklet' ? 2 : Math.max(2, Math.min(16, num(input, 'columns', 2))),
+    const perSheet =
+        slug === 'pdf-booklet' ? 2 : num(input, 'pagesPerSheet', num(input, 'columns', 2)),
+      columns = Math.ceil(Math.sqrt(perSheet)),
+      rows = Math.ceil(perSheet / columns),
       w = num(input, 'width', 842),
-      h = num(input, 'height', 595)
-    for (let x = 0; x < indices.length; x += columns) {
+      h = num(input, 'height', 595),
+      margin = num(input, 'margin', 12),
+      gap = num(input, 'gap', 8)
+    if (
+      ![2, 4, 6, 9, 16].includes(perSheet) ||
+      margin < 0 ||
+      gap < 0 ||
+      w <= margin * 2 ||
+      h <= margin * 2
+    )
+      throw new Error('Choose a supported pages-per-sheet layout and valid margins.')
+    for (let x = 0; x < indices.length; x += perSheet) {
       const sheet = output.addPage([w, h])
-      for (let n = 0; n < columns; n++) {
+      for (let n = 0; n < perSheet; n++) {
         const index = indices[x + n]
         if (index === undefined || index < 0) continue
-        const embedded = await output.embedPage(source.getPage(index)),
-          scale = Math.min(w / columns / embedded.width, h / embedded.height)
-        sheet.drawPage(embedded, {
-          x: (n * w) / columns + (w / columns - embedded.width * scale) / 2,
-          y: (h - embedded.height * scale) / 2,
-          width: embedded.width * scale,
-          height: embedded.height * scale,
+        const width = (w - margin * 2 - gap * (columns - 1)) / columns,
+          height = (h - margin * 2 - gap * (rows - 1)) / rows
+        await fitPdfPage(output, sheet, source.getPage(index), {
+          x: margin + (n % columns) * (width + gap),
+          y: h - margin - Math.floor(n / columns) * (height + gap) - height,
+          width,
+          height,
         })
       }
     }
   } else if (slug === 'pdf-resize' || slug === 'pdf-margins') {
     output = await PDFDocument.create()
     for (const p of source.getPageIndices()) {
+      if (!selected.includes(p)) {
+        output.addPage((await output.copyPages(source, [p]))[0]!)
+        continue
+      }
       const original = source.getPage(p),
+        crop = original.getCropBox(),
+        rotated = Math.abs(original.getRotation().angle) % 180 === 90,
+        naturalWidth = rotated ? crop.height : crop.width,
+        naturalHeight = rotated ? crop.width : crop.height,
         margin = num(input, 'margin', 24),
-        w = slug === 'pdf-margins' ? original.getWidth() + 2 * margin : num(input, 'width', 595),
-        h = slug === 'pdf-margins' ? original.getHeight() + 2 * margin : num(input, 'height', 842),
-        embedded = await output.embedPage(original),
-        page = output.addPage([w, h]),
-        scale = Math.min((w - 2 * margin) / embedded.width, (h - 2 * margin) / embedded.height)
-      if (scale <= 0) throw new Error('Margins must leave space for page content.')
-      page.drawPage(embedded, {
-        x: (w - embedded.width * scale) / 2,
-        y: (h - embedded.height * scale) / 2,
-        width: embedded.width * scale,
-        height: embedded.height * scale,
+        sides =
+          slug === 'pdf-margins'
+            ? ['Top', 'Right', 'Bottom', 'Left'].map((side) => num(input, 'margin' + side, margin))
+            : [margin, margin, margin, margin]
+      if (sides.some((value) => value < 0 || value > 1000))
+        throw new Error('Margins must be from 0–1,000pt.')
+      let w = naturalWidth + sides[1]! + sides[3]!,
+        h = naturalHeight + sides[0]! + sides[2]!
+      if (slug === 'pdf-resize') {
+        const paper = opt(input, 'paper', 'Custom'),
+          size = PAPER_SIZES[paper]
+        if (paper !== 'Custom' && !size) throw new Error('Choose a supported paper size.')
+        ;[w, h] = size || [num(input, 'width', 595), num(input, 'height', 842)]
+        const landscape =
+          opt(input, 'orientation', 'auto') === 'landscape' ||
+          (opt(input, 'orientation', 'auto') === 'auto' && naturalWidth > naturalHeight)
+        if ((landscape && w < h) || (!landscape && w > h)) [w, h] = [h, w]
+      }
+      const page = output.addPage([w, h])
+      await fitPdfPage(output, page, original, {
+        x: sides[3]!,
+        y: sides[2]!,
+        width: w - sides[1]! - sides[3]!,
+        height: h - sides[0]! - sides[2]!,
       })
     }
   } else {
     const fontSize = num(input, 'fontSize', 18)
-    for (const p of selected) {
-      const page = source.getPage(p)
-      if (slug === 'pdf-rotate')
-        page.setRotation(degrees((page.getRotation().angle + num(input, 'rotation', 90)) % 360))
-      else if (slug === 'pdf-crop') {
-        const m = num(input, 'margin', 24)
-        if (page.getWidth() <= m * 2 || page.getHeight() <= m * 2)
-          throw new Error('Crop inset is too large.')
-        page.setCropBox(m, m, page.getWidth() - m * 2, page.getHeight() - m * 2)
-      } else if (slug === 'pdf-sign' && input.files[1]) {
-        const im = await loadImage(input.files[1]),
-          c = canvas(im.width, im.height)
-        ctx(c).drawImage(im, 0, 0)
-        const image = await source.embedPng(
-          new Uint8Array(await (await canvasBlob(c)).arrayBuffer()),
-        )
-        page.drawImage(image, {
-          x: num(input, 'x', 40),
-          y: num(input, 'y', 40),
-          width: num(input, 'boxWidth', 180),
-          height: (num(input, 'boxWidth', 180) * im.height) / im.width,
-        })
-      } else {
-        const text =
-          slug === 'pdf-page-numbers'
-            ? String(p + 1)
-            : slug === 'pdf-add-date'
-              ? new Date().toISOString().slice(0, 10)
-              : slug === 'pdf-bates'
-                ? opt(input, 'caption') + String(p + 1).padStart(6, '0')
-                : opt(input, 'caption') || input.text
-        page.drawText(text, {
-          x: slug === 'pdf-watermark' ? page.getWidth() * 0.2 : num(input, 'x', 40),
-          y: slug === 'pdf-watermark' ? page.getHeight() * 0.5 : num(input, 'y', 40),
-          size: fontSize,
-          color: rgb(0.15, 0.15, 0.15),
-          opacity: slug === 'pdf-watermark' ? 0.25 : 1,
-          ...(slug === 'pdf-watermark' ? { rotate: degrees(35) } : {}),
-        })
-        if (slug === 'pdf-header-footer')
-          page.drawText(input.secondary || text, {
+    let stampFont: import('pdf-lib').PDFFont | undefined
+    const autoCropSource =
+      slug === 'pdf-crop' && opt(input, 'cropMode') === 'auto'
+        ? await renderPDF(file, password)
+        : null
+    try {
+      for (const [selectedIndex, p] of selected.entries()) {
+        const page = source.getPage(p)
+        if (slug === 'pdf-rotate')
+          page.setRotation(degrees((page.getRotation().angle + num(input, 'rotation', 90)) % 360))
+        else if (slug === 'pdf-crop') {
+          const m = num(input, 'margin', 24)
+          if (m < 0) throw new Error('Use a non-negative crop inset or padding.')
+          if (opt(input, 'cropMode') === 'auto') {
+            const rendered = autoCropSource!
+            {
+              const actual = await rendered.getPage(p + 1),
+                natural = actual.getViewport({ scale: 1 }),
+                scale = Math.min(1.5, 1800 / Math.max(natural.width, natural.height)),
+                viewport = actual.getViewport({ scale }),
+                target = canvas(Math.ceil(viewport.width), Math.ceil(viewport.height)),
+                context = ctx(target)
+              await actual.render({ canvasContext: context, viewport }).promise
+              const bounds = nonWhiteBounds(
+                context.getImageData(0, 0, target.width, target.height).data,
+                target.width,
+                target.height,
+              )
+              if (bounds) {
+                const padding = m * scale,
+                  points = [
+                    viewport.convertToPdfPoint(
+                      Math.max(0, bounds.x - padding),
+                      Math.max(0, bounds.y - padding),
+                    ),
+                    viewport.convertToPdfPoint(
+                      Math.min(viewport.width, bounds.x + bounds.width + padding),
+                      Math.min(viewport.height, bounds.y + bounds.height + padding),
+                    ),
+                  ]
+                page.setCropBox(
+                  Math.min(points[0]![0]!, points[1]![0]!),
+                  Math.min(points[0]![1]!, points[1]![1]!),
+                  Math.abs(points[0]![0]! - points[1]![0]!),
+                  Math.abs(points[0]![1]! - points[1]![1]!),
+                )
+              }
+            }
+          } else {
+            const box = page.getCropBox()
+            if (box.width <= m * 2 || box.height <= m * 2)
+              throw new Error('Crop inset is too large.')
+            page.setCropBox(box.x + m, box.y + m, box.width - m * 2, box.height - m * 2)
+          }
+        } else if (slug === 'pdf-sign' && input.files[1]) {
+          const im = await loadImage(input.files[1]),
+            c = canvas(im.width, im.height)
+          ctx(c).drawImage(im, 0, 0)
+          const image = await source.embedPng(
+            new Uint8Array(await (await canvasBlob(c)).arrayBuffer()),
+          )
+          page.drawImage(image, {
             x: num(input, 'x', 40),
-            y: page.getHeight() - num(input, 'y', 40),
-            size: fontSize,
+            y: num(input, 'y', 40),
+            width: num(input, 'boxWidth', 180),
+            height: (num(input, 'boxWidth', 180) * im.height) / im.width,
           })
+        } else {
+          if (
+            slug === 'pdf-bates' &&
+            (!Number.isSafeInteger(num(input, 'start', 1)) ||
+              num(input, 'start', 1) < 0 ||
+              !Number.isSafeInteger(num(input, 'digits', 6)) ||
+              num(input, 'digits', 6) < 1 ||
+              num(input, 'digits', 6) > 12)
+          )
+            throw new Error('Use a non-negative integer start and 1–12 digits.')
+          const date =
+            opt(input, 'date') ||
+            `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`
+          const replace = (text: string) =>
+            text
+              .replace(/\{page\}/g, String(p + 1))
+              .replace(/\{pages\}/g, String(count))
+              .replace(/\{filename\}/g, file.name)
+              .replace(/\{date\}/g, date)
+          const text = replace(
+            slug === 'pdf-page-numbers'
+              ? opt(input, 'caption', '{page} / {pages}')
+              : slug === 'pdf-add-date'
+                ? date
+                : slug === 'pdf-bates'
+                  ? opt(input, 'caption') +
+                    String(num(input, 'start', 1) + selectedIndex).padStart(
+                      num(input, 'digits', 6),
+                      '0',
+                    ) +
+                    opt(input, 'suffix')
+                  : opt(input, 'caption', slug === 'pdf-header-footer' ? '{filename}' : '') ||
+                    input.text,
+          )
+          const { stampPdfLine } = await import('../pdf-tools/stamp')
+          const { StandardFonts } = await import('pdf-lib')
+          stampFont ??= await source.embedFont(StandardFonts.Helvetica)
+          const margin = num(input, 'margin', 24),
+            opacity = num(input, 'opacity', 25) / 100
+          if (fontSize < 6 || fontSize > 144 || margin < 0 || opacity < 0 || opacity > 1)
+            throw new Error('Use a supported font size, margin and opacity.')
+          const cssColor = opt(input, 'color', '#262626')
+          if (!/^#[a-f\d]{6}$/i.test(cssColor)) throw new Error('Choose a valid HEX text color.')
+          const red = parseInt(cssColor.slice(1, 3), 16) / 255
+          const green = parseInt(cssColor.slice(3, 5), 16) / 255
+          const blue = parseInt(cssColor.slice(5), 16) / 255
+          const position = opt(
+            input,
+            'position',
+            slug === 'pdf-watermark'
+              ? 'center'
+              : slug === 'pdf-header-footer'
+                ? 'top-left'
+                : 'bottom-center',
+          )
+          const stamp = { margin, size: fontSize, color: rgb(red, green, blue), cssColor }
+          const watermark = slug === 'pdf-watermark'
+          await stampPdfLine(source, page, stampFont, text, {
+            ...stamp,
+            position,
+            opacity: watermark ? opacity : 1,
+            angle: watermark ? num(input, 'angle', 35) : 0,
+            x: input.options.x === undefined ? undefined : num(input, 'x'),
+            y: input.options.y === undefined ? undefined : num(input, 'y'),
+          })
+          if (slug === 'pdf-header-footer') {
+            const requested = opt(input, 'footerPosition', 'automatic')
+            const footerPosition =
+              requested === 'automatic'
+                ? position.startsWith('bottom')
+                  ? 'top-left'
+                  : 'bottom-left'
+                : requested
+            if (footerPosition === position)
+              throw new Error('Choose different header and footer positions.')
+            await stampPdfLine(
+              source,
+              page,
+              stampFont,
+              replace(opt(input, 'footer', input.secondary || '{page} / {pages}')),
+              { ...stamp, position: footerPosition, opacity: 1 },
+            )
+          }
+        }
       }
+    } finally {
+      await autoCropSource?.destroy()
     }
   }
-  // Save fully rewritten documents so dropped metadata and pages are not retained in an incremental revision.
+  // Write a new file, without an incremental revision of the input.
   output.catalog.set(PDFName.of('PageMode'), PDFName.of('UseNone'))
   return fileResult(
     filename(file.name, '.pdf'),

@@ -1,0 +1,212 @@
+.workspace {
+  height: 100%;
+  min-height: 0;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+}
+.toolbar {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 0.65rem;
+}
+.toolbar button {
+  border: 1px solid hsl(var(--border));
+  background: hsl(var(--secondary) / 0.4);
+  box-shadow: inset 0 1px 0 hsl(var(--background) / 0.7);
+  border-radius: 0.8rem;
+  padding: 0.5rem 0.8rem;
+  font-size: 0.75rem;
+}
+.toolbar button[aria-pressed='true'] {
+  color: #ff6b00;
+  border-color: #ff6b0066;
+}
+.workspace button:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+.columns {
+  display: grid;
+  grid-template-columns: minmax(250px, 1fr) minmax(250px, 1fr);
+  gap: 1rem;
+  flex: 1;
+  min-height: 0;
+  padding: 1rem;
+  align-items: start;
+}
+.panel {
+  padding: 1.4rem;
+  border: 1px solid hsl(var(--border));
+  border-radius: 1.3rem;
+  background: hsl(var(--background) / 0.3);
+  box-shadow: inset 0 1px 0 hsl(var(--background) / 0.8);
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+.panel h2 {
+  font-size: 1rem;
+  font-weight: 650;
+}
+.field {
+  display: grid;
+  gap: 0.45rem;
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+}
+.field input,
+.field textarea,
+.field select,
+.sqlFallback {
+  background: hsl(var(--secondary) / 0.25);
+  border: 1px solid hsl(var(--border));
+  border-radius: 0.65rem;
+  padding: 0.7rem;
+  color: hsl(var(--foreground));
+  font-size: 0.8rem;
+  min-width: 0;
+  max-width: 100%;
+}
+.field textarea {
+  font-family: ui-monospace, monospace;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.9rem;
+}
+.checkbox {
+  display: flex;
+  gap: 0.55rem;
+  align-items: center;
+  font-size: 0.8rem;
+}
+.checkbox input,
+.permissions input {
+  accent-color: #ff6b00;
+}
+.result {
+  display: flex;
+  flex-direction: column;
+  gap: 1.2rem;
+  text-align: center;
+  align-items: center;
+  padding: 2rem 1rem;
+}
+.code {
+  font-size: clamp(2rem, 5vw, 4.4rem);
+  font-family: ui-monospace, monospace;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: #ff6b00;
+  overflow-wrap: anywhere;
+}
+.label {
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+.result > p {
+  font-size: 0.8rem;
+  color: hsl(var(--muted-foreground));
+}
+.result progress {
+  height: 0.45rem;
+  width: min(260px, 100%);
+  accent-color: #ff6b00;
+}
+.qr {
+  display: grid;
+  gap: 0.7rem;
+  justify-items: center;
+}
+.qr img {
+  background: #fff;
+  border-radius: 1rem;
+  padding: 0.4rem;
+  max-width: 100%;
+  height: auto;
+}
+.qr figcaption,
+.note {
+  font-size: 0.75rem;
+  color: hsl(var(--muted-foreground));
+  line-height: 1.6;
+}
+.error {
+  color: #dc2626;
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+.symbolic {
+  font:
+    1.4rem ui-monospace,
+    monospace;
+  text-align: center;
+}
+.permissions {
+  width: 100%;
+  font-size: 0.8rem;
+  border-collapse: collapse;
+}
+.permissions th,
+.permissions td {
+  padding: 0.75rem 0.4rem;
+  border-bottom: 1px solid hsl(var(--border));
+  text-align: center;
+}
+.permissions th:first-child {
+  text-align: left;
+}
+.metrics {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 1rem;
+}
+.metrics dd {
+  font:
+    1.7rem ui-monospace,
+    monospace;
+  color: #ff6b00;
+}
+.sqlEditor {
+  flex: 1;
+  min-width: 0;
+  min-height: 200px;
+  height: 100%;
+  overflow: hidden;
+}
+.sqlFallback {
+  min-height: 200px;
+  width: 100%;
+  flex: 1;
+  font-family: ui-monospace, monospace;
+  resize: none;
+}
+.workspace :is(input, textarea, select, button):focus-visible {
+  outline: 2px solid #ff6b00;
+  outline-offset: 2px;
+}
+@media (max-width: 800px) {
+  .columns {
+    grid-template-columns: 1fr;
+  }
+  .panel {
+    padding: 1rem;
+  }
+  .result {
+    padding: 1rem;
+  }
+  .fields {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace * {
+    scroll-behavior: auto;
+  }
+}

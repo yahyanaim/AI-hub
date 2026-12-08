@@ -5,6 +5,10 @@ import { cn } from '@/lib/utils'
 
 // Filled silhouettes keep the folded-paper style legible at control sizes.
 const SHAPES = {
+  cursor: 'M3 1v21l6-6 4 8 4-2-4-8h9z',
+  circle: 'M12 0 20 3 24 12 20 21 12 24 4 21 0 12 4 3zM12 4 7 6 4 12 7 18 12 20 17 18 20 12 17 6z',
+  minus: 'M0 10h24v4H0z',
+  crop: 'M5 0h4v5h15v4H9v11h15v4H5V9H0V5h5zM15 11h4v6h-4z',
   heart: 'M12 6 8 3H4L1 7v5l11 10 11-10V7l-3-4h-4z',
   share: 'm5 12 14-8 2 3-14 8zM5 12l16 6-2 3-14-6zM1 10l3-2 4 1 2 3-1 4-3 2-4-1-2-3zM16 1h5l3 3-1 4-4 2-4-3V3zM18 15h4l2 3-1 4-4 2-4-3v-4z',
   mail: 'M2 4h20l2 3v13H0V7zm1 3 9 7 9-7-9 10z',

@@ -1,10 +1,12 @@
 import type { KitInput, KitResult } from '../types'
+import type { SqlLanguage } from 'sql-formatter'
 import {
   base64ToBytes,
   base64url,
   bytesToBase64,
   bytesToHex,
   escapeHtml,
+  fileResult,
   hash,
   inputText,
   num,
@@ -14,6 +16,23 @@ import {
   utf8,
 } from '../common'
 import { runText } from './text'
+import { signJwt } from '../developer-tools/security'
+import { semverResult, cronResult, chmodResult, compactXml } from '../developer-tools/utilities'
+import { convertCurl } from '../developer-tools/curl'
+import { codeToImage } from '../developer-tools/code-image'
+
+function convertCodePoints(text: string): string {
+  const source = text.trim()
+  return /^(?:U\+[\da-f]+\s*)+$/i.test(source)
+    ? source
+        .split(/\s+/)
+        .map((value) => String.fromCodePoint(parseInt(value.slice(2), 16)))
+        .join('')
+    : Array.from(
+        text,
+        (character) => 'U+' + character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0'),
+      ).join(' ')
+}
 
 export function base32Encode(bytes: Uint8Array): string {
   let bits = 0,
@@ -46,6 +65,26 @@ export function base32Decode(text: string): Uint8Array {
     }
   }
   return new Uint8Array(out)
+}
+function generatedCount(input: KitInput): number {
+  const count = num(input, 'count', 1)
+  if (!Number.isSafeInteger(count) || count < 1 || count > 1000)
+    throw new Error('Generate between 1 and 1,000 IDs at a time.')
+  return count
+}
+/** RFC 9562: 48-bit Unix milliseconds, version 7, RFC variant and 74 random bits. */
+export function uuidV7(timestamp = Date.now()): string {
+  if (!Number.isSafeInteger(timestamp) || timestamp < 0 || timestamp >= 2 ** 48)
+    throw new Error('UUID v7 needs a valid Unix millisecond timestamp.')
+  const bytes = crypto.getRandomValues(new Uint8Array(16))
+  for (let index = 5; index >= 0; index--) {
+    bytes[index] = timestamp % 256
+    timestamp = Math.floor(timestamp / 256)
+  }
+  bytes[6] = (bytes[6]! & 0x0f) | 0x70
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80
+  const hex = bytesToHex(bytes)
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 export async function jwtSign(header: object, payload: object, secret: string): Promise<string> {
   if (!secret) throw new Error('Enter an HMAC secret.')
@@ -220,14 +259,32 @@ export async function runDeveloper(slug: string, input: KitInput): Promise<KitRe
   const text = await inputText(input),
     s = text.trim()
   switch (slug) {
-    case 'base64':
-      return textResult(
-        bytesToBase64(
-          input.files[0] ? new Uint8Array(await input.files[0].arrayBuffer()) : utf8(text),
-        ),
+    case 'base64': {
+      const encoded = bytesToBase64(
+        input.files[0] ? new Uint8Array(await input.files[0].arrayBuffer()) : utf8(text),
       )
-    case 'base64-decode':
-      return textResult(new TextDecoder('utf-8', { fatal: true }).decode(base64ToBytes(s)))
+      return textResult(
+        opt(input, 'mode', 'base64') === 'data-url'
+          ? `data:${input.files[0]?.type || (input.files[0] ? 'application/octet-stream' : 'text/plain;charset=utf-8')};base64,${encoded}`
+          : encoded,
+      )
+    }
+    case 'base64-decode': {
+      const dataUrl = /^data:([^,]*?);base64,([\s\S]*)$/i.exec(s),
+        bytes = base64ToBytes(dataUrl ? dataUrl[2]! : s)
+      if (opt(input, 'mode', 'text') === 'file') {
+        const mime = dataUrl?.[1]?.split(';')[0] || 'application/octet-stream'
+        const filename =
+          opt(input, 'filename', 'decoded.bin').replace(/[\\/]/g, '_').slice(0, 180) ||
+          'decoded.bin'
+        return fileResult(
+          filename,
+          bytes,
+          /^[\w.+-]+\/[\w.+-]+$/.test(mime) ? mime : 'application/octet-stream',
+        )
+      }
+      return textResult(new TextDecoder('utf-8', { fatal: true }).decode(bytes))
+    }
     case 'url-encoder':
       return textResult(encodeURIComponent(text))
     case 'url-decoder':
@@ -248,32 +305,59 @@ export async function runDeveloper(slug: string, input: KitInput): Promise<KitRe
                 ]!,
         ),
       )
-    case 'hash-generator':
+    case 'hash-generator': {
+      const data = input.files[0] ? await input.files[0].arrayBuffer() : utf8(text),
+        algorithm = opt(input, 'algorithm', 'SHA-256')
+      if (!['SHA-1', 'SHA-256', 'SHA-384', 'SHA-512'].includes(algorithm))
+        throw new Error('Choose a supported SHA hash algorithm.')
+      if (opt(input, 'mode', 'hash') === 'hmac') {
+        const secret = opt(input, 'secret')
+        if (!secret) throw new Error('Enter an HMAC key.')
+        const key = await crypto.subtle.importKey(
+          'raw',
+          utf8(secret),
+          { name: 'HMAC', hash: algorithm },
+          false,
+          ['sign'],
+        )
+        return textResult(bytesToHex(new Uint8Array(await crypto.subtle.sign('HMAC', key, data))))
+      }
+      return textResult(await hash(data, algorithm))
+    }
+    case 'uuid-generator': {
+      const version = opt(input, 'uuidVersion', 'v4')
+      if (!['v4', 'v7'].includes(version)) throw new Error('Choose UUID v4 or v7.')
       return textResult(
-        await hash(
-          input.files[0] ? await input.files[0].arrayBuffer() : utf8(text),
-          opt(input, 'algorithm', 'SHA-256'),
-        ),
-      )
-    case 'uuid-generator':
-      return textResult(
-        Array.from({ length: Math.min(1000, Math.max(1, num(input, 'count', 1))) }, () =>
-          crypto.randomUUID(),
+        Array.from({ length: generatedCount(input) }, () =>
+          version === 'v7' ? uuidV7() : crypto.randomUUID(),
         ).join('\n'),
       )
-    case 'nanoid-generator':
+    }
+    case 'nanoid-generator': {
+      const alphabet = [
+          ...new Set(
+            Array.from(
+              opt(
+                input,
+                'alphabet',
+                '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz-',
+              ),
+            ),
+          ),
+        ],
+        length = num(input, 'length', 21)
+      if (!alphabet.length || alphabet.length > 256)
+        throw new Error('Use an alphabet containing 1 to 256 unique characters.')
+      if (!Number.isSafeInteger(length) || length < 1 || length > 1024)
+        throw new Error('Choose an ID length between 1 and 1,024.')
       return textResult(
-        Array.from({ length: Math.min(1000, Math.max(1, num(input, 'count', 1))) }, () =>
-          Array.from(
-            { length: 21 },
-            () => '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz-'[randomInt(64)],
-          ).join(''),
+        Array.from({ length: generatedCount(input) }, () =>
+          Array.from({ length }, () => alphabet[randomInt(alphabet.length)]).join(''),
         ).join('\n'),
       )
+    }
     case 'jwt-generator':
-      return textResult(
-        await jwtSign({ alg: 'HS256', typ: 'JWT' }, JSON.parse(text), opt(input, 'secret')),
-      )
+      return textResult(await signJwt({ ...input, text }))
     case 'jwt-decoder': {
       const pieces = s.split('.')
       if (pieces.length !== 3) throw new Error('Enter a JWT with three dot-separated parts.')
@@ -371,18 +455,60 @@ export async function runDeveloper(slug: string, input: KitInput): Promise<KitRe
           : Array.from(text, (c) => c.codePointAt(0)).join(' '),
       )
     case 'unicode-converter':
-    case 'code-point-converter':
-      return textResult(
-        /^(?:U\+[\da-f]+\s*)+$/i.test(s)
-          ? s
+      if (
+        opt(input, 'direction', 'auto') === 'decode' ||
+        (opt(input, 'direction', 'auto') === 'auto' && text.includes('\\u'))
+      ) {
+        if (/^(?:U\+[\da-f]+\s*)+$/i.test(s))
+          return textResult(
+            s
               .split(/\s+/)
-              .map((v) => String.fromCodePoint(parseInt(v.slice(2), 16)))
-              .join('')
-          : Array.from(
-              text,
-              (c) => 'U+' + c.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0'),
-            ).join(' '),
-      )
+              .map((value) => String.fromCodePoint(parseInt(value.slice(2), 16)))
+              .join(''),
+          )
+        let decoded = ''
+        for (let index = 0; index < text.length; index++) {
+          if (text[index] !== '\\') {
+            decoded += text[index]
+            continue
+          }
+          if (text[index + 1] === '\\') {
+            decoded += '\\'
+            index++
+            continue
+          }
+          if (text[index + 1] !== 'u') {
+            decoded += '\\'
+            continue
+          }
+          const match = /^\\u(?:\{([\da-f]{1,6})\}|([\da-f]{4}))/i.exec(text.slice(index))
+          if (!match) throw new Error('Enter valid \\uXXXX or \\u{XXXXX} escapes.')
+          const point = parseInt(match[1] || match[2]!, 16)
+          if (point > 0x10ffff) throw new Error('Unicode code points must be at most U+10FFFF.')
+          decoded += String.fromCodePoint(point)
+          index += match[0].length - 1
+        }
+        return textResult(decoded)
+      }
+      if (opt(input, 'unicodeFormat') === 'javascript' || opt(input, 'direction') === 'encode') {
+        if (opt(input, 'unicodeFormat', 'code-points') === 'javascript')
+          return textResult(
+            text
+              .split('')
+              .map((character) => '\\u' + character.charCodeAt(0).toString(16).padStart(4, '0'))
+              .join(''),
+          )
+        return textResult(
+          Array.from(
+            text,
+            (character) =>
+              'U+' + character.codePointAt(0)!.toString(16).toUpperCase().padStart(4, '0'),
+          ).join(' '),
+        )
+      }
+      return textResult(convertCodePoints(text))
+    case 'code-point-converter':
+      return textResult(convertCodePoints(text))
     case 'unicode-inspector':
       return textResult(
         Array.from(text, (c) => ({
@@ -501,13 +627,18 @@ export async function runDeveloper(slug: string, input: KitInput): Promise<KitRe
       )
     case 'sql-formatter':
     case 'sql-minifier': {
-      const { format } = await import('sql-formatter')
-      const formatted = format(text)
+      const { format, supportedDialects } = await import('sql-formatter')
+      const language = opt(input, 'dialect', 'sql')
+      if (!supportedDialects.includes(language)) throw new Error('Choose a supported SQL dialect.')
+      const formatted = format(text, { language: language as SqlLanguage })
       return textResult(slug === 'sql-minifier' ? formatted.replace(/\s+/g, ' ').trim() : formatted)
     }
     case 'yaml-formatter': {
       const yaml = await import('yaml')
-      return textResult(yaml.stringify(yaml.parse(text, { maxAliasCount: 100 })))
+      const parsed = yaml.parse(text, { maxAliasCount: 100 })
+      return textResult(
+        opt(input, 'format') === 'json' ? JSON.stringify(parsed, null, 2) : yaml.stringify(parsed),
+      )
     }
     case 'css-formatter':
     case 'html-formatter': {
@@ -539,6 +670,8 @@ export async function runDeveloper(slug: string, input: KitInput): Promise<KitRe
       const result = XMLValidator.validate(text)
       if (result !== true) throw new Error(result.err.msg + ' at line ' + result.err.line)
       if (slug === 'xml-validator') return textResult('Valid XML')
+      if (opt(input, 'xmlMode') === 'minify')
+        return textResult(await compactXml(text, opt(input, 'removeComments') === 'true'))
       const library = await import('js-beautify')
       return textResult(
         (library.default || library).html(text, { indent_size: 2, extra_liners: [] }),
@@ -557,14 +690,7 @@ export async function runDeveloper(slug: string, input: KitInput): Promise<KitRe
         text,
       }
     case 'code-to-image': {
-      const lines = text.split('\n'),
-        width = Math.min(4000, Math.max(400, ...lines.map((l) => Array.from(l).length * 9 + 48))),
-        height = lines.length * 22 + 48
-      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" rx="20" fill="#152033"/><g fill="#f1f5f9" font-family="monospace" font-size="15">${lines.map((l, n) => `<text x="24" y="${n * 22 + 36}">${escapeHtml(l)}</text>`).join('')}</g></svg>`
-      return {
-        files: [{ name: 'code.svg', blob: new Blob([svg], { type: 'image/svg+xml' }) }],
-        preview: 'image',
-      }
+      return codeToImage(text, input)
     }
     case 'http-status':
       return textResult(
@@ -588,6 +714,8 @@ export async function runDeveloper(slug: string, input: KitInput): Promise<KitRe
         Array.from({ length: 128 }, (_, code) => ({
           decimal: code,
           hex: code.toString(16).padStart(2, '0'),
+          octal: code.toString(8).padStart(3, '0'),
+          binary: code.toString(2).padStart(8, '0'),
           character: code < 32 || code === 127 ? 'control' : String.fromCharCode(code),
         })),
       )
@@ -637,48 +765,10 @@ export async function runDeveloper(slug: string, input: KitInput): Promise<KitRe
       )
     case 'semver-parser':
     case 'semver-calculator': {
-      const m = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(?:-([\w.-]+))?(?:\+([\w.-]+))?$/.exec(
-        s || opt(input, 'version'),
-      )
-      if (!m) throw new Error('Enter a semantic version such as 1.2.3-beta.1.')
-      let major = Number(m[1]),
-        minor = Number(m[2]),
-        patch = Number(m[3])
-      if (slug === 'semver-parser')
-        return textResult({ major, minor, patch, prerelease: m[4], build: m[5] })
-      const bump = opt(input, 'bump')
-      if (bump === 'major') {
-        major++
-        minor = 0
-        patch = 0
-      } else if (bump === 'minor') {
-        minor++
-        patch = 0
-      } else patch++
-      return textResult(`${major}.${minor}.${patch}`)
+      return textResult(await semverResult(text, input, slug === 'semver-parser'))
     }
     case 'cron-helper': {
-      const fields = s.split(/\s+/)
-      if (fields.length !== 5 || fields.some((f) => !/^[\d*,/\-]+$/.test(f)))
-        throw new Error('Use five cron fields: minute hour day month weekday.')
-      return textResult(
-        Object.fromEntries(
-          [
-            'minute (0–59)',
-            'hour (0–23)',
-            'day of month (1–31)',
-            'month (1–12)',
-            'weekday (0–6)',
-          ].map((label, n) => [
-            label,
-            fields[n] === '*'
-              ? 'every value'
-              : fields[n]!.startsWith('*/')
-                ? 'every ' + fields[n]!.slice(2)
-                : fields[n],
-          ]),
-        ),
-      )
+      return textResult(await cronResult(text, input))
     }
     case 'subnet-calculator':
     case 'cidr-splitter': {
@@ -744,14 +834,7 @@ export async function runDeveloper(slug: string, input: KitInput): Promise<KitRe
       })
     }
     case 'chmod-calculator': {
-      if (!/^[0-7]{3,4}$/.test(s)) throw new Error('Enter an octal mode, e.g. 755.')
-      return textResult({
-        mode: s,
-        permissions: Array.from(s.slice(-3), (c) => {
-          const n = Number(c)
-          return (n & 4 ? 'r' : '-') + (n & 2 ? 'w' : '-') + (n & 1 ? 'x' : '-')
-        }).join(''),
-      })
+      return textResult(chmodResult(text, input))
     }
     case 'curl-generator':
     case 'fetch-generator':
@@ -780,12 +863,7 @@ export async function runDeveloper(slug: string, input: KitInput): Promise<KitRe
       )
     }
     case 'curl-converter': {
-      const match = /curl\s+(?:[^'"\s]+\s+)*['"]?(https?:\/\/[^'"\s]+)['"]?/.exec(s)
-      if (!match) throw new Error('Enter a curl command containing an HTTP URL.')
-      const method = /(?:-X|--request)\s+['"]?(\w+)/.exec(s)?.[1] || 'GET'
-      return textResult(
-        `fetch(${JSON.stringify(match[1])}, { method: ${JSON.stringify(method)} });`,
-      )
+      return textResult(convertCurl(text, opt(input, 'target', 'fetch')))
     }
   }
   // DOM-only tools and deliberate outbound requests are handled by the workspace runtime.

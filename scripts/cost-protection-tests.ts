@@ -3,6 +3,8 @@
  * Run: npm run test:cost
  */
 
+// Import the stateful fixtures and route handlers through the same loader.
+// Mixing static imports with dynamic imports can duplicate in-memory stores on Node 20.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SignJWT } from 'jose'
@@ -13,6 +15,7 @@ import { GET as recoverGet, POST as recoverPost } from '../app/api/admin/recover
 import { GET as adminSessionGet } from '../app/api/admin/session/route'
 import { GET as signupsGet } from '../app/api/admin/signups/route'
 import { GET as adminUsersGet } from '../app/api/admin/users/route'
+import { POST as adminLoginPost } from '../app/api/auth/admin-login/route'
 import { POST as adminLogoutPost } from '../app/api/auth/admin-logout/route'
 import { POST as userLoginPost } from '../app/api/auth/login/route'
 import { POST as userLogoutPost } from '../app/api/auth/logout/route'
@@ -22,22 +25,32 @@ import { POST as chatPost } from '../app/api/chat/route'
 import { POST as goalPost } from '../app/api/goal-match/route'
 import { GET as portfolioGet, POST as portfolioPost } from '../app/api/portfolio/route'
 import { GET as portfolioRawGet } from '../app/api/portfolio/raw/route'
+import { GET as publicPortfolioGet } from '../app/p/[slug]/route'
 import { POST as promoPost } from '../app/api/portfolio/promo/route'
 import { GET as adminPromoGet, PATCH as adminPromoPatch } from '../app/api/admin/promo/route'
-import { __resetPromoForTests, redeemPortfolioPromoCode } from '../lib/server/promo'
+import {
+  __resetPromoForTests,
+  createOrUpdatePromoCode,
+  redeemPortfolioPromoCode,
+} from '../lib/server/promo'
 import { POST as cvCreditReqPost, GET as cvCreditReqGet } from '../app/api/cv-credit-request/route'
 import { POST as adminCvCreditReqPost } from '../app/api/admin/cv-credit-requests/route'
 import { renderPortfolioHtml, injectPortfolioPhoto } from '../lib/portfolio-template'
 import {
   saveUserPortfolio,
   getUserPortfolioWithHtml,
+  getPublicPortfolioHtmlBySlug,
   deleteUserPortfolio,
 } from '../lib/server/portfolio-storage'
 import { ADMIN_COOKIE, signAdminJwt } from '../lib/server/auth'
 import { signUserSessionToken, USER_COOKIE } from '../lib/server/user-session'
 import { __resetChatLockForTests } from '../lib/server/chat-lock'
-import { __resetAdminMetricsForTests, recordAdminMetric } from '../lib/server/admin-metrics'
-import { __resetMemUsersForTests } from '../lib/server/user-auth'
+import {
+  __resetAdminMetricsForTests,
+  listAdminAuditLogs,
+  recordAdminMetric,
+} from '../lib/server/admin-metrics'
+import { __resetMemUsersForTests, deleteUserByAdmin, registerUser } from '../lib/server/user-auth'
 import {
   __resetLocalQuotaStoreForTests,
   acquireConcurrencyLease,
@@ -56,7 +69,7 @@ import {
 } from '../lib/server/quota'
 import { __resetTurnstileReplayStoreForTests } from '../lib/server/bot-guard'
 import { isFailClosedMode } from '../lib/server/redis'
-import { resolveVisitorIdentity } from '../lib/server/visitor'
+import { hmacIdentifier, resolveVisitorIdentity } from '../lib/server/visitor'
 import robotsGet from '../app/robots'
 
 let passed = 0
@@ -2600,8 +2613,6 @@ async function run() {
       achievements: [{ title: '1st Place Hackathon', date: '2025', note: 'Built an AI copilot' }],
       vennLabels: ['Frontend', 'Backend', 'Design Systems', 'Product Thinking'],
     })
-    const { getPublicPortfolioHtmlBySlug } = await import('../lib/server/portfolio-storage')
-    const { GET: publicPortfolioGet } = await import('../app/p/[slug]/route')
     const withPhoto = injectPortfolioPhoto(html, 'data:image/jpeg;base64,/9j/4AAQ')
     const savedPf = await saveUserPortfolio({
       username: uname,
@@ -2675,8 +2686,6 @@ async function run() {
   {
     __resetLocalQuotaStoreForTests()
     __resetPromoForTests()
-    const { createOrUpdatePromoCode } = await import('../lib/server/promo')
-    const { hmacIdentifier } = await import('../lib/server/visitor')
     await createOrUpdatePromoCode({
       code: 'Welcome2026',
       credits: 1,
@@ -2684,7 +2693,6 @@ async function run() {
       validDays: 3,
       active: true,
     })
-    const { signUserSessionToken, USER_COOKIE } = await import('../lib/server/user-session')
     const promoUserA = 'promouser_a'
     const promoUserB = 'promouser_b'
     const tokenA = signUserSessionToken(promoUserA)
@@ -2881,16 +2889,6 @@ async function run() {
   // 26. Admin hardening (double-approve race lock, login/logout CSRF, user purge, audit log)
   // ---------------------------------------------------------------------------
   {
-    const { signAdminJwt, ADMIN_COOKIE } = await import('../lib/server/auth')
-    const { signUserSessionToken, USER_COOKIE } = await import('../lib/server/user-session')
-    const { registerUser, deleteUserByAdmin } = await import('../lib/server/user-auth')
-    const { getPortfolioCredits } = await import('../lib/server/quota')
-    const { saveUserPortfolio, getPublicPortfolioHtmlBySlug } = await import('../lib/server/portfolio-storage')
-    const { listAdminAuditLogs } = await import('../lib/server/admin-metrics')
-    const { POST: cvCreditReqPost } = await import('../app/api/cv-credit-request/route')
-    const { POST: adminLoginPost } = await import('../app/api/auth/admin-login/route')
-    const { POST: adminLogoutPost } = await import('../app/api/auth/admin-logout/route')
-
     const adminJwt = (await signAdminJwt())!
     const csrfLoginRes = await adminLoginPost(
       new NextRequest('http://localhost/api/auth/admin-login', {

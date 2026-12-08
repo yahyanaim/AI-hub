@@ -1,5 +1,6 @@
 import type { KitInput, KitResult } from '../types'
 import { inputText, num, opt, textResult } from '../common'
+import { runDataParity } from '../data-parity/core'
 
 type Row = Record<string, unknown>
 const unsafeKey = (key: string) => ['__proto__', 'constructor', 'prototype'].includes(key)
@@ -72,6 +73,8 @@ export const DATA_SLUGS =
   )
 export async function runData(slug: string, input: KitInput): Promise<KitResult> {
   const text = await inputText(input)
+  const enhanced = await runDataParity(slug, input, text)
+  if (enhanced) return enhanced
   if (slug.startsWith('mock-')) {
     const count = Math.min(10000, Math.max(1, num(input, 'count', 10)))
     const names = ['Amina', 'Omar', 'Yuki', 'Sofia', 'Idris', 'Lina', 'Mateo', 'Noor']

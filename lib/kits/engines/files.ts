@@ -1,5 +1,6 @@
 import type { KitFile, KitInput, KitResult } from '../types'
 import { bytesToHex, hash, opt, requireFile, textResult } from '../common'
+import { runFileParity } from '../file-tools/core'
 
 export const FILE_SLUGS =
   'file-inspector zip-tool zip-create file-type-detector file-size-analyzer batch-rename duplicate-files file-compare folder-inspector zip-browser hex-viewer'.split(
@@ -44,6 +45,8 @@ export async function zipFiles(files: KitFile[]): Promise<Blob> {
 }
 export async function runFiles(slug: string, input: KitInput): Promise<KitResult> {
   if (!input.files.length) throw new Error('Choose one or more files.')
+  if (['batch-rename', 'folder-inspector'].includes(slug))
+    return (await runFileParity(slug, input))!
   if (slug === 'zip-create')
     return {
       files: [
@@ -96,6 +99,8 @@ export async function runFiles(slug: string, input: KitInput): Promise<KitResult
     })
   const file = requireFile(input),
     bytes = new Uint8Array(await file.arrayBuffer())
+  const enhanced = await runFileParity(slug, input, bytes)
+  if (enhanced) return enhanced
   if (['zip-tool', 'zip-browser'].includes(slug)) {
     const { unzip } = await import('fflate')
     let total = 0,

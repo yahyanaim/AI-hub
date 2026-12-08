@@ -1,5 +1,19 @@
 import type { KitContext, KitFile, KitInput, KitResult } from '../types'
 import { bytesToBase64, fileResult, filename, num, opt, requireFile, textResult } from '../common'
+import {
+  cropRegion,
+  resizeDimensions,
+  simulateVision,
+  sobelPixels,
+  imageHex,
+  xmlEscape,
+  meshPoints,
+  meshSvg,
+  patternCss,
+  clamp,
+} from '../image-tools/core'
+import { stripImageMetadata } from '../image-tools/metadata'
+import { IMAGE_EFFECTS, SYSTEM_IMAGE_FONTS, socialPreset } from '../image-tools/config'
 
 export const IMAGE_SLUGS =
   'color-extractor image-palette favicon-generator text-favicon sprite-sheet-generator placeholder-image image-to-ascii gif-maker contact-sheet meme-generator add-caption photo-editor screenshot-studio image-compress image-convert image-resize image-crop image-rotate image-metadata remove-metadata image-optimizer batch-resize batch-convert batch-compress image-redact image-pixelate image-split image-combine image-dimensions image-compare image-watermark image-filters image-effects grayscale-image sepia-filter invert-image duotone-generator posterize-image threshold-image emboss-image edge-detection photo-to-sketch halftone-generator pixel-art-maker colorize-image vignette-effect film-grain blur-image sharpen-image gamma-correction hue-shift solarize-image image-color-blindness image-viewer image-transform image-flip batch-rotate batch-crop image-border rounded-corners circle-crop screenshot-stitch-vertical screenshot-stitch-horizontal browser-mockup macos-window-frame windows-window-frame phone-mockup laptop-mockup jpg-to-png png-to-jpg jpg-to-webp png-to-webp webp-to-jpg webp-to-png avif-to-jpg avif-to-png bmp-to-png gif-to-png image-to-ico app-icon-generator remove-background remove-white-background signature-extractor green-screen-remover add-text-to-image image-to-base64 svg-to-png color-blindness-simulator background-generator mesh-gradient-generator pattern-generator noise-texture-generator css-pattern-generator social-image-maker social-image-resizer instagram-post-image instagram-story-image x-post-image x-header-image linkedin-post-image linkedin-banner-image youtube-thumbnail-image youtube-banner-image og-image-maker profile-picture-maker batch-images exif-viewer exif-remover'.split(
@@ -46,9 +60,18 @@ export async function loadImage(file: Blob): Promise<HTMLImageElement> {
   })
 }
 export function canvasBlob(c: HTMLCanvasElement, format = 'png', quality = 0.85): Promise<Blob> {
+  if (!['png', 'jpeg', 'webp', 'avif'].includes(format))
+    return Promise.reject(new Error('Choose PNG, JPEG, WebP or AVIF.'))
   return new Promise((resolve, reject) =>
     c.toBlob(
-      (blob) => (blob ? resolve(blob) : reject(new Error('The image could not be exported.'))),
+      (blob) =>
+        blob?.type === 'image/' + format
+          ? resolve(blob)
+          : reject(
+              new Error(
+                `This browser cannot encode ${format.toUpperCase()}. Choose another output format.`,
+              ),
+            ),
       'image/' + format,
       quality,
     ),
@@ -82,12 +105,15 @@ function pixelEffect(c: HTMLCanvasElement, slug: string, input: KitInput) {
       convolution(d, c.width, c.height, [-2, -1, 0, -1, 1, 1, 0, 1, 2], 128)
     else if (slug === 'sharpen-image')
       convolution(d, c.width, c.height, [0, -1, 0, -1, 5, -1, 0, -1, 0])
-    else {
-      convolution(d, c.width, c.height, [-1, -1, -1, -1, 8, -1, -1, -1, -1])
-      if (slug === 'photo-to-sketch')
-        for (let i = 0; i < d.length; i += 4)
-          d[i] = d[i + 1] = d[i + 2] = 255 - (d[i]! + d[i + 1]! + d[i + 2]!) / 3
-    }
+    else
+      d.set(
+        sobelPixels(
+          d,
+          c.width,
+          c.height,
+          slug === 'photo-to-sketch' || opt(input, 'invert') === 'true',
+        ),
+      )
   } else
     for (let i = 0; i < d.length; i += 4) {
       const r = d[i]!,
@@ -134,19 +160,36 @@ function pixelEffect(c: HTMLCanvasElement, slug: string, input: KitInput) {
       ) {
         const target =
           slug === 'green-screen-remover'
-            ? [0, 255, 0]
+            ? opt(input, 'screen', 'green') === 'blue'
+              ? [0, 0, 255]
+              : opt(input, 'screen') === 'custom'
+                ? color
+                : [0, 255, 0]
             : slug === 'remove-background'
               ? color
               : [255, 255, 255]
         const distance = Math.hypot(r - target[0]!, g - target[1]!, b - target[2]!),
           threshold = 15 + amount * 180
         if (distance < threshold)
-          d[i + 3] = Math.round(255 * Math.max(0, (distance - threshold * 0.6) / (threshold * 0.4)))
+          d[i + 3] = Math.round(
+            d[i + 3]! * Math.max(0, (distance - threshold * 0.6) / (threshold * 0.4)),
+          )
+        if (slug === 'green-screen-remover') {
+          const channel = opt(input, 'screen', 'green') === 'blue' ? 2 : 1,
+            spill = clamp(num(input, 'spill', 60) / 100, 0, 1)
+          const otherMax = channel === 1 ? Math.max(r, b) : Math.max(r, g)
+          d[i + channel] = d[i + channel]! - Math.max(0, d[i + channel]! - otherMax) * spill
+        }
         if (slug === 'signature-extractor') d[i] = d[i + 1] = d[i + 2] = 0
       } else if (slug === 'image-color-blindness' || slug === 'color-blindness-simulator') {
-        d[i] = 0.625 * r + 0.375 * g
-        d[i + 1] = 0.7 * r + 0.3 * g
-        d[i + 2] = 0.3 * g + 0.7 * b
+        const simulated = simulateVision(
+          [r, g, b],
+          opt(input, 'vision', 'deuteranopia'),
+          clamp(num(input, 'severity', 100) / 100, 0, 1),
+        )
+        d[i] = simulated[0]!
+        d[i + 1] = simulated[1]!
+        d[i + 2] = simulated[2]!
       } else if (slug === 'vignette-effect') {
         const x = (((i / 4) % c.width) / c.width) * 2 - 1,
           y = (Math.floor(i / 4 / c.width) / c.height) * 2 - 1,
@@ -201,11 +244,507 @@ const generators = new Set(
     ' ',
   ),
 )
+function drawSocialPhoto(
+  c: CanvasRenderingContext2D,
+  image: HTMLImageElement,
+  width: number,
+  height: number,
+  input: KitInput,
+) {
+  const fit = opt(input, 'fit', 'cover'),
+    base =
+      fit === 'contain'
+        ? Math.min(width / image.width, height / image.height)
+        : Math.max(width / image.width, height / image.height)
+  const scale = base * clamp(num(input, 'photoScale', 100) / 100, 0.1, 4),
+    w = image.width * scale,
+    h = image.height * scale
+  c.drawImage(
+    image,
+    (width - w) * clamp(num(input, 'photoX', 50) / 100, 0, 1),
+    (height - h) * clamp(num(input, 'photoY', 50) / 100, 0, 1),
+    w,
+    h,
+  )
+}
+function drawPattern(c: CanvasRenderingContext2D, width: number, height: number, input: KitInput) {
+  const pattern = opt(input, 'pattern', 'dots'),
+    size = num(input, 'size', 32),
+    stroke = num(input, 'stroke', 2),
+    foreground = opt(input, 'color', '#ff6b00'),
+    background = opt(input, 'background', '#ffffff')
+  patternCss(pattern, foreground, background, size, stroke)
+  c.fillStyle = background
+  c.fillRect(0, 0, width, height)
+  c.fillStyle = c.strokeStyle = foreground
+  c.lineWidth = stroke
+  if (pattern === 'dots')
+    for (let y = size / 2; y < height; y += size)
+      for (let x = size / 2; x < width; x += size) {
+        c.beginPath()
+        c.arc(x, y, Math.min(stroke, size / 2), 0, Math.PI * 2)
+        c.fill()
+      }
+  else if (pattern === 'grid') {
+    c.beginPath()
+    for (let x = 0; x <= width; x += size) {
+      c.moveTo(x, 0)
+      c.lineTo(x, height)
+    }
+    for (let y = 0; y <= height; y += size) {
+      c.moveTo(0, y)
+      c.lineTo(width, y)
+    }
+    c.stroke()
+  } else if (pattern === 'stripes') {
+    c.beginPath()
+    for (let x = -height; x <= width; x += size) {
+      c.moveTo(x, 0)
+      c.lineTo(x + height, height)
+    }
+    c.stroke()
+  } else if (pattern === 'waves') {
+    c.beginPath()
+    for (let y = -size; y <= height + size; y += size)
+      for (let x = 0; x <= width; x += 2) {
+        const v = y + (Math.sin((x / size) * Math.PI * 2) * size) / 4
+        x ? c.lineTo(x, v) : c.moveTo(x, v)
+      }
+    c.stroke()
+  } else if (pattern === 'checks') {
+    for (let y = 0; y < height; y += size)
+      for (let x = 0; x < width; x += size)
+        if ((Math.floor(x / size) + Math.floor(y / size)) % 2 === 0) c.fillRect(x, y, size, size)
+  } else if (pattern === 'diamonds') {
+    c.beginPath()
+    for (let y = 0; y < height + size; y += size)
+      for (let x = 0; x < width + size; x += size) {
+        c.moveTo(x, y - size / 2)
+        c.lineTo(x + size / 2, y)
+        c.lineTo(x, y + size / 2)
+        c.lineTo(x - size / 2, y)
+        c.closePath()
+      }
+    c.stroke()
+  } else {
+    const radius = size / 2,
+      dy = Math.sqrt(3) * radius
+    c.beginPath()
+    for (let row = -1; row < height / dy + 1; row++)
+      for (let col = -1; col < width / (radius * 1.5) + 1; col++) {
+        const x = col * radius * 1.5,
+          y = row * dy + (col % 2 ? dy / 2 : 0)
+        for (let n = 0; n < 6; n++) {
+          const px = x + radius * Math.cos((n * Math.PI) / 3),
+            py = y + radius * Math.sin((n * Math.PI) / 3)
+          n ? c.lineTo(px, py) : c.moveTo(px, py)
+        }
+        c.closePath()
+      }
+    c.stroke()
+  }
+}
+function wrappedLines(c: CanvasRenderingContext2D, text: string, maxWidth: number) {
+  if (text.length > 50000) throw new Error('Keep image captions below 50,000 characters.')
+  const lines: string[] = []
+  for (const paragraph of text.split('\n')) {
+    let line = ''
+    for (const word of paragraph.split(/\s+/)) {
+      const next = line ? line + ' ' + word : word
+      if (line && c.measureText(next).width > maxWidth) {
+        lines.push(line)
+        line = word
+      } else line = next
+    }
+    lines.push(line)
+  }
+  return lines
+}
+function drawWrapped(
+  c: CanvasRenderingContext2D,
+  text: string,
+  x: number,
+  y: number,
+  maxWidth: number,
+  lineHeight: number,
+  outline = false,
+) {
+  const lines = wrappedLines(c, text, maxWidth)
+  lines.forEach((line, index) => {
+    if (outline) c.strokeText(line, x, y + index * lineHeight, maxWidth)
+    c.fillText(line, x, y + index * lineHeight, maxWidth)
+  })
+  return lines.length
+}
+function captionFont(input: KitInput) {
+  const font = opt(input, 'font', 'Arial')
+  if (!SYSTEM_IMAGE_FONTS.includes(font)) throw new Error('Choose a supported font.')
+  return font.includes(' ') ? `"${font}"` : font
+}
+function captionImage(source: HTMLCanvasElement, slug: string, input: KitInput): HTMLCanvasElement {
+  const size = clamp(num(input, 'size', 32), 8, 512),
+    text = input.text || opt(input, 'caption'),
+    placement = opt(input, 'captionPlacement', 'overlay')
+  let output = source
+  const measure = ctx(source)
+  measure.font = `bold ${size}px ${captionFont(input)}`
+  const captionLines = wrappedLines(measure, text, source.width - 24).length
+  const memeLines =
+    slug === 'meme-generator'
+      ? Math.max(
+          wrappedLines(measure, opt(input, 'topText', text), source.width - 24).length,
+          wrappedLines(measure, opt(input, 'bottomText'), source.width - 24).length,
+        )
+      : 0
+  const bar = Math.max(
+    clamp(num(input, 'captionBarHeight', 120), 20, 1000),
+    Math.ceil((memeLines || captionLines) * size * 1.2 + 16),
+  )
+  if (slug !== 'image-watermark' && placement !== 'overlay') {
+    output = canvas(source.width, source.height + bar * (slug === 'meme-generator' ? 2 : 1))
+    const c = ctx(output)
+    c.fillStyle = opt(input, 'background', '#111111')
+    c.fillRect(0, 0, output.width, output.height)
+    c.drawImage(source, 0, placement === 'above' || slug === 'meme-generator' ? bar : 0)
+  }
+  const c = ctx(output)
+  c.save()
+  c.font = `bold ${size}px ${captionFont(input)}`
+  c.fillStyle = opt(input, 'color', '#ffffff')
+  c.strokeStyle = opt(input, 'strokeColor', '#000000')
+  c.lineWidth = clamp(num(input, 'strokeWidth', slug === 'meme-generator' ? 3 : 0), 0, 20)
+  c.lineJoin = 'round'
+  c.textAlign = 'center'
+  c.textBaseline = 'top'
+  if (slug === 'image-watermark') {
+    c.globalAlpha = clamp(num(input, 'opacity', 40) / 100, 0, 1)
+    const rotation = (num(input, 'watermarkRotation', 0) * Math.PI) / 180
+    if (opt(input, 'tile') === 'true') {
+      const extent = Math.hypot(output.width, output.height),
+        gap = clamp(num(input, 'tileGap', 100), 10, 1000),
+        dx = Math.max(size * 2, c.measureText(text).width + gap),
+        dy = size * 1.5 + gap
+      if (((extent * 2) / dx + 1) * ((extent * 2) / dy + 1) > 50000)
+        throw new Error(
+          'Increase watermark size or spacing to keep the repeat grid below 50,000 items.',
+        )
+      c.translate(output.width / 2, output.height / 2)
+      c.rotate(rotation)
+      for (let y = -extent; y < extent; y += dy)
+        for (let x = -extent; x < extent; x += dx) c.fillText(text, x, y)
+    } else {
+      c.translate(
+        (output.width * num(input, 'textX', 50)) / 100,
+        (output.height * num(input, 'textY', 90)) / 100,
+      )
+      c.rotate(rotation)
+      c.textBaseline = 'middle'
+      c.fillText(text, 0, 0, output.width * 0.95)
+    }
+  } else if (slug === 'meme-generator') {
+    drawWrapped(
+      c,
+      opt(input, 'topText', text),
+      output.width / 2,
+      placement === 'bars'
+        ? Math.max(
+            8,
+            (bar -
+              wrappedLines(c, opt(input, 'topText', text), output.width - 24).length *
+                size *
+                1.15) /
+              2,
+          )
+        : Math.max(10, size * 0.2),
+      output.width - 24,
+      size * 1.15,
+      c.lineWidth > 0,
+    )
+    const bottom = opt(input, 'bottomText')
+    const lines = wrappedLines(c, bottom, output.width - 24).length
+    drawWrapped(
+      c,
+      bottom,
+      output.width / 2,
+      placement === 'bars'
+        ? bar + source.height + Math.max(8, (bar - lines * size * 1.15) / 2)
+        : output.height - 12 - lines * size * 1.15,
+      output.width - 24,
+      size * 1.15,
+      c.lineWidth > 0,
+    )
+  } else {
+    const position = opt(input, 'position', 'bottom'),
+      x = position === 'custom' ? (output.width * num(input, 'textX', 50)) / 100 : output.width / 2
+    const y =
+      placement === 'above'
+        ? Math.max(8, (bar - captionLines * size * 1.2) / 2)
+        : placement === 'below'
+          ? source.height + Math.max(8, (bar - captionLines * size * 1.2) / 2)
+          : position === 'top'
+            ? 12
+            : position === 'center'
+              ? output.height / 2 - (captionLines * size * 1.2) / 2
+              : position === 'custom'
+                ? (output.height * num(input, 'textY', 90)) / 100
+                : output.height - captionLines * size * 1.2 - 12
+    drawWrapped(c, text, x, y, output.width - 24, size * 1.2, c.lineWidth > 0)
+  }
+  c.restore()
+  return output
+}
+function drawSocialHeadline(output: HTMLCanvasElement, input: KitInput) {
+  const c = ctx(output),
+    size = clamp(num(input, 'fontSize', 64), 8, 256),
+    x = (output.width * num(input, 'headlineX', 8)) / 100,
+    y = (output.height * num(input, 'headlineY', 65)) / 100,
+    max = output.width * clamp(num(input, 'headlineWidth', 84) / 100, 0.1, 1)
+  c.fillStyle = `rgba(0,0,0,${clamp(num(input, 'overlayOpacity', 25) / 100, 0, 1)})`
+  c.fillRect(0, 0, output.width, output.height)
+  c.font = `bold ${size}px ${captionFont(input)}`
+  c.textBaseline = 'top'
+  c.fillStyle = opt(input, 'color', '#ffffff')
+  const lines = drawWrapped(c, input.text || opt(input, 'caption'), x, y, max, size * 1.2)
+  if (opt(input, 'subheading')) {
+    c.font = `${size * 0.45}px ${captionFont(input)}`
+    drawWrapped(c, opt(input, 'subheading'), x, y + lines * size * 1.2 + 12, max, size * 0.6)
+  }
+}
+function drawImageFrame(base: HTMLCanvasElement, slug: string, input: KitInput): HTMLCanvasElement {
+  const width = base.width,
+    height = base.height,
+    pad = clamp(num(input, 'size', slug === 'image-border' ? 32 : 48), 0, 512),
+    device = opt(input, 'deviceColor', '#1f2937'),
+    background = opt(input, 'background', '#e2e8f0')
+  if (slug === 'image-border') {
+    const shadow = clamp(num(input, 'shadow'), 0, 200),
+      sx = clamp(num(input, 'shadowX'), -200, 200),
+      sy = clamp(num(input, 'shadowY', 8), -200, 200),
+      extra = shadow ? Math.ceil(shadow * 2 + Math.max(Math.abs(sx), Math.abs(sy))) : 0
+    const out = canvas(width + pad * 2 + extra * 2, height + pad * 2 + extra * 2),
+      c = ctx(out),
+      radius = clamp(num(input, 'radius'), 0, Math.min(width, height) / 2)
+    c.save()
+    c.shadowColor = opt(input, 'shadowColor', '#1f2937')
+    c.shadowBlur = shadow
+    c.shadowOffsetX = sx
+    c.shadowOffsetY = sy
+    c.fillStyle = background
+    c.beginPath()
+    c.roundRect(extra, extra, width + pad * 2, height + pad * 2, radius + pad)
+    c.fill()
+    c.restore()
+    c.save()
+    c.beginPath()
+    c.roundRect(extra + pad, extra + pad, width, height, radius)
+    c.clip()
+    c.drawImage(base, extra + pad, extra + pad)
+    c.restore()
+    return out
+  }
+  const phone = slug === 'phone-mockup',
+    laptop = slug === 'laptop-mockup',
+    windows = slug === 'windows-window-frame',
+    bar = phone ? 0 : laptop ? 0 : 38,
+    bezel = phone ? 12 : laptop ? 12 : 4,
+    bottom = phone ? 16 : laptop ? 26 : 4,
+    notch = phone ? 24 : 0,
+    lip = laptop ? 46 : 0
+  const extra = laptop ? 50 : 0,
+    out = canvas(width + 2 * (pad + bezel + extra), height + 2 * pad + bezel + bottom + bar + lip),
+    c = ctx(out),
+    left = pad + bezel + extra,
+    top = pad + bezel + bar
+  c.fillStyle = background
+  c.fillRect(0, 0, out.width, out.height)
+  c.fillStyle = device
+  c.beginPath()
+  c.roundRect(
+    left - bezel,
+    top - bezel - bar,
+    width + bezel * 2,
+    height + bezel + bottom + bar,
+    phone ? 42 : laptop ? 16 : 10,
+  )
+  c.fill()
+  c.save()
+  c.beginPath()
+  c.roundRect(left, top, width, height, phone ? 32 : laptop ? 4 : 0)
+  c.clip()
+  c.drawImage(base, left, top)
+  c.restore()
+  if (phone) {
+    c.fillStyle = device
+    c.beginPath()
+    c.roundRect(left + width * 0.3, top - 1, width * 0.4, notch, [0, 0, 16, 16])
+    c.fill()
+    c.fillStyle = '#ffffffaa'
+    c.beginPath()
+    c.roundRect(left + width * 0.35, top + height - 13, width * 0.3, 4, 2)
+    c.fill()
+    c.fillStyle = device
+    c.fillRect(left - bezel - 3, top + height * 0.2, 3, 50)
+    c.fillRect(left + width + bezel, top + height * 0.25, 3, 65)
+  } else if (laptop) {
+    c.fillStyle = '#94a3b8'
+    c.beginPath()
+    const y = top + height + bottom
+    c.moveTo(left - bezel, y)
+    c.lineTo(left + width + bezel, y)
+    c.lineTo(out.width - pad, y + lip * 0.7)
+    c.quadraticCurveTo(out.width - pad, y + lip, pad + out.width / 2 - pad, y + lip)
+    c.lineTo(pad, y + lip)
+    c.lineTo(pad, y + lip * 0.7)
+    c.closePath()
+    c.fill()
+    c.fillStyle = '#64748b'
+    c.beginPath()
+    c.roundRect(out.width / 2 - width * 0.12, y, width * 0.24, 8, [0, 0, 6, 6])
+    c.fill()
+    c.fillStyle = '#94a3b8'
+    c.beginPath()
+    c.arc(out.width / 2, pad + 6, 2, 0, Math.PI * 2)
+    c.fill()
+  } else if (windows) {
+    c.fillStyle = '#e2e8f0'
+    c.font = '13px Arial'
+    c.textAlign = 'left'
+    c.textBaseline = 'middle'
+    c.fillText(opt(input, 'title', 'Preview'), left + 12, top - bar / 2, width - 130)
+    c.strokeStyle = '#e2e8f0'
+    c.lineWidth = 1.2
+    const y = top - bar / 2,
+      x = left + width - 100
+    c.beginPath()
+    c.moveTo(x, y + 3)
+    c.lineTo(x + 11, y + 3)
+    c.stroke()
+    c.strokeRect(x + 36, y - 5, 10, 10)
+    c.beginPath()
+    c.moveTo(x + 72, y - 5)
+    c.lineTo(x + 82, y + 5)
+    c.moveTo(x + 82, y - 5)
+    c.lineTo(x + 72, y + 5)
+    c.stroke()
+  } else {
+    ;['#fb7185', '#fbbf24', '#34d399'].forEach((v, n) => {
+      c.fillStyle = v
+      c.beginPath()
+      c.arc(left + 16 + n * 19, top - 19, 5, 0, Math.PI * 2)
+      c.fill()
+    })
+  }
+  return out
+}
 export async function runImage(
   slug: string,
   input: KitInput,
   context: KitContext = {},
 ): Promise<KitResult> {
+  if (slug === 'image-effects') {
+    const effect = opt(input, 'effect', 'duotone')
+    if (!IMAGE_EFFECTS.includes(effect)) throw new Error('Choose a supported image effect.')
+    slug = (
+      {
+        duotone: 'duotone-generator',
+        halftone: 'halftone-generator',
+        sketch: 'photo-to-sketch',
+        emboss: 'emboss-image',
+        edges: 'edge-detection',
+        posterize: 'posterize-image',
+        threshold: 'threshold-image',
+        grayscale: 'grayscale-image',
+        sepia: 'sepia-filter',
+        invert: 'invert-image',
+        pixelate: 'image-pixelate',
+        blur: 'blur-image',
+        sharpen: 'sharpen-image',
+        colorize: 'colorize-image',
+        vignette: 'vignette-effect',
+        grain: 'film-grain',
+        gamma: 'gamma-correction',
+        hue: 'hue-shift',
+        solarize: 'solarize-image',
+        saturation: 'color-saturation',
+        brightness: 'color-brightness',
+      } as Record<string, string>
+    )[effect]!
+  }
+  const sequentialBatch =
+    slug.startsWith('batch-') ||
+    ['batch-images', 'image-transform', 'image-watermark', 'image-convert'].includes(slug) ||
+    /-to-(png|jpg|webp)$/.test(slug)
+  if (sequentialBatch && input.files.length > 1) {
+    const files: KitFile[] = []
+    for (const [index, file] of input.files.entries()) {
+      if (context.signal?.aborted) throw new Error('Processing cancelled.')
+      context.progress?.(`Processing image ${index + 1} of ${input.files.length}`)
+      const result = await runImage(slug, { ...input, files: [file] }, context)
+      for (const entry of result.files || []) {
+        const duplicate = files.some((other) => other.name === entry.name)
+        files.push({ ...entry, name: duplicate ? `${index + 1}-${entry.name}` : entry.name })
+      }
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    }
+    return { files, preview: 'image' }
+  }
+  if (['remove-metadata', 'exif-remover'].includes(slug)) {
+    requireFile(input)
+    const files: KitFile[] = [],
+      summary: unknown[] = []
+    for (const file of input.files) {
+      const original = new Uint8Array(await file.arrayBuffer()),
+        clean = stripImageMetadata(original, opt(input, 'preserveProfile', 'true') === 'true')
+      files.push({
+        name: filename(file.name, '.' + clean.extension),
+        blob: new Blob([clean.bytes], { type: clean.type }),
+      })
+      summary.push({
+        file: file.name,
+        originalBytes: original.length,
+        outputBytes: clean.bytes.length,
+        removedBytes: original.length - clean.bytes.length,
+      })
+    }
+    return { files, preview: 'image', text: JSON.stringify(summary, null, 2) }
+  }
+  let paletteResult: KitResult | undefined
+  if (
+    ['image-color-blindness', 'color-blindness-simulator'].includes(slug) &&
+    opt(input, 'palette').trim()
+  ) {
+    const values = opt(input, 'palette')
+      .split(/[\s,;]+/)
+      .filter(Boolean)
+    if (values.length > 100) throw new Error('Compare up to 100 palette colors.')
+    const entries = values.map((value) => {
+      const original = imageHex(value),
+        simulated = simulateVision(
+          hex(original),
+          opt(input, 'vision', 'deuteranopia'),
+          clamp(num(input, 'severity', 100) / 100, 0, 1),
+        )
+      return {
+        original,
+        simulated: '#' + simulated.map((c) => c.toString(16).padStart(2, '0')).join(''),
+      }
+    })
+    paletteResult = {
+      text: JSON.stringify(entries, null, 2),
+      html: `<div style="display:grid;gap:8px">${entries.map((p) => `<div style="display:flex;min-height:60px"><span style="flex:1;background:${p.original};padding:10px;color:#111;text-shadow:0 0 3px white">${p.original}</span><span style="flex:1;background:${p.simulated};padding:10px;color:#111;text-shadow:0 0 3px white">${p.simulated}</span></div>`).join('')}</div>`,
+    }
+    if (!input.files.length) return paletteResult
+  }
+  if (slug === 'css-pattern-generator') {
+    const css = patternCss(
+      opt(input, 'pattern', 'dots'),
+      opt(input, 'color', '#ff6b00'),
+      opt(input, 'background', '#ffffff'),
+      num(input, 'size', 32),
+      num(input, 'stroke', 2),
+    )
+    return { text: css, html: `<div style="min-height:280px;${css}"></div>` }
+  }
   if (slug === 'image-to-base64') {
     const f = requireFile(input)
     return textResult(
@@ -225,12 +764,20 @@ export async function runImage(
       metadata: await exifr.parse(file).catch(() => null),
     })
   }
-  const generated = generators.has(slug),
+  const generated = generators.has(slug) || slug === 'social-image-maker',
     images: HTMLImageElement[] = []
+  let sourcePixels = 0
   for (const f of input.files) {
     if (context.signal?.aborted) throw new Error('Processing cancelled.')
-    images.push(await loadImage(f))
+    const image = await loadImage(f)
+    sourcePixels += image.width * image.height
+    if (sourcePixels > 128000000)
+      throw new Error(
+        'Open images totaling less than 128 megapixels, or process them in smaller batches.',
+      )
+    images.push(image)
   }
+  if (context.signal?.aborted) throw new Error('Processing cancelled.')
   if (!generated && !images.length) throw new Error('Choose an image first.')
   const first = images[0]
   if (slug === 'image-dimensions')
@@ -244,57 +791,65 @@ export async function runImage(
       })),
     )
   const cropping = slug.includes('crop') || slug === 'photo-editor' || slug === 'image-transform'
-  const croppedWidth =
-    first && cropping
-      ? Math.min(
-          (first.width * num(input, 'cropWidth', 100)) / 100,
-          first.width * (1 - num(input, 'cropX') / 100),
-        )
-      : first?.width
-  const croppedHeight =
-    first && cropping
-      ? Math.min(
-          (first.height * num(input, 'cropHeight', 100)) / 100,
-          first.height * (1 - num(input, 'cropY') / 100),
-        )
-      : first?.height
-  const width =
-    socialSizes[slug]?.[0] ||
-    num(input, 'width') ||
-    croppedWidth ||
-    (slug === 'text-favicon' ? 256 : 1200)
-  const height =
-    socialSizes[slug]?.[1] ||
-    num(input, 'height') ||
-    (first
-      ? Math.round((croppedHeight! * width) / croppedWidth!)
-      : slug === 'text-favicon'
-        ? 256
-        : 630)
+  const region = first
+    ? cropRegion(first.width, first.height, cropping ? input.options : {})
+    : undefined
+  const dimensions = resizeDimensions(
+    cropping ? region?.width || 1200 : first?.width || 1200,
+    cropping ? region?.height || 630 : first?.height || 630,
+    input.options,
+  )
+  const preset = socialSizes[slug] ? socialPreset(slug, input.options) : undefined
+  const width = preset?.width || (slug === 'text-favicon' ? 256 : dimensions.width)
+  const height = preset?.height || (slug === 'text-favicon' ? 256 : dimensions.height)
+  if (
+    opt(input, 'format') === 'svg' &&
+    (slug === 'placeholder-image' || slug === 'mesh-gradient-generator')
+  ) {
+    if (width > 8192 || height > 8192 || width * height > 24000000)
+      throw new Error('Use dimensions up to 8192 px and 24 megapixels.')
+    const svg =
+      slug === 'mesh-gradient-generator'
+        ? meshSvg(
+            width,
+            height,
+            meshPoints(opt(input, 'mesh', '#f9a8d4,#a5b4fc,#fdba74')),
+            opt(input, 'background', '#ffffff'),
+          )
+        : `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${imageHex(opt(input, 'background', '#e2e8f0'))}"/><text x="50%" y="50%" text-anchor="middle" dominant-baseline="middle" font-family="Arial,sans-serif" font-size="${num(input, 'size', 48)}" fill="${imageHex(opt(input, 'color', '#64748b'))}">${xmlEscape(opt(input, 'caption') || `${width} × ${height}`)}</text></svg>`
+    return fileResult(slug + '.svg', svg, 'image/svg+xml', 'image')
+  }
   const base = canvas(width, height),
     baseContext = ctx(base)
   baseContext.fillStyle = opt(input, 'background', '#ffffff')
   if (generated || opt(input, 'format') === 'jpeg') baseContext.fillRect(0, 0, width, height)
-  if (generated) {
+  if (slug === 'social-image-maker') {
+    baseContext.fillRect(0, 0, width, height)
+    if (first) drawSocialPhoto(baseContext, first, width, height, input)
+  } else if (generated) {
     if (slug.includes('gradient') || slug === 'background-generator') {
       const gradient = baseContext.createLinearGradient(0, 0, width, height)
-      gradient.addColorStop(0, opt(input, 'color'))
-      gradient.addColorStop(1, opt(input, 'background'))
+      gradient.addColorStop(0, opt(input, 'color', '#ff6b00'))
+      gradient.addColorStop(1, opt(input, 'background', '#ffffff'))
       baseContext.fillStyle = gradient
       baseContext.fillRect(0, 0, width, height)
       if (slug === 'mesh-gradient-generator') {
-        const radial = baseContext.createRadialGradient(
-          width * 0.7,
-          height * 0.2,
-          0,
-          width * 0.7,
-          height * 0.2,
-          width * 0.7,
-        )
-        radial.addColorStop(0, '#ffffffaa')
-        radial.addColorStop(1, '#ffffff00')
-        baseContext.fillStyle = radial
+        baseContext.fillStyle = opt(input, 'background', '#ffffff')
         baseContext.fillRect(0, 0, width, height)
+        for (const point of meshPoints(opt(input, 'mesh', '#f9a8d4,#a5b4fc,#fdba74'))) {
+          const radial = baseContext.createRadialGradient(
+            (width * point.x) / 100,
+            (height * point.y) / 100,
+            0,
+            (width * point.x) / 100,
+            (height * point.y) / 100,
+            (Math.max(width, height) * point.radius) / 100,
+          )
+          radial.addColorStop(0, point.color)
+          radial.addColorStop(1, point.color + '00')
+          baseContext.fillStyle = radial
+          baseContext.fillRect(0, 0, width, height)
+        }
       }
     } else if (slug === 'noise-texture-generator') {
       const d = baseContext.getImageData(0, 0, width, height)
@@ -304,14 +859,7 @@ export async function runImage(
       }
       baseContext.putImageData(d, 0, 0)
     } else if (slug.includes('pattern')) {
-      const size = Math.max(4, num(input, 'size', 32))
-      baseContext.fillStyle = opt(input, 'color')
-      for (let y = size / 2; y < height; y += size)
-        for (let x = size / 2; x < width; x += size) {
-          baseContext.beginPath()
-          baseContext.arc(x, y, Math.max(1, size / 8), 0, Math.PI * 2)
-          baseContext.fill()
-        }
+      drawPattern(baseContext, width, height, input)
     } else {
       baseContext.fillStyle = opt(input, 'color')
       baseContext.textAlign = 'center'
@@ -320,7 +868,7 @@ export async function runImage(
       baseContext.fillText(
         slug === 'text-favicon'
           ? (input.text || opt(input, 'caption')).slice(0, 3)
-          : opt(input, 'caption'),
+          : opt(input, 'caption') || `${width} × ${height}`,
         width / 2,
         height / 2,
       )
@@ -330,22 +878,22 @@ export async function runImage(
         `background-color: ${opt(input, 'background')};\nbackground-image: radial-gradient(${opt(input, 'color')} 1px, transparent 1px);\nbackground-size: ${num(input, 'size', 32)}px ${num(input, 'size', 32)}px;`,
       )
   } else if (first) {
-    const sx = (num(input, 'cropX') / 100) * first.width,
-      sy = (num(input, 'cropY') / 100) * first.height
-    const sw = Math.min(first.width - sx, (first.width * num(input, 'cropWidth', 100)) / 100),
-      sh = Math.min(first.height - sy, (first.height * num(input, 'cropHeight', 100)) / 100)
     if (slug.includes('crop') || slug === 'photo-editor' || slug === 'image-transform')
-      baseContext.drawImage(first, sx, sy, sw, sh, 0, 0, width, height)
-    else if (socialSizes[slug]) {
-      const scale = Math.max(width / first.width, height / first.height)
       baseContext.drawImage(
         first,
-        (width - first.width * scale) / 2,
-        (height - first.height * scale) / 2,
-        first.width * scale,
-        first.height * scale,
+        region!.x,
+        region!.y,
+        region!.width,
+        region!.height,
+        0,
+        0,
+        width,
+        height,
       )
-    } else baseContext.drawImage(first, 0, 0, width, height)
+    else if (socialSizes[slug]) {
+      drawSocialPhoto(baseContext, first, width, height, input)
+    } else if (slug.includes('mockup')) drawSocialPhoto(baseContext, first, width, height, input)
+    else baseContext.drawImage(first, 0, 0, width, height)
   }
   if (['color-extractor', 'image-palette'].includes(slug)) {
     const small = canvas(100, 100)
@@ -367,22 +915,51 @@ export async function runImage(
   }
   if (slug === 'image-to-ascii') {
     const small = canvas(
-      Math.min(160, num(input, 'columns', 80)),
+      Math.min(240, Math.max(10, num(input, 'columns', 80))),
       Math.max(
         1,
-        Math.round((base.height / base.width) * Math.min(160, num(input, 'columns', 80)) * 0.5),
+        Math.min(
+          4096,
+          Math.round(
+            (base.height / base.width) *
+              Math.min(240, Math.max(10, num(input, 'columns', 80))) *
+              0.5,
+          ),
+        ),
       ),
     )
+    ctx(small).fillStyle = '#ffffff'
+    ctx(small).fillRect(0, 0, small.width, small.height)
     ctx(small).drawImage(base, 0, 0, small.width, small.height)
     const data = ctx(small).getImageData(0, 0, small.width, small.height).data,
-      chars = '@%#*+=-:. '
+      mode = opt(input, 'asciiMode', 'ascii'),
+      chars = mode === 'blocks' ? '█▓▒░ ' : '@%#*+=-:. '
     let out = ''
+    let html = ''
     for (let y = 0; y < small.height; y++) {
       for (let x = 0; x < small.width; x++) {
         const p = (y * small.width + x) * 4
-        out += chars[Math.min(9, Math.floor(((data[p]! + data[p + 1]! + data[p + 2]!) / 765) * 9))]
+        const raw = (data[p]! * 0.2126 + data[p + 1]! * 0.7152 + data[p + 2]! * 0.0722) / 255,
+          brightness = opt(input, 'invert') === 'true' ? 1 - raw : raw
+        const char = chars[Math.min(chars.length - 1, Math.floor(brightness * (chars.length - 1)))]!
+        out += char
+        html += `<span style="color:rgb(${data[p]},${data[p + 1]},${data[p + 2]})">${char === ' ' ? '&nbsp;' : char}</span>`
       }
       out += '\n'
+      html += '\n'
+    }
+    if (mode === 'colored-html') {
+      const document = `<!doctype html><meta charset="utf-8"><title>ASCII image</title><pre style="margin:0;background:#111;white-space:pre;font:${clamp(num(input, 'fontSize', 10), 5, 32)}px/1 monospace">${html}</pre>`
+      return {
+        text: out,
+        html: document,
+        files: [
+          {
+            name: 'ascii-image.html',
+            blob: new Blob([document], { type: 'text/html;charset=utf-8' }),
+          },
+        ],
+      }
     }
     return textResult(out)
   }
@@ -417,14 +994,37 @@ export async function runImage(
         : vertical
           ? 1
           : images.length,
-      rows = Math.ceil(images.length / columns)
-    output = canvas(width * columns, height * rows)
+      rows = Math.ceil(images.length / columns),
+      labelHeight =
+        slug === 'contact-sheet' && opt(input, 'labels', 'true') === 'true'
+          ? clamp(num(input, 'labelSize', 14), 8, 72) * 1.8
+          : 0
+    output = canvas(width * columns, (height + labelHeight) * rows)
     const c = ctx(output)
     c.fillStyle = opt(input, 'background')
-    c.fillRect(0, 0, output.width, output.height)
-    images.forEach((image, n) =>
-      c.drawImage(image, (n % columns) * width, Math.floor(n / columns) * height, width, height),
-    )
+    if (!(slug === 'sprite-sheet-generator' && opt(input, 'transparent', 'true') === 'true'))
+      c.fillRect(0, 0, output.width, output.height)
+    images.forEach((image, n) => {
+      const x = (n % columns) * width,
+        y = Math.floor(n / columns) * (height + labelHeight)
+      if (slug === 'contact-sheet') {
+        const ratio = Math.min(width / image.width, height / image.height)
+        c.drawImage(
+          image,
+          x + (width - image.width * ratio) / 2,
+          y + (height - image.height * ratio) / 2,
+          image.width * ratio,
+          image.height * ratio,
+        )
+      } else c.drawImage(image, x, y, width, height)
+      if (labelHeight) {
+        c.font = `${num(input, 'labelSize', 14)}px Arial`
+        c.textAlign = 'center'
+        c.textBaseline = 'middle'
+        c.fillStyle = opt(input, 'color', '#1f2937')
+        c.fillText(input.files[n]!.name, x + width / 2, y + height + labelHeight / 2, width - 8)
+      }
+    })
   } else if (['image-rotate', 'batch-rotate', 'image-transform', 'photo-editor'].includes(slug)) {
     const angle =
       (num(input, 'rotation', slug === 'photo-editor' || slug === 'image-transform' ? 0 : 90) *
@@ -437,6 +1037,11 @@ export async function runImage(
     const c = ctx(output)
     c.translate(output.width / 2, output.height / 2)
     c.rotate(angle)
+    const flip = opt(input, 'flip', 'none')
+    c.scale(
+      flip === 'horizontal' || flip === 'both' ? -1 : 1,
+      flip === 'vertical' || flip === 'both' ? -1 : 1,
+    )
     c.drawImage(base, -width / 2, -height / 2)
   } else if (slug === 'image-flip') {
     baseContext.save()
@@ -466,32 +1071,7 @@ export async function runImage(
     slug.includes('window-frame') ||
     slug === 'screenshot-studio'
   ) {
-    const pad = slug === 'image-border' ? num(input, 'size', 32) : 48,
-      titlebar =
-        slug.includes('window') || slug.includes('browser') || slug === 'screenshot-studio' ? 38 : 0
-    output = canvas(width + pad * 2, height + pad * 2 + titlebar)
-    const c = ctx(output)
-    c.fillStyle = opt(input, 'background')
-    c.fillRect(0, 0, output.width, output.height)
-    c.fillStyle = '#1e293b'
-    c.beginPath()
-    c.roundRect(
-      pad - 4,
-      pad - 4,
-      width + 8,
-      height + titlebar + 8,
-      slug.includes('phone') ? 28 : 10,
-    )
-    c.fill()
-    if (titlebar) {
-      ;['#fb7185', '#fbbf24', '#34d399'].forEach((color, n) => {
-        c.fillStyle = color
-        c.beginPath()
-        c.arc(pad + 16 + n * 19, pad + 17, 5, 0, 7)
-        c.fill()
-      })
-    }
-    c.drawImage(base, pad, pad + titlebar)
+    output = drawImageFrame(base, slug, input)
   } else if (['image-pixelate', 'pixel-art-maker', 'image-redact'].includes(slug)) {
     const factor = Math.max(2, num(input, 'size', 16)),
       small = canvas(
@@ -500,7 +1080,10 @@ export async function runImage(
       )
     ctx(small).drawImage(base, 0, 0, small.width, small.height)
     baseContext.imageSmoothingEnabled = false
-    if (slug === 'image-redact') {
+    if (
+      slug === 'image-redact' ||
+      (slug === 'image-pixelate' && opt(input, 'region') === 'selection')
+    ) {
       const x = (width * num(input, 'cropX')) / 100,
         y = (height * num(input, 'cropY')) / 100,
         w = (width * num(input, 'cropWidth', 100)) / 100,
@@ -509,10 +1092,10 @@ export async function runImage(
       baseContext.beginPath()
       baseContext.rect(x, y, w, h)
       baseContext.clip()
-      if (opt(input, 'redaction') === 'blur') {
+      if (slug === 'image-redact' && opt(input, 'redaction') === 'blur') {
         baseContext.filter = `blur(${factor}px)`
         baseContext.drawImage(first!, 0, 0, width, height)
-      } else if (opt(input, 'redaction') === 'pixelate')
+      } else if (slug === 'image-pixelate' || opt(input, 'redaction') === 'pixelate')
         baseContext.drawImage(small, 0, 0, width, height)
       else {
         baseContext.fillStyle = '#111111'
@@ -523,19 +1106,47 @@ export async function runImage(
   } else if (
     slug === 'blur-image' ||
     slug === 'hue-shift' ||
+    slug === 'color-saturation' ||
+    slug === 'color-brightness' ||
     slug === 'image-filters' ||
     slug === 'image-effects'
   ) {
     output = canvas(width, height)
     const c = ctx(output)
+    const looks: Record<string, string> = {
+      none: 'none',
+      noir: 'grayscale(1) contrast(1.25)',
+      warm: 'sepia(.28) saturate(1.2)',
+      cool: 'hue-rotate(15deg) saturate(.85)',
+      matte: 'contrast(.85) brightness(1.08) saturate(.8)',
+      vintage: 'sepia(.5) contrast(.9)',
+      fade: 'contrast(.75) brightness(1.15)',
+      dramatic: 'contrast(1.5) saturate(.75)',
+      grayscale: 'grayscale(1)',
+      sepia: 'sepia(1)',
+      invert: 'invert(1)',
+    }
+    const look = opt(input, 'filmLook', 'none')
+    if (slug === 'image-filters' && !Object.hasOwn(looks, look))
+      throw new Error('Choose a supported film look.')
     c.filter =
       slug === 'blur-image'
         ? `blur(${num(input, 'amount', 50) / 5}px)`
         : slug === 'hue-shift'
           ? `hue-rotate(${num(input, 'amount', 50) * 3.6}deg)`
           : slug === 'image-filters'
-            ? `sepia(${num(input, 'amount', 50)}%) contrast(110%)`
-            : `saturate(${100 + num(input, 'amount', 50) * 3}%) contrast(120%)`
+            ? looks[look]!
+            : slug === 'color-saturation'
+              ? `saturate(${num(input, 'amount', 50) * 2}%)`
+              : slug === 'color-brightness'
+                ? `brightness(${num(input, 'amount', 50) * 2}%)`
+                : `saturate(${100 + num(input, 'amount', 50) * 3}%) contrast(120%)`
+    if (slug === 'image-filters') {
+      c.filter = 'none'
+      c.drawImage(base, 0, 0)
+      c.filter = looks[look]!
+      c.globalAlpha = clamp(num(input, 'amount', 100) / 100, 0, 1)
+    }
     c.drawImage(base, 0, 0)
   } else if (slug === 'halftone-generator') {
     const original = baseContext.getImageData(0, 0, width, height).data,
@@ -579,57 +1190,82 @@ export async function runImage(
       c.fillText(caption, 20, Math.max(30, output.height - 20), output.width - 40)
     }
   }
-  if (
-    [
-      'meme-generator',
-      'add-caption',
-      'add-text-to-image',
-      'image-watermark',
-      'social-image-maker',
-    ].includes(slug)
-  ) {
-    const c = ctx(output)
-    c.font = `bold ${num(input, 'size', 32)}px sans-serif`
-    c.textAlign = 'center'
-    c.textBaseline = 'bottom'
-    const text = input.text || opt(input, 'caption')
-    c.lineWidth = 4
-    c.strokeStyle = '#000000'
-    c.fillStyle = opt(input, 'color')
-    c.strokeText(text, output.width / 2, output.height - 24, output.width - 32)
-    c.fillText(text, output.width / 2, output.height - 24, output.width - 32)
-  }
+  if (['meme-generator', 'add-caption', 'add-text-to-image', 'image-watermark'].includes(slug))
+    output = captionImage(output, slug, input)
+  if (slug === 'social-image-maker') drawSocialHeadline(output, input)
   if (slug === 'image-compare') {
-    if (!images[1]) throw new Error('Choose two images to compare.')
-    const c = ctx(output)
-    c.drawImage(
-      images[1],
-      images[1].width / 2,
-      0,
-      images[1].width / 2,
-      images[1].height,
-      width / 2,
-      0,
-      width / 2,
-      height,
-    )
-    c.strokeStyle = '#ff6b00'
-    c.lineWidth = 3
-    c.beginPath()
-    c.moveTo(width / 2, 0)
-    c.lineTo(width / 2, height)
-    c.stroke()
+    if (images.length !== 2) throw new Error('Choose exactly two images to compare.')
+    const c = ctx(output),
+      position = clamp(num(input, 'comparePosition', 50), 0, 100) / 100
+    c.save()
+    if (opt(input, 'compareMode', 'slider') === 'difference') {
+      c.globalCompositeOperation = 'difference'
+      c.drawImage(images[1]!, 0, 0, width, height)
+    } else {
+      c.beginPath()
+      c.rect(0, 0, width * position, height)
+      c.clip()
+      c.drawImage(images[1]!, 0, 0, width, height)
+    }
+    c.restore()
   }
   if (slug === 'favicon-generator' || slug === 'image-to-ico' || slug === 'text-favicon') {
-    const icon = canvas(192, 192)
-    ctx(icon).drawImage(output, 0, 0, 192, 192)
-    return {
-      files: [
-        { name: 'favicon-192.png', blob: await canvasBlob(icon) },
-        { name: 'favicon.ico', blob: await ico(output) },
-      ],
-      preview: 'image',
+    const files: KitFile[] = []
+    let icoBase: HTMLCanvasElement | undefined
+    for (const size of [16, 32, 48, 64, 128, 180, 192, 256, 512]) {
+      const icon = canvas(size, size),
+        c = ctx(icon)
+      if (opt(input, 'transparent', 'true') !== 'true') {
+        c.fillStyle = opt(input, 'background', '#ffffff')
+        c.fillRect(0, 0, size, size)
+      }
+      const scale =
+        opt(input, 'iconFit', 'contain') === 'cover'
+          ? Math.max(size / output.width, size / output.height)
+          : Math.min(size / output.width, size / output.height)
+      c.drawImage(
+        output,
+        (size - output.width * scale) / 2,
+        (size - output.height * scale) / 2,
+        output.width * scale,
+        output.height * scale,
+      )
+      if (size === 256) icoBase = icon
+      files.push({
+        name:
+          size === 180
+            ? 'apple-touch-icon.png'
+            : size === 192 || size === 512
+              ? `android-chrome-${size}x${size}.png`
+              : `favicon-${size}x${size}.png`,
+        blob: await canvasBlob(icon),
+      })
     }
+    files.push({ name: 'favicon.ico', blob: await ico(icoBase!) })
+    files.push({
+      name: 'site.webmanifest',
+      blob: new Blob(
+        [
+          JSON.stringify(
+            {
+              name: 'Your website',
+              short_name: 'Website',
+              icons: [
+                { src: 'android-chrome-192x192.png', sizes: '192x192', type: 'image/png' },
+                { src: 'android-chrome-512x512.png', sizes: '512x512', type: 'image/png' },
+              ],
+              theme_color: '#ffffff',
+              background_color: '#ffffff',
+              display: 'standalone',
+            },
+            null,
+            2,
+          ),
+        ],
+        { type: 'application/manifest+json' },
+      ),
+    })
+    return { files, preview: 'image' }
   }
   if (slug === 'app-icon-generator') {
     const files: KitFile[] = []
@@ -665,11 +1301,50 @@ export async function runImage(
   let format = opt(input, 'format', 'png')
   const target = /-to-(png|jpg|webp)$/.exec(slug)?.[1]
   if (target) format = target === 'jpg' ? 'jpeg' : target
-  if (['image-compress', 'batch-compress'].includes(slug)) format = 'jpeg'
+  if (['image-compress', 'batch-compress'].includes(slug)) format = opt(input, 'format', 'jpeg')
   if (slug === 'image-optimizer') format = 'webp'
+  if (format === 'jpeg') {
+    const c = ctx(output)
+    c.save()
+    c.globalCompositeOperation = 'destination-over'
+    c.fillStyle = opt(input, 'background', '#ffffff')
+    c.fillRect(0, 0, output.width, output.height)
+    c.restore()
+  }
   const blob = await canvasBlob(output, format, num(input, 'quality', 85) / 100),
     actual = blob.type.split('/')[1] || 'png'
   const files: KitFile[] = [{ name: filename(input.files[0]?.name || slug, '.' + actual), blob }]
+  let spriteText: string | undefined
+  if (slug === 'sprite-sheet-generator') {
+    files[0]!.name = 'sprites.' + actual
+    const columns = clamp(Math.floor(num(input, 'columns', 3)), 1, 32)
+    const entries = images.map((_, index) => ({
+      name: input.files[index]!.name,
+      className: `sprite-${index + 1}-${input.files[index]!.name.replace(/\.[^.]+$/, '')
+        .toLowerCase()
+        .replace(/[^a-z0-9_-]+/g, '-')}`,
+      x: (index % columns) * width,
+      y: Math.floor(index / columns) * height,
+      width,
+      height,
+    }))
+    const css =
+      `.sprite { display: inline-block; background-image: url("${files[0]!.name.replace(/["\\\r\n]/g, '-')}"); background-repeat: no-repeat; }\n` +
+      entries
+        .map(
+          (entry) =>
+            `.${entry.className} { width: ${width}px; height: ${height}px; background-position: ${-entry.x}px ${-entry.y}px; }`,
+        )
+        .join('\n')
+    spriteText = css
+    files.push(
+      { name: 'sprites.css', blob: new Blob([css], { type: 'text/css' }) },
+      {
+        name: 'sprites.json',
+        blob: new Blob([JSON.stringify(entries, null, 2)], { type: 'application/json' }),
+      },
+    )
+  }
   const batches =
     slug.startsWith('batch-') || slug === 'batch-images' || slug === 'image-transform' || !!target
   if (batches && input.files.length > 1)
@@ -680,18 +1355,18 @@ export async function runImage(
       await new Promise((r) => setTimeout(r, 0))
     }
   return {
+    ...paletteResult,
     files,
     preview: 'image',
-    ...(slug === 'sprite-sheet-generator'
+    ...(spriteText ? { text: spriteText } : {}),
+    ...(['image-compress', 'batch-compress'].includes(slug)
       ? {
           text: JSON.stringify(
-            images.map((im, n) => ({
-              name: input.files[n]!.name,
-              x: (n % num(input, 'columns', 3)) * width,
-              y: Math.floor(n / num(input, 'columns', 3)) * height,
-              width,
-              height,
-            })),
+            {
+              originalBytes: input.files[0]!.size,
+              outputBytes: blob.size,
+              savedPercent: Number((100 - (blob.size / input.files[0]!.size) * 100).toFixed(1)),
+            },
             null,
             2,
           ),

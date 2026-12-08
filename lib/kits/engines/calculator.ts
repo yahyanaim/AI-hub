@@ -430,38 +430,104 @@ add(
 add(
   'viewport-calculator',
   [
-    n('value', 'Pixels', 100),
+    n('value', 'Value', 100),
     n('width', 'Viewport width', 1440),
     n('height', 'Viewport height', 900),
+    choice('direction', 'Direction', ['pixels to viewport', 'viewport to pixels']),
+    choice('unit', 'Input viewport unit', ['vw', 'vh', 'vmin', 'vmax']),
   ],
-  (i) => ({
-    vw: (value(i) / positive(num(i, 'width'), 'Width')) * 100,
-    vh: (value(i) / positive(num(i, 'height'), 'Height')) * 100,
-  }),
+  (i) => {
+    const width = positive(num(i, 'width'), 'Width'),
+      height = positive(num(i, 'height'), 'Height')
+    const dimensions = {
+      vw: width,
+      vh: height,
+      vmin: Math.min(width, height),
+      vmax: Math.max(width, height),
+    }
+    if (opt(i, 'direction') === 'viewport to pixels') {
+      const unit = opt(i, 'unit', 'vw')
+      if (!Object.hasOwn(dimensions, unit)) throw new Error('Choose vw, vh, vmin or vmax.')
+      return { result: (value(i) * dimensions[unit as keyof typeof dimensions]) / 100, unit: 'px' }
+    }
+    return Object.fromEntries(
+      Object.entries(dimensions).map(([unit, dimension]) => [unit, (value(i) / dimension) * 100]),
+    )
+  },
 )
 add(
   'grid-calculator',
-  [n('width', 'Container width', 1200), n('columns', 'Columns', 12), n('gap', 'Gap', 24)],
-  (i) => ({
-    columnWidth:
-      (num(i, 'width') - (num(i, 'columns') - 1) * num(i, 'gap')) /
-      positive(num(i, 'columns'), 'Columns'),
-  }),
+  [
+    n('value', 'Value to snap (px)', 37),
+    n('step', 'Grid step (px)', 8),
+    choice('rounding', 'Snap direction', ['nearest', 'down', 'up']),
+  ],
+  (i) => {
+    const step = positive(num(i, 'step', 8), 'Grid step'),
+      original = num(i, 'value', 37),
+      nearest = Math.round(original / step) * step,
+      down = Math.floor(original / step) * step,
+      up = Math.ceil(original / step) * step,
+      result =
+        opt(i, 'rounding', 'nearest') === 'down'
+          ? down
+          : opt(i, 'rounding', 'nearest') === 'up'
+            ? up
+            : nearest
+    return { value: original, step, result, difference: result - original, nearest, down, up }
+  },
 )
-add('golden-ratio', [n('value', 'Whole length', 100)], (i) => ({
-  longer: value(i) / ((1 + Math.sqrt(5)) / 2),
-  shorter: value(i) - value(i) / ((1 + Math.sqrt(5)) / 2),
-}))
+add(
+  'golden-ratio',
+  [
+    n('value', 'Length / base type size', 100),
+    choice('mode', 'Mode', ['split', 'type scale']),
+    n('steps', 'Scale steps', 8),
+  ],
+  (i) => {
+    const phi = (1 + Math.sqrt(5)) / 2
+    if (opt(i, 'mode') === 'type scale') {
+      const steps = num(i, 'steps', 8)
+      if (!Number.isSafeInteger(steps) || steps < 1 || steps > 30)
+        throw new Error('Use 1–30 scale steps.')
+      return {
+        ratio: phi,
+        scale: Array.from(
+          { length: steps },
+          (_, index) => positive(value(i), 'Base size') * phi ** index,
+        ),
+      }
+    }
+    return { longer: value(i) / phi, shorter: value(i) - value(i) / phi }
+  },
+)
 add(
   'spacing-calculator type-scale',
-  [n('base', 'Base size (px)', 16), n('ratio', 'Scale ratio', 1.25), n('steps', 'Steps', 8)],
-  (i) =>
-    Object.fromEntries(
-      Array.from({ length: Math.min(30, Math.max(1, num(i, 'steps'))) }, (_, x) => [
-        `step-${x}`,
-        num(i, 'base') * num(i, 'ratio') ** x,
-      ]),
-    ),
+  [
+    n('base', 'Base size (px)', 16),
+    n('ratio', 'Scale ratio', 1.25),
+    n('steps', 'Steps', 8),
+    choice('format', 'Output format', ['values', 'css']),
+  ],
+  (i) => {
+    const steps = num(i, 'steps', 8)
+    if (!Number.isSafeInteger(steps) || steps < 1 || steps > 30)
+      throw new Error('Use 1–30 scale steps.')
+    const base = positive(num(i, 'base', 16), 'Base size'),
+      ratio = positive(num(i, 'ratio', 1.25), 'Scale ratio')
+    const scale = Object.fromEntries(
+      Array.from({ length: steps }, (_, x) => [`step-${x}`, base * ratio ** x]),
+    )
+    if (Object.values(scale).some((value) => !Number.isFinite(value)))
+      throw new Error('This scale is too large.')
+    return opt(i, 'format') === 'css'
+      ? ':root {\n' +
+          Object.entries(scale)
+            .map(([key, value]) => `  --${key}: ${Number(value.toFixed(4))}px;`)
+            .join('\n') +
+          '\n}'
+      : scale
+  },
 )
 add(
   'clamp-generator responsive-font-calculator',
@@ -563,9 +629,49 @@ add(
     }
   },
 )
-add('unit-converter', [n('value', 'Meters', 1)], (i) =>
-  Object.fromEntries(Object.entries(units.length!).map(([k, v]) => [k, value(i) / v])),
-)
+const unitFamilies: Record<string, Record<string, number>> = {
+  length: units.length!,
+  mass: units.weight!,
+  temperature: { Celsius: 1, Fahrenheit: 1, Kelvin: 1 },
+  data: units.bytes!,
+  speed: units.speed!,
+  area: units.area!,
+  volume: units.volume!,
+}
+export function unitConverterFields(options: Record<string, string> = {}): KitField[] {
+  const family = Object.hasOwn(unitFamilies, options.family || '') ? options.family! : 'length'
+  const names = Object.keys(unitFamilies[family]!)
+  return [
+    { ...choice('family', 'Unit family', Object.keys(unitFamilies)), value: family },
+    n('value', 'Value', 1),
+    choice('from', 'From', names),
+    { ...choice('to', 'To', names), value: names[1] || names[0]! },
+  ]
+}
+add('unit-converter', unitConverterFields(), (i) => {
+  const family = opt(i, 'family', 'length')
+  if (!Object.hasOwn(unitFamilies, family)) throw new Error('Choose a supported unit family.')
+  const map = unitFamilies[family]!,
+    names = Object.keys(map),
+    from = opt(i, 'from', names[0]!),
+    to = opt(i, 'to', names[1] || names[0]!)
+  if (!Object.hasOwn(map, from) || !Object.hasOwn(map, to))
+    throw new Error(`Choose ${family} units for both From and To.`)
+  const original = num(i, 'value', 1)
+  let result: number
+  if (family === 'temperature') {
+    const celsius =
+      from === 'Celsius'
+        ? original
+        : from === 'Kelvin'
+          ? original - 273.15
+          : ((original - 32) * 5) / 9
+    if (celsius < -273.15 - 1e-9) throw new Error('Temperature cannot be below absolute zero.')
+    result =
+      to === 'Celsius' ? celsius : to === 'Kelvin' ? celsius + 273.15 : (celsius * 9) / 5 + 32
+  } else result = (original * map[from]!) / map[to]!
+  return { value: original, family, from, to, result }
+})
 add('date-difference duration-calculator', dateFields, (i) => {
   const ms = date(i, 'end').valueOf() - date(i).valueOf()
   return {
@@ -896,11 +1002,12 @@ add(
 )
 add(
   'roi-calculator',
-  [n('value', 'Investment cost', 1000), n('other', 'Final value', 1500)],
-  (i) => ({
-    profit: num(i, 'other') - value(i),
-    ROIPercent: ((num(i, 'other') - value(i)) / positive(value(i), 'Investment cost')) * 100,
-  }),
+  [n('value', 'Investment cost', 1000), n('other', 'Final value', 1500), n('years', 'Holding period (years)', 1)],
+  (i) => {
+    const initial = positive(value(i), 'Investment cost'), final = num(i, 'other'), years = positive(num(i,'years',1),'Holding period')
+    if (final < 0) throw new Error('Final value cannot be negative.')
+    return { profit: final-initial, ROIPercent: (final-initial)/initial*100, annualizedReturnPercent: ((final/initial)**(1/years)-1)*100 }
+  },
 )
 add(
   'freelance-rate-calculator',
@@ -909,26 +1016,39 @@ add(
     n('expenses', 'Annual expenses', 10000),
     n('hours', 'Billable hours per week', 25),
     n('weeks', 'Working weeks', 46),
+    n('tax', 'Estimated tax (%)', 20),
+    n('dayHours', 'Billable hours per day', 8),
   ],
-  (i) => ({
-    hourlyRate:
-      (value(i) + num(i, 'expenses')) /
-      positive(num(i, 'hours') * num(i, 'weeks'), 'Annual billable hours'),
-  }),
-)
-add(
-  'profit-margin markup-calculator',
-  [n('cost', 'Cost', 70), n('price', 'Selling price', 100)],
   (i) => {
-    const cost = num(i, 'cost'),
-      price = num(i, 'price')
-    return {
-      profit: price - cost,
-      marginPercent: ((price - cost) / positive(price, 'Price')) * 100,
-      markupPercent: ((price - cost) / positive(cost, 'Cost')) * 100,
-    }
+    const income=value(i), expenses=num(i,'expenses'), tax=num(i,'tax',20)/100, dayHours=positive(num(i,'dayHours',8),'Hours per day')
+    if (income<0 || expenses<0 || tax<0 || tax>=1) throw new Error('Use non-negative income/expenses and tax below 100%.')
+    const annualRevenue = income/(1-tax)+expenses, annualHours=positive(num(i,'hours'),'Hours per week')*positive(num(i,'weeks'),'Working weeks'), hourlyRate=annualRevenue/annualHours
+    return { hourlyRate, dayRate:hourlyRate*dayHours, annualRevenue, estimatedTax:income/(1-tax)-income, note:'Flat tax estimate applied to profit after expenses.' }
   },
 )
+add('profit-margin', [n('cost', 'Cost', 70), n('price', 'Selling price', 100)], (i) => {
+  const cost = num(i, 'cost'),
+    price = num(i, 'price')
+  return {
+    profit: price - cost,
+    marginPercent: ((price - cost) / positive(price, 'Price')) * 100,
+    markupPercent: ((price - cost) / positive(cost, 'Cost')) * 100,
+  }
+})
+add('markup-calculator', [n('cost', 'Cost', 100), n('markup', 'Markup (%)', 25)], (i) => {
+  const cost = num(i, 'cost', 100),
+    markup = num(i, 'markup', 25)
+  if (cost < 0 || markup < 0) throw new Error('Cost and markup must be zero or greater.')
+  const profit = (cost * markup) / 100,
+    sellingPrice = cost + profit
+  return {
+    cost,
+    markupPercent: markup,
+    profit,
+    sellingPrice,
+    marginPercent: sellingPrice ? (profit / sellingPrice) * 100 : 0,
+  }
+})
 add(
   'break-even-calculator',
   [
@@ -936,18 +1056,54 @@ add(
     n('price', 'Price per unit', 100),
     n('cost', 'Variable cost per unit', 40),
   ],
-  (i) => ({
-    unitsToBreakEven: Math.ceil(
-      num(i, 'fixed') / positive(num(i, 'price') - num(i, 'cost'), 'Unit contribution'),
-    ),
-  }),
+  (i) => {
+    const fixed = num(i, 'fixed'),
+      price = num(i, 'price'),
+      cost = num(i, 'cost')
+    if (fixed < 0 || cost < 0) throw new Error('Costs must be zero or greater.')
+    const units = fixed / positive(price - cost, 'Unit contribution')
+    return {
+      unitsToBreakEven: Math.ceil(units),
+      exactUnits: units,
+      breakEvenRevenue: units * price,
+      minimumWholeUnitsRevenue: Math.ceil(units) * price,
+    }
+  },
 )
 add(
   'revenue-calculator',
-  [n('price', 'Price per unit', 25), n('quantity', 'Units sold', 100)],
-  (i) => ({ revenue: num(i, 'price') * num(i, 'quantity') }),
+  [
+    n('price', 'Price per unit', 25),
+    n('quantity', 'Units sold per month', 100),
+    n('growth', 'Monthly growth (%)', 0),
+    n('months', 'Projection months', 12),
+  ],
+  (i) => {
+    const price = num(i, 'price'),
+      quantity = num(i, 'quantity'),
+      growth = num(i, 'growth'),
+      months = num(i, 'months', 12)
+    if (price < 0 || quantity < 0 || growth < -100)
+      throw new Error('Price and quantity cannot be negative; growth must be at least −100%.')
+    if (!Number.isSafeInteger(months) || months < 1 || months > 1200)
+      throw new Error('Project 1–1,200 months.')
+    const revenue = price * quantity,
+      projection = Array.from({ length: months }, (_, index) => ({
+        month: index + 1,
+        revenue: revenue * (1 + growth / 100) ** index,
+      }))
+    const totalRevenue = projection.reduce((total, month) => total + month.revenue, 0)
+    if (!Number.isFinite(totalRevenue)) throw new Error('This projection is too large.')
+    return { revenue, projection, totalRevenue }
+  },
 )
-add('commission-calculator', percentFields, (i) => ({ commission: value(i) * rate(i) }))
+add('commission-calculator', [...percentFields, n('base', 'Base earnings', 0)], (i) => {
+  const base = num(i, 'base'),
+    commission = value(i) * rate(i)
+  if (base < 0 || value(i) < 0 || rate(i) < 0)
+    throw new Error('Sales, commission rate and base earnings must be zero or greater.')
+  return { base, commission, totalEarnings: base + commission }
+})
 add(
   'roas-calculator',
   [n('revenue', 'Advertising revenue', 5000), n('cost', 'Advertising spend', 1000)],
@@ -976,7 +1132,8 @@ add(
 )
 
 export const CALCULATOR_SLUGS = Object.keys(CALCULATORS)
-export function calculatorFields(slug: string) {
+export function calculatorFields(slug: string, options: Record<string, string> = {}) {
+  if (slug === 'unit-converter') return unitConverterFields(options)
   return CALCULATORS[slug]?.fields || []
 }
 export async function runCalculator(slug: string, input: KitInput): Promise<KitResult> {

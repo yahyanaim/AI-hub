@@ -1,6 +1,14 @@
+import { fancyVariants } from './social-text'
 import type { Kit, KitField } from './types'
 import { calculatorFields } from './engines/calculator'
 import { field, kitFields, number, select } from './catalog'
+import { mediaParityFields } from './media-parity-fields'
+import { developerSecurityFields, updateDeveloperSecurityOption } from './developer-tools/fields'
+import { dataParityFields } from './data-parity/fields'
+import { documentParityFields } from './document-parity/fields'
+import { fileParityFields } from './file-tools/fields'
+import { imageParityFields } from './image-parity-fields'
+import { pdfParityFields } from './pdf-parity-fields'
 
 const keys = (kit: Kit): string[] => {
   const s = kit.slug
@@ -148,9 +156,298 @@ const keys = (kit: Kit): string[] => {
   if (kit.engine === 'files') return s === 'batch-rename' ? ['prefix', 'find', 'replace'] : []
   return []
 }
-export function workspaceFields(kit: Kit): KitField[] {
-  if (kit.engine === 'calculator') return calculatorFields(kit.slug)
+export function workspaceFields(kit: Kit, options: Record<string, string> = {}): KitField[] {
+  if (kit.slug === 'fancy-text-generator')
+    return [select('style', 'Unicode style', ['All styles', ...Object.keys(fancyVariants(''))])]
+  const override =
+    mediaParityFields(kit, options) ||
+    developerSecurityFields(kit, options) ||
+    dataParityFields(kit, options) ||
+    documentParityFields(kit) ||
+    fileParityFields(kit, options) ||
+    imageParityFields(kit, options) ||
+    pdfParityFields(kit, options)
+  if (override) return override
+  if (kit.engine === 'calculator') return calculatorFields(kit.slug, options)
   if (kit.engine === 'document') return kitFields(kit)
+  if (kit.slug === 'font-inspector')
+    return [
+      field(
+        'specimen',
+        'Type specimen',
+        'The quick brown fox jumps over the lazy dog.\nABCDEFGHIJKLMNOPQRSTUVWXYZ\nabcdefghijklmnopqrstuvwxyz\n0123456789',
+        'textarea',
+      ),
+      number('fontSize', 'Font size (px)', 42, 8, 160),
+      number('letterSpacing', 'Letter spacing (px)', 0, -10, 30, 0.1),
+    ]
+  if (kit.slug === 'css-blob-generator')
+    return [
+      field('color', 'Blob color', '#ff6b00', 'color'),
+      number('width', 'Width (px)', 260, 16, 2000),
+      number('height', 'Height (px)', 260, 16, 2000),
+      number('rotation', 'Rotation (degrees)', 0, -360, 360),
+      ...[60, 40, 30, 70, 40, 30, 70, 60].map((value, index) =>
+        number(
+          'radius' + index,
+          `${index < 4 ? 'Horizontal' : 'Vertical'} ${['top-left', 'top-right', 'bottom-right', 'bottom-left'][index % 4]} (%)`,
+          value,
+          0,
+          100,
+        ),
+      ),
+    ]
+  if (kit.slug === 'palette-generator')
+    return [
+      field('color', 'Base color', '#ff6b00', 'color'),
+      select('mode', 'Palette mode', ['harmony', 'shades', 'tints', 'scale']),
+      ...(options.mode === undefined || options.mode === 'harmony'
+        ? [
+            select('harmony', 'Harmony', [
+              'analogous',
+              'complementary',
+              'split-complementary',
+              'triadic',
+              'tetradic',
+              'monochromatic',
+            ]),
+          ]
+        : []),
+      ...((options.mode && options.mode !== 'harmony') || options.harmony === 'monochromatic'
+        ? [number('count', 'Colors', 8, 2, 24, 1)]
+        : []),
+    ]
+  if (kit.slug === 'text-shadow-generator')
+    return [
+      field('color', 'Text color', '#ff6b00', 'color'),
+      field('background', 'Shadow color', '#1f2937', 'color'),
+      select('preset', 'Shadow style', ['custom', '3d', 'neo-brutal']),
+      ...(options.preset === '3d'
+        ? [number('depth', '3D depth', 8, 1, 40, 1)]
+        : [
+            number('offsetX', 'Shadow X (px)', 2, -200, 200),
+            number('offsetY', 'Shadow Y (px)', 4, -200, 200),
+            number('blur', 'Blur (px)', 6, 0, 200),
+            number('opacity', 'Opacity (%)', 50, 0, 100),
+            {
+              ...field('layers', 'Shadow layers (optional JSON)', '', 'textarea'),
+              hint: 'Example: [{"x":1,"y":2,"blur":3,"color":"#000000","opacity":0.4}]',
+            },
+          ]),
+    ]
+  if (kit.slug === 'neumorphism-generator')
+    return [
+      field('color', 'Surface color', '#e0e5ec', 'color'),
+      select('surface', 'Surface', ['flat', 'concave', 'convex', 'pressed']),
+      select('light', 'Light source', ['top-left', 'top-right', 'bottom-right', 'bottom-left']),
+      number('size', 'Corner radius (px)', 24, 0, 256),
+      number('distance', 'Shadow distance (px)', 12, 0, 100),
+      number('blur', 'Shadow blur (px)', 24, 0, 200),
+      number('intensity', 'Shadow intensity (%)', 20, 0, 100),
+    ]
+  if (kit.slug === 'css-button-generator')
+    return [
+      select('variant', 'Button style', ['solid', 'outline', 'soft', 'neo-brutal']),
+      field('color', 'Primary color', '#ff6b00', 'color'),
+      field('background', 'Label color', '#ffffff', 'color'),
+      number('size', 'Corner radius (px)', 12, 0, 256),
+      number('fontSize', 'Font size (px)', 16, 8, 100),
+      number('paddingX', 'Horizontal padding (px)', 24, 0, 120),
+      number('paddingY', 'Vertical padding (px)', 12, 0, 120),
+    ]
+  if (kit.slug === 'font-pairing')
+    return [
+      select('headingFont', 'Heading font', [
+        'Georgia',
+        'Arial',
+        'Times New Roman',
+        'Courier New',
+        'Verdana',
+        'Trebuchet MS',
+        'system-ui',
+      ]),
+      select('bodyFont', 'Body font', [
+        'system-ui',
+        'Arial',
+        'Georgia',
+        'Verdana',
+        'Trebuchet MS',
+        'Times New Roman',
+        'Courier New',
+      ]),
+      number('headingSize', 'Heading size (px)', 42, 12, 160),
+      number('bodySize', 'Body size (px)', 17, 8, 72),
+      number('lineHeight', 'Body line height', 1.7, 1, 3, 0.1),
+    ]
+  if (kit.slug === 'find-replace')
+    return [
+      field('find', 'Find', ''),
+      field('replace', 'Replace with', ''),
+      select('mode', 'Search mode', ['literal', 'regex']),
+      { ...field('caseSensitive', 'Case sensitive', 'true', 'checkbox') },
+      ...(options.mode === 'regex' ? [field('flags', 'Regex flags', 'g')] : []),
+    ]
+  if (kit.slug === 'sql-formatter')
+    return [
+      select('dialect', 'SQL dialect', [
+        'sql',
+        'postgresql',
+        'mysql',
+        'mariadb',
+        'sqlite',
+        'transactsql',
+        'bigquery',
+        'snowflake',
+        'redshift',
+        'plsql',
+        'db2',
+        'hive',
+        'spark',
+        'trino',
+      ]),
+    ]
+  if (kit.slug === 'yaml-formatter') return [select('format', 'Output format', ['yaml', 'json'])]
+  if (kit.slug === 'unicode-converter')
+    return [
+      select('direction', 'Direction', ['auto', 'encode', 'decode']),
+      select('unicodeFormat', 'Notation', ['code-points', 'javascript']),
+    ]
+  if (kit.slug === 'smart-quotes') return [select('mode', 'Output quotes', ['straight', 'curly'])]
+  if (kit.slug === 'line-numbers')
+    return [
+      select('mode', 'Line numbers', ['add', 'remove']),
+      ...(options.mode === 'remove' ? [] : [number('start', 'Starting number', 1, 0, 1000000, 1)]),
+    ]
+  if (kit.slug === 'lorem-ipsum')
+    return [
+      select('mode', 'Generate', ['paragraphs', 'sentences', 'words']),
+      number('count', 'How many', 3, 1, 10000, 1),
+    ]
+  if (kit.slug === 'uuid-generator')
+    return [
+      select('uuidVersion', 'UUID version', ['v4', 'v7']),
+      number('count', 'How many', 1, 1, 1000, 1),
+    ]
+  if (kit.slug === 'nanoid-generator')
+    return [
+      number('count', 'How many', 1, 1, 1000, 1),
+      number('length', 'ID length', 21, 1, 1024, 1),
+      field(
+        'alphabet',
+        'Alphabet',
+        '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ_abcdefghijklmnopqrstuvwxyz-',
+      ),
+    ]
+  if (kit.slug === 'hash-generator')
+    return [
+      select('mode', 'Hash mode', ['hash', 'hmac']),
+      select('algorithm', 'Algorithm', ['SHA-256', 'SHA-384', 'SHA-512', 'SHA-1']),
+      ...(options.mode === 'hmac' ? [field('secret', 'HMAC key', '', 'password')] : []),
+    ]
+  if (kit.slug === 'base64') return [select('mode', 'Output', ['base64', 'data-url'])]
+  if (kit.slug === 'base64-decode')
+    return [
+      select('mode', 'Decode to', ['text', 'file']),
+      ...(options.mode === 'file' ? [field('filename', 'Download filename', 'decoded.bin')] : []),
+    ]
+  if (kit.slug === 'gradient-generator')
+    return [
+      select('gradientType', 'Gradient', ['linear', 'radial', 'conic']),
+      {
+        ...field(
+          'stops',
+          'Color stops (HEX color and optional % per line)',
+          '#ff6b00 0%\n#ffffff 100%',
+          'textarea',
+        ),
+        hint: 'Add 2–24 stops, e.g. #ff6b00 0% and #ffffff 100%.',
+      },
+      ...(options.gradientType === 'radial'
+        ? []
+        : [number('angle', 'Angle (degrees)', 135, -360, 360)]),
+      ...(['radial', 'conic'].includes(options.gradientType || '')
+        ? [
+            number('positionX', 'Center X (%)', 50, 0, 100),
+            number('positionY', 'Center Y (%)', 50, 0, 100),
+          ]
+        : []),
+      ...(options.gradientType === 'radial'
+        ? [select('shape', 'Shape', ['ellipse', 'circle'])]
+        : []),
+    ]
+  if (kit.slug === 'border-radius')
+    return [
+      field('color', 'Preview color', '#ff6b00', 'color'),
+      select('unit', 'Radius unit', ['px', '%']),
+      ...['topLeft', 'topRight', 'bottomRight', 'bottomLeft'].map((key, index) =>
+        number(
+          key,
+          ['Top left', 'Top right', 'Bottom right', 'Bottom left'][index]!,
+          24,
+          0,
+          options.unit === '%' ? 100 : 2048,
+        ),
+      ),
+    ]
+  if (kit.slug === 'css-shadow')
+    return [
+      field('background', 'Preview color', '#ffffff', 'color'),
+      field('color', 'Shadow color', '#0f172a', 'color'),
+      number('size', 'Corner radius (px)', 24, 0, 2048),
+      number('offsetX', 'Shadow X (px)', 0, -2048, 2048),
+      number('offsetY', 'Shadow Y (px)', 12, -2048, 2048),
+      number('blur', 'Blur (px)', 24, 0, 2048),
+      number('spread', 'Spread (px)', 0, -2048, 2048),
+      number('opacity', 'Opacity (%)', 25, 0, 100),
+      {
+        ...field('layers', 'Multiple shadows (optional JSON array)', '', 'textarea'),
+        hint: 'Overrides the single shadow. Example: [{"x":0,"y":8,"blur":16,"color":"#000000","opacity":0.2},{"x":0,"y":2,"blur":4,"opacity":0.1}]',
+      },
+    ]
+  if (kit.slug === 'audio-converter' || kit.slug === 'extract-audio')
+    return [
+      select('bitDepth', 'PCM bit depth', ['16', '24', '32']),
+      {
+        ...field('sampleRate', 'Sample rate (Hz or original)', 'original'),
+        hint: 'Keep original, or enter 8,000–192,000 Hz, e.g. 44100 or 48000.',
+      },
+      ...(kit.slug === 'extract-audio'
+        ? [
+            field('trim', 'Trim and fade a clip', 'false', 'checkbox'),
+            ...(options.trim === 'true'
+              ? [
+                  number('start', 'Clip start (seconds)', 0, 0, 86400, 0.1),
+                  number('duration', 'Clip duration (seconds)', 10, 0.01, 86400, 0.1),
+                  number('fadeIn', 'Fade in (seconds)', 0, 0, 60, 0.1),
+                  number('fadeOut', 'Fade out (seconds)', 0, 0, 60, 0.1),
+                ]
+              : []),
+          ]
+        : []),
+    ]
+  if (['audio-speed', 'audio-tempo', 'audio-pitch', 'video-speed'].includes(kit.slug))
+    return [
+      ...(kit.slug === 'audio-pitch'
+        ? [select('pitchMode', 'Pitch input', ['ratio', 'semitones'])]
+        : []),
+      ...(kit.slug === 'audio-pitch' && options.pitchMode === 'semitones'
+        ? [number('semitones', 'Semitone shift', 0, -24, 24, 1)]
+        : [
+            number(
+              'speed',
+              kit.slug === 'audio-pitch'
+                ? 'Pitch ratio (duration stays the same)'
+                : kit.slug === 'audio-tempo' || kit.slug === 'video-speed'
+                  ? 'Speed (audio pitch stays the same)'
+                  : 'Speed and pitch ratio',
+              1,
+              0.25,
+              4,
+              0.05,
+            ),
+          ]),
+      ...(kit.slug === 'video-speed' ? [select('format', 'Video format', ['mp4', 'webm'])] : []),
+    ]
   const selected = keys(kit)
   return [...kitFields(kit), number('rows', 'Grid rows', 3, 1, 32)]
     .filter((f) => selected.includes(f.key))
@@ -189,6 +486,20 @@ export function workspaceFields(kit: Kit): KitField[] {
         return field('separator', 'New separator', ';')
       return f
     })
+}
+/** Keep dependent selectors valid when the chosen unit family changes. */
+export function updateKitOption(
+  kit: Kit,
+  current: Record<string, string>,
+  key: string,
+  value: string,
+): Record<string, string> {
+  const next = updateDeveloperSecurityOption(current, key, value)
+  if (kit.slug === 'unit-converter' && key === 'family') {
+    for (const item of calculatorFields(kit.slug, next))
+      if (item.key === 'from' || item.key === 'to') next[item.key] = item.value
+  }
+  return next
 }
 export function acceptsFiles(kit: Kit): boolean {
   if (
@@ -275,8 +586,9 @@ export const KIT_NOTES: Record<string, string> = {
     'PDF permissions depend on reader support. Set an owner password to change restrictions later.',
   'http-client':
     'Sends a request directly to the endpoint you enter. Cross-origin requests require the endpoint to allow CORS. Browser restrictions cannot be bypassed.',
-  'video-speed': 'Changes video speed and removes the audio track.',
-  'audio-converter': 'Exports browser-processed audio as uncompressed WAV.',
+  'video-speed':
+    'Changes video speed while preserving audio and its pitch, when an audio track is present.',
+  'audio-converter': 'Exports WAV with your chosen 16, 24 or 32-bit PCM depth and sample rate.',
   'pdf-delete-blank':
     'Detects pages that are almost entirely white. Review the result before deleting the original.',
   'font-pairing': 'Previews a system serif and sans serif pairing with your own text.',
