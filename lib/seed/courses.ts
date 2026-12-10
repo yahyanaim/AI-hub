@@ -6968,7 +6968,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c244',
     slug: 'oracle-oci-ai-foundations-associate',
     name: 'Oracle OCI AI Foundations Associate (1Z0-1122-26)',
-    tagline: 'Free Oracle AI certification',
+    tagline: 'Free Oracle certification covering machine learning, generative AI, and OCI AI services',
     description:
       'Oracle\'s official AI foundations training covering machine learning, deep learning, generative AI, and OCI AI services. Prepare for the free OCI AI Foundations Associate certification exam (1Z0-1122-26).',
     url: 'https://mylearn.oracle.com/ou/learning-path/become-an-oci-ai-foundations-associate/163544',
@@ -6993,7 +6993,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c245',
     slug: 'oracle-agentic-ai-foundations-associate',
     name: 'Oracle Agentic AI Foundations Associate (1Z0-1157-26)',
-    tagline: 'Free Oracle agentic AI certification',
+    tagline: 'Free Oracle certification in AI agents, LLMs, reasoning, and tool integration',
     description:
       'Oracle\'s agentic AI foundations certification path covering AI agents, large language models, reasoning, planning, and tool use. Prepare for the free Agentic AI Foundations Associate exam (1Z0-1157-26).',
     url: 'https://mylearn.oracle.com/ou/exam-unproctored/agentic-ai-foundations-associate-1z0-1157-26/163239/273973',
@@ -7018,7 +7018,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c246',
     slug: 'microsoft-applied-skills-foundry-agents',
     name: 'Microsoft Applied Skills: Get Started Developing Agents in Microsoft Foundry',
-    tagline: 'Build your first Foundry agent',
+    tagline: 'Build AI agents in Microsoft Foundry and earn a free practical skills credential',
     description:
       'Microsoft\'s practical introduction to AI agent development in Foundry, covering agent configuration, model selection, instructions, and tool integration. Earn a free Applied Skills credential through a lab-based assessment.',
     url: 'https://learn.microsoft.com/en-us/credentials/applied-skills/get-started-developing-agents-in-microsoft-foundry/',
@@ -7043,7 +7043,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c247',
     slug: 'microsoft-applied-skills-ai-chat-workflows',
     name: 'Microsoft Applied Skills: Streamline Business Workflows with AI Chat',
-    tagline: 'Improve workflows with Copilot Chat',
+    tagline: 'Master Copilot Chat, effective prompting, and AI-powered business workflows',
     description:
       'Microsoft\'s practical AI productivity credential covering Copilot Chat, effective prompting, summarizing information, drafting content, and streamlining everyday business workflows. Includes a free skills assessment.',
     url: 'https://learn.microsoft.com/en-us/credentials/applied-skills/streamline-business-workflows-with-ai-chat/',
@@ -7068,7 +7068,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c248',
     slug: 'microsoft-applied-skills-copilot-studio-agent',
     name: 'Microsoft Applied Skills: Build an Agent in Microsoft Copilot Studio',
-    tagline: 'Build agents with Copilot Studio',
+    tagline: 'Build, configure, and test AI agents with Copilot Studio and earn a free credential',
     description:
       'Microsoft\'s hands-on Copilot Studio learning path covering agent creation, instructions, knowledge sources, and testing conversational workflows. Earn a free Applied Skills credential by completing a practical assessment.',
     url: 'https://learn.microsoft.com/en-us/credentials/applied-skills/build-an-agent-in-microsoft-copilot-studio/',
@@ -7093,7 +7093,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c249',
     slug: 'microsoft-applied-skills-foundry-chat-app',
     name: 'Microsoft Applied Skills: Develop a Generative AI Chat App Using the Microsoft Foundry SDK',
-    tagline: 'Build generative AI chat apps',
+    tagline: 'Develop generative AI chat applications using the Foundry SDK and earn a free credential',
     description:
       'Microsoft\'s hands-on generative AI development credential covering the Foundry SDK, model connections, chat interactions, and application development. Demonstrate your skills in a free lab-based assessment.',
     url: 'https://learn.microsoft.com/en-us/credentials/applied-skills/build-a-generative-ai-chat-app/',
@@ -7118,7 +7118,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c250',
     slug: 'microsoft-applied-skills-foundry-mcp',
     name: 'Microsoft Applied Skills: Integrate MCP Tools with Agents in Microsoft Foundry',
-    tagline: 'Integrate MCP with Foundry agents',
+    tagline: 'Connect MCP tools to Microsoft Foundry agents and earn a free practical credential',
     description:
       'Microsoft\'s practical AI agent integration credential covering Model Context Protocol (MCP), connecting external tools to Foundry agents, and testing tool-enabled workflows. Earn a free Applied Skills credential.',
     url: 'https://learn.microsoft.com/en-us/credentials/applied-skills/integrate-model-context-protocol-tools-with-agents-in-microsoft-foundry/',
@@ -7143,7 +7143,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c251',
     slug: 'aws-agentic-ai-microcredentials',
     name: 'AWS Agentic AI Microcredentials',
-    tagline: 'Three free AWS hands-on AI credentials',
+    tagline: 'Earn three free AWS microcredentials in AI agents, identity security, and databases',
     description:
       'Three practical AWS microcredentials covering agentic AI development, securing agent identities, and databases for AI agents. Demonstrate your cloud AI skills through hands-on assessments and earn free Credly badges.',
     url: 'https://skillbuilder.aws/certification/microcredentials',
@@ -7168,7 +7168,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c252',
     slug: 'databricks-generative-ai-fundamentals-accreditation',
     name: 'Databricks Generative AI Fundamentals Accreditation',
-    tagline: 'Free Databricks AI accreditation',
+    tagline: 'Learn LLM fundamentals and responsible generative AI with free Databricks accreditation',
     description:
       'Databricks\' introductory generative AI accreditation covering large language models, common AI applications, opportunities, limitations, and responsible use. Complete the learning materials and assessment to earn a free digital badge.',
     url: 'https://www.databricks.com/training/catalog/generative-ai-fundamentals-accreditation-1811',
@@ -7193,7 +7193,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c253',
     slug: 'anthropic-ai-fluency-framework',
     name: 'Anthropic AI Fluency: Framework and Foundations',
-    tagline: 'AI fluency with Claude Academy',
+    tagline: 'Master effective, responsible human-AI collaboration with Anthropic\'s free 4D course',
     description:
       'Anthropic\'s free AI Fluency course teaching effective human-AI collaboration through the 4D framework: Delegation, Description, Discernment, and Diligence. Includes practical exercises and a certificate of completion.',
     url: 'https://academy.claude.com/courses/ai-fluency-framework-foundations',
@@ -7218,7 +7218,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c254',
     slug: 'anthropic-ai-capabilities-limitations',
     name: 'Anthropic AI Capabilities and Limitations',
-    tagline: 'Understand AI capabilities and limits',
+    tagline: 'Explore how LLMs work, their capabilities, limitations, and responsible use',
     description:
       'Anthropic\'s free course exploring how AI models generate responses, their capabilities and limitations, and the importance of context and human evaluation. Includes a certificate of completion.',
     url: 'https://academy.claude.com/courses/ai-capabilities-and-limitations',
@@ -7243,7 +7243,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c255',
     slug: 'anthropic-claude-101',
     name: 'Anthropic Claude 101',
-    tagline: 'Get started with Claude',
+    tagline: 'Learn Claude\'s core features, effective prompting, and everyday AI workflows',
     description:
       'Anthropic\'s introductory Claude course covering core features, effective prompting, working with documents, and everyday AI-assisted tasks. Learn practical ways to collaborate with Claude and earn a free completion certificate.',
     url: 'https://anthropic.skilljar.com/claude-101',
@@ -7268,7 +7268,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c256',
     slug: 'ibm-skillsbuild-ai-fundamentals',
     name: 'IBM SkillsBuild: Artificial Intelligence Fundamentals',
-    tagline: 'Free IBM AI fundamentals badge',
+    tagline: 'Free IBM digital badge covering machine learning, NLP, computer vision, and AI ethics',
     description:
       'IBM\'s free SkillsBuild course covering artificial intelligence fundamentals, machine learning, natural language processing, computer vision, and AI ethics. Complete the learning activities to earn an IBM digital credential.',
     url: 'https://skills.yourlearning.ibm.com/activity/PLAN-7913EE1DB030',
@@ -7293,7 +7293,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c257',
     slug: 'ibm-skillsbuild-precise-prompts',
     name: 'IBM SkillsBuild: Craft Precise Prompts for AI Models',
-    tagline: 'Free IBM prompt engineering badge',
+    tagline: 'Master prompt design, refinement, and LLM response evaluation with a free IBM badge',
     description:
       'IBM\'s practical prompt engineering course covering clear instructions, contextual information, prompt refinement, and evaluating generative AI responses. Develop effective prompting skills and earn a free IBM digital badge.',
     url: 'https://ibm.biz/BdbkLm',
@@ -7318,7 +7318,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c258',
     slug: 'kaggle-intro-to-ai-ethics',
     name: 'Kaggle Learn: Intro to AI Ethics',
-    tagline: 'Free AI ethics micro-course',
+    tagline: 'Explore AI fairness, algorithmic bias, and responsible machine learning on Kaggle',
     description:
       'Kaggle\'s free introductory AI ethics micro-course exploring algorithmic bias, fairness, responsible model development, and the societal impact of machine learning. Includes practical learning exercises and a completion certificate.',
     url: 'https://www.kaggle.com/learn/intro-to-ai-ethics',
@@ -7343,7 +7343,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c259',
     slug: 'microsoft-learn-ai-training',
     name: 'Microsoft Learn: AI Training',
-    tagline: 'Free Microsoft AI learning badges',
+    tagline: 'Free Microsoft Learn modules covering machine learning, generative AI, and AI fundamentals',
     description:
       'Microsoft Learn\'s free self-paced training catalog covering AI fundamentals, machine learning, generative AI, and responsible AI through guided modules. Earn learning achievements; professional certification exams are separate and paid.',
     url: 'https://learn.microsoft.com/en-us/training/',
@@ -7368,7 +7368,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c260',
     slug: 'aws-educate-digital-badges',
     name: 'AWS Educate: Free Digital Badges',
-    tagline: 'Free AWS learning and badges',
+    tagline: 'Learn cloud and AI fundamentals with free AWS Educate training and digital badges',
     description:
       'AWS Educate\'s free self-paced learning platform covering cloud computing, foundational AWS services, and introductory AI and machine learning topics. Earn digital badges for eligible learning activities without a credit card.',
     url: 'https://aws.amazon.com/education/awseducate/',
@@ -7393,7 +7393,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c261',
     slug: 'salesforce-agentblazer-champion',
     name: 'Salesforce Agentblazer Champion 2026',
-    tagline: 'Free Agentforce beginner badge',
+    tagline: 'Explore Agentforce fundamentals and build your first AI agent with free Trailhead training',
     description:
       'Salesforce\'s free introductory Agentblazer learning path covering Agentforce, generative AI fundamentals, responsible AI, and building your first AI agent. Complete the Trailhead requirements to earn Champion status.',
     url: 'https://trailhead.salesforce.com/content/learn/trails/become-an-agentblazer-champion-2026',
@@ -7418,7 +7418,7 @@ In this season, consisting of 5 weekly live episodes, we will take you on a prac
     id: 'c262',
     slug: 'salesforce-agentblazer-innovator',
     name: 'Salesforce Agentblazer Innovator 2026',
-    tagline: 'Free advanced Agentforce learning badge',
+    tagline: 'Build and test Agentforce solutions with free intermediate Trailhead training',
     description:
       'Salesforce\'s free intermediate Agentblazer learning path covering practical Agentforce use cases, agent configuration, testing, and AI-powered workflows. Complete the Trailhead requirements to earn Innovator status.',
     url: 'https://trailhead.salesforce.com/content/learn/trails/become-an-agentblazer-innovator-2026',
