@@ -30,7 +30,7 @@ The application uses **Next.js App Router** for both the web interface and API r
 | **Resource discovery** | AI tools, developer tools, editing tools, courses, offers, and scholarships; category and pricing filters; search and a command palette |
 | **Kits** | 548 browser tools for images, PDF, text, code, data, design, media, files, business documents and everyday calculations; local favorites and recent tools |
 | **Find by Goal** | Natural-language resource matching with catalog-grounded candidates, validated model output, caching, and provider fallbacks |
-| **AI Career Advisor** | Streaming conversations, public GitHub profile context, CV assistance, learning guidance, and an integrated LaTeX workspace |
+| **AI Career Advisor** | Streaming conversations, public GitHub profile context, CV assistance and learning guidance |
 | **Career artifacts** | ATS CV preview and PDF export, portfolio generation and public sharing, saved learning calendars, rescheduling, and PDF/ICS exports |
 | **Accounts** | Registration, sign-in, email verification, password recovery, editable profiles, and chat-history synchronization |
 | **Mentoring & scholarships** | Partner programs, application forms, private document uploads, candidate evaluation, mentor management, and encrypted vouchers |
@@ -69,7 +69,7 @@ flowchart TD
 ```
 
 - **Catalog rendering:** server-only indexes provide initial cards, metadata, and related resources. Client components add filters and interactions, while `AppProvider` loads catalog slices according to the route.
-- **LaTeX workspace:** `/chat?tool=latex` opens the local multi-file editor inside the Career Advisor. Projects stay in IndexedDB; pdfLaTeX/XeLaTeX compile in a browser worker. AI edits use the existing authenticated chat API and require review before applying. See [LaTeX architecture and limits](docs/LATEX.md).
+- **LaTeX editor:** `/kits/text/latex-editor` converts local PDFs into LaTeX projects, edits multi-file sources, and compiles with pdfLaTeX or XeLaTeX in a browser worker. See [LaTeX architecture and limits](docs/LATEX.md).
 - **Kits:** an independent tool registry powers `/kits`, category pages and individual workspaces. Processing happens in the browser, with lazy-loaded libraries and workers. Files and tool inputs are not sent to application APIs. The HTTP client sends only the requests the user explicitly runs. See [Kits architecture and limitations](docs/KITS.md).
 - **Application services:** route handlers delegate to modules in `lib/server/` for authentication, storage, quotas, email, analytics, and mentoring.
 - **AI workflows:** chat, goal matching, and calendar generation use NVIDIA inference with request limits, bounded inputs, concurrency controls, and response validation.

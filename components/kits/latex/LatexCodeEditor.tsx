@@ -10,7 +10,6 @@ import { stex } from '@codemirror/legacy-modes/mode/stex'
 import { autocompletion, type CompletionContext } from '@codemirror/autocomplete'
 import { MAX_SOURCE_BYTES } from '@/lib/latex/project'
 
-export type LatexSelection = { from: number; to: number }
 export type LatexEditorHandle = {
   insert: (before: string, after?: string) => void
   goToLine: (line: number) => void
@@ -54,14 +53,13 @@ export const LatexCodeEditor = forwardRef<
   {
     value: string
     onChange: (value: string) => void
-    onSelection: (range: LatexSelection) => void
     onCompile: () => void
   }
->(function LatexCodeEditor({ value, onChange, onSelection, onCompile }, ref) {
+>(function LatexCodeEditor({ value, onChange, onCompile }, ref) {
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
-  const callbacks = useRef({ onChange, onSelection, onCompile })
-  callbacks.current = { onChange, onSelection, onCompile }
+  const callbacks = useRef({ onChange, onCompile })
+  callbacks.current = { onChange, onCompile }
   useImperativeHandle(
     ref,
     () => ({
@@ -169,10 +167,6 @@ export const LatexCodeEditor = forwardRef<
               !update.transactions.some((transaction) => transaction.annotation(externalUpdate))
             )
               callbacks.current.onChange(update.state.doc.toString())
-            if (update.selectionSet || update.docChanged) {
-              const { from, to } = update.state.selection.main
-              callbacks.current.onSelection({ from, to })
-            }
           }),
         ],
       }),

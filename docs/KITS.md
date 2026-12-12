@@ -47,7 +47,7 @@ These implementations close specific functional gaps; they do not certify comple
 - The image workspace provides crop handles, compression previews, format and quality controls, batch operations, interactive comparison and platform image guides. ZIP browsing reads the directory before extracting only the selected files.
 - Business tools render ten document types with their own fields and financial rules. Audio tools include measured peak normalization, pitch detection, waveform choices and controllable recorder formats.
 
-The LaTeX Kit reuses the complete local document editor from the Career Advisor in embedded mode. It hides the duplicate editor header and AI form; projects use the separate `kits-local` IndexedDB namespace. TeX engines load only on Compile. See [LaTeX architecture, runtime downloads and limits](LATEX.md).
+The LaTeX Kit imports PDFs as LaTeX projects locally. Selectable text becomes editable source, and pages without selectable text are included from the original PDF. The editor also imports existing LaTeX projects and compiles with pdfLaTeX or XeLaTeX. See [LaTeX architecture, runtime downloads and limits](LATEX.md).
 
 ## Processing and storage
 

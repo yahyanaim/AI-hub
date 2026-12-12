@@ -1,4 +1,4 @@
-import { createLatexProject } from './project'
+import { createLatexProject, type LatexFile } from './project'
 
 const article = String.raw`\documentclass[11pt]{article}
 \usepackage[T1]{fontenc}
@@ -69,22 +69,26 @@ const arabic = String.raw`\documentclass[12pt,a4paper]{article}
 \end{document}`
 
 export type LatexTemplate = 'article' | 'cv' | 'arabic'
+export async function loadArabicLatexFont(): Promise<LatexFile[]> {
+  const [font, license] = await Promise.all([
+    fetch('/fonts/Amiri-Regular.ttf'),
+    fetch('/licenses/amiri-ofl.txt'),
+  ])
+  if (!font.ok) throw new Error('The Arabic font could not be loaded. Please try again.')
+  if (!license.ok) throw new Error('The font license could not be loaded. Please try again.')
+  return [
+    { path: 'Amiri-Regular.ttf', bytes: new Uint8Array(await font.arrayBuffer()) },
+    { path: 'LICENSE-Amiri.txt', text: await license.text() },
+  ]
+}
+
 export async function newLatexTemplate(template: LatexTemplate = 'article') {
   const project = createLatexProject(
-    [{ path: 'main.tex', text: template === 'cv' ? cv : template === 'arabic' ? arabic : article }],
+    [
+      { path: 'main.tex', text: template === 'cv' ? cv : template === 'arabic' ? arabic : article },
+      ...(template === 'arabic' ? await loadArabicLatexFont() : []),
+    ],
     template === 'cv' ? 'My CV' : template === 'arabic' ? 'مستند عربي' : 'My document',
   )
-  if (template === 'arabic') {
-    const response = await fetch('/fonts/Amiri-Regular.ttf')
-    if (!response.ok) throw new Error('The Arabic font could not be loaded. Please try again.')
-    project.files.push({
-      path: 'Amiri-Regular.ttf',
-      bytes: new Uint8Array(await response.arrayBuffer()),
-    })
-    const license = await fetch('/licenses/amiri-ofl.txt')
-    if (!license.ok) throw new Error('The font license could not be loaded. Please try again.')
-    project.files.push({ path: 'LICENSE-Amiri.txt', text: await license.text() })
-    project.engine = 'xelatex'
-  }
   return project
 }
