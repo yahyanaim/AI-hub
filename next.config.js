@@ -70,7 +70,6 @@ const nextConfig = {
           { key: 'Content-Security-Policy', value: KITS_CSP },
         ],
       },
-      { source: '/chat', headers: [{ key: 'Content-Security-Policy', value: LATEX_CSP }] },
       { source: '/latex-assets/:path*', headers: [{ key: 'Content-Security-Policy', value: LATEX_CSP }, { key: 'Cache-Control', value: isProd ? 'public, max-age=31536000, immutable' : 'no-store' }] },
       {
         source: '/kits-assets/:path*',
@@ -79,7 +78,7 @@ const nextConfig = {
       {
         // Enforced app-wide CSP; routes that return their own strict sandbox CSP
         // (/p/*, /api/portfolio/raw, receipt preview) are excluded to avoid dual CSP headers.
-        source: '/((?!p/|chat(?:/|$)|latex-assets/|kits(?:/|$)|kits-assets/|api/portfolio/raw|api/admin/cv-credit-requests/receipt).*)',
+        source: '/((?!p/|latex-assets/|kits(?:/|$)|kits-assets/|api/portfolio/raw|api/admin/cv-credit-requests/receipt).*)',
         headers: [
           {
             key: 'Content-Security-Policy',

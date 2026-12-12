@@ -21,6 +21,8 @@ import {
 import { nonWhiteBounds } from '../lib/kits/pdf-tools/geometry'
 import { pdfParityFields } from '../lib/kits/pdf-parity-fields'
 import type { KitInput, KitResult } from '../lib/kits/types'
+import { importPdfAsLatex } from '../lib/latex/pdf-import'
+import { exportLatexZip } from '../lib/latex/project'
 const require = createRequire(import.meta.url)
 if (!Promise.withResolvers)
   Promise.withResolvers = <T>() => {
@@ -86,6 +88,40 @@ async function check(label: string, run: () => unknown) {
   console.log('ok    ' + label)
 }
 async function main() {
+  await check('PDF to LaTeX exports editable text and preserves pages without a text layer', async () => {
+    const input = await PDFDocument.create()
+    input.addPage().drawText(String.raw`Café: 50% & {team} \end{document}`, { x: 40, y: 600 })
+    input.addPage().drawRectangle({ x: 40, y: 500, width: 80, height: 30 })
+    input.addPage().drawText('Final page', { x: 40, y: 600 })
+    const file = new File([await input.save()], 'Example.pdf', { type: 'application/pdf' })
+    const { project, embeddedPages } = await importPdfAsLatex(file, render)
+    const source = project.files[0]!.text!
+    assert.equal(project.name, 'Example')
+    assert.equal(project.engine, 'xelatex')
+    assert.match(source, /Café: 50\\% \\& \\\{team\\\}/)
+    assert.ok(source.includes('\\textbackslash{}end\\{document\\}'))
+    assert.ok(source.includes('\\includepdf[pages=2,pagecommand={}]{original.pdf}'))
+    assert.match(source, /Final page/)
+    assert.equal(embeddedPages, 1)
+    assert.deepEqual(project.files[1]!.bytes, new Uint8Array(await file.arrayBuffer()))
+    assert.ok(exportLatexZip(project).size > 0)
+  })
+
+  await check('PDF to LaTeX rejects invalid PDFs and produces a standalone source for text PDFs', async () => {
+    const input = await PDFDocument.create()
+    input.addPage().drawText('Editable text', { x: 40, y: 600 })
+    const file = new File([await input.save()], 'Text only.pdf')
+    const { project, embeddedPages } = await importPdfAsLatex(file, render)
+    assert.equal(embeddedPages, 0)
+    assert.equal(project.engine, 'pdflatex')
+    assert.equal(project.files.length, 1)
+    assert.match(project.files[0]!.text!, /Editable text/)
+    await assert.rejects(
+      importPdfAsLatex(new File(['invalid file'], 'broken.pdf'), render),
+      /could not be opened/,
+    )
+  })
+
   const source = await PDFDocument.create(),
     font = await source.embedFont(StandardFonts.Helvetica)
   for (let index = 0; index < 17; index++) {
