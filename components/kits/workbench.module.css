@@ -14,6 +14,23 @@
 .appShell[data-collapsed='true'] {
   --kits-nav-width: 4.25rem;
 }
+.appShell[data-directory-root='true'] {
+  --kits-directory-scroll-offset: calc(var(--kits-navbar-height) + 1.5rem);
+  height: auto;
+  grid-template-rows: auto;
+  overflow: visible;
+}
+.appShell[data-directory-root='true'] .directoryPage {
+  height: auto;
+  overflow: visible;
+}
+@media (min-width: 1024px) {
+  .appShell[data-directory-root='true'] .appSidebar {
+    position: sticky;
+    top: calc(var(--kits-navbar-height) + 1rem);
+    height: calc(100dvh - var(--kits-navbar-height) - 2rem);
+  }
+}
 .appSidebar {
   display: flex;
   min-width: 0;
@@ -191,6 +208,9 @@
 .directoryPage > * {
   max-width: 82rem;
   margin-inline: auto;
+}
+.directoryCollection {
+  scroll-margin-top: var(--kits-directory-scroll-offset, 1.5rem);
 }
 .toolPage {
   min-width: 0;
@@ -803,6 +823,15 @@
   }
 }
 @media (max-width: 1023px) {
+  .appShell[data-directory-root='true'] {
+    --kits-directory-scroll-offset: calc(var(--kits-navbar-height) + 4.5rem);
+  }
+  .appShell[data-directory-root='true'] .mobileHeader {
+    position: sticky;
+    z-index: 20;
+    top: var(--kits-navbar-height);
+    backdrop-filter: blur(16px);
+  }
   .appShell,
   .appShell[data-collapsed='true'] {
     --kits-nav-width: 15rem;
