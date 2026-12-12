@@ -265,6 +265,8 @@ export default function RootLayout({
               <div className="container-page">
                 <SupportReminder />
               </div>
+            </ChatBare>
+            <ChatBare showInKits>
               <FooterGate />
             </ChatBare>
           </div>

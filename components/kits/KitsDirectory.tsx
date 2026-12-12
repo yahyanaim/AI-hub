@@ -10,6 +10,7 @@ import { useKitPreferences } from '@/lib/kits/preferences'
 import { KitsDashboard } from './KitsDashboard'
 import { KitCard } from './KitCard'
 import { KitPagination, useKitPagination } from './KitPagination'
+import styles from './workbench.module.css'
 
 export function KitsDirectory({ category = 'all' }: { category?: string }) {
   const params = useSearchParams()
@@ -66,7 +67,10 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
           categoryOptions: [],
         }}
       />
-      <div ref={collection} className="mb-6 scroll-mt-6 space-y-3 border-b border-border pb-4">
+      <div
+        ref={collection}
+        className={`${styles.directoryCollection} mb-6 space-y-3 border-b border-border pb-4`}
+      >
         <div className="liquid-glass-control flex h-12 flex-1 items-center gap-3 rounded-2xl px-4">
           <FacetedGlyph kind="search" className="h-4 w-4 shrink-0" />
           <input

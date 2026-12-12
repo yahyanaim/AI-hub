@@ -1,7 +1,6 @@
 import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { KitsDirectory } from '@/components/kits/KitsDirectory'
-import { Footer } from '@/components/layout/Footer'
 import { SITE_HERO_IMAGE, SITE_URL } from '@/lib/site'
 import { KITS } from '@/lib/kits/catalog'
 
@@ -14,11 +13,8 @@ export const metadata: Metadata = {
 }
 export default function KitsPage() {
   return (
-    <>
-      <Suspense>
-        <KitsDirectory />
-      </Suspense>
-      <Footer />
-    </>
+    <Suspense>
+      <KitsDirectory />
+    </Suspense>
   )
 }
