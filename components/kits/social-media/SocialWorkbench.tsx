@@ -1,5 +1,10 @@
 'use client'
 import { useEffect, useRef, useState, useMemo } from 'react'
+import Link from 'next/link'
+import { Source, Transcript, ResultCard } from './SocialResults'
+import { SocialArt } from './SocialArt'
+import { hints, suggestions, formats, tools } from './presentation'
+import styles from './social.module.css'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { getTurnstileHeaders } from '@/lib/client/turnstile'
 import {
@@ -30,14 +35,12 @@ const errors: Record<string, string> = {
   rate: 'You have reached the lookup limit. Please try again later.',
   busy: 'This tool is busy. Please try again in a few minutes.',
   offline: 'The lookup service is temporarily unavailable.',
-  timeout: 'The provider took too long to respond. Please try again later.',
+  timeout: 'Monid took too long to respond. Your input is still here. Try again in a moment.',
   forbidden: 'Browser verification failed. Refresh the page and try again.',
   provider: 'The provider did not return a supported public result.',
 }
 const control =
   'liquid-glass-control inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-xs font-semibold disabled:opacity-50'
-const fieldClass =
-  'liquid-glass-control min-w-0 rounded-xl bg-transparent px-4 py-3 text-sm text-foreground outline-none focus:ring-2 focus:ring-brand-orange/60'
 export default function SocialWorkbench({
   kit,
   onStatus,
@@ -58,7 +61,8 @@ function Lookup({
   name: string
   onStatus: (s: string) => void
 }) {
-  const { field, platform, group, description } = socialTools[slug]
+  const tool = socialTools[slug]
+  const { field, platform, group, description } = tool
   const [value, setValue] = useState('')
   const [filter, setFilter] = useState('')
   const [sort, setSort] = useState('')
@@ -96,15 +100,17 @@ function Lookup({
   useEffect(() => () => active.current?.abort(), [])
   useEffect(() => {
     onStatus(
-      busy
-        ? 'Looking up…'
-        : entry
-          ? (entry.cached ? 'Cached' : 'Retrieved') +
-            ' · ' +
-            new Date(entry.result.fetchedAt).toLocaleString()
-          : 'Ready',
+      alert
+        ? 'Check the message above'
+        : busy
+          ? 'Looking up…'
+          : entry
+            ? (entry.cached ? 'Cached' : 'Retrieved') +
+              ' · ' +
+              new Date(entry.result.fetchedAt).toLocaleString()
+            : 'Ready',
     )
-  }, [busy, entry, onStatus])
+  }, [alert, busy, entry, onStatus])
   function resetView() {
     setFilter('')
     setSort('')
@@ -113,9 +119,9 @@ function Lookup({
   }
   async function run() {
     if (busy || active.current || !value.trim()) return
+    if (entry) return
     resetView()
     setPage(1)
-    if (entry) return
     if (!navigator.onLine) {
       setAlert('Connect to the internet to use this tool.')
       return
@@ -136,7 +142,7 @@ function Lookup({
       if (!response.ok) {
         setAlert(
           data.error === 'input'
-            ? 'Check your input. Use a valid ' + labels[field].toLowerCase() + '.'
+            ? 'Check your input. ' + hints[field] + '.'
             : errors[data.error] || 'Lookup unavailable. Please try again later.',
         )
         return
@@ -168,252 +174,334 @@ function Lookup({
       setExporting(false)
     }
   }
+  const input = useRef<HTMLInputElement>(null)
+  const results = useRef<HTMLElement>(null)
+  const compact = busy || !!entry
+  const choices = suggestions(tool)
+  const [, , headline] = tools[slug]
+  const siblings = (Object.keys(socialTools) as SocialSlug[]).filter(
+    (id) => id !== slug && socialTools[id].platform === platform,
+  )
+  const resultTitle = transcript
+    ? 'Transcript'
+    : group === 'comments'
+      ? 'Comments'
+      : group === 'search'
+        ? platform === 'Reddit'
+          ? 'Posts'
+          : 'Videos'
+        : group === 'profile'
+          ? 'Profile'
+          : platform === 'Reddit'
+            ? 'Post details'
+            : 'Video details'
+  function changeInput(next: string) {
+    setValue(next)
+    setEntry(undefined)
+    setPage(1)
+    resetView()
+  }
+  function changePage(next: number) {
+    setPage(next)
+    results.current?.focus({ preventScroll: true })
+    results.current?.scrollIntoView({ block: 'start' })
+  }
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6">
-      <div className="mx-auto max-w-5xl space-y-5">
+    <div className={styles.workspace}>
+      <div className={styles.content}>
         <form
-          className="liquid-glass-card space-y-4 rounded-2xl p-5 sm:p-6"
+          className={styles.hero}
+          data-compact={compact || undefined}
           onSubmit={(event) => {
             event.preventDefault()
             void run()
           }}
         >
-          <div className="flex items-center gap-3">
-            <span className="liquid-glass-control flex h-12 w-12 shrink-0 items-center justify-center rounded-xl">
-              <FacetedGlyph
-                kind={
-                  transcript
-                    ? 'file'
-                    : group === 'comments'
-                      ? 'message'
-                      : group === 'search'
-                        ? 'search'
-                        : 'bar-chart'
-                }
-                size={25}
-              />
-            </span>
-            <div>
-              <h2 className="font-heading text-base font-bold">
-                {action} · {platform}
-              </h2>
-              <p className="text-sm text-muted-foreground">{description}</p>
-            </div>
-          </div>
-          <div>
-            <label htmlFor="lookup" className="mb-2 block text-sm font-semibold">
+          {!compact && <SocialArt slug={slug} />}
+          <div className={styles.composer}>
+            {!compact && (
+              <div className={styles.intro}>
+                <h2 className="font-heading">{headline}</h2>
+                <p>{description}</p>
+              </div>
+            )}
+            <label htmlFor="lookup" className="sr-only">
               {labels[field]}
             </label>
-            <div className="flex flex-col gap-3 sm:flex-row">
-              <input
-                id="lookup"
-                autoComplete="off"
-                autoCapitalize="none"
-                spellCheck={false}
-                className={fieldClass + ' w-full flex-1'}
-                maxLength={field === 'query' ? 120 : 512}
-                disabled={busy}
-                required
-                value={value}
-                onChange={(e) => {
-                  setValue(e.target.value)
-                  setEntry(undefined)
-                  setPage(1)
-                  resetView()
-                }}
-              />
-              <button
-                className="liquid-glass-btn-accent inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-6 text-sm font-semibold disabled:opacity-80"
-                disabled={!value.trim() || busy}
-              >
-                <FacetedGlyph kind={field === 'query' ? 'search' : 'arrow'} onAccent size={16} />
-                {busy ? 'Looking up…' : action}
-              </button>
-            </div>
-          </div>
-          <p className="flex items-start gap-2 text-xs leading-5 text-muted-foreground">
-            <FacetedGlyph kind="info" size={15} className="mt-0.5" />
-            <span>
-              Internet required. Your lookup goes to Monid through AIHubTools. Public results may be
-              cached for up to seven days. Use only content you have permission to reuse.
-            </span>
-          </p>
-        </form>
-        {busy && slug === 'reddit-search' && (
-          <p role="status" className="text-sm text-muted-foreground">
-            Searching Reddit… Slow responses can take about 40 seconds.
-          </p>
-        )}
-        {alert && (
-          <p
-            role="alert"
-            className="rounded-xl border border-brand-orange/30 bg-brand-orange/5 p-4 text-sm"
-          >
-            {alert}
-          </p>
-        )}
-        {notice && (
-          <p role="status" className="text-sm">
-            {notice}
-          </p>
-        )}
-        {busy ? (
-          <div role="status" aria-label="Loading results" className="space-y-3">
-            {[1, 2, 3].map((i) => (
-              <div
-                key={i}
-                className="h-24 rounded-2xl bg-muted-foreground/10 motion-safe:animate-pulse"
-              />
-            ))}
-          </div>
-        ) : !entry ? null : !rows?.length ? (
-          <p role="status" className="py-10 text-center text-sm text-muted-foreground">
-            No public results found.
-          </p>
-        ) : (
-          <section className="space-y-4" aria-label="Results">
-            <div className="flex flex-wrap items-center gap-2">
-              <h2 className="mr-auto font-heading text-base font-bold">
-                {transcript ? 'Transcript' : 'Results'} · {visible.length}
-              </h2>
-              {(
-                ['copy', 'csv', 'json', ...(transcript ? (['txt', 'pdf'] as const) : [])] as const
-              ).map((ext) => (
+            <div className={styles.inputRow}>
+              <div className={styles.inputBox}>
+                <FacetedGlyph kind={field === 'query' ? 'search' : 'link'} size={19} />
+                <input
+                  ref={input}
+                  id="lookup"
+                  autoComplete="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
+                  placeholder={hints[field]}
+                  dir="auto"
+                  aria-describedby="lookup-info"
+                  maxLength={field === 'query' ? 120 : 512}
+                  disabled={busy}
+                  required
+                  value={value}
+                  onChange={(event) => changeInput(event.target.value)}
+                />
+                {value && !busy && (
+                  <button
+                    type="button"
+                    aria-label="Clear input"
+                    className={styles.clear}
+                    onClick={() => {
+                      changeInput('')
+                      input.current?.focus()
+                    }}
+                  >
+                    <FacetedGlyph kind="close" size={13} />
+                  </button>
+                )}
+              </div>
+              {!entry && (
                 <button
-                  key={ext}
-                  disabled={exporting || !visible.length}
-                  className={control}
-                  onClick={() => void exportData(ext)}
+                  type="submit"
+                  className={'btn-primary ' + styles.submit}
+                  disabled={!value.trim() || busy}
                 >
-                  <FacetedGlyph kind={ext === 'copy' ? 'copy' : 'download'} size={14} />
-                  {ext === 'copy' ? 'Copy' : ext.toUpperCase()}
+                  {busy ? 'Looking up…' : action}
+                  <FacetedGlyph
+                    kind={busy ? 'spinner' : 'arrow'}
+                    onAccent
+                    size={15}
+                    className={busy ? 'motion-safe:animate-spin' : ''}
+                  />
                 </button>
-              ))}
-            </div>
-            <div className="flex flex-wrap gap-3">
-              <input
-                className={fieldClass + ' w-full flex-auto sm:w-auto'}
-                value={filter}
-                onChange={(e) => {
-                  setFilter(e.target.value)
-                  setPage(1)
-                }}
-                type="search"
-                placeholder="Filter results…"
-                aria-label="Filter results"
-              />
-              {!!metrics.length && (
-                <select
-                  className={fieldClass + ' max-w-full'}
-                  aria-label="Sort results"
-                  value={sort}
-                  onChange={(e) => {
-                    setSort(e.target.value)
-                    setPage(1)
-                  }}
-                >
-                  <option value="">Original order</option>
-                  {metrics.map((m) => (
-                    <option key={m} value={m}>
-                      {m} · High to low
-                    </option>
-                  ))}
-                </select>
               )}
             </div>
-            {!visible.length && (
-              <p role="status" className="text-sm text-muted-foreground">
-                No matches in these results.
+            {!compact &&
+              (choices.length ? (
+                <div className={styles.examples} role="group" aria-label="Suggestions">
+                  <span>Try</span>
+                  {choices.map((choice) => (
+                    <button
+                      type="button"
+                      key={choice}
+                      className="liquid-glass-control"
+                      onClick={() => {
+                        changeInput(choice)
+                        input.current?.focus()
+                      }}
+                    >
+                      {choice}
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className={styles.hint}>{formats[field]}</p>
+              ))}
+          </div>
+        </form>
+        {alert && (
+          <div role="alert" className={styles.feedback}>
+            <FacetedGlyph kind="info" size={18} />
+            <p>{alert}</p>
+            {!entry && (
+              <button
+                type="button"
+                className={control}
+                onClick={() => {
+                  input.current?.focus()
+                  input.current?.select()
+                }}
+              >
+                Edit input
+              </button>
+            )}
+          </div>
+        )}
+        {busy ? (
+          <section role="status" aria-label="Loading results" className="space-y-3">
+            <p className="text-sm font-medium">
+              {slug === 'reddit-search'
+                ? 'Searching Reddit… Slow responses can take about 40 seconds.'
+                : 'Looking up public content on ' + platform + '…'}
+            </p>
+            {[1, 2, 3].map((i) => (
+              <div key={i} className={styles.skeleton} aria-hidden="true">
+                <i />
+                <i />
+                <i />
+              </div>
+            ))}
+          </section>
+        ) : !entry ? (
+          <nav aria-label={'More tools for ' + platform}>
+            <div className={styles.sectionHead}>
+              <h2>More on {platform}</h2>
+              <Link prefetch={false} href="/kits/social-media" className={styles.source}>
+                All social tools <FacetedGlyph kind="arrow" size={13} />
+              </Link>
+            </div>
+            <div className={styles.shortcuts} data-count={siblings.length}>
+              {siblings.map((id) => (
+                <Link
+                  key={id}
+                  prefetch={false}
+                  href={'/kits/social-media/' + id}
+                  className="liquid-glass-control"
+                >
+                  <span>
+                    <FacetedGlyph kind={tools[id][1]} size={20} />
+                  </span>
+                  {tools[id][0]}
+                </Link>
+              ))}
+            </div>
+          </nav>
+        ) : !rows?.length ? (
+          <div role="status" className={styles.empty}>
+            <FacetedGlyph kind="search-off" size={30} />
+            <strong>No public results found</strong>
+            <p>
+              {field === 'query'
+                ? 'Try fewer or broader keywords.'
+                : 'Check that the content is public and the link or ID is correct.'}
+            </p>
+            <button
+              className={control}
+              onClick={() => {
+                changeInput('')
+                input.current?.focus()
+              }}
+            >
+              New lookup
+            </button>
+          </div>
+        ) : (
+          <section ref={results} tabIndex={-1} className={styles.results} aria-label="Results">
+            <div className={styles.sectionHead}>
+              <h2 aria-live="polite">
+                {resultTitle}{' '}
+                {rows.length > 1 && (
+                  <span>
+                    {filter.trim() ? visible.length + ' / ' : ''}
+                    {rows.length}
+                  </span>
+                )}
+              </h2>
+              {entry.result.source && transcript && (
+                <Source url={entry.result.source} platform={platform} />
+              )}
+              <div className={styles.exports} role="group" aria-label="Export filtered results">
+                {(
+                  ['copy', 'csv', 'json', ...(transcript ? (['txt', 'pdf'] as const) : [])] as const
+                ).map((ext) => (
+                  <button
+                    key={ext}
+                    disabled={exporting || !visible.length}
+                    className={control}
+                    onClick={() => void exportData(ext)}
+                  >
+                    <FacetedGlyph kind={ext === 'copy' ? 'copy' : 'download'} size={14} />
+                    {ext === 'copy' ? 'Copy' : ext.toUpperCase()}
+                  </button>
+                ))}
+              </div>
+            </div>
+            {notice && (
+              <p role="status" className="mb-3 text-sm">
+                {notice}
               </p>
             )}
-            {entry.result.source && transcript && (
-              <a
-                className="inline-flex items-center gap-1 text-sm text-brand-orange"
-                href={entry.result.source}
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-              >
-                Open on {platform}
-                <FacetedGlyph kind="arrow" size={13} />
-              </a>
-            )}
-            {transcript ? (
-              <article className="liquid-glass-card space-y-2 rounded-2xl p-5">
-                {displayed.map((row, i) => (
-                  <p
-                    key={i}
-                    className="whitespace-pre-wrap break-words text-sm leading-7"
-                    dir="auto"
+            <div className={styles.controls}>
+              <label className="liquid-glass-control">
+                <FacetedGlyph kind="search" size={15} />
+                <input
+                  value={filter}
+                  onChange={(e) => {
+                    setFilter(e.target.value)
+                    setPage(1)
+                    setNotice('')
+                  }}
+                  type="search"
+                  placeholder={transcript ? 'Find in transcript…' : 'Filter results…'}
+                  aria-label="Filter results"
+                />
+              </label>
+              {!!metrics.length && rows.length > 1 && (
+                <label className="liquid-glass-control">
+                  <FacetedGlyph kind="sort" size={15} />
+                  <select
+                    aria-label="Sort results"
+                    value={sort}
+                    onChange={(e) => {
+                      setSort(e.target.value)
+                      setPage(1)
+                      setNotice('')
+                    }}
                   >
-                    {row.timestamp && (
-                      <span className="me-3 text-xs text-muted-foreground">{row.timestamp}</span>
-                    )}
-                    {row.text}
-                  </p>
-                ))}
-              </article>
-            ) : (
-              displayed.map((row, i) => (
-                <article
-                  key={i}
-                  className="liquid-glass-card space-y-3 break-words rounded-2xl p-5"
-                >
-                  {row.title && (
-                    <h3 dir="auto" className="font-heading text-base font-bold">
-                      {row.title}
-                    </h3>
-                  )}
-                  <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
-                    {row.creator && <span dir="auto">{row.creator}</span>}
-                    {row.community && <span>r/{row.community}</span>}
-                    {row.published && <span>{row.published}</span>}
-                    {row.url && (
-                      <a
-                        href={row.url}
-                        target="_blank"
-                        rel="noopener noreferrer nofollow"
-                        className="ml-auto inline-flex items-center gap-1 text-brand-orange"
-                      >
-                        Open on {platform}
-                        <FacetedGlyph kind="arrow" size={13} />
-                      </a>
-                    )}
-                  </div>
-                  {row.text && (
-                    <p className="whitespace-pre-wrap text-sm leading-6" dir="auto">
-                      {row.text}
-                    </p>
-                  )}
-                  <dl className="flex flex-wrap gap-x-6 gap-y-2">
-                    {Object.entries(row.metrics).map(([key, count]) => (
-                      <div key={key}>
-                        <dt className="text-xs text-muted-foreground">{key}</dt>
-                        <dd className="text-base font-semibold tabular-nums">
-                          {count.toLocaleString()}
-                        </dd>
-                      </div>
+                    <option value="">Original order</option>
+                    {metrics.map((m) => (
+                      <option key={m} value={m}>
+                        {m} · High to low
+                      </option>
                     ))}
-                  </dl>
-                </article>
-              ))
+                  </select>
+                </label>
+              )}
+            </div>
+            {!visible.length ? (
+              <div role="status" className={styles.empty}>
+                <FacetedGlyph kind="search-off" size={26} />
+                <strong>No matches in these results</strong>
+                <button className={control} onClick={() => setFilter('')}>
+                  Clear filter
+                </button>
+              </div>
+            ) : transcript ? (
+              <Transcript rows={displayed} />
+            ) : (
+              <div className={styles.feed}>
+                {displayed.map((row) => (
+                  <ResultCard key={rows.indexOf(row)} row={row} tool={tool} sort={sort} />
+                ))}
+              </div>
+            )}
+            {pageCount > 1 && (
+              <nav
+                aria-label="Result pages"
+                className="mt-4 flex items-center justify-center gap-4 text-xs"
+              >
+                <button
+                  className={control}
+                  disabled={page === 1}
+                  onClick={() => changePage(page - 1)}
+                >
+                  Previous
+                </button>
+                <span aria-live="polite">
+                  Page {page} of {pageCount}
+                </span>
+                <button
+                  className={control}
+                  disabled={page >= pageCount}
+                  onClick={() => changePage(page + 1)}
+                >
+                  Next
+                </button>
+              </nav>
             )}
           </section>
         )}
-        {!busy && entry && pageCount > 1 && (
-          <nav aria-label="Result pages" className="flex items-center justify-center gap-4 text-xs">
-            <button className={control} disabled={page === 1} onClick={() => setPage(page - 1)}>
-              Previous
-            </button>
-            Page {page} of {pageCount}
-            <button
-              className={control}
-              disabled={page >= pageCount}
-              onClick={() => setPage(page + 1)}
-            >
-              Next
-            </button>
-          </nav>
-        )}
+        <details className={styles.info} id="lookup-info">
+          <summary>
+            <FacetedGlyph kind="info" size={14} />
+            Online via Monid · How your data is used
+            <FacetedGlyph kind="chevron-down" size={11} />
+          </summary>
+          <p>
+            AIHubTools sends your input to Monid when you submit. Public results may be cached for
+            up to seven days. Only reuse content you have permission to use.
+          </p>
+        </details>
       </div>
     </div>
   )
