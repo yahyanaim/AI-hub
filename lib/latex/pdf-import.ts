@@ -1,5 +1,5 @@
 import { openRenderedPDF } from '../kits/engines/pdf'
-import { PdfLayout } from './pdf-layout'
+import { PdfLayout, layoutFonts } from './pdf-layout'
 import { createLatexProject, MAX_PROJECT_BYTES, MAX_SOURCE_BYTES, type LatexFile } from './project'
 import { loadArabicLatexFont } from './templates'
 
@@ -28,7 +28,7 @@ function cleanText(text: string) {
     .trim()
 }
 
-function escapeText(text: string) {
+export function escapeText(text: string) {
   return cleanText(text)
     .replace(/\s+/g, ' ')
     .replace(/[\\{}$&#%_~^]/g, (character) => TEX_ESCAPES[character]!)
@@ -99,7 +99,10 @@ export async function importPdfAsLatex(
   const preamble = ['\\documentclass[11pt]{article}']
   if (!layout) preamble.push('\\usepackage[margin=1in]{geometry}')
   if (hasUnicode) {
-    preamble.push('\\usepackage{fontspec}', '\\setmainfont{lmroman12-regular.otf}')
+    preamble.push(
+      '\\usepackage{fontspec}',
+      layout ? layoutFonts : '\\setmainfont{lmroman12-regular.otf}',
+    )
   } else {
     preamble.push('\\usepackage[T1]{fontenc}')
   }
@@ -112,7 +115,7 @@ export async function importPdfAsLatex(
     )
     preamble.push(
       '% Edit the second argument of each PDFText. Keep the ID and braces.',
-      '% Edits overlay original.pdf. Original text can still be copied.',
+      '% Compile or export a ZIP in AIHubTools to reuse compatible PDF fonts. Do not use for redaction.',
     )
   }
   if (hasArabic) {

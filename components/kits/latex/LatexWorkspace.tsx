@@ -39,6 +39,28 @@ function download(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 2000)
 }
 
+async function prepareOutput(project: LatexProject) {
+  if (!project.files.some((file) => file.path === 'layout.def')) return { project, message: '' }
+  const { preparePdfEdits } = await import('@/lib/latex/pdf-edits')
+  const result = await preparePdfEdits(project)
+  const notes: string[] = []
+  if (result.native)
+    notes.push(
+      'Original PDF font used for ' + result.native + (result.native === 1 ? ' edit.' : ' edits.'),
+    )
+  if (result.fitted) notes.push('Some text was narrowed to fit.')
+  if (result.fallback)
+    notes.push(
+      'LaTeX overlay used for ' +
+        result.fallback +
+        (result.fallback === 1 ? ' edit.' : ' edits.') +
+        ' Fonts may differ and old text may remain accessible.',
+    )
+  if (!notes.length)
+    notes.push('No text replacements detected. Edit the second argument of PDFText, then compile.')
+  return { project: result.project, message: notes.join(' ') }
+}
+
 export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
   const [project, setProject] = useState<LatexProject | null>(null)
   const [projects, setProjects] = useState<LatexProject[]>([])
@@ -227,8 +249,8 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
       setView((current) => (current === 'preview' ? 'code' : current))
       if (pdfImportMode === 'layout') {
         setPdfImportMessage(
-          'Original layout preserved. Edit the text inside PDFText and compile. Edits cover the original text, which can still be copied. Export the ZIP to keep the layout.' +
-          (embeddedPages ? ' Image-only pages stay as images.' : ''),
+          'Edit the second argument of PDFText and compile. Compatible edits reuse the original PDF font. Export the ZIP to keep the layout. Never use this for redaction.' +
+            (embeddedPages ? ' Image-only pages stay as images.' : ''),
         )
       } else {
         setPdfImportMessage(
@@ -284,15 +306,17 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
   }
   const compile = useCallback(async () => {
     const snapshot = projectRef.current
-    if (!snapshot || busy) return
+    if (!snapshot || busy || actionBusy) return
     const requestId = ++compileId.current
     setBusy(true)
     setError('')
     setLog('')
     setProgress('Preparing your project…')
     try {
+      const output = await prepareOutput(snapshot)
+      if (!mounted.current || compileId.current !== requestId) return
       compiler.current ||= new LatexCompilerClient()
-      const result = await compiler.current.compile(snapshot, (message) => {
+      const result = await compiler.current.compile(output.project, (message) => {
         if (mounted.current && compileId.current === requestId) setProgress(message)
       })
       if (!mounted.current || compileId.current !== requestId) return
@@ -302,6 +326,7 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
           blob: new Blob([new Uint8Array(result.pdf)], { type: 'application/pdf' }),
           revision: snapshot.updatedAt,
         })
+        if (output.message) setPdfImportMessage(output.message)
         setStatus('PDF compiled on your device')
         if ((workspace.current?.clientWidth || window.innerWidth) < 850) setView('preview')
       } else {
@@ -321,7 +346,22 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
         setProgress('')
       }
     }
-  }, [busy])
+  }, [busy, actionBusy])
+  async function exportProject(snapshot: LatexProject) {
+    setActionBusy(true)
+    setError('')
+    try {
+      const output = await prepareOutput(snapshot)
+      if (!mounted.current) return
+      download(exportLatexZip(output.project), projectFilename(snapshot.name) + '.zip')
+      if (output.message) setPdfImportMessage(output.message)
+    } catch (e) {
+      if (mounted.current) setError((e as Error).message)
+    } finally {
+      if (mounted.current) setActionBusy(false)
+    }
+  }
+
   function saveFileAction() {
     if (!fileAction || !project) return
     try {
@@ -425,13 +465,8 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
             </div>
             <button
               className={styles.iconButton}
-              onClick={() => {
-                try {
-                  download(exportLatexZip(project), projectFilename(project.name) + '.zip')
-                } catch (e) {
-                  setError((e as Error).message)
-                }
-              }}
+              disabled={busy || actionBusy}
+              onClick={() => void exportProject(project)}
             >
               <FacetedGlyph kind="download" size={13} />
               ZIP
@@ -534,7 +569,7 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
               </button>
             )}
             <button
-              disabled={!pdf}
+              disabled={!pdf || pdf.revision !== project.updatedAt || busy || actionBusy}
               onClick={() => {
                 if (pdf) download(pdf.blob, projectFilename(project.name) + '.pdf')
               }}
