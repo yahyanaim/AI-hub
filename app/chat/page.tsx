@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { Markdown } from '@/components/ui/Markdown'
 import { Avatar } from '@/components/ui/Avatar'
 import { AtsCvPreview, exportAtsPdf, normalizeAtsBody, stripMd, triggerPdfDownload } from '@/lib/chat/ats-cv'
-import { detectLearningCalendarIntent, stripClientUiTokens } from '@/lib/chat/intent'
+import { detectLearningCalendarIntent, parseSchedulePreferencesFromText, stripClientUiTokens } from '@/lib/chat/intent'
 import { readChatReply } from '@/lib/chat/stream'
 import { fetchAuthMe, invalidateAuthMeCache } from '@/lib/client/auth-me'
 import { getTurnstileHeaders } from '@/lib/client/turnstile'
@@ -1363,14 +1363,7 @@ export default function ChatPage() {
               return 'UTC'
             }
           })()
-          const hrsMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\s*(?:\/|per|a)?\s*day/i)
-          const monthsMatch = text.match(/(\d+)\s*[- ]?\s*months?/i)
-          const weeksMatch = text.match(/(\d+)\s*[- ]?\s*weeks?/i)
-          const targetWeeks = weeksMatch?.[1]
-            ? Math.max(2, Math.min(24, Number.parseInt(weeksMatch[1], 10) || 8))
-            : monthsMatch?.[1]
-              ? Math.max(4, Math.min(24, (Number.parseInt(monthsMatch[1], 10) || 2) * 4))
-              : 8
+          const parsedPrefs = parseSchedulePreferencesFromText(`${messages.map((m) => m.content).join('\n')}\n${text}`)
           const summaryParts = [latestDoc?.body.slice(0, 2000), cvText ? `CV background:\n${cvText.slice(0, 1500)}` : '', text]
             .filter(Boolean)
             .join('\n\n')
@@ -1380,10 +1373,11 @@ export default function ChatPage() {
             signal: calAbort.signal,
             body: JSON.stringify({
               careerObjective: inferredCareer.slice(0, 120),
-              hoursPerDay: hrsMatch?.[1] ? Math.max(0.5, Math.min(8, Number.parseFloat(hrsMatch[1]) || 2)) : 2,
-              targetWeeks,
+              hoursPerDay: parsedPrefs.hoursPerDay,
+              targetWeeks: parsedPrefs.targetWeeks,
+              availableDays: parsedPrefs.availableDays,
               timezone: detectedTz,
-              pricingPreference: /\bpaid\b/i.test(text) ? 'any' : 'free',
+              pricingPreference: parsedPrefs.pricingPreference,
               conversationSummary: summaryParts.slice(0, 4500),
             }),
           })
@@ -1604,14 +1598,7 @@ export default function ChatPage() {
               }
             })()
             const convoJoined = withUser.map((m) => m.content).join('\n')
-            const hrsMatch = convoJoined.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\s*(?:\/|per|a)?\s*day/i)
-            const monthsMatch = `${docTitle} ${convoJoined}`.match(/(\d+)\s*[- ]?\s*months?/i)
-            const weeksMatch = `${docTitle} ${convoJoined}`.match(/(\d+)\s*[- ]?\s*weeks?/i)
-            const targetWeeks = weeksMatch?.[1]
-              ? Math.max(2, Math.min(24, Number.parseInt(weeksMatch[1], 10) || 8))
-              : monthsMatch?.[1]
-                ? Math.max(4, Math.min(24, (Number.parseInt(monthsMatch[1], 10) || 2) * 4))
-                : 8
+            const parsedPrefs = parseSchedulePreferencesFromText(`${docTitle}\n${convoJoined}`)
             const careerGoal =
               docTitle.replace(/^.*?[-—:]\s*/, '').replace(/roadmap/i, '').trim() ||
               docTitle
@@ -1621,10 +1608,11 @@ export default function ChatPage() {
               signal: abortController.signal,
               body: JSON.stringify({
                 careerObjective: careerGoal.slice(0, 120),
-                hoursPerDay: hrsMatch?.[1] ? Math.max(0.5, Math.min(8, Number.parseFloat(hrsMatch[1]) || 2)) : 2,
-                targetWeeks,
+                hoursPerDay: parsedPrefs.hoursPerDay,
+                targetWeeks: parsedPrefs.targetWeeks,
+                availableDays: parsedPrefs.availableDays,
                 timezone: detectedTz,
-                pricingPreference: 'free',
+                pricingPreference: parsedPrefs.pricingPreference,
                 conversationSummary: docBody.slice(0, 4500),
                 fast: true,
               }),
@@ -2821,9 +2809,9 @@ export default function ChatPage() {
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-orange/10">
             <FacetedGlyph kind="message" className="h-6 w-6 text-brand-orange" />
           </div>
-          <h1 className="text-center text-lg font-bold text-foreground">
+          <h2 className="text-center text-lg font-bold text-foreground">
             {signupMode === 'signup' ? 'Create your account' : 'Sign in to AIHubTools'}
-          </h1>
+          </h2>
           <p className="mt-2 text-center text-sm text-muted-foreground">
             Your account &amp; monthly quota stay synced across every browser.
           </p>

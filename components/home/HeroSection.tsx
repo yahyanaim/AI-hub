@@ -91,12 +91,9 @@ export function HeroSection({ onSearch, toolCount, promptCount, repoCount, cours
           </div>
 
           <h1 className="font-heading text-[min(9vw,3.75rem)] font-extrabold leading-tight tracking-tight text-foreground sm:text-5xl md:text-6xl">
-            {/* Static keyword-rich H1 for Google + screen readers. The animated
-                word is decorative only (aria-hidden) so crawlers always see the
-                full phrase even with JS disabled. */}
-            <span className="sr-only">Discover the best AI tools, dev tools and courses on AIHubTools</span>
+            Discover the best
+            <span className="sr-only"> AI tools, dev tools, free kits and courses on AIHubTools</span>
             <span aria-hidden="true">
-              Discover the best
               <HeroTypewriter />
             </span>
           </h1>

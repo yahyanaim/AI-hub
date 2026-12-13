@@ -30,7 +30,7 @@ export async function generateMetadata({
   const isLocalLogo = partner.logoUrl?.startsWith('/logos/')
   const ogImageUrl = isLocalLogo ? `${SITE_URL}${partner.logoUrl}` : SITE_HERO_IMAGE
   return {
-    title: `${bundle.program.title} (${partner.name}) - AIHubTools`,
+    title: `${bundle.program.title} (${partner.name})`,
     description: bundle.program.description.slice(0, 160),
     alternates: { canonical: url },
     openGraph: {

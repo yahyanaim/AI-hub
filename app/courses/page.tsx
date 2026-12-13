@@ -14,21 +14,21 @@ const topCourses = [...SEED_COURSES].sort((a, b) => b.upvotes - a.upvotes).slice
 const firstPage = coursesFirstPage()
 
 export const metadata: Metadata = {
-  title: 'Coding & AI Courses - Learn Programming Online',
-  description: 'Free and paid coding courses and roadmaps: AI engineering, prompt engineering, Python, automation with n8n, web and backend development. Community-ranked learning paths.',
+  title: 'Courses',
+  description: 'Learn AI, Python, web development, backend, and automation with 230+ curated free and certificate coding courses and roadmaps.',
   openGraph: {
-    title: 'Coding & AI Courses - AIHubTools',
-    description: 'Discover free and paid coding courses: AI engineering, prompt engineering, Python, n8n automation, web and backend roadmaps.',
+    title: 'Courses | AIHubTools',
+    description: 'Discover 230+ free and certificate coding courses: AI engineering, prompt engineering, Python, web, and backend roadmaps.',
     url: `${baseUrl}/courses`,
     siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AIHubTools Courses' }],
+    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'Coding & AI Courses on AIHubTools' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Coding Courses & Learning Paths - AIHubTools',
-    description: 'Discover the best free and paid coding courses and roadmaps for developers.',
+    title: 'Courses | AIHubTools',
+    description: 'Discover 230+ curated free and certificate coding courses and learning paths.',
     images: [SITE_HERO_IMAGE],
   },
   alternates: { canonical: `${baseUrl}/courses` },

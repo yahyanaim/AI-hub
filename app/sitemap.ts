@@ -171,5 +171,9 @@ export default function sitemap(): MetadataRoute.Sitemap {
 
   const kitPages = KITS.map(kit => ({ url: baseUrl + kitHref(kit), changeFrequency: 'monthly' as const, priority: 0.6 }))
   const kitCategoryPages = KIT_CATEGORIES.map(category => ({ url: `${baseUrl}/kits/${category.slug}`, changeFrequency: 'weekly' as const, priority: 0.7 }))
-  return [...staticPages, ...toolPages, ...toolCategoryPages, ...devToolPages, ...devToolCategoryPages, ...repoPages, ...coursePages, ...courseCategoryPages, ...offerCategoryPages, ...offerPages, ...guidePages, ...kitPages, ...kitCategoryPages]
+  const publicMentoringPages = [
+    { url: `${baseUrl}/mentoring/englishcamp`, changeFrequency: 'weekly' as const, priority: 0.7 },
+    { url: `${baseUrl}/mentoring/englishcamp/early-access`, changeFrequency: 'weekly' as const, priority: 0.8 },
+  ]
+  return [...staticPages, ...toolPages, ...toolCategoryPages, ...devToolPages, ...devToolCategoryPages, ...repoPages, ...coursePages, ...courseCategoryPages, ...offerCategoryPages, ...offerPages, ...guidePages, ...kitPages, ...kitCategoryPages, ...publicMentoringPages]
 }

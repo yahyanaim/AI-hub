@@ -1,5 +1,6 @@
 import { SITE_URL } from '@/lib/site'
 import { SEED_TOOLS, SEED_DEV_TOOLS, SEED_REPOS, SEED_COURSES, SEED_OFFERS } from '@/lib/seed'
+import { KITS, KIT_CATEGORIES, kitHref } from '@/lib/kits/catalog'
 import { GUIDES_ENABLED, isPaidGuide, isEduCollegePage } from '@/lib/guides'
 
 // Keep in sync with the route output below: build date is injected by the build
@@ -37,6 +38,7 @@ export async function GET() {
     '',
     `- AI Tools directory (${SEED_TOOLS.length}+ tools): ${base}/tools`,
     `- Dev Tools directory (${SEED_DEV_TOOLS.length}+ tools): ${base}/dev-tools`,
+    `- Free Browser Kits (${KITS.length} local browser tools for images, PDF, data, code, text & media): ${base}/kits`,
     `- Editing Tools (PDF, photo, video, audio & design, ${SEED_REPOS.length}+ tools): ${base}/edittools`,
     `- Courses (${SEED_COURSES.length}+ courses): ${base}/courses`,
     `- AI Career Advisor, ATS CV Builder & Portfolio Studio: ${base}/chat`,
@@ -73,6 +75,11 @@ export async function GET() {
       .sort((a, b) => b.upvotes - a.upvotes)
       .slice(0, 15)
       .map((c) => `- [${c.name}](${base}/courses/${c.category}/${c.slug}): ${c.tagline}`),
+    '',
+    '## Top free browser kits',
+    '',
+    ...KIT_CATEGORIES.map((c) => `- [${c.name} Kits](${base}/kits/${c.slug}): ${c.description}`),
+    ...KITS.slice(0, 12).map((k) => `- [${k.name}](${base}${kitHref(k)}): ${k.description}`),
     '',
     '## Top offers',
     '',

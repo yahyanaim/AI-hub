@@ -12,14 +12,14 @@ import { safeJsonLd } from '@/lib/json-ld'
 
 export const metadata: Metadata = {
   title: {
-    absolute: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
+    absolute: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
   },
   description:
-    'AIHubTools (AIHubTools) is a Morocco-first directory to discover 2,700+ AI tools, developer tools, editing tools, coding courses, and developer offers. Free and community-ranked.',
+    'Discover 3,500+ curated AI tools, developer tools, 548 free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.',
   openGraph: {
-    title: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
+    title: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
     description:
-      'Morocco-first directory of 2,700+ AI tools, dev tools, editing tools, coding courses, and developer offers. Free, ranked by the community.',
+      'Discover 3,500+ curated AI tools, developer tools, 548 free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.',
     url: SITE_URL,
     siteName: 'AIHubTools',
     type: 'website',
@@ -29,15 +29,15 @@ export const metadata: Metadata = {
         url: SITE_HERO_IMAGE,
         width: 1200,
         height: 630,
-        alt: 'AIHubTools homepage, discover AI tools, dev tools, courses and developer resources',
+        alt: 'AIHubTools — Discover AI tools, dev tools, free kits, courses and developer offers',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
+    title: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
     description:
-      'Morocco-first directory of AI tools, dev tools, editing tools, coding courses and developer offers. Free, ranked by the community.',
+      'Discover 3,500+ curated AI tools, dev tools, 548 free browser kits, coding courses, and developer offers on AIHubTools.',
     images: [SITE_HERO_IMAGE],
   },
   alternates: { canonical: SITE_URL },

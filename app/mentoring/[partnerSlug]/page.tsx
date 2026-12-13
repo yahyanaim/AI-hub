@@ -25,7 +25,7 @@ export async function generateMetadata({
   }
   const url = `${SITE_URL}/mentoring/${partner.slug}`
   return {
-    title: `${partner.name} Mentoring & Certification Scholarships - AIHubTools`,
+    title: `${partner.name} Mentoring & Certification Scholarships`,
     description: `Explore official ${partner.name} mentoring cohorts, learning tracks, and certification scholarship programs on AIHubTools.`,
     alternates: { canonical: url },
     openGraph: {

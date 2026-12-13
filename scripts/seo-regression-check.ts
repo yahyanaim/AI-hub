@@ -51,7 +51,7 @@ async function main() {
   if (!base) return
   const offer = SEED_OFFERS.find(o => !isPaidGuide(o))!
   const routes = [
-    '/', '/tools', '/dev-tools', '/edittools', '/courses', '/offers', '/about', '/support', '/find-by-goal',
+    '/', '/tools', '/dev-tools', '/edittools', '/kits', '/kits/pdf', '/courses', '/offers', '/chat', '/about', '/support', '/find-by-goal',
     `/tools/${tool.category}/${tool.slug}`,
     `/dev-tools/${SEED_DEV_TOOLS[0]!.category}/${SEED_DEV_TOOLS[0]!.slug}`,
     `/courses/${SEED_COURSES[0]!.category}/${SEED_COURSES[0]!.slug}`,
@@ -70,7 +70,7 @@ async function main() {
     assert.equal(canonicals[0]![1], `${SITE_URL}${path === '/' ? '' : path}`, path)
     const title = /<title>(.*?)<\/title>/.exec(html)?.[1] ?? ''
     assert(title.length > 0)
-    if (path === '/about' || path === '/support') assert.equal(title.split('AI Hunt').length - 1, 1)
+    if (path === '/about' || path === '/support') assert.equal(title.split('AIHubTools').length - 1, 1)
     assert(html.includes('<h1'), `${path} SSR heading`)
     assert(html.includes('<html lang="en"'), path)
     const schemas = [...html.matchAll(/<script\b[^>]*type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)]
@@ -78,10 +78,15 @@ async function main() {
     assert.equal(schemas.filter(s => s['@type'] === 'WebSite').length, 1, `${path} WebSite`)
     assert.equal(schemas.filter(s => s['@type'] === 'Organization').length, 1, `${path} Organization`)
     const website = schemas.find(s => s['@type'] === 'WebSite')
-    assert.equal(website.name, 'AI Hunt')
-    assert.equal(website.alternateName, 'AI Hub Tools')
+    assert.equal(website.name, 'AIHubTools')
+    assert(Array.isArray(website.alternateName) && website.alternateName.includes('AI Hub Tools'))
     assert.equal(website.inLanguage, 'en')
     assert.equal(website.publisher['@id'], `${SITE_URL}/#organization`)
+    const nav = schemas.find(s => s['@type'] === 'ItemList' && s['@id'] === `${SITE_URL}/#navigation`)
+    assert(nav && Array.isArray(nav.itemListElement), `${path} SiteNavigationElement`)
+    for (const [i, item] of nav.itemListElement.entries()) {
+      assert.equal(item.position, i + 1, 'SiteNavigationElement positions must be sequential 1..N')
+    }
     for (const schema of schemas.filter(s => s['@type'] === 'BreadcrumbList')) {
       for (const [i, item] of schema.itemListElement.entries()) {
         assert.equal(item.position, i + 1)
@@ -92,7 +97,7 @@ async function main() {
       home = html
       assert(schemas.some(s => s['@type'] === 'FAQPage'))
     }
-    if (['/tools', '/dev-tools', '/edittools', '/courses', '/offers'].includes(path)) {
+    if (['/tools', '/dev-tools', '/edittools', '/kits', '/kits/pdf', '/courses', '/offers'].includes(path)) {
       assert(schemas.some(s => s['@type'] === 'CollectionPage'))
       assert(schemas.some(s => s['@type'] === 'BreadcrumbList'))
     }

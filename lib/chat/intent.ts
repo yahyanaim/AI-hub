@@ -19,7 +19,7 @@ const CV_OR_PORTFOLIO_ONLY_RE =
   /\b(ats|rewrite\s+(my\s+)?(cv|resume)|tailor\s+(my\s+)?(cv|resume)|make\s+(my\s+)?(cv|resume)\s+ats|generate\s+(my\s+)?portfolio|build\s+(my\s+)?portfolio)\b/i
 
 const CALENDAR_NOUN_RE =
-  /\b(calendar|weekly\s+schedule|learning\s+schedule|study\s+schedule|learning\s+path|study\s+plan|career\s+roadmap|roadmap|curriculum|emploi\s+du\s+temps|calendrier|parcours\s+d['’]apprentissage|plan\s+d['’]apprentissage)\b/i
+  /\b(cal(?:en|ne)d[ae]r|weekly\s+schedule|learning\s+schedule|study\s+schedule|learning\s+path|study\s+plan|career\s+roadmap|roadmap|curriculum|emploi\s+du\s+temps|calendrier|parcours\s+d['’]apprentissage|plan\s+d['’]apprentissage)\b/i
 
 const ACTION_VERB_RE =
   /\b(create|make|build|generate|give|show|turn|convert|want|need|do\s+it|plan|design|prepare|start|get|cr[eé]e|cr[eé]er|fais|faire|donne|donner|g[eé]n[eè]re|g[eé]n[eé]rer|veux|besoin)\b/i
@@ -139,6 +139,53 @@ export function detectAtsCvIntent(
   }
 
   return false
+}
+
+/**
+ * Extracts explicit study-schedule preferences from natural-language chat text
+ * (e.g. "1.5h per day in 3month no weekend with free courses").
+ */
+export function parseSchedulePreferencesFromText(text: string): {
+  hoursPerDay: number
+  targetWeeks: number
+  availableDays: Array<'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday'>
+  pricingPreference: 'free' | 'paid' | 'any'
+} {
+  const hrsMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\s*(?:\/|per|a)?\s*(?:day|jour)?/i)
+  const minsMatch = !hrsMatch ? text.match(/(\d{2,3})\s*(?:min|mins|minutes?)\s*(?:\/|per|a)?\s*(?:day|jour)/i) : null
+  const hoursPerDay = hrsMatch?.[1]
+    ? Math.max(0.5, Math.min(8, Number.parseFloat(hrsMatch[1]) || 2))
+    : minsMatch?.[1]
+      ? Math.max(0.5, Math.min(8, Math.round((Number.parseInt(minsMatch[1], 10) / 60) * 2) / 2))
+      : 2
+
+  const monthsMatch = text.match(/(\d+)\s*[- ]?\s*(?:months?|mois)/i)
+  const weeksMatch = text.match(/(\d+)\s*[- ]?\s*(?:weeks?|semaines?)/i)
+  const targetWeeks = weeksMatch?.[1]
+    ? Math.max(2, Math.min(24, Number.parseInt(weeksMatch[1], 10) || 8))
+    : monthsMatch?.[1]
+      ? Math.max(4, Math.min(24, (Number.parseInt(monthsMatch[1], 10) || 2) * 4))
+      : 8
+
+  const noWeekend =
+    /\b(no\s+week[- ]?ends?|without\s+week[- ]?ends?|week\s*days?\s+only|mon(?:day)?\s*(?:to|-|–)\s*fri(?:day)?|pas\s+de\s+week[- ]?end|sans\s+week[- ]?end)\b|بدون\s+(?:نهاية\s+الأسبوع|ويك\s*اند)/i.test(
+      text
+    )
+  const everyDay = /\b(every\s+day|7\s*days?|all\s+week|tous\s+les\s+jours)\b/i.test(text)
+  const availableDays: Array<'monday' | 'tuesday' | 'wednesday' | 'thursday' | 'friday' | 'saturday' | 'sunday'> =
+    noWeekend
+      ? ['monday', 'tuesday', 'wednesday', 'thursday', 'friday']
+      : everyDay
+        ? ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday', 'sunday']
+        : ['monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
+
+  const wantsFree = /\b(free|gratuit|gratuits|no\s+cost)\b|مجاني|مجانية/i.test(text)
+  const wantsPaid = /\b(paid|payant|payants)\b/i.test(text)
+  const wantsMix = /\b(mix|both|free\s+and\s+paid)\b/i.test(text)
+  const pricingPreference: 'free' | 'paid' | 'any' =
+    wantsMix || (wantsFree && wantsPaid) ? 'any' : wantsPaid && !wantsFree ? 'paid' : 'free'
+
+  return { hoursPerDay, targetWeeks, availableDays, pricingPreference }
 }
 
 /**

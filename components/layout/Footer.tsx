@@ -136,7 +136,7 @@ export function Footer() {
               <ul className="space-y-2 text-sm">
                 <li>
                   <Link href="/tools" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
-                    Tools
+                    AI Tools
                   </Link>
                 </li>
                 <li>
@@ -174,6 +174,11 @@ export function Footer() {
                 <li>
                   <Link href="/submit" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
                     Submit
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/chat" className="text-white/90 transition-all hover:pl-1 hover:text-white focus-visible:outline-none focus-visible:underline">
+                    AI Career Advisor
                   </Link>
                 </li>
                 <li>
