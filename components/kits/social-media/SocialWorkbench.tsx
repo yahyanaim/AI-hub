@@ -239,6 +239,11 @@ function Lookup({
             </span>
           </p>
         </form>
+        {busy && slug === 'reddit-search' && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Searching Reddit… Slow responses can take about 40 seconds.
+          </p>
+        )}
         {alert && (
           <p
             role="alert"

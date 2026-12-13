@@ -2,6 +2,7 @@ import 'server-only'
 import { createHash, randomUUID } from 'node:crypto'
 import { redisEval, redisCommandResult } from '@/lib/server/redis'
 import { socialTools, type SocialTool } from '@/lib/kits/social-media/catalog'
+import { joinMs, minimumRemainingSeconds, ownerSeconds } from './timing'
 import { endpoints } from './endpoints'
 import { SocialError, type Lookup } from './input'
 
@@ -85,9 +86,9 @@ const admission =
  end
  for i=8,#ARGV do redis.call('HINCRBY',base..'personal:'..day,ARGV[i],1) end
  redis.call('EXPIRE',base..'personal:'..day,90000)
- redis.call('SET',key..':owner',token,'EX',35)
- redis.call('ZADD',active,now+35,token)
- redis.call('EXPIRE',active,40)
+ redis.call('SET',key..':owner',token,'EX',${ownerSeconds})
+ redis.call('ZADD',active,now+${ownerSeconds},token)
+ redis.call('EXPIRE',active,${ownerSeconds + 5})
  redis.call('ZADD',hour,now,token)
  redis.call('EXPIRE',hour,3650)
  redis.call('INCR',base..'free:'..day)
@@ -103,7 +104,7 @@ const confirm =
  if redis.call('EXISTS',stop)==1 then return 'disabled' end
  if redis.call('EXISTS',breaker)==1 or tostring(day)~=ARGV[3]
    or redis.call('GET',base..ARGV[1]..':owner')~=ARGV[2]
-   or redis.call('TTL',base..ARGV[1]..':owner')<15
+   or redis.call('TTL',base..ARGV[1]..':owner')<tonumber(ARGV[4])
    or not redis.call('ZSCORE',hour,ARGV[2]) then return 'busy' end
  return 'ok'
 `
@@ -174,7 +175,11 @@ export async function reserve({ lookup, token, hash }: Lease, who: Identity) {
   throw new SocialError('offline')
 }
 export async function confirmLease(job: Lease, day: string) {
-  const ok = await redisEval<string>(confirm, [root], [job.hash, job.token, day])
+  const ok = await redisEval<string>(
+    confirm,
+    [root],
+    [job.hash, job.token, day, minimumRemainingSeconds(job.lookup.slug)],
+  )
   if (ok !== 'ok') throw new SocialError(ok === 'disabled' || ok === 'busy' ? ok : 'offline')
 }
 export async function finish(job: Lease, elapsed: number, code: string, data = '', empty = false) {
@@ -186,9 +191,12 @@ export async function finish(job: Lease, elapsed: number, code: string, data = '
   )
   if (result !== 1) throw new SocialError('offline')
 }
-export async function readJoined(hash: string) {
-  for (const delay of [250, 550, 1200, 2500, 4000, 6000, 6000]) {
-    await new Promise((resolve) => setTimeout(resolve, delay))
+export async function readJoined({ hash, lookup }: Lease) {
+  const deadline = Date.now() + joinMs(lookup.slug)
+  let delay = 250
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, Math.min(delay, deadline - Date.now())))
+    delay = Math.min(delay * 2, 5000)
     const reply = await redisEval<string[]>(waitForLeader, [root], [hash])
     if (!Array.isArray(reply)) throw new SocialError('offline')
     if (reply[0] === 'hit' && typeof reply[1] === 'string') return reply[1]

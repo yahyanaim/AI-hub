@@ -64,6 +64,8 @@ Use the existing `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` with a 
 
 ## Operations
 
+The route has a 60-second budget. Contract inspection allows 7.5 seconds. Reddit Search allows 30 seconds for the single execution and other tools allow 10.5 seconds. Redis holds the owner token for up to 55 seconds, checks remaining time before execution and releases it on completion. Identical requests wait for the same result. Local deadline warnings identify the tool, phase and time budget without logging the query or credentials.
+
 Each IP, device and signed-in user is limited to 12 attempts per minute. Daily reservations are capped at 20 per IP and 8 per device or user. At most three different lookups may run simultaneously. Duplicate callers share an expiring Redis reservation, with bounded waits. Cache hits remain available during a shared quota block. A provider quota response opens the breaker for an hour. An unverified contract or three consecutive failures opens it for five minutes.
 
 The admin panel shows UTC usage, remaining application budgets, platforms, tools, cache hits, blocked admissions, provider errors, average lookup time and the breaker. The emergency stop persists in Redis and blocks new lookups, including cache hits. An already transmitted request cannot be recalled. To keep the feature off across deployments, set `MONID_ENABLED=false` as well. Never clear the entire Redis database to reset counters.

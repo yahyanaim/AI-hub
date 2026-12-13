@@ -120,7 +120,7 @@ export class PdfLayout {
 
   private append(reference: string) {
     const length = this.encoder.encode(reference).length
-    if (length > MAX_SOURCE_BYTES) throw new Error('Split the PDF or choose Flowing text.')
+    if (length > MAX_SOURCE_BYTES) throw new Error('Split the PDF or choose LaTeX document.')
     if (this.bytes + length > MAX_SOURCE_BYTES) {
       this.files.push({ path: 'layout-' + this.files.length + '.def', text: '' })
       this.bytes = 0

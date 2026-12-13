@@ -4,6 +4,7 @@ import { socialTools, type SocialResult, type SocialSlug } from '@/lib/kits/soci
 import { boundedJson, record, SocialError, type Lookup } from './input'
 import { endpoints } from './endpoints'
 import { bindSchema, type MonidInput } from './schema'
+import { executionMs, inspectionMs } from './timing'
 import { readRun } from './results'
 import {
   confirmLease,
@@ -19,7 +20,8 @@ import {
 async function post(action: 'inspect' | 'run', slug: SocialSlug, input?: MonidInput) {
   const key = process.env.MONID_API_KEY?.trim()
   if (!key) throw new SocialError('disabled')
-  const signal = AbortSignal.timeout(action === 'inspect' ? 4500 : 10500)
+  const budget = action === 'inspect' ? inspectionMs : executionMs(slug)
+  const signal = AbortSignal.timeout(budget)
   try {
     const response = await fetch('https://api.monid.ai/v1/' + action, {
       method: 'POST',
@@ -29,6 +31,7 @@ async function post(action: 'inspect' | 'run', slug: SocialSlug, input?: MonidIn
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
       body: JSON.stringify({ provider: 'sft', endpoint: endpoints[slug], input }),
     })
+    if (response.status === 504) throw new SocialError('timeout', 504)
     if (response.status === 429) throw new SocialError('quota', 429)
     if ([401, 402, 403].includes(response.status)) throw new SocialError('unverified')
     if (response.status !== 200) throw new SocialError('provider', 502)
@@ -37,8 +40,10 @@ async function post(action: 'inspect' | 'run', slug: SocialSlug, input?: MonidIn
     return body
   } catch (error) {
     if (error instanceof SocialError) throw error
-    if (signal.aborted || (error instanceof Error && error.name === 'TimeoutError'))
+    if (signal.aborted || (error instanceof Error && error.name === 'TimeoutError')) {
+      console.warn('Monid deadline reached', { slug, action, budget })
       throw new SocialError('timeout', 504)
+    }
     throw new SocialError('provider', 502)
   }
 }
@@ -65,7 +70,7 @@ export async function execute(lookup: Lookup, who: Identity) {
   const job = lease(lookup)
   const access = await reserve(job, who)
   if (access.state !== 'run') {
-    const data = access.state === 'hit' ? access.value : await readJoined(job.hash)
+    const data = access.state === 'hit' ? access.value : await readJoined(job)
     return { result: cached(job.hash, data), cached: true }
   }
   const start = Date.now()

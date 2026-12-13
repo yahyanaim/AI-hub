@@ -31,10 +31,11 @@ The Kits and TeX asset routes allow WebAssembly through their scoped CSP. Runtim
 
 ## PDF to LaTeX
 
-Select the import mode beside **PDF to LaTeX** before choosing the file. Both this button and single-PDF project import use the selected mode. Existing projects keep their source. Re-import an original PDF to apply a different mode.
+Choose **Upload PDF**. The default **LaTeX document** mode generates editable code in `main.tex`. Review the code, choose **Compile** and then **Download PDF**. The **.tex** button saves the source and **ZIP** includes any companion files. Single-PDF project imports also use the selected mode. Saved projects keep their source. Upload the original PDF again to change the conversion mode.
+
+- **LaTeX document** uses the article class. The importer estimates titles, headings, paragraphs, lists and emphasis from selectable text. Eligible separate pictures become PNGs with `\includegraphics` (up to 32 pictures and 12 MB per project). Text-only documents can be standalone source files. Review reading order, tables, complex graphics and equations. Image-only pages are embedded and require OCR to become editable.
 
 - **Original layout** keeps the page sizes, artwork and unchanged text. Edit the second argument of a single-line `\PDFText` entry in `main.tex`. Compile and ZIP export prepare the same local copy of the project. Compatible replacements reuse the PDF’s own font codes, color, size and text transformation. Text can grow into clear space to its right. If space is tight the editor narrows the text horizontally and reports this in the workspace.
-- **Flowing text** extracts editable paragraphs for larger revisions. Text-only PDFs can yield a standalone source. Page layout, figures and equation markup can require manual reconstruction. Pages without selectable text retain the original artwork in both modes. No OCR runs.
 
 ### How layout edits work
 
@@ -42,7 +43,7 @@ The earlier converter covered each edited run with a rectangle of one sampled co
 
 The editor now matches the page, baseline, original text, font and occurrence against the PDF.js text layer and checks character codes against the PDF content stream. It replaces compatible text operands in a temporary PDF and compensates the text advance to keep the next field in place. The corresponding layout references are updated in that same snapshot so TeX does not draw the replacement twice. The draft keeps its original asset for undo and subsequent edits. The exported ZIP includes the prepared PDF under the original filename. Reopen the project in AIHubTools to apply this processing to further edits. An external TeX compiler alone uses the overlay macros for new changes.
 
-The editor reports fallback edits separately. Missing glyphs in subset fonts, complex scripts, TeX commands and ambiguous text runs can require TeX typesetting. Where the original run can be isolated, it is cleared before the replacement is drawn. Otherwise the original overlay remains and text may still be extractable. **Never use this feature for redaction.** For longer rewrites choose Flowing text.
+The editor reports fallback edits separately. Missing glyphs in subset fonts, complex scripts, TeX commands and ambiguous text runs can require TeX typesetting. Where the original run can be isolated, it is cleared before the replacement is drawn. Otherwise the original overlay remains and text may still be extractable. **Never use this feature for redaction.** For longer rewrites choose LaTeX document.
 
 ## Limits
 

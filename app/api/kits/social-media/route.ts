@@ -8,7 +8,7 @@ import { enabled } from '@/lib/server/monid/quota'
 import { execute } from '@/lib/server/monid/client'
 
 export const runtime = 'nodejs'
-export const maxDuration = 45
+export const maxDuration = 60
 const headers = { 'Cache-Control': 'private, no-store', 'X-Content-Type-Options': 'nosniff' }
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status, headers })
 export async function POST(request: Request) {

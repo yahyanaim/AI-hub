@@ -1,4 +1,5 @@
 import { openRenderedPDF } from '../kits/engines/pdf'
+import { typesetPage } from './pdf-document'
 import { PdfLayout, layoutFonts } from './pdf-layout'
 import { createLatexProject, MAX_PROJECT_BYTES, MAX_SOURCE_BYTES, type LatexFile } from './project'
 import { loadArabicLatexFont } from './templates'
@@ -40,7 +41,7 @@ export type PdfImportMode = 'layout' | 'flow'
 export async function importPdfAsLatex(
   file: File,
   readPdf: typeof openRenderedPDF = openRenderedPDF,
-  mode: PdfImportMode = 'layout',
+  mode: PdfImportMode = 'flow',
 ) {
   if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name))
     throw new Error('Choose a PDF file to convert.')
@@ -54,6 +55,9 @@ export async function importPdfAsLatex(
   })
   const layout = mode === 'layout' ? new PdfLayout() : null
   const body: string[] = []
+  const pages = pdf.numPages
+  const figures: LatexFile[] = []
+  let title = ''
   let embeddedPages = 0,
     hasUnicode = false,
     hasArabic = false,
@@ -74,15 +78,19 @@ export async function importPdfAsLatex(
         if (sourceBytes + text.length > MAX_SOURCE_BYTES)
           throw new Error('The source exceeds 512 KB. Split the PDF and try again.')
         hasArabic ||= /\p{Script=Arabic}/u.test(text)
-        hasUnicode ||= /[^\x00-\x7f]/.test(text)
+        if (layout) hasUnicode ||= /[^\x00-\x7f]/.test(text)
         if (!text) {
           embeddedPages++
           body.push('\\includepdf[pages=' + index + ',fitpaper=true]{original.pdf}')
         } else if (layout) {
           body.push(await layout.page(page, content, escapeText))
         } else {
-          const lines = text.split('\n').map(escapeText).join('\\par\n')
-          body.push((previousText ? '\\clearpage\n' : '') + lines + '\\par')
+          const article = await typesetPage(page, content, escapeText, figures)
+          hasUnicode ||= /[^\x00-\x7f]/.test(article.body + article.title)
+          if (article.title) title = article.title
+          body.push(
+            (previousText ? '\\clearpage\n' : '') + (article.body || escapeText(text)) + '\n',
+          )
         }
         previousText = !!text
         sourceBytes += encoder.encode(body[body.length - 1]!).length
@@ -97,18 +105,20 @@ export async function importPdfAsLatex(
   }
 
   const preamble = ['\\documentclass[11pt]{article}']
-  if (!layout) preamble.push('\\usepackage[margin=1in]{geometry}')
-  if (hasUnicode) {
+  if (!layout)
     preamble.push(
-      '\\usepackage{fontspec}',
-      layout ? layoutFonts : '\\setmainfont{lmroman12-regular.otf}',
+      '\\usepackage[margin=1in]{geometry}',
+      '\\setlength{\\parskip}{0.55em}',
+      '\\setlength{\\emergencystretch}{2em}',
     )
+  if (hasUnicode) {
+    preamble.push('\\usepackage{fontspec}', layoutFonts)
   } else {
-    preamble.push('\\usepackage[T1]{fontenc}')
+    preamble.push('\\usepackage[T1]{fontenc}', '\\usepackage{lmodern}')
   }
+  if (figures.length) preamble.push('\\usepackage{graphicx}')
   if (layout || embeddedPages) preamble.push('\\usepackage{pdfpages}')
   if (layout) {
-    if (!hasUnicode) preamble.push('\\usepackage{lmodern}')
     preamble.push(
       '\\usepackage{xcolor}',
       ...layout.files.map(({ path }) => '\\input{' + path + '}'),
@@ -126,6 +136,7 @@ export async function importPdfAsLatex(
       '\\newfontfamily\\arabicfont[Path=./,Script=Arabic]{Amiri-Regular.ttf}',
     )
   }
+  if (title) preamble.push('\\title{' + title + '}', '\\author{}', '\\date{}')
   const source = [
     ...preamble,
     '\\setlength{\\parindent}{0pt}',
@@ -140,6 +151,7 @@ export async function importPdfAsLatex(
   const files: LatexFile[] = [{ path: 'main.tex', text: source }]
   if (layout || embeddedPages)
     files.push({ path: 'original.pdf', bytes: new Uint8Array(await file.arrayBuffer()) })
+  files.push(...figures)
   if (layout) files.push(...layout.files)
   if (hasArabic) files.push(...(await loadArabicLatexFont()))
   if (
@@ -147,7 +159,7 @@ export async function importPdfAsLatex(
     files.reduce((n, f) => n + (f.bytes?.length ?? encoder.encode(f.text).length), 0) >
       MAX_PROJECT_BYTES
   )
-    throw new Error('The layout project exceeds 32 MB. Choose Flowing text or split the PDF.')
+    throw new Error('The layout project exceeds 32 MB. Choose LaTeX document or split the PDF.')
   const project = createLatexProject(files, file.name.replace(/\.pdf$/i, ''))
-  return { project, embeddedPages }
+  return { project, embeddedPages, pages }
 }
