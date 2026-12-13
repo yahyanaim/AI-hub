@@ -79,7 +79,7 @@ function word(lines: string[]) {
   })
 }
 
-async function pdf(lines: string[]) {
+export async function pdf(lines: string[]) {
   const { jsPDF } = await import('jspdf')
   const doc = new jsPDF({ unit: 'pt', format: 'a4', compress: true })
   const fonts = ['PlusJakartaSans-Regular', 'PlusJakartaSans-Bold']

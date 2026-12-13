@@ -25,6 +25,8 @@
     "test:roadmap": "tsx -r ./scripts/register-server-only.cjs scripts/roadmap-calendar-tests.ts",
     "test:social": "tsx -r ./scripts/register-server-only.cjs scripts/social-preview-tests.ts",
     "test:kits": "node --import tsx scripts/kits-tests.ts",
+    "test:monid": "node --import tsx -r ./scripts/register-server-only.cjs scripts/monid-tests.ts && TSX_TSCONFIG_PATH=scripts/tsconfig.react-tests.json node --import tsx scripts/monid-components.cjs",
+    "verify:monid": "node --import tsx -r ./scripts/register-server-only.cjs scripts/verify-monid.ts",
     "test:meeting": "node --import tsx -r ./scripts/register-server-only.cjs scripts/meeting-tests.ts",
     "test:kits-profile": "TSX_TSCONFIG_PATH=scripts/tsconfig.react-tests.json node --import tsx scripts/kits-profile-tests.ts",
     "test:kits-media": "node --import tsx scripts/kits-media-tests.cjs",

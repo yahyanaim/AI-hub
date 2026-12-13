@@ -11,6 +11,7 @@ export type KitEngine =
   | 'media'
   | 'document'
   | 'recorder'
+  | 'social-media'
   | 'clock'
 export type KitField = {
   key: string

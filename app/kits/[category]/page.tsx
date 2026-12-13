@@ -15,7 +15,7 @@ export async function generateMetadata({
   const category = KIT_CATEGORIES.find((c) => c.slug === slug)
   if (!category) return {}
   return {
-    title: `${category.name} Kits — Free Browser Tools`,
+    title: slug === 'social-media' ? 'Social Media Tools — YouTube, TikTok & Reddit' : `${category.name} Kits — Free Browser Tools`,
     description: category.description,
     alternates: { canonical: `${SITE_URL}/kits/${category.slug}` },
     openGraph: { images: [SITE_HERO_IMAGE] },

@@ -6,7 +6,7 @@ import { KITS } from '@/lib/kits/catalog'
 
 export const metadata: Metadata = {
   title: 'Kits — Free Tools for Images, PDF, Code & Everyday Work',
-  description: `${KITS.length} free browser tools for images, PDFs, text, code, design and everyday calculations. Work locally on AIHubTools, without an account.`,
+  description: `${KITS.length} free browser tools for images, PDFs, text, code, design and everyday calculations. Explore local and online tools on AIHubTools.`,
   alternates: { canonical: `${SITE_URL}/kits` },
   openGraph: { title: 'Kits — AIHubTools', url: `${SITE_URL}/kits`, images: [SITE_HERO_IMAGE] },
   twitter: { card: 'summary_large_image', images: [SITE_HERO_IMAGE] },

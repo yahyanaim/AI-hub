@@ -19,6 +19,108 @@
       "category": "media",
       "engine": "recorder",
       "tests": "scripts/meeting-tests.ts"
+    },
+    {
+      "slug": "youtube-transcript-extractor",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "youtube-video-search",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "youtube-video-analytics",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "youtube-comments-extractor",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "youtube-channel-analytics",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "youtube-channel-video-explorer",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "tiktok-video-search",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "tiktok-profile-analytics",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "tiktok-video-analytics",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "tiktok-transcript-extractor",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "tiktok-comments-extractor",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "tiktok-profile-video-explorer",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "reddit-search",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "subreddit-explorer",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "reddit-post-analyzer",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "reddit-comments-extractor",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
+    },
+    {
+      "slug": "reddit-profile-explorer",
+      "category": "social-media",
+      "engine": "social-media",
+      "tests": "scripts/monid-tests.ts"
     }
   ],
   "tools": [

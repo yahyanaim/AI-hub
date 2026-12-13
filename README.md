@@ -28,7 +28,7 @@ The application uses **Next.js App Router** for both the web interface and API r
 | Area | Capabilities |
 | --- | --- |
 | **Resource discovery** | AI tools, developer tools, editing tools, courses, offers, and scholarships; category and pricing filters; search and a command palette |
-| **Kits** | 549 browser tools for images, PDF, text, code, data, design, media, files, business documents and everyday calculations; local favorites and recent tools |
+| **Kits** | 566 tools including Meeting Studio, PDF editors and [17 optional online social tools](docs/MONID.md) |
 | **Find by Goal** | Natural-language resource matching with catalog-grounded candidates, validated model output, caching, and provider fallbacks |
 | **AI Career Advisor** | Streaming conversations, public GitHub profile context, CV assistance and learning guidance |
 | **Career artifacts** | ATS CV preview and PDF export, portfolio generation and public sharing, saved learning calendars, rescheduling, and PDF/ICS exports |
@@ -209,7 +209,7 @@ Before enabling production workflows, configure Redis, strong session secrets, a
 | `pnpm test:mentoring` | Applications, evaluation, vouchers, and mentoring operations |
 | `pnpm test:roadmap` | Scheduling, rescheduling, and catalog-grounded learning plans |
 | `pnpm test:social` | Social preview URLs, image decoding, and bundled resource icons |
-| `pnpm test:kits` | All 549 registry mappings, text/data/calculation results, encryption round trips, PDF operations and generated exports |
+| `pnpm test:kits` | All 566 registry mappings, text/data/calculation results, encryption round trips, PDF operations and generated exports |
 | `pnpm test:meeting` | Meeting transcript, timing, exports, simulated capture and provider controls |
 | `pnpm test:kits-media` | 35 real media operations using the pinned WebAssembly engine and generated audio/video fixtures |
 
@@ -236,7 +236,7 @@ AI-hub/
 ├── components/             # Feature views, layouts, cards, and UI primitives
 ├── lib/
 │   ├── seed/               # Typed catalog collections and seed/demo records
-│   ├── kits/               # 549-tool registry, processors, workers and form settings
+│   ├── kits/               # 566-tool registry, processors, workers and form settings
 │   ├── server/             # Server-only application services
 │   │   └── mentoring/      # Storage, evaluation, documents, vouchers, notifications
 │   ├── chat/               # Intent detection, streaming, and ATS CV rendering
