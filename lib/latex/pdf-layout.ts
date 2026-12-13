@@ -2,8 +2,15 @@ import type { PDFPageProxy } from 'pdfjs-dist'
 import type { TextContent } from 'pdfjs-dist/types/src/display/api'
 import { MAX_SOURCE_BYTES, type LatexFile } from './project'
 
-// Keep untouched glyphs, graphics and photos as PDF objects. Only draw a replacement
-// when the user changes a run in main.tex. The original text remains in the PDF.
+// The browser TeX package indexes these faces by filename. Loading only
+// the regular OTF makes XeTeX silently substitute upright text for bold/italic.
+export const layoutFonts = [
+  '\\setmainfont[BoldFont=lmroman12-bold.otf,ItalicFont=lmroman12-italic.otf,BoldItalicFont=lmroman10-bolditalic.otf]{lmroman12-regular.otf}',
+  '\\setsansfont[BoldFont=lmsans10-bold.otf,ItalicFont=lmsans10-oblique.otf,BoldItalicFont=lmsans10-boldoblique.otf]{lmsans10-regular.otf}',
+].join('\n')
+
+// Native replacements already match the reference text in the compile snapshot.
+// TeX only draws the remaining changes, on a cleared background when possible.
 const macros = String.raw`% Reference data for main.tex. Edit the text in main.tex, not this file.
 \newsavebox{\PDFBox}
 \newcommand{\PDFPage}[2]{%
@@ -24,10 +31,12 @@ const macros = String.raw`% Reference data for main.tex. Edit the text in main.t
   \expandafter\def\csname PDFDraw#1\endcsname{%
     \put(#2){\rotatebox{#3}{\makebox[0pt][l]{\smash{%
       \fontsize{#4bp}{#4bp}\selectfont#6%
-      \makebox[0pt][l]{\color[HTML]{#8}\rule[-.25em]{#5bp}{1.1em}}%
+      \ifcsname PDFClear#1\endcsname\else
+        \makebox[0pt][l]{\color[HTML]{#8}\rule[-.25em]{#5bp}{1.1em}}%
+      \fi
       \color[HTML]{#7}\sbox{\PDFBox}{\PDFNew}%
       \ifdim\wd\PDFBox>#5bp\relax
-        \resizebox{#5bp}{!}{\usebox{\PDFBox}}%
+        \resizebox{#5bp}{\height}{\usebox{\PDFBox}}%
       \else\usebox{\PDFBox}\fi
     }}}}%
   }%
@@ -35,7 +44,7 @@ const macros = String.raw`% Reference data for main.tex. Edit the text in main.t
 `
 
 // Bound raster work per page. The sampled bitmap never goes into the project.
-async function samplePage(page: PDFPageProxy) {
+export async function samplePage(page: PDFPageProxy) {
   const viewport = page.getViewport({ scale: 1 })
   const scale = Math.min(2, 1400 / Math.max(viewport.width, viewport.height))
   const canvas = document.createElement('canvas')
@@ -141,7 +150,14 @@ export class PdfLayout {
       )
         continue
       const font = page.commonObjs.has(item.fontName) ? page.commonObjs.get(item.fontName) : null
-      const family = content.styles[item.fontName]?.fontFamily
+      const name = String(font?.name ?? '')
+      const family =
+        /roman|times|garamond|georgia|baskerville|cambria|palatino|serif|\bcmr\d/i.test(name) &&
+        !/sans/i.test(name)
+          ? 'serif'
+          : /mono|courier|typewriter/i.test(name)
+            ? 'monospace'
+            : content.styles[item.fontName]?.fontFamily
       // Never interpolate an untrusted PDF font name into a TeX command.
       const style = [
         family === 'monospace' ? '\\ttfamily' : family === 'sans-serif' ? '\\sffamily' : '',

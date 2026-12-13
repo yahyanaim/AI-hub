@@ -6,7 +6,7 @@ Open the [LaTeX Editor](/kits/text/latex-editor) to convert a PDF, edit LaTeX pr
 
 - CodeMirror 6 provides syntax highlighting, autocomplete, search, history, line numbers and Cmd/Ctrl+S to compile.
 - Projects contain editable `.tex`, `.bib`, `.sty`, `.cls` and other text files, plus image/font/PDF assets. Users choose the main `.tex` file.
-- Import accepts standalone files or ZIP projects, including nested folders. Export downloads the current source, project ZIP, or last successful PDF.
+- Import accepts standalone files or ZIP projects, including nested folders. Export downloads the current source, project ZIP, or a PDF compiled from the current revision.
 - Article, CV and Arabic templates are included. Arabic uses XeLaTeX, polyglossia, bidi and a locally supplied Amiri font. XeTeX's ActualText output is enabled for compatible PDF readers.
 - Drafts and assets are saved in IndexedDB. Existing Career Advisor drafts appear in the Kits project picker under their original account or guest storage scope. New drafts use the Kits storage scope. Removing browser data discards local projects; export a ZIP for a portable backup.
 
@@ -33,8 +33,16 @@ The Kits and TeX asset routes allow WebAssembly through their scoped CSP. Runtim
 
 Select the import mode beside **PDF to LaTeX** before choosing the file. Both this button and single-PDF project import use the selected mode. Existing projects keep their source. Re-import an original PDF to apply a different mode.
 
-- **Original layout** uses each original PDF page at its own size, preserving artwork and unchanged text. Change the second argument of a `\PDFText` entry in `main.tex` and compile. The LaTeX definitions in `layout.def` draw only changed spans, using the measured baseline, rotation, width and approximate type and colors. Long replacements shrink to fit. Complex backgrounds and unavailable fonts can produce visible differences. Edits cover the original text, which remains extractable. Never use this mode to redact information. Export the ZIP to keep `original.pdf` and all layout and font files.
+- **Original layout** keeps the page sizes, artwork and unchanged text. Edit the second argument of a single-line `\PDFText` entry in `main.tex`. Compile and ZIP export prepare the same local copy of the project. Compatible replacements reuse the PDF’s own font codes, color, size and text transformation. Text can grow into clear space to its right. If space is tight the editor narrows the text horizontally and reports this in the workspace.
 - **Flowing text** extracts editable paragraphs for larger revisions. Text-only PDFs can yield a standalone source. Page layout, figures and equation markup can require manual reconstruction. Pages without selectable text retain the original artwork in both modes. No OCR runs.
+
+### How layout edits work
+
+The earlier converter covered each edited run with a rectangle of one sampled color and drew an approximate TeX font on top. This could hide artwork and leave two copies of a name in extracted text. Longer edits shrank vertically. In XeLaTeX, loading just the regular font file also lost bold and italic styles.
+
+The editor now matches the page, baseline, original text, font and occurrence against the PDF.js text layer and checks character codes against the PDF content stream. It replaces compatible text operands in a temporary PDF and compensates the text advance to keep the next field in place. The corresponding layout references are updated in that same snapshot so TeX does not draw the replacement twice. The draft keeps its original asset for undo and subsequent edits. The exported ZIP includes the prepared PDF under the original filename. Reopen the project in AIHubTools to apply this processing to further edits. An external TeX compiler alone uses the overlay macros for new changes.
+
+The editor reports fallback edits separately. Missing glyphs in subset fonts, complex scripts, TeX commands and ambiguous text runs can require TeX typesetting. Where the original run can be isolated, it is cleared before the replacement is drawn. Otherwise the original overlay remains and text may still be extractable. **Never use this feature for redaction.** For longer rewrites choose Flowing text.
 
 ## Limits
 
@@ -48,5 +56,7 @@ Select the import mode beside **PDF to LaTeX** before choosing the file. Both th
 Source and license links: `/licenses/latex-engine.txt`, with the AGPL and Amiri OFL texts alongside it. Original bidi source, documentation and license: `/latex-source/bidi-26.01.08.tds.zip`.
 
 ## Validation
+
+`node --import tsx scripts/kits-pdf-parity-tests.ts` compares rendered pixels against a separately generated reference after ZIP export. It covers repeated labels, rotated pages, colored banners, TeX overlays, escaped characters and two fields sharing one PDF text instruction.
 
 `pnpm test:latex` covers archives, unsafe paths, Unicode/binary round trips, limits, diagnostics, worker cancellation/deadlines, and build-time LZ4 decoding. `pnpm test:chat-stream` exercises the actual route with a mocked provider, including rejection of retired LaTeX requests before using AI quota.
