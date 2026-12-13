@@ -791,7 +791,7 @@ async function additionalCalculatorChecks() {
 
 async function main() {
   assert.deepEqual(
-    ledger.tools.map((tool) => tool.slug).sort(),
+    [...ledger.tools, ...ledger.nativeTools].map((tool) => tool.slug).sort(),
     KITS.map((kit) => kit.slug).sort(),
     'parity ledger must cover every registered tool exactly once',
   )

@@ -13,6 +13,10 @@ import { KitActions } from './KitActions'
 import styles from './workbench.module.css'
 import { IMAGE_TOOL_WORKBENCH_SLUGS } from '@/lib/kits/image-tools/config'
 import { FILE_TOOL_WORKBENCH_SLUGS } from '@/lib/kits/file-tools/fields'
+const MeetingStudio = dynamic(() => import('./meeting/MeetingStudio'), {
+  ssr: false,
+  loading: () => <p className="p-6 text-sm text-muted-foreground">Opening Meeting Studio…</p>,
+})
 const TotpWorkbench = dynamic(
   () => import('./developer-tools/TotpWorkbench').then((module) => module.TotpWorkbench),
   { ssr: false },
@@ -75,6 +79,7 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
       [kit.slug, ...readKitList(RECENT_KITS).filter((slug) => slug !== kit.slug)].slice(0, 24),
     )
   }, [kit.slug])
+  if (kit.slug === 'meeting-studio') return <MeetingStudio kit={kit} />
   return (
     <section className={styles.toolFrame} aria-label={`${kit.name} workspace`}>
       <header className={styles.toolHeader}>

@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useEffect, useRef, useState } from 'react'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
+import { Badge } from '@/components/ui/badge'
 import { KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
 import { cn } from '@/lib/utils'
 import { KIT_SIDEBAR_STARTERS } from '@/lib/kits/workbench'
@@ -43,6 +44,8 @@ export function KitsSidebar({
     },
   ]
   const normalized = query.trim().toLowerCase()
+  const matches = (kit: (typeof KITS)[number]) =>
+    [kit.name, kit.slug, ...(kit.keywords || [])].join(' ').toLowerCase().includes(normalized)
   const navigate = () => {
     setQuery('')
     onNavigate()
@@ -134,7 +137,7 @@ export function KitsSidebar({
           const current = all.find((kit) => pathname === kitHref(kit))
           const shortcuts = featured.length ? featured : all.slice(0, 3)
           const tools = normalized
-            ? all.filter((kit) => (kit.name + ' ' + kit.slug).toLowerCase().includes(normalized))
+            ? all.filter(matches)
             : current && !shortcuts.some((kit) => kit.slug === current.slug)
               ? [...shortcuts, current]
               : shortcuts
@@ -189,6 +192,9 @@ export function KitsSidebar({
                         )}
                       >
                         {kit.name}
+                        {kit.slug === 'meeting-studio' && (
+                          <Badge className="float-right h-4 bg-brand-orange px-2 text-[10px] text-white">New</Badge>
+                        )}
                       </Link>
                     </li>
                   ))}
@@ -209,7 +215,7 @@ export function KitsSidebar({
           )
         })}
         {normalized &&
-          !KITS.some((kit) => (kit.name + ' ' + kit.slug).toLowerCase().includes(normalized)) && (
+          !KITS.some(matches) && (
             <p className="px-3 py-6 text-xs text-muted-foreground">No tools found.</p>
           )}
       </nav>

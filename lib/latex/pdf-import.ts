@@ -1,29 +1,46 @@
-import { openRenderedPDF, readPDFPageText } from '../kits/engines/pdf'
+import { openRenderedPDF } from '../kits/engines/pdf'
+import { PdfLayout } from './pdf-layout'
 import { createLatexProject, MAX_PROJECT_BYTES, MAX_SOURCE_BYTES, type LatexFile } from './project'
 import { loadArabicLatexFont } from './templates'
 
 const MAX_PDF_PAGES = 200
-const ARABIC_RUN = /\p{Script=Arabic}[\p{Script=Arabic}\p{M}]*(?:[ \t]+\p{Script=Arabic}[\p{Script=Arabic}\p{M}]*)*/gu
+const ARABIC_RUN =
+  /\p{Script=Arabic}[\p{Script=Arabic}\p{M}]*(?:[ \t]+\p{Script=Arabic}[\p{Script=Arabic}\p{M}]*)*/gu
 const TEX_ESCAPES: Record<string, string> = {
   '\\': '\\textbackslash{}',
   '{': '\\{',
   '}': '\\}',
-  '$': '\\$',
+  $: '\\$',
   '&': '\\&',
   '#': '\\#',
   '%': '\\%',
-  '_': '\\_',
+  _: '\\_',
   '~': '\\textasciitilde{}',
   '^': '\\textasciicircum{}',
 }
 
-function escapeText(text: string) {
-  return text.replace(/[\\{}$&#%_~^]/g, (character) => TEX_ESCAPES[character]!)
+function cleanText(text: string) {
+  return text
+    .normalize('NFC')
+    .replace(/[\p{Cc}\p{Cf}]/gu, (character) =>
+      /[\n\t\u200c\u200d]/.test(character) ? character : '',
+    )
+    .trim()
 }
+
+function escapeText(text: string) {
+  return cleanText(text)
+    .replace(/\s+/g, ' ')
+    .replace(/[\\{}$&#%_~^]/g, (character) => TEX_ESCAPES[character]!)
+    .replace(ARABIC_RUN, '\\textarabic{$&}')
+}
+
+export type PdfImportMode = 'layout' | 'flow'
 
 export async function importPdfAsLatex(
   file: File,
   readPdf: typeof openRenderedPDF = openRenderedPDF,
+  mode: PdfImportMode = 'layout',
 ) {
   if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name))
     throw new Error('Choose a PDF file to convert.')
@@ -35,22 +52,42 @@ export async function importPdfAsLatex(
       throw new Error('Unlock the password-protected PDF before converting it.')
     throw new Error('This PDF could not be opened. Choose a readable PDF file and try again.')
   })
-  const pages: string[] = []
-  let characters = 0
+  const layout = mode === 'layout' ? new PdfLayout() : null
+  const body: string[] = []
+  let embeddedPages = 0,
+    hasUnicode = false,
+    hasArabic = false,
+    previousText = false
+  let sourceBytes = 0
+  const encoder = new TextEncoder()
   try {
-    if (pdf.numPages > MAX_PDF_PAGES)
-      throw new Error('Choose a PDF with 200 pages or fewer.')
+    if (pdf.numPages > MAX_PDF_PAGES) throw new Error('Choose a PDF with 200 pages or fewer.')
     for (let index = 1; index <= pdf.numPages; index++) {
       const page = await pdf.getPage(index)
       try {
-        const text = (await readPDFPageText(page))
-          .normalize('NFC')
-          .replace(/[\p{Cc}\p{Cf}]/gu, (character) => /[\n\t\u200c\u200d]/.test(character) ? character : '')
-          .trim()
-        characters += text.length
-        if (characters > MAX_SOURCE_BYTES)
-          throw new Error('The extracted text exceeds the 512 KB LaTeX source limit. Split the PDF and try again.')
-        pages.push(text)
+        const content = await page.getTextContent()
+        const text = cleanText(
+          content.items
+            .map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : ''))
+            .join(''),
+        )
+        if (sourceBytes + text.length > MAX_SOURCE_BYTES)
+          throw new Error('The source exceeds 512 KB. Split the PDF and try again.')
+        hasArabic ||= /\p{Script=Arabic}/u.test(text)
+        hasUnicode ||= /[^\x00-\x7f]/.test(text)
+        if (!text) {
+          embeddedPages++
+          body.push('\\includepdf[pages=' + index + ',fitpaper=true]{original.pdf}')
+        } else if (layout) {
+          body.push(await layout.page(page, content, escapeText))
+        } else {
+          const lines = text.split('\n').map(escapeText).join('\\par\n')
+          body.push((previousText ? '\\clearpage\n' : '') + lines + '\\par')
+        }
+        previousText = !!text
+        sourceBytes += encoder.encode(body[body.length - 1]!).length
+        if (sourceBytes > MAX_SOURCE_BYTES)
+          throw new Error('The source exceeds 512 KB. Split the PDF and try again.')
       } finally {
         page.cleanup()
       }
@@ -59,20 +96,25 @@ export async function importPdfAsLatex(
     await pdf.destroy()
   }
 
-  const embeddedPages = pages.filter((text) => !text).length
-  const documentText = pages.join('')
-  const hasArabic = /\p{Script=Arabic}/u.test(documentText)
-  const hasUnicode = /[^\x00-\x7f]/.test(documentText)
-  const preamble = [
-    '\\documentclass[11pt]{article}',
-    '\\usepackage[margin=1in]{geometry}',
-  ]
+  const preamble = ['\\documentclass[11pt]{article}']
+  if (!layout) preamble.push('\\usepackage[margin=1in]{geometry}')
   if (hasUnicode) {
     preamble.push('\\usepackage{fontspec}', '\\setmainfont{lmroman12-regular.otf}')
   } else {
     preamble.push('\\usepackage[T1]{fontenc}')
   }
-  if (embeddedPages) preamble.push('\\usepackage{pdfpages}')
+  if (layout || embeddedPages) preamble.push('\\usepackage{pdfpages}')
+  if (layout) {
+    if (!hasUnicode) preamble.push('\\usepackage{lmodern}')
+    preamble.push(
+      '\\usepackage{xcolor}',
+      ...layout.files.map(({ path }) => '\\input{' + path + '}'),
+    )
+    preamble.push(
+      '% Edit the second argument of each PDFText. Keep the ID and braces.',
+      '% Edits overlay original.pdf. Original text can still be copied.',
+    )
+  }
   if (hasArabic) {
     preamble.push(
       '\\usepackage{polyglossia}',
@@ -81,14 +123,6 @@ export async function importPdfAsLatex(
       '\\newfontfamily\\arabicfont[Path=./,Script=Arabic]{Amiri-Regular.ttf}',
     )
   }
-  const body = pages.map((page, index) => {
-    if (!page) return '\\includepdf[pages=' + (index + 1) + ',pagecommand={}]{original.pdf}'
-    const text = page
-      .split('\n')
-      .map((line) => escapeText(line.trim()).replace(ARABIC_RUN, '\\textarabic{$&}'))
-      .join('\\par\n')
-    return (index > 0 && pages[index - 1] ? '\\clearpage\n' : '') + text + '\\par'
-  })
   const source = [
     ...preamble,
     '\\setlength{\\parindent}{0pt}',
@@ -97,12 +131,20 @@ export async function importPdfAsLatex(
     '\\end{document}',
     '',
   ].join('\n')
-  if (new TextEncoder().encode(source).byteLength > MAX_SOURCE_BYTES)
+  if (encoder.encode(source).byteLength > MAX_SOURCE_BYTES)
     throw new Error('The converted source exceeds 512 KB. Split the PDF and try again.')
 
   const files: LatexFile[] = [{ path: 'main.tex', text: source }]
-  if (embeddedPages) files.push({ path: 'original.pdf', bytes: new Uint8Array(await file.arrayBuffer()) })
-  if (hasArabic) files.push(...await loadArabicLatexFont())
+  if (layout || embeddedPages)
+    files.push({ path: 'original.pdf', bytes: new Uint8Array(await file.arrayBuffer()) })
+  if (layout) files.push(...layout.files)
+  if (hasArabic) files.push(...(await loadArabicLatexFont()))
+  if (
+    layout &&
+    files.reduce((n, f) => n + (f.bytes?.length ?? encoder.encode(f.text).length), 0) >
+      MAX_PROJECT_BYTES
+  )
+    throw new Error('The layout project exceeds 32 MB. Choose Flowing text or split the PDF.')
   const project = createLatexProject(files, file.name.replace(/\.pdf$/i, ''))
   return { project, embeddedPages }
 }

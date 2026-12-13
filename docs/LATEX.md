@@ -31,7 +31,10 @@ The Kits and TeX asset routes allow WebAssembly through their scoped CSP. Runtim
 
 ## PDF to LaTeX
 
-Choose **PDF to LaTeX** to open a PDF from your device. PDF.js reads the text layer in the browser and the editor opens an editable `main.tex`. Fonts, figures, table structure and equation markup from text pages may need manual reconstruction. Pages without a text layer are preserved as whole pages using `pdfpages`. Export the ZIP to keep these pages and any required fonts with the source. Image-only pages retain their appearance and have no editable text.
+Select the import mode beside **PDF to LaTeX** before choosing the file. Both this button and single-PDF project import use the selected mode. Existing projects keep their source. Re-import an original PDF to apply a different mode.
+
+- **Original layout** uses each original PDF page at its own size, preserving artwork and unchanged text. Change the second argument of a `\PDFText` entry in `main.tex` and compile. The LaTeX definitions in `layout.def` draw only changed spans, using the measured baseline, rotation, width and approximate type and colors. Long replacements shrink to fit. Complex backgrounds and unavailable fonts can produce visible differences. Edits cover the original text, which remains extractable. Never use this mode to redact information. Export the ZIP to keep `original.pdf` and all layout and font files.
+- **Flowing text** extracts editable paragraphs for larger revisions. Text-only PDFs can yield a standalone source. Page layout, figures and equation markup can require manual reconstruction. Pages without selectable text retain the original artwork in both modes. No OCR runs.
 
 ## Limits
 

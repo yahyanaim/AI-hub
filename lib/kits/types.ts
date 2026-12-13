@@ -29,6 +29,7 @@ export type Kit = {
   category: string
   engine: KitEngine
   description: string
+  keywords?: string[]
 }
 export type KitInput = {
   text: string

@@ -71,7 +71,7 @@ export const KIT_SIDEBAR_STARTERS: Record<string, string[]> = {
   business: ['invoice-generator', 'receipt-generator'],
   social: ['social-image-maker', 'social-character-counter'],
   security: ['password-generator', 'encrypt-text'],
-  media: ['audio-inspector', 'video-frames'],
+  media: ['meeting-studio', 'audio-inspector', 'video-frames'],
 }
 export type ControlGroup = {
   id: string

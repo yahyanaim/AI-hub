@@ -150,7 +150,7 @@ export function KitCategoryPage({ category }: { category: string }) {
       .filter(
         (kit) =>
           (input === 'All' || inputType(kit) === input) &&
-          (kit.name + ' ' + kit.description).toLowerCase().includes(query.trim().toLowerCase()),
+          [kit.name, kit.description, ...(kit.keywords || [])].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
       )
       .sort((a, b) => {
         if (sort === 'A–Z') return a.name.localeCompare(b.name)

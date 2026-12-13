@@ -85,7 +85,7 @@ const docs = set(
   'invoice-generator receipt-generator quote-generator bill-generator expense-report packing-slip purchase-order proforma-invoice credit-note invoice-hours',
 )
 const clocks = set('stopwatch timer pomodoro-timer countdown-timer world-clock')
-const recorders = set('screen-recorder webcam-recorder voice-recorder webcam-photo')
+const recorders = set('screen-recorder webcam-recorder voice-recorder webcam-photo meeting-studio')
 const textExtras = set(
   'social-character-counter caption-formatter line-break-formatter hashtag-formatter thread-splitter',
 )
@@ -121,6 +121,11 @@ const descriptions: Record<KitEngine, string> = {
 }
 export const KITS: Kit[] = inventory.map((item) => {
   const engine = engineFor(item.slug, item.category)
+  if (item.slug === 'meeting-studio') return {
+    ...item, engine,
+    description: 'Record, transcribe and analyze meetings with AI. Edit transcripts and export notes, decisions and action items.',
+    keywords: ['Whisper', 'audio', 'recorder', 'meeting minutes', 'summary', 'subtitles', 'transcription', 'اجتماعات', 'réunion'],
+  }
   return { ...item, engine, description: descriptions[engine] }
 })
 export const getKit = (slug: string) => KITS.find((kit) => kit.slug === slug)

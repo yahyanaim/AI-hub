@@ -568,7 +568,7 @@ export const KIT_NOTES: Record<string, string> = {
   'html-to-pdf': 'Creates a text PDF from HTML. Scripts and remote resources are not loaded.',
   'markdown-to-pdf': 'Exports Markdown as a readable text PDF. Complex formatting is simplified.',
   'latex-editor':
-    'Convert PDF text into editable LaTeX and preserve pages without selectable text. Compile locally with pdfLaTeX or XeLaTeX. The first compile downloads about 220 MB of TeX assets.',
+    'Keep the original PDF layout for small edits or extract flowing text. Compile locally with pdfLaTeX or XeLaTeX. The first compile downloads about 220 MB of TeX assets.',
   'remove-background':
     'Removes a selected solid color. For photographic backgrounds, use a dedicated background removal tool.',
   'image-color-blindness':

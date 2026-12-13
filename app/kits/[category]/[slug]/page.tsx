@@ -18,6 +18,7 @@ export async function generateMetadata({
   return {
     title: kit.name + ' — Free Kit',
     description: kit.description,
+    keywords: kit.keywords,
     alternates: { canonical: SITE_URL + kitHref(kit) },
     openGraph: { title: kit.name + ' — AIHubTools Kits', images: [SITE_HERO_IMAGE] },
   }

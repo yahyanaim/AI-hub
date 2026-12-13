@@ -22,7 +22,7 @@ const APP_CSP = [
 const KITS_CSP = APP_CSP
   .replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'")
   .replace(/connect-src [^;]+/, "connect-src 'self' https:")
-  .replace("frame-src 'self'", "frame-src 'self' blob:");
+  .replace("frame-src 'self'", "frame-src 'self' blob:") + "; media-src 'self' blob:";
 
 // The editor loads a matched TeX runtime only when the user compiles a document.
 const LATEX_CSP = APP_CSP

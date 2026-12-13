@@ -990,6 +990,11 @@
     "category": "business"
   },
   {
+    "slug": "meeting-studio",
+    "name": "Meeting Studio",
+    "category": "media"
+  },
+  {
     "slug": "audio-inspector",
     "name": "Audio Inspector",
     "category": "media"
