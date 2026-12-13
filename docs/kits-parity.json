@@ -13,6 +13,14 @@
     "Remaining differences record known limits after implementation. Entries without reported differences still require direct runtime comparison.",
     "Browser smoke checks ran on the local production build after connectivity returned. Selected workflows were tested, including a direct PDF Editor search comparison with Jellykit."
   ],
+  "nativeTools": [
+    {
+      "slug": "meeting-studio",
+      "category": "media",
+      "engine": "recorder",
+      "tests": "scripts/meeting-tests.ts"
+    }
+  ],
   "tools": [
     {
       "slug": "color-tools",

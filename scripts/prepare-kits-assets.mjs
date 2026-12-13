@@ -17,4 +17,13 @@ const core = path.resolve(path.dirname(require.resolve('@ffmpeg/core')), '../esm
 for (const name of ['ffmpeg-core.js', 'ffmpeg-core.wasm'])
   await cp(path.join(core, name), path.join(root, 'ffmpeg', name))
 await readFile(path.join(root, 'ffmpeg/ffmpeg-core.wasm'))
+// Keep inference and its WASM runtime off the application bundle and on the same origin.
+const meeting = path.join(root, 'meeting')
+await mkdir(meeting, { recursive: true })
+const transformers = path.dirname(require.resolve('@huggingface/transformers'))
+await cp(path.join(transformers, '../LICENSE'), path.join(meeting, 'transformers-LICENSE.txt'))
+for (const name of ['transformers.min.js', 'ort-wasm-simd-threaded.jsep.mjs', 'ort-wasm-simd-threaded.jsep.wasm'])
+  await cp(path.join(transformers, name), path.join(meeting, name))
+for (const name of ['whisper.js', 'samples.js'])
+  await cp(path.join('lib/kits/meeting', name), path.join(meeting, name))
 console.log('Prepared local PDF and media workers for Kits.')

@@ -6,6 +6,7 @@ import dynamic from 'next/dynamic'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { cn } from '@/lib/utils'
 import { LatexCompilerClient } from '@/lib/latex/compiler'
+import type { PdfImportMode } from '@/lib/latex/pdf-import'
 import {
   createLatexProject,
   exportLatexZip,
@@ -49,6 +50,7 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
   const [storageError, setStorageError] = useState('')
   const [error, setError] = useState('')
   const [pdfImportMessage, setPdfImportMessage] = useState('')
+  const [pdfImportMode, setPdfImportMode] = useState<PdfImportMode>('layout')
   const [busy, setBusy] = useState(false)
   const [actionBusy, setActionBusy] = useState(false)
   const [progress, setProgress] = useState('')
@@ -218,16 +220,23 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
     setPdfImportMessage('Converting the PDF on your device…')
     try {
       const { importPdfAsLatex } = await import('@/lib/latex/pdf-import')
-      const { project, embeddedPages } = await importPdfAsLatex(file)
+      const { project, embeddedPages } = await importPdfAsLatex(file, undefined, pdfImportMode)
       if (!mounted.current) return
       await activate(project)
       if (!mounted.current) return
       setView((current) => (current === 'preview' ? 'code' : current))
-      setPdfImportMessage(
-        embeddedPages
-          ? 'PDF converted. Pages without selectable text were embedded. Export the ZIP to keep them with the source.'
-          : 'PDF converted. Edit main.tex, then download the source or compile a PDF.',
-      )
+      if (pdfImportMode === 'layout') {
+        setPdfImportMessage(
+          'Original layout preserved. Edit the text inside PDFText and compile. Edits cover the original text, which can still be copied. Export the ZIP to keep the layout.' +
+          (embeddedPages ? ' Image-only pages stay as images.' : ''),
+        )
+      } else {
+        setPdfImportMessage(
+          embeddedPages
+            ? 'Text extracted. Pages without selectable text were embedded. Export the ZIP to keep them with the source.'
+            : 'Text extracted without page styling. Edit main.tex, then download the source or compile a PDF.',
+        )
+      }
     } catch (e) {
       if (mounted.current) {
         setError((e as Error).message)
@@ -393,15 +402,27 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
               <FacetedGlyph kind="folder" size={13} />
               Import
             </button>
-            <button
-              type="button"
-              className={cn(styles.iconButton, 'text-brand-orange')}
-              disabled={busy || actionBusy}
-              onClick={() => pdfInput.current?.click()}
-            >
-              <FacetedGlyph kind="attachment" size={13} />
-              PDF to LaTeX
-            </button>
+            <div className="inline-flex items-center gap-1" role="group" aria-label="PDF conversion">
+              <select
+                aria-label="PDF import mode"
+                value={pdfImportMode}
+                disabled={busy || actionBusy}
+                onChange={(event) => setPdfImportMode(event.target.value as PdfImportMode)}
+                className="liquid-glass-control rounded-lg px-2 py-1.5 text-[11px]"
+              >
+                <option value="layout">Original layout</option>
+                <option value="flow">Flowing text</option>
+              </select>
+              <button
+                type="button"
+                className={cn(styles.iconButton, 'text-brand-orange')}
+                disabled={busy || actionBusy}
+                onClick={() => pdfInput.current?.click()}
+              >
+                <FacetedGlyph kind="attachment" size={13} />
+                PDF to LaTeX
+              </button>
+            </div>
             <button
               className={styles.iconButton}
               onClick={() => {

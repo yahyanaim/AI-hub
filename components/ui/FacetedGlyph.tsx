@@ -5,6 +5,19 @@ import { cn } from '@/lib/utils'
 
 // Filled silhouettes keep the folded-paper style legible at control sizes.
 const SHAPES = {
+  'meeting-camera': 'M0 4h15l2 2v12l-2 2H0zm4 4v8h9V8zM18 9l6-5v16l-6-5z',
+  mic: 'M8 3l3-3h2l3 3v9l-3 3h-2l-3-3zM3 9h3v4l4 4h4l4-4V9h3v5l-6 6h-1v4h-4v-4H9l-6-6z',
+  'mic-off': 'M1 3l3-3 20 20-3 3zM9 2l2-2h2l3 3v6zM3 9l3 3v1l4 4h2l3 3h-1v4h-4v-4H9l-6-6zM18 9h3v5l-3-3z',
+  monitor: 'M0 1h24v17H14v2h5v3H5v-3h5v-2H0zm4 4v9h16V5z',
+  pause: 'M4 2h6v20H4zM14 2h6v20h-6z',
+  stop: 'M2 2h20v20H2z',
+  play: 'M4 1l19 11L4 23z',
+  expand: 'M0 0h10v4H4v6H0zM14 0h10v10h-4V4h-6zM0 14h4v6h6v4H0zM20 14h4v10H14v-4h6z',
+  collapse: 'M6 0h4v10H0V6h6zM14 0h4v6h6v4H14zM0 14h10v10H6v-6H0zM14 14h10v4h-6v6h-4z',
+  upload: 'M10 16V8l-4 4-3-3 9-9 9 9-3 3-4-4v8zM0 15h4v5h16v-5h4z',
+  waveform: 'M0 9h3v6H0zM5 4h3v16H5zM10 0h4v24h-4zM16 5h3v14h-3zM21 9h3v6h-3z',
+  question: 'M12 0l8 3 4 9-4 9-8 3-8-3-4-9 4-9zM6 8l3-4h6l3 3v4l-4 3v1h-4v-3l4-3V8l-1-1h-2l-2 3zm4 9v3h4v-3z',
+  balance: 'M10 0h4v3h9v3h-2l4 10-5 3-5-3 4-10h-5v14h5v4H5v-4h5V6H5l4 10-5 3-5-3L3 6H1V3h9zM2 14h4l-2-5zm16 0h4l-2-5z',
   cursor: 'M3 1v21l6-6 4 8 4-2-4-8h9z',
   circle: 'M12 0 20 3 24 12 20 21 12 24 4 21 0 12 4 3zM12 4 7 6 4 12 7 18 12 20 17 18 20 12 17 6z',
   minus: 'M0 10h24v4H0z',

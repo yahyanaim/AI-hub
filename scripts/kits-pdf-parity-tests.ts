@@ -22,7 +22,7 @@ import { nonWhiteBounds } from '../lib/kits/pdf-tools/geometry'
 import { pdfParityFields } from '../lib/kits/pdf-parity-fields'
 import type { KitInput, KitResult } from '../lib/kits/types'
 import { importPdfAsLatex } from '../lib/latex/pdf-import'
-import { exportLatexZip } from '../lib/latex/project'
+import { exportLatexZip, importLatexFiles } from '../lib/latex/project'
 const require = createRequire(import.meta.url)
 if (!Promise.withResolvers)
   Promise.withResolvers = <T>() => {
@@ -100,18 +100,51 @@ async function main() {
     assert.equal(project.engine, 'xelatex')
     assert.match(source, /Café: 50\\% \\& \\\{team\\\}/)
     assert.ok(source.includes('\\textbackslash{}end\\{document\\}'))
-    assert.ok(source.includes('\\includepdf[pages=2,pagecommand={}]{original.pdf}'))
+    assert.ok(source.includes('\\includepdf[pages=2,fitpaper=true]{original.pdf}'))
+    assert.ok(source.includes('\\PDFPage{1}'))
+    assert.ok(source.includes('\\PDFPage{3}'))
     assert.match(source, /Final page/)
     assert.equal(embeddedPages, 1)
     assert.deepEqual(project.files[1]!.bytes, new Uint8Array(await file.arrayBuffer()))
-    assert.ok(exportLatexZip(project).size > 0)
+    const archive = new File([exportLatexZip(project)], 'Example.zip')
+    assert.deepEqual(await importLatexFiles([archive]), project.files)
+    const flow = await importPdfAsLatex(file, render, 'flow')
+    assert.equal(flow.project.engine, 'xelatex')
+    assert.equal(flow.embeddedPages, 1)
+    assert.ok(flow.project.files[0]!.text!.includes('\\includepdf[pages=2,fitpaper=true]{original.pdf}'))
+    assert.equal(flow.project.files.length, 2)
   })
 
-  await check('PDF to LaTeX rejects invalid PDFs and produces a standalone source for text PDFs', async () => {
+  await check('PDF to LaTeX keeps page artwork and positions edits on colored and rotated pages', async () => {
+    const input = await PDFDocument.create()
+    const font = await input.embedFont(StandardFonts.HelveticaBold)
+    const page = input.addPage([420, 520])
+    page.drawRectangle({ x: 0, y: 400, width: 420, height: 120, color: rgb(0, 0, 1) })
+    page.drawText('Heading', { font, size: 32, x: 30, y: 460, color: rgb(1, 1, 1) })
+    const rotated = input.addPage([240, 361])
+    rotated.setRotation(degrees(90))
+    rotated.drawText('Rotated', { x: 60, y: 41, size: 19 })
+    const file = new File([await input.save()], 'Styled.pdf')
+    const { project, embeddedPages } = await importPdfAsLatex(file, render)
+    assert.equal(embeddedPages, 0)
+    assert.equal(project.engine, 'pdflatex')
+    const main = project.files[0]!.text!
+    assert.ok(main.includes('\\PDFText{1}{Heading}'))
+    assert.ok(main.includes('\\PDFText{2}{Rotated}'))
+    assert.ok(!main.includes('margin=1in'))
+    const data = project.files.find((f) => f.path === 'layout.def')!.text!
+    assert.ok(data.includes('pages=#1,fitpaper=true'))
+    assert.ok(data.includes('\\PDFRef{1}{30,460}{0}{32}'))
+    assert.ok(data.includes('\\sffamily\\bfseries}{FFFFFF}{0000FF}{Heading}'))
+    assert.ok(data.includes('\\PDFRef{2}{41,180}{-90}{19}'))
+    assert.deepEqual(project.files.find((f) => f.path === 'original.pdf')!.bytes, new Uint8Array(await file.arrayBuffer()))
+  })
+
+  await check('PDF to LaTeX rejects invalid PDFs and offers standalone flowing text', async () => {
     const input = await PDFDocument.create()
     input.addPage().drawText('Editable text', { x: 40, y: 600 })
     const file = new File([await input.save()], 'Text only.pdf')
-    const { project, embeddedPages } = await importPdfAsLatex(file, render)
+    const { project, embeddedPages } = await importPdfAsLatex(file, render, 'flow')
     assert.equal(embeddedPages, 0)
     assert.equal(project.engine, 'pdflatex')
     assert.equal(project.files.length, 1)

@@ -30,7 +30,7 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
           (category === 'all' || k.category === category) &&
           (view !== 'favorites' || favorites.includes(k.slug)) &&
           (view !== 'recent' || recent.includes(k.slug)) &&
-          `${k.name} ${k.category}`.toLowerCase().includes(query.trim().toLowerCase()),
+          [k.name, k.category, ...(k.keywords || [])].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
       ).sort((a, b) =>
         view === 'recent'
           ? recent.indexOf(a.slug) - recent.indexOf(b.slug)
