@@ -142,7 +142,7 @@ export function KitsSidebar({
               ? [...shortcuts, current]
               : shortcuts
           if (normalized && !tools.length) return null
-          const active = pathname.startsWith('/kits/' + category.slug)
+          const active = pathname.split('/')[2] === category.slug
           const isOpen = !collapsed && (normalized ? true : (expanded[category.slug] ?? active))
           return (
             <div key={category.slug} className={styles.categoryGroup}>

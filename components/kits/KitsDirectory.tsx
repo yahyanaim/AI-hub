@@ -60,7 +60,7 @@ export function KitsDirectory({ category = 'all' }: { category?: string }) {
           descriptionExtra: (
             <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-300">
               <FacetedGlyph kind="lock" size={13} />
-              Free to use · Files stay on your device · No account required
+              Free to use · Online tools are marked · No account required
             </p>
           ),
           categoryLabel: 'Collection',

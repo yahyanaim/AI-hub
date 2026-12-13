@@ -912,6 +912,12 @@
   .toolTitle {
     flex: 1;
   }
+  .toolTitle[data-online] {
+    flex-basis: calc(100% - 4rem);
+  }
+  .toolTitle[data-online] h1 {
+    white-space: normal;
+  }
   .toolHeader {
     flex-wrap: wrap;
   }

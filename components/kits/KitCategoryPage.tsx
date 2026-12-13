@@ -74,6 +74,7 @@ function inputType(kit: Kit): string {
   }
   if (kit.engine === 'developer') return 'Code'
   if (kit.engine === 'media') return acceptsFiles(kit) ? 'Audio / Video' : 'Values'
+  if (kit.engine === 'social-media') return kit.keywords?.[0] ?? 'Online'
   if (kit.engine === 'recorder') return 'Browser'
   if (kit.engine === 'files') return 'Files'
   if (['calculator', 'design', 'clock'].includes(kit.engine)) return 'Values'
@@ -90,7 +91,8 @@ type Sort = (typeof sortOptions)[number]
 export function KitCategoryPage({ category }: { category: string }) {
   const info = KIT_CATEGORIES.find((item) => item.slug === category)!
   const number = String(KIT_CATEGORIES.indexOf(info) + 1).padStart(2, '0')
-  const title = category === 'images' ? 'Image tools' : info.name + ' tools'
+  const online = category === 'social-media'
+  const title = online ? info.name : category === 'images' ? 'Image tools' : info.name + ' tools'
   const params = useSearchParams()
   const [query, setQuery] = useState(params.get('q') || '')
   const [sort, setSort] = useState<Sort>(
@@ -176,7 +178,7 @@ export function KitCategoryPage({ category }: { category: string }) {
           {number} / {KIT_CATEGORIES.length} · {info.name}
         </span>
         <span className="ml-auto inline-flex items-center gap-1.5 text-brand-orange">
-          <FacetedGlyph kind="lock" size={11} /> Local
+          <FacetedGlyph kind={online ? 'link' : 'lock'} size={11} /> {online ? 'Online' : 'Local'}
         </span>
       </nav>
       <ListingHeader
@@ -187,7 +189,7 @@ export function KitCategoryPage({ category }: { category: string }) {
           description: info.description,
           descriptionExtra: (
             <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-300">
-              <FacetedGlyph kind="lock" size={13} /> Runs in your browser
+              <FacetedGlyph kind={online ? 'link' : 'lock'} size={13} /> {online ? 'Internet required · Public lookups are sent to Monid' : 'Runs in your browser'}
             </p>
           ),
           categoryLabel: 'Category',
@@ -246,13 +248,13 @@ export function KitCategoryPage({ category }: { category: string }) {
       <section ref={collection} className="scroll-mt-6" aria-labelledby="category-all-tools">
         <div className={styles.collectionHeading}>
           <h2 id="category-all-tools" className={styles.sectionTitle}>
-            All {info.name} tools
+            All {info.name}{!online && ' tools'}
           </h2>
           <label className={cn(styles.filter, 'liquid-glass-control')}>
             <FacetedGlyph kind="search" size={14} />
             <input
               type="search"
-              aria-label={`Filter ${info.name} tools`}
+              aria-label={`Filter ${title}`}
               placeholder={`Filter ${tools.length} tools`}
               value={query}
               onChange={(event) => {
