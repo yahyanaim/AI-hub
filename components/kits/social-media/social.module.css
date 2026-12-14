@@ -1,0 +1,745 @@
+.workspace {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  container-type: inline-size;
+  --ink: color-mix(in srgb, hsl(var(--muted-foreground)), hsl(var(--foreground)) 24%);
+  --accent: #b84a09;
+  --edge: hsl(var(--foreground) / 0.105);
+  --surface: hsl(var(--background) / 0.56);
+}
+:global(.dark) .workspace {
+  --accent: #ffad69;
+}
+.content {
+  width: 100%;
+  min-width: 0;
+  padding: 1rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(1rem, 1.8cqi, 1.5rem);
+}
+.workspace :is(button, a, summary) {
+  transition:
+    color 0.18s,
+    background-color 0.18s,
+    box-shadow 0.18s,
+    transform 0.18s;
+}
+.workspace :is(button:enabled, a):active {
+  transform: translateY(1px);
+}
+.workspace :is(button, a, input, select, summary):focus-visible {
+  outline: 2px solid #f68028;
+  outline-offset: 3px;
+}
+.hero {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  border: 1px solid var(--edge);
+  border-radius: 1.55rem;
+  padding: clamp(1.5rem, 4cqi, 3rem);
+  background:
+    radial-gradient(ellipse 49% 118% at 87% 70%, #ffc78d99, transparent 82%),
+    linear-gradient(128deg, #ffffffda, #f7f8ffb0 58%, #ffefe690);
+  box-shadow:
+    inset 0 1px 1px #fff,
+    inset 1px -2px 2px #ffffff8a,
+    0 16px 34px -25px #732d1245;
+}
+:global(.dark) .hero {
+  background:
+    radial-gradient(ellipse 42% 101% at 87% 68%, #bb501a61, transparent 90%),
+    linear-gradient(120deg, #273144ba, #18243dd9 58%, #232337cc);
+  box-shadow:
+    inset 0 1px 1px #ffffff2b,
+    inset 1px -1px 1px #ffffff0f,
+    0 16px 32px -20px #080b19a8;
+}
+.composer {
+  position: relative;
+  width: 67%;
+  min-width: 0;
+}
+.intro h2 {
+  font-size: clamp(1.55rem, 3.25cqi, 2.35rem);
+  font-weight: 750;
+  letter-spacing: -0.045em;
+  line-height: 1.16;
+  text-wrap: balance;
+}
+.intro p {
+  font-size: 0.91rem;
+  line-height: 1.6;
+  color: var(--ink);
+  margin: 0.55rem 0 1.45rem;
+  text-wrap: pretty;
+}
+.inputRow,
+.inputBox,
+.examples,
+.hint,
+.sectionHead,
+.source,
+.exports,
+.controls,
+.controls label,
+.feedback,
+.byline,
+.metrics dt,
+.info summary {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.inputRow {
+  border: 1px solid var(--edge);
+  border-radius: 1.1rem;
+  background: hsl(var(--background) / 0.8);
+  box-shadow:
+    inset 0 1px 1px #00000008,
+    0 2px 0 #ffffff36,
+    0 7px 20px -12px #19234042;
+  padding: 0.4rem;
+}
+.inputRow:focus-within,
+.controls label:focus-within {
+  outline: 2px solid #ff8524;
+  outline-offset: 2px;
+}
+.inputBox {
+  flex: 1;
+  min-width: 0;
+  padding-inline-start: 0.7rem;
+  gap: 0.8rem;
+}
+.inputBox input,
+.controls input,
+.controls select {
+  min-width: 0;
+  flex: 1;
+  width: 100%;
+  background: transparent;
+}
+.workspace .inputBox input:focus-visible,
+.workspace .controls :is(input, select):focus-visible {
+  outline: none;
+}
+.inputBox input {
+  font-size: 0.94rem;
+  height: 2.7rem;
+}
+.inputBox input::placeholder,
+.controls input::placeholder {
+  color: var(--ink);
+  opacity: 0.9;
+}
+.clear {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 0.7rem;
+}
+.clear:hover {
+  background: var(--edge);
+}
+.submit {
+  flex: none;
+  min-height: 2.8rem;
+  white-space: nowrap;
+}
+.submit:disabled {
+  opacity: 0.82;
+  box-shadow: inset 0 1px 1px #fff6;
+}
+.examples,
+.hint {
+  margin-top: 1rem;
+  flex-wrap: wrap;
+  color: var(--ink);
+  font-size: 0.78rem;
+  line-height: 1.55;
+}
+.examples button {
+  font-size: 0.76rem;
+  padding: 0.37rem 0.72rem;
+  border-radius: 2rem;
+  font-weight: 550;
+  color: hsl(var(--foreground));
+}
+.examples button:hover,
+.shortcuts a:hover {
+  color: var(--accent);
+  transform: translateY(-2px);
+  box-shadow:
+    0 5px 18px -10px #f07520aa,
+    0 0 0 1px #ed832957;
+}
+.hero[data-compact] {
+  padding: 0;
+  box-shadow: none;
+  border: none;
+  background: transparent;
+  border-radius: 1.1rem;
+  overflow: visible;
+}
+.hero[data-compact] .composer {
+  width: 100%;
+}
+/* One drawing scales between the directory header and the tool composer. */
+.art,
+.directoryArt {
+  pointer-events: none;
+  color: #ef7918;
+  display: grid;
+  place-items: center;
+}
+.art {
+  position: absolute;
+  inset: 0 0 0 auto;
+  width: 34%;
+  z-index: -1;
+}
+.directoryArt {
+  position: relative;
+  width: clamp(10rem, 19vw, 15rem);
+  height: 7rem;
+}
+.ribbons {
+  position: absolute;
+  right: -6%;
+  width: 150%;
+  height: 100%;
+  opacity: 0.36;
+  mask-image: linear-gradient(90deg, transparent 0%, black 55%);
+}
+.directoryArt .ribbons {
+  right: -20%;
+  height: 210%;
+}
+.constellation {
+  font-size: clamp(12px, 1.72cqi, 20px);
+  position: relative;
+  width: 15em;
+  height: 12em;
+  display: grid;
+  place-items: center;
+}
+.directoryArt .constellation {
+  position: absolute;
+  font-size: 0.79rem;
+}
+.constellation::before,
+.constellation::after {
+  content: '';
+  position: absolute;
+  width: 106%;
+  height: 79%;
+  transform: rotate(-28deg);
+  border: 1px solid #ff984747;
+  border-radius: 50%;
+}
+.constellation::after {
+  width: 140%;
+  height: 114%;
+  border-color: #f794361e;
+}
+.brand,
+.satellite {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  border-radius: 29%;
+  border: 1px solid #ffffff96;
+  background: linear-gradient(145deg, #fffc, #ffffff40 55%, #ffffffb0);
+  box-shadow:
+    inset 1px 2px 2px #fffe,
+    inset -2px -2px 3px #fff6,
+    0 2px 3px #9c341224,
+    0 16px 32px -10px #8d311245;
+  backdrop-filter: blur(9px);
+  z-index: 1;
+}
+.brand {
+  width: 6.8em;
+  height: 6.8em;
+  transform: rotate(10deg);
+  background: linear-gradient(145deg, #fff, #fff5eb);
+  box-shadow:
+    inset 2px 2px 4px #fff,
+    inset -2px -3px 4px #e1975422,
+    0 4px 0 #ffc598aa,
+    0 17px 30px -10px #b0451280;
+}
+.brand img,
+.satellite img,
+.satellite svg {
+  width: 62%;
+  height: 62%;
+  object-fit: contain;
+  background: transparent;
+  padding: 0;
+}
+.satellite:first-child {
+  width: 3.45em;
+  height: 3.45em;
+  top: 8%;
+  left: 4%;
+  transform: rotate(-14deg);
+}
+.satellite:last-child {
+  width: 3em;
+  height: 3em;
+  right: 5%;
+  bottom: 10%;
+  transform: rotate(-9deg);
+}
+:global(.dark) .art .satellite {
+  background: linear-gradient(135deg, #ffffff36, #24294588);
+  border-color: #fff5;
+  box-shadow:
+    inset 0 1px 2px #fffa,
+    0 10px 24px -5px #12132887;
+}
+.directoryArt .satellite {
+  background: #fff;
+}
+.sectionHead {
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 0.9rem;
+}
+.sectionHead h2 {
+  font-weight: 700;
+  letter-spacing: -0.028em;
+  font-size: 1.12rem;
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+}
+.sectionHead h2 span {
+  padding: 0.25rem 0.55rem;
+  background: var(--edge);
+  font-size: 0.73rem;
+  letter-spacing: 0;
+  border-radius: 0.6rem;
+  font-variant-numeric: tabular-nums;
+}
+.source,
+.textButton {
+  color: var(--accent);
+  font-size: 0.78rem;
+  font-weight: 650;
+  gap: 0.4rem;
+  min-height: 1.8rem;
+}
+.source {
+  margin-left: auto;
+}
+.source:hover,
+.textButton:hover,
+.info summary:hover {
+  text-decoration: underline;
+  text-underline-offset: 0.2rem;
+}
+.shortcuts {
+  display: grid;
+  gap: 0.75rem;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+.shortcuts[data-count='5'] {
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+}
+.shortcuts a {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  border-radius: 1.05rem;
+  padding: 0.92rem;
+  font-size: 0.82rem;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.shortcuts a span {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.4rem;
+  height: 2.4rem;
+  border-radius: 0.76rem;
+  background: linear-gradient(130deg, #ffac482b, #ff7b0010);
+  box-shadow: inset 0 0 0 1px #ffac4826;
+}
+.info {
+  color: var(--ink);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+.info summary {
+  list-style: none;
+  cursor: pointer;
+  width: fit-content;
+  min-height: 2rem;
+}
+.info summary::-webkit-details-marker {
+  display: none;
+}
+.info[open] summary svg:last-child {
+  transform: rotate(180deg);
+}
+.info p {
+  max-width: 68ch;
+  margin: 0.3rem 1.45rem;
+}
+
+.feedback,
+.empty,
+.feed,
+.transcript,
+.skeleton {
+  background: var(--surface);
+  border-radius: 1.15rem;
+  border: 1px solid var(--edge);
+  overflow-wrap: anywhere;
+}
+.feedback {
+  padding: 0.95rem 1.2rem;
+  background: #ff8d1612;
+  border-color: #f57c273d;
+  font-size: 0.87rem;
+  flex-wrap: wrap;
+}
+.feedback p {
+  flex: 1;
+  min-width: min(13rem, 100%);
+}
+.empty {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 0.8rem;
+  padding: 2rem 1rem;
+  font-size: 0.88rem;
+}
+.empty p,
+.byline,
+.metrics dt {
+  color: var(--ink);
+}
+.skeleton {
+  padding: 1.3rem;
+}
+.skeleton i {
+  display: block;
+  height: 0.8rem;
+  border-radius: 0.4rem;
+  background: var(--edge);
+  width: 31%;
+}
+.skeleton i + i {
+  margin-top: 0.9rem;
+  width: 82%;
+}
+.skeleton i:last-child {
+  width: 58%;
+}
+.results {
+  outline: none;
+  scroll-margin-block-start: 1rem;
+}
+.exports {
+  margin-left: auto;
+  flex-wrap: wrap;
+}
+.controls {
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+.controls label {
+  padding: 0 0.85rem;
+  border-radius: 0.9rem;
+  min-width: 0;
+  font-size: 0.82rem;
+  height: 2.8rem;
+}
+.controls label:first-child {
+  flex: 1 1 12rem;
+}
+.controls input,
+.controls select {
+  height: 100%;
+}
+.controls select {
+  cursor: pointer;
+}
+.controls option {
+  background: hsl(var(--background));
+}
+.row,
+.transcript {
+  padding: clamp(1rem, 2.15cqi, 1.7rem);
+}
+.row + .row {
+  border-top: 1px solid var(--edge);
+}
+.row > * + * {
+  margin-top: 0.6rem;
+}
+.byline {
+  font-size: 0.79rem;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.85rem;
+}
+.byline strong {
+  color: var(--accent);
+}
+.metrics {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem 1.4rem;
+  margin-top: 1rem;
+}
+.metrics div {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.8rem;
+}
+.metrics dt {
+  gap: 0.32rem;
+}
+.metrics dd {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.metrics [data-highlight] dd {
+  color: var(--accent);
+}
+.row[data-detail] .metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(8rem, 100%), 1fr));
+  gap: 0.6rem;
+}
+.row[data-detail] .metrics div {
+  align-items: flex-start;
+  flex-direction: column;
+  padding: 1rem;
+  background: var(--surface);
+  border-radius: 1rem;
+  border: 1px solid var(--edge);
+}
+.row[data-detail] dd {
+  font-size: 1.18rem;
+}
+.transcript p {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  font-size: 0.94rem;
+  line-height: 1.8;
+}
+.transcript p + p {
+  margin-top: 0.75rem;
+}
+.time {
+  flex: none;
+  font-size: 0.75rem;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  background: #f9851b14;
+  padding: 0.05rem 0.45rem;
+  border-radius: 0.42rem;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton {
+    animation: pulse 1.5s ease infinite alternate;
+  }
+  .constellation {
+    animation: reveal 0.46s ease-out;
+  }
+  .brand,
+  .satellite {
+    transition: transform 0.35s ease;
+  }
+  .hero:focus-within .brand {
+    transform: rotate(4deg) translateY(-0.25em);
+  }
+  .hero:focus-within .satellite:first-child {
+    transform: rotate(-6deg) translate(-0.2em, 0.25em);
+  }
+  @keyframes pulse {
+    to {
+      opacity: 0.46;
+    }
+  }
+  @keyframes reveal {
+    from {
+      opacity: 0;
+      transform: translateY(0.45rem) scale(0.95);
+    }
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .workspace :is(button, a, summary) {
+    transition: none;
+    transform: none !important;
+  }
+}
+@container (max-width: 920px) {
+  .shortcuts[data-count='5'] a {
+    flex-direction: column;
+    text-align: center;
+    padding: 0.8rem 0.4rem;
+  }
+}
+@container (max-width: 760px) {
+  .intro {
+    width: 73%;
+  }
+  .composer {
+    width: 100%;
+  }
+  .art {
+    width: 27%;
+    height: 7.6rem;
+    top: 0.25rem;
+  }
+  .constellation {
+    font-size: 9px;
+  }
+  .shortcuts a {
+    flex-direction: column;
+    text-align: center;
+    padding: 0.78rem 0.35rem;
+  }
+}
+@container (max-width: 560px) {
+  .content {
+    padding: 0.75rem;
+  }
+  .hero {
+    padding: 1.25rem 1rem;
+    border-radius: 1.2rem;
+  }
+  .constellation {
+    font-size: 7px;
+  }
+  .art {
+    top: 0.05rem;
+    height: 5.6rem;
+    width: 26%;
+    right: 1.5%;
+  }
+  .intro h2 {
+    font-size: 1.39rem;
+    display: flex;
+    align-items: center;
+    min-height: 3.2rem;
+    width: 75%;
+  }
+  .intro {
+    width: 100%;
+  }
+  .intro p {
+    margin: 0.65rem 0 1rem;
+    font-size: 0.85rem;
+  }
+  .inputBox {
+    width: 100%;
+    padding-inline: 0.45rem;
+    gap: 0.55rem;
+  }
+  .inputBox input,
+  .controls input,
+  .controls select {
+    font-size: 1rem;
+  }
+  .inputRow {
+    flex-direction: column;
+    gap: 0.25rem;
+    padding: 0.38rem;
+  }
+
+  .submit {
+    width: 100%;
+    font-size: 0.92rem;
+    justify-content: center;
+  }
+  .examples {
+    gap: 0.45rem;
+  }
+  .examples button {
+    font-size: 0.72rem;
+    padding: 0.45rem 0.6rem;
+  }
+  .shortcuts,
+  .shortcuts[data-count='5'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.55rem;
+  }
+  .shortcuts[data-count='5'] a:last-child {
+    grid-column: 1/-1;
+  }
+  .shortcuts a,
+  .shortcuts[data-count='5'] a {
+    flex-direction: row;
+    text-align: left;
+    padding: 0.65rem;
+    gap: 0.5rem;
+    font-size: 0.76rem;
+  }
+  .shortcuts a span {
+    width: 2rem;
+    height: 2rem;
+  }
+  .sectionHead h2 {
+    font-size: 1rem;
+  }
+  .source {
+    font-size: 0.73rem;
+  }
+  .exports {
+    margin: 0;
+    gap: 0.5rem;
+  }
+  .exports button {
+    min-height: 2.6rem;
+  }
+  .controls label {
+    width: 100%;
+  }
+  .info summary {
+    font-size: 0.71rem;
+  }
+}
+@container (max-width:390px) {
+  .constellation {
+    font-size: 6px;
+  }
+  .satellite:first-child {
+    left: 6%;
+  }
+  .examples > span {
+    display: none;
+  }
+  .shortcuts a,
+  .shortcuts[data-count='5'] a {
+    padding: 0.5rem;
+    gap: 0.4rem;
+  }
+  .shortcuts a span {
+    width: 1.6rem;
+    height: 1.9rem;
+  }
+  .shortcuts a span svg {
+    width: 1rem;
+  }
+  .sectionHead {
+    gap: 0.5rem;
+  }
+}

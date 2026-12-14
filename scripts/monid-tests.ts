@@ -14,8 +14,15 @@ import { parseLookup, boundedJson, SocialError } from '../lib/server/monid/input
 import { bindSchema, ensureFree } from '../lib/server/monid/schema'
 import { readRun } from '../lib/server/monid/results'
 import { lease, limits, lifetime, switchOff, status } from '../lib/server/monid/quota'
+import {
+  executionMs,
+  inspectionMs,
+  joinMs,
+  minimumRemainingSeconds,
+  ownerSeconds,
+} from '../lib/server/monid/timing'
 import { execute } from '../lib/server/monid/client'
-import { POST } from '../app/api/kits/social-media/route'
+import { POST, maxDuration } from '../app/api/kits/social-media/route'
 import { POST as admin } from '../app/api/admin/monid/route'
 
 const slugs = Object.keys(socialTools) as SocialSlug[]
@@ -265,6 +272,12 @@ async function contracts() {
   delete env.MONID_HOURLY_LIMIT
   assert.equal(lifetime('transcript'), 604800)
   assert.equal(lifetime('search'), 1800)
+  for (const slug of slugs) {
+    assert.ok(executionMs(slug) + inspectionMs < joinMs(slug))
+    assert.ok(joinMs(slug) + 10000 < maxDuration * 1000)
+    assert.ok(minimumRemainingSeconds(slug) * 1000 >= executionMs(slug) + 5000)
+    assert.ok(ownerSeconds * 1000 > inspectionMs + minimumRemainingSeconds(slug) * 1000 + 5000)
+  }
   await assert.rejects(execute(query('redis offline'), user()), rejects('offline'))
   assert.equal((await POST(request({}, { 'sec-fetch-site': 'cross-site' }))).status, 403)
   assert.equal((await POST(request({ slug: search, value: 'x'.repeat(5000) }))).status, 400)
@@ -333,13 +346,14 @@ async function integration() {
       assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer ' + key)
       const body = JSON.parse(String(init?.body))
       assert.equal(body.provider, 'sft')
-      assert.equal(body.endpoint, endpoints[search])
+      const target = mode === 'slow-reddit' ? 'reddit-search' : search
+      assert.equal(body.endpoint, endpoints[target])
       if (url === 'https://api.monid.ai/v1/inspect') {
         inspections++
         if (mode === 'kill') await switchOff(true)
         if (mode === 'interrupt') mode = 'lost'
         return Response.json({
-          ...metadata(search),
+          ...metadata(target),
           price: mode === 'paid' ? { ...price, amount: { value: 1, currency: 'USD' } } : price,
         })
       }
@@ -347,6 +361,11 @@ async function integration() {
       assert.equal(typeof body.input.body.query, 'string')
       assert.deepEqual(body.input, { body: { query: body.input.body.query, limit: 10 } })
       runs++
+      if (mode === 'slow-reddit') {
+        assert.ok(init?.signal)
+        await wait(11000, undefined, { signal: init.signal })
+        return Response.json(complete(target, { posts: [{ title: 'Delayed result' }] }))
+      }
       await wait(35)
       if (mode === 'timeout') throw new DOMException('failed', 'TimeoutError')
       if (mode === 'failure') return new Response(key, { status: 500 })
@@ -370,6 +389,15 @@ async function integration() {
     await switchOff(true)
     await assert.rejects(execute(query('same query'), user()), rejects('disabled'))
     await switchOff(false)
+    await reset()
+    mode = 'slow-reddit'
+    const reddit = parseLookup({ slug: 'reddit-search', value: 'sample topic' })
+    const responses = await Promise.all([execute(reddit, user(1)), execute(reddit, user(2))])
+    assert.equal(responses.filter((r) => r.cached).length, 1)
+    assert.ok(responses.every((r) => r.result.rows[0]?.title === 'Delayed result'))
+    assert.equal(runs, 1)
+    assert.equal(inspections, 1)
+    assert.equal((await status()).day, 1)
     await reset()
     mode = 'interrupt'
     await assert.rejects(execute(query('interrupted'), user()), rejects('offline'))

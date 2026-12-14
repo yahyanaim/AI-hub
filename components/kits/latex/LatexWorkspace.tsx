@@ -72,7 +72,7 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
   const [storageError, setStorageError] = useState('')
   const [error, setError] = useState('')
   const [pdfImportMessage, setPdfImportMessage] = useState('')
-  const [pdfImportMode, setPdfImportMode] = useState<PdfImportMode>('layout')
+  const [pdfImportMode, setPdfImportMode] = useState<PdfImportMode>('flow')
   const [busy, setBusy] = useState(false)
   const [actionBusy, setActionBusy] = useState(false)
   const [progress, setProgress] = useState('')
@@ -242,7 +242,9 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
     setPdfImportMessage('Converting the PDF on your device…')
     try {
       const { importPdfAsLatex } = await import('@/lib/latex/pdf-import')
-      const { project, embeddedPages } = await importPdfAsLatex(file, undefined, pdfImportMode)
+      const { project, embeddedPages, pages } = await importPdfAsLatex(
+        file, undefined, pdfImportMode,
+      )
       if (!mounted.current) return
       await activate(project)
       if (!mounted.current) return
@@ -254,9 +256,11 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
         )
       } else {
         setPdfImportMessage(
-          embeddedPages
-            ? 'Text extracted. Pages without selectable text were embedded. Export the ZIP to keep them with the source.'
-            : 'Text extracted without page styling. Edit main.tex, then download the source or compile a PDF.',
+          embeddedPages === pages
+            ? 'This PDF has no selectable text. Pages are included as images. Use OCR first to get editable LaTeX.'
+            : 'Edit main.tex, then choose Compile and Download PDF.' +
+              (embeddedPages ? ' Pages without selectable text remain as images.' : '') +
+              ' Review equations, images and tables before downloading.',
         )
       }
     } catch (e) {
@@ -328,7 +332,8 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
         })
         if (output.message) setPdfImportMessage(output.message)
         setStatus('PDF compiled on your device')
-        if ((workspace.current?.clientWidth || window.innerWidth) < 850) setView('preview')
+        const narrow = (workspace.current?.clientWidth || window.innerWidth) <= 850
+        setView((current) => (narrow ? 'preview' : current === 'code' ? 'split' : current))
       } else {
         setError(result.error || 'Compilation failed. Check the errors below.')
         setLogsOpen(true)
@@ -450,8 +455,8 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
                 onChange={(event) => setPdfImportMode(event.target.value as PdfImportMode)}
                 className="liquid-glass-control rounded-lg px-2 py-1.5 text-[11px]"
               >
+                <option value="flow">LaTeX document</option>
                 <option value="layout">Original layout</option>
-                <option value="flow">Flowing text</option>
               </select>
               <button
                 type="button"
@@ -460,7 +465,7 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
                 onClick={() => pdfInput.current?.click()}
               >
                 <FacetedGlyph kind="attachment" size={13} />
-                PDF to LaTeX
+                Upload PDF
               </button>
             </div>
             <button
@@ -534,7 +539,7 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
                     view === tab && 'liquid-glass-pill-active',
                   )}
                 >
-                  {tab === 'code' ? 'Code' : tab === 'preview' ? 'PDF' : 'Split'}
+                  {tab === 'code' ? 'Code' : tab === 'preview' ? 'Preview' : 'Split'}
                 </button>
               ))}
             </div>
@@ -576,12 +581,14 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
               className={cn(styles.iconButton, 'disabled:opacity-30')}
             >
               <FacetedGlyph kind="download" size={13} />
-              PDF
+              Download PDF
             </button>
           </div>
           {pdfImportMessage && (
             <p role="status" className="shrink-0 border-b border-border/60 px-4 py-2 text-[11px] text-muted-foreground">
-              {pdfImportMessage}
+              {pdf?.revision === project.updatedAt && !project.files.some(f => f.path === 'layout.def')
+                ? 'Your PDF is ready. Choose Download PDF to save it.'
+                : pdfImportMessage}
             </p>
           )}
           {(error || storageError) && (
@@ -804,6 +811,7 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
                       }}
                     >
                       <FacetedGlyph kind="download" size={12} />
+                      {activePath.endsWith('.tex') && '.tex'}
                     </button>
                   </>
                 )}
@@ -859,7 +867,7 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
                     </span>
                     <h3 className="text-sm font-semibold">Your document, compiled here</h3>
                     <p className="max-w-xs text-xs leading-relaxed text-muted-foreground">
-                      Write or import your LaTeX source, then choose Compile to create a real PDF.
+                      Upload a PDF or edit the LaTeX code, then choose Compile to preview your document.
                     </p>
                     <p className="max-w-xs text-[10px] leading-relaxed text-muted-foreground">
                       The first compile downloads TeX and required packages. Later compiles use

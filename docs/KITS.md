@@ -47,7 +47,7 @@ These implementations close specific functional gaps; they do not certify comple
 - The image workspace provides crop handles, compression previews, format and quality controls, batch operations, interactive comparison and platform image guides. ZIP browsing reads the directory before extracting only the selected files.
 - Business tools render ten document types with their own fields and financial rules. Audio tools include measured peak normalization, pitch detection, waveform choices and controllable recorder formats.
 
-The LaTeX Kit keeps each PDF page as a background with positioned text edits by default. The Flowing text option extracts paragraphs. The editor also imports existing LaTeX projects and compiles with pdfLaTeX or XeLaTeX. See [LaTeX architecture, runtime downloads and limits](LATEX.md).
+The LaTeX Kit converts selectable PDF text to an editable LaTeX article by default. Original layout keeps each PDF page as a background with positioned edits. The editor also imports existing LaTeX projects and compiles with pdfLaTeX or XeLaTeX. See [LaTeX architecture, runtime downloads and limits](LATEX.md).
 
 [Meeting Studio](MEETING_STUDIO.md) is a native Media workspace. It records and transcribes locally. Signed-in users can opt into NVIDIA analysis of transcript text for a single request.
 
