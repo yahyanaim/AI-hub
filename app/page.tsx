@@ -11,16 +11,21 @@ import { PartnersMarquee } from '@/components/layout/PartnersMarquee'
 import { HOME_FAQS } from '@/components/home/FaqSection'
 import { safeJsonLd } from '@/lib/json-ld'
 
+const kitsCount = KITS.length
+const totalResourcesLabel = `${(
+  Math.floor(
+    (TOOLS_COUNT + DEV_TOOLS_COUNT + REPOS_COUNT + COURSES_COUNT + OFFERS_COUNT + kitsCount) / 10
+  ) * 10
+).toLocaleString('en-US')}+`
+
 export const metadata: Metadata = {
   title: {
     absolute: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
   },
-  description:
-    'Discover 3,500+ curated AI tools, developer tools, 548 free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.',
+  description: `Discover ${totalResourcesLabel} curated AI tools, developer tools, ${kitsCount} free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.`,
   openGraph: {
     title: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
-    description:
-      'Discover 3,500+ curated AI tools, developer tools, 548 free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.',
+    description: `Discover ${totalResourcesLabel} curated AI tools, developer tools, ${kitsCount} free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.`,
     url: SITE_URL,
     siteName: 'AIHubTools',
     type: 'website',
@@ -37,8 +42,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
-    description:
-      'Discover 3,500+ curated AI tools, dev tools, 548 free browser kits, coding courses, and developer offers on AIHubTools.',
+    description: `Discover ${totalResourcesLabel} curated AI tools, dev tools, ${kitsCount} free browser kits, coding courses, and developer offers on AIHubTools.`,
     images: [SITE_HERO_IMAGE],
   },
   alternates: { canonical: SITE_URL },

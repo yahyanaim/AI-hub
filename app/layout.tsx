@@ -11,12 +11,23 @@ import { FooterGate } from '@/components/layout/FooterGate'
 import { SupportReminder } from '@/components/layout/SupportReminder'
 import { GlobalModals } from '@/components/layout/GlobalModals'
 import { Analytics } from '@vercel/analytics/react'
+import { SpeedInsights } from '@vercel/speed-insights/next'
 import { PageviewTracker } from '@/components/analytics/PageviewTracker'
 import { ChatBotClient as ChatBot } from '@/components/chat/ChatBotClient'
 import { safeJsonLd } from '@/lib/json-ld'
 import seedCounts from '@/lib/seed-counts.json'
+import { KITS } from '@/lib/kits/catalog'
 
 const roundDownTen = (n: number) => `${(Math.floor(n / 10) * 10).toLocaleString('en-US')}+`
+const kitsCount = KITS.length
+const totalResourcesLabel = roundDownTen(
+  seedCounts.tools +
+    seedCounts.devtools +
+    seedCounts.repos +
+    seedCounts.courses +
+    seedCounts.offers +
+    kitsCount
+)
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -42,8 +53,7 @@ export const metadata: Metadata = {
     default: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
     template: '%s | AIHubTools',
   },
-  description:
-    'Discover 3,500+ curated AI tools, developer tools, 548 free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.',
+  description: `Discover ${totalResourcesLabel} curated AI tools, developer tools, ${kitsCount} free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.`,
   authors: [{ name: 'Yahia Naim' }],
   creator: 'Yahia Naim',
   publisher: 'AIHubTools',
@@ -71,8 +81,7 @@ export const metadata: Metadata = {
   },
   openGraph: {
     title: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
-    description:
-      'Discover 3,500+ curated AI tools, developer tools, 548 free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.',
+    description: `Discover ${totalResourcesLabel} curated AI tools, developer tools, ${kitsCount} free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.`,
     url: baseUrl,
     siteName: 'AIHubTools',
     type: 'website',
@@ -89,8 +98,7 @@ export const metadata: Metadata = {
   twitter: {
     card: 'summary_large_image',
     title: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
-    description:
-      'Community-driven directory of AI tools, dev tools, 548 free browser kits, coding courses, offers, and a free AI Career Advisor.',
+    description: `Community-driven directory of AI tools, dev tools, ${kitsCount} free browser kits, coding courses, offers, and a free AI Career Advisor.`,
     images: [SITE_HERO_IMAGE],
     creator: '@yahianaim',
   },
@@ -134,7 +142,7 @@ export default function RootLayout({
               name: 'AIHubTools',
               alternateName: ['AI Hub Tools', 'aihubtools.ma'],
               url: baseUrl,
-              description: 'AIHubTools is a community-driven directory of AI tools, developer tools, 548 free browser kits, editing tools, coding courses, developer offers, and a free AI Career Advisor — built in Morocco for builders worldwide.',
+              description: `AIHubTools is a community-driven directory of ${totalResourcesLabel} AI tools, developer tools, ${kitsCount} free browser kits, editing tools, coding courses, developer offers, and a free AI Career Advisor — built in Morocco for builders worldwide.`,
               inLanguage: 'en',
               publisher: { '@id': `${baseUrl}/#organization` },
               potentialAction: {
@@ -217,7 +225,7 @@ export default function RootLayout({
                   '@type': 'SiteNavigationElement',
                   position: 3,
                   name: 'Kits',
-                  description: '548 free browser tools for images, PDFs, code, text, and everyday work.',
+                  description: `${kitsCount} free browser tools for images, PDFs, code, text, and everyday work.`,
                   url: `${baseUrl}/kits`,
                 },
                 {
@@ -284,6 +292,7 @@ export default function RootLayout({
           </div>
           <GlobalModals />
           <Analytics />
+          <SpeedInsights />
           <PageviewTracker />
           {process.env.NEXT_PUBLIC_GA_ID && (
             <>

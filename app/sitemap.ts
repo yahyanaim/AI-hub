@@ -85,6 +85,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // belong in the sitemap. Legacy one-segment tool URLs 308 at the middleware
   // layer and are never listed here.
 
+  const populatedToolCategories = new Set<string>(SEED_TOOLS.map((t) => t.category))
   const byToolCategory = new Map<string, Date>()
   for (const t of SEED_TOOLS) {
     const d = safeDate(t.updatedAt)
@@ -93,12 +94,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
     if (!prev || d > prev) byToolCategory.set(t.category, d)
   }
 
-  const toolCategoryPages = Object.keys(TOOL_CATEGORY_LABELS).map((category) => ({
-    url: `${baseUrl}/tools/${category}`,
-    lastModified: byToolCategory.get(category),
-    changeFrequency: 'weekly' as const,
-    priority: 0.6,
-  }))
+  const toolCategoryPages = Object.keys(TOOL_CATEGORY_LABELS)
+    .filter((category) => populatedToolCategories.has(category))
+    .map((category) => ({
+      url: `${baseUrl}/tools/${category}`,
+      lastModified: byToolCategory.get(category),
+      changeFrequency: 'weekly' as const,
+      priority: 0.6,
+    }))
 
   const devToolPages = SEED_DEV_TOOLS.map((tool) => ({
     url: `${baseUrl}/dev-tools/${tool.category}/${tool.slug}`,
