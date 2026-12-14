@@ -29,6 +29,8 @@ const PdfPreview = dynamic(() => import('./LatexPdfPreview'), {
   loading: () => <p className="p-6 text-xs text-muted-foreground">Opening PDF preview…</p>,
 })
 const KITS_OWNER = 'kits-local'
+const XELATEX_REQUIRED =
+  /\\(?:usepackage(?:\[[^\]]*\])?\{(?:fontspec|polyglossia|unicode-math)\}|setmainfont|setsansfont|newfontfamily)/
 
 function download(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -282,7 +284,14 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
       if (!mounted.current) return
       await activate(project)
       if (!mounted.current) return
-      setView((current) => (current === 'preview' ? 'code' : current))
+      const originalPdf = project.files.find((item) => item.path === 'original.pdf')?.bytes
+      if (pdfImportMode === 'layout' && originalPdf) {
+        setPdf({
+          blob: new Blob([new Uint8Array(originalPdf)], { type: 'application/pdf' }),
+          revision: project.updatedAt,
+        })
+      }
+      setView((current) => (current === 'preview' && !originalPdf ? 'code' : current))
       if (pdfImportMode === 'layout') {
         setPdfImportMessage(
           'Edit the second argument of PDFText and compile. Compatible edits reuse the original PDF font. Export the ZIP to keep the layout. Never use this for redaction.' +
@@ -343,13 +352,28 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
     }
   }
   const compile = useCallback(async () => {
-    const snapshot = projectRef.current
-    if (!snapshot || busy || actionBusy) return
+    const rawSnapshot = projectRef.current
+    if (!rawSnapshot || busy || actionBusy) return
+    const mainSource =
+      rawSnapshot.files.find((file) => file.path === rawSnapshot.mainFile)?.text || ''
+    const autoXeLaTeX = rawSnapshot.engine === 'pdflatex' && XELATEX_REQUIRED.test(mainSource)
+    const snapshot: LatexProject = autoXeLaTeX
+      ? { ...rawSnapshot, engine: 'xelatex' }
+      : rawSnapshot
+    if (autoXeLaTeX) {
+      setProject((current) =>
+        current && current.id === rawSnapshot.id ? { ...current, engine: 'xelatex' } : current,
+      )
+    }
     const requestId = ++compileId.current
     setBusy(true)
     setError('')
     setLog('')
-    setProgress('Preparing your project…')
+    setProgress(
+      autoXeLaTeX
+        ? 'Switched to XeLaTeX for Unicode/font support. Preparing your project…'
+        : 'Preparing your project…',
+    )
     try {
       const output = await prepareOutput(snapshot)
       if (!mounted.current || compileId.current !== requestId) return
@@ -986,6 +1010,15 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
                       The first compile downloads TeX and required packages. Later compiles use
                       the browser cache.
                     </p>
+                    <button
+                      type="button"
+                      onClick={() => void compile()}
+                      disabled={busy || actionBusy}
+                      className="liquid-glass-btn-accent inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold disabled:opacity-40"
+                    >
+                      <FacetedGlyph kind="wrench" size={13} />
+                      {busy ? 'Compiling…' : 'Compile & Preview PDF'}
+                    </button>
                   </div>
                 )}
               </div>
