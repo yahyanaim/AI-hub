@@ -187,8 +187,15 @@ export default function RootLayout({
               founder: {
                 '@type': 'Person',
                 name: 'Yahia Naim',
+                sameAs: [
+                  'https://www.crunchbase.com/person/yahia-naim',
+                  'https://github.com/yahyanaim',
+                  'https://x.com/yahianaim',
+                ],
               },
               sameAs: [
+                'https://www.crunchbase.com/organization/aihubtools',
+                'https://www.indiehackers.com/product/aihubtools',
                 'https://github.com/yahyanaim/AI-hub',
                 'https://x.com/yahianaim',
                 'https://www.instagram.com/yahia_naiiiim/',
