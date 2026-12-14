@@ -102,8 +102,7 @@ export function HeroSection({ onSearch, toolCount, promptCount, repoCount, cours
           {/* Plain p (not motion.p): the LCP subtitle must be visible on first
               paint, no initial opacity: 0, no transition delay. */}
           <p className="mx-auto mt-4 max-w-xl text-center text-base text-muted-foreground lg:mx-0 lg:text-left">
-            Discover curated AI tools, developer tools, {kitCount > 0 ? `${kitCount}+ free browser kits, ` : ''}
-            coding courses, tech offers, and a free AI Career Advisor — built for developers and students in Morocco and worldwide.
+            Your all-in-one free hub to discover smarter tools, get work done in seconds, and master your next skill — zero clutter, no sign-up required.
           </p>
 
           <div className="mx-auto mt-8 max-w-md lg:mx-0">
