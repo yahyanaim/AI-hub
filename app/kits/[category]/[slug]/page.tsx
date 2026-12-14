@@ -50,10 +50,15 @@ export async function generateMetadata({
   const categoryName = cat?.name ?? category
   const description = buildKitDescription(kit.name, categoryName, kit.description)
   const url = baseUrl + kitHref(kit)
+  const monidOnline =
+    process.env.MONID_ENABLED === 'true' && !!process.env.MONID_API_KEY?.trim()
   return {
     title: `${kit.name} — Free Online Tool`,
     description,
     keywords: kit.keywords,
+    ...(category === 'social-media' && !monidOnline
+      ? { robots: { index: false, follow: true } }
+      : {}),
     alternates: { canonical: url },
     openGraph: {
       title: `${kit.name} — Free ${categoryName} Kit | AIHubTools`,
