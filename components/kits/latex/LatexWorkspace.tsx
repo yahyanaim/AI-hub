@@ -20,7 +20,7 @@ import {
   type LatexProject,
 } from '@/lib/latex/project'
 import { newLatexTemplate, type LatexTemplate } from '@/lib/latex/templates'
-import { listLatexProjects, saveLatexProject } from '@/lib/latex/storage'
+import { deleteLatexProject, listLatexProjects, saveLatexProject } from '@/lib/latex/storage'
 import { LatexCodeEditor, type LatexEditorHandle } from './LatexCodeEditor'
 import styles from './latex.module.css'
 
@@ -72,7 +72,7 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
   const [storageError, setStorageError] = useState('')
   const [error, setError] = useState('')
   const [pdfImportMessage, setPdfImportMessage] = useState('')
-  const [pdfImportMode, setPdfImportMode] = useState<PdfImportMode>('flow')
+  const [pdfImportMode, setPdfImportMode] = useState<PdfImportMode>('layout')
   const [busy, setBusy] = useState(false)
   const [actionBusy, setActionBusy] = useState(false)
   const [progress, setProgress] = useState('')
@@ -88,6 +88,7 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
   const projectRef = useRef(project)
   projectRef.current = project
   const legacyProjects = useRef(new Set<string>())
+  const deletedIds = useRef(new Set<string>())
   const compiler = useRef<LatexCompilerClient | null>(null)
   const compileId = useRef(0)
   const mounted = useRef(true)
@@ -153,13 +154,15 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
     }
   }, [legacyOwner])
   useEffect(() => {
-    if (!project) return
+    if (!project || deletedIds.current.has(project.id)) return
     const owner = legacyProjects.current.has(project.id) ? legacyOwner : KITS_OWNER
     setStatus('Saving locally…')
     const timeout = setTimeout(() => {
+      if (deletedIds.current.has(project.id)) return
       void saveLatexProject(owner, project)
         .then(() => {
-          if (!mounted.current || projectRef.current !== project) return
+          if (!mounted.current || projectRef.current !== project || deletedIds.current.has(project.id))
+            return
           setStatus('Saved on this device')
           setStorageError('')
           setProjects((current) =>
@@ -183,7 +186,7 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
   useEffect(
     () => () => {
       const latest = projectRef.current
-      if (latest) {
+      if (latest && !deletedIds.current.has(latest.id)) {
         const owner = legacyProjects.current.has(latest.id) ? legacyOwner : KITS_OWNER
         void saveLatexProject(owner, latest).catch(() => {})
       }
@@ -209,10 +212,10 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
     setProgress('')
     setStatus('Compilation cancelled')
   }
-  async function activate(next: LatexProject) {
+  async function activate(next: LatexProject, skipSavingPrevious = false) {
     cancelCompile()
     const previous = projectRef.current
-    if (previous) {
+    if (!skipSavingPrevious && previous && !deletedIds.current.has(previous.id)) {
       const owner = legacyProjects.current.has(previous.id) ? legacyOwner : KITS_OWNER
       await saveLatexProject(owner, previous).catch(() => {})
     }
@@ -224,6 +227,37 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
     setError('')
     setPdfImportMessage('')
     setFileAction(null)
+  }
+  async function removeDocument(target: LatexProject) {
+    if (busy || actionBusy) return
+    const label = target.name || 'Untitled document'
+    if (typeof window !== 'undefined' && !window.confirm(`Delete "${label}" from this device?`)) {
+      return
+    }
+    setActionBusy(true)
+    setError('')
+    try {
+      deletedIds.current.add(target.id)
+      const owner = legacyProjects.current.has(target.id) ? legacyOwner : KITS_OWNER
+      await Promise.all([
+        deleteLatexProject(owner, target.id).catch(() => {}),
+        deleteLatexProject(KITS_OWNER, target.id).catch(() => {}),
+      ])
+      legacyProjects.current.delete(target.id)
+      const remaining = projects.filter((item) => item.id !== target.id)
+      if (!mounted.current) return
+      setProjects(remaining)
+      if (projectRef.current?.id === target.id) {
+        const next = remaining[0] || (await newLatexTemplate())
+        if (!mounted.current) return
+        await activate(next, true)
+      }
+      setStatus(`Deleted "${label}"`)
+    } catch (e) {
+      if (mounted.current) setError((e as Error).message)
+    } finally {
+      if (mounted.current) setActionBusy(false)
+    }
   }
   async function newProject(template: LatexTemplate) {
     setActionBusy(true)
@@ -423,6 +457,17 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
                   </option>
                 ))}
             </select>
+            <button
+              type="button"
+              title={`Delete "${project.name || 'current document'}"`}
+              aria-label={`Delete "${project.name || 'current document'}"`}
+              disabled={busy || actionBusy}
+              onClick={() => void removeDocument(project)}
+              className={cn(styles.iconButton, 'text-muted-foreground hover:text-red-500')}
+            >
+              <FacetedGlyph kind="close" size={11} />
+              Delete
+            </button>
             <select
               aria-label="New LaTeX project"
               value=""
@@ -455,8 +500,8 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
                 onChange={(event) => setPdfImportMode(event.target.value as PdfImportMode)}
                 className="liquid-glass-control rounded-lg px-2 py-1.5 text-[11px]"
               >
-                <option value="flow">LaTeX document</option>
-                <option value="layout">Original layout</option>
+                <option value="layout">Keep original style</option>
+                <option value="flow">Plain LaTeX article</option>
               </select>
               <button
                 type="button"
@@ -626,6 +671,52 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
           <div className={styles.columns} data-files={filesOpen} data-view={view}>
             {filesOpen && (
               <aside className={styles.files} aria-label="LaTeX project files">
+                {projects.length > 0 && (
+                  <div className="mb-3 border-b border-border/60 pb-2.5">
+                    <div className="flex items-center justify-between gap-1 px-3 py-2">
+                      <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                        Saved docs ({projects.length})
+                      </h3>
+                    </div>
+                    <ul className="max-h-36 space-y-0.5 overflow-y-auto px-2">
+                      {projects.map((item) => {
+                        const isCurrent = item.id === project.id
+                        return (
+                          <li
+                            key={item.id}
+                            className={cn(
+                              'group flex items-center gap-1 rounded-lg pr-1',
+                              isCurrent && styles.fileActive,
+                            )}
+                          >
+                            <button
+                              type="button"
+                              title={item.name}
+                              disabled={busy || actionBusy}
+                              onClick={() => {
+                                if (!isCurrent) void activate(item)
+                              }}
+                              className="flex min-w-0 flex-1 items-center gap-2 px-2 py-1.5 text-left text-[11px]"
+                            >
+                              <FacetedGlyph kind="file" size={11} className="shrink-0" />
+                              <span className="min-w-0 flex-1 truncate">{item.name}</span>
+                            </button>
+                            <button
+                              type="button"
+                              title={`Delete ${item.name}`}
+                              aria-label={`Delete ${item.name}`}
+                              disabled={busy || actionBusy}
+                              onClick={() => void removeDocument(item)}
+                              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-70 transition-colors hover:bg-red-500/10 hover:text-red-500 hover:opacity-100 disabled:opacity-30"
+                            >
+                              <FacetedGlyph kind="close" size={10} />
+                            </button>
+                          </li>
+                        )
+                      })}
+                    </ul>
+                  </div>
+                )}
                 <div className="flex items-center justify-between gap-1 px-3 py-2">
                   <h3 className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
                     Project files
@@ -680,36 +771,58 @@ export function LatexWorkspace({ legacyOwner }: { legacyOwner: string }) {
                   </form>
                 )}
                 <ul className="space-y-1 px-2">
-                  {project.files.map((file) => (
-                    <li
-                      key={file.path}
-                      className={cn(
-                        'group rounded-lg',
-                        file.path === activePath && styles.fileActive,
-                      )}
-                    >
-                      <button
-                        title={file.path}
-                        onClick={() => {
-                          setActivePath(file.path)
-                        }}
-                        className="flex w-full items-center gap-2 px-2 py-2 text-left text-[11px]"
-                      >
-                        <FacetedGlyph
-                          kind={file.text !== undefined ? 'file' : 'attachment'}
-                          size={12}
-                          className="shrink-0"
-                        />
-                        <span className="min-w-0 flex-1 break-all">{file.path}</span>
-                        {file.path === project.mainFile && (
-                          <span
-                            title="Main file"
-                            className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-orange"
-                          />
+                  {project.files.map((file) => {
+                    const isMain = file.path === project.mainFile
+                    return (
+                      <li
+                        key={file.path}
+                        className={cn(
+                          'group flex items-center gap-1 rounded-lg pr-1',
+                          file.path === activePath && styles.fileActive,
                         )}
-                      </button>
-                    </li>
-                  ))}
+                      >
+                        <button
+                          type="button"
+                          title={file.path}
+                          onClick={() => {
+                            setActivePath(file.path)
+                          }}
+                          className="flex min-w-0 flex-1 items-center gap-2 px-2 py-2 text-left text-[11px]"
+                        >
+                          <FacetedGlyph
+                            kind={file.text !== undefined ? 'file' : 'attachment'}
+                            size={12}
+                            className="shrink-0"
+                          />
+                          <span className="min-w-0 flex-1 break-all">{file.path}</span>
+                          {isMain && (
+                            <span
+                              title="Main file"
+                              className="h-1.5 w-1.5 shrink-0 rounded-full bg-brand-orange"
+                            />
+                          )}
+                        </button>
+                        {!isMain && (
+                          <button
+                            type="button"
+                            title={`Remove ${file.path}`}
+                            aria-label={`Remove ${file.path}`}
+                            disabled={busy}
+                            onClick={() => {
+                              updateProject((item) => ({
+                                ...item,
+                                files: item.files.filter((f) => f.path !== file.path),
+                              }))
+                              if (activePath === file.path) setActivePath(project.mainFile)
+                            }}
+                            className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-muted-foreground opacity-70 transition-colors hover:bg-red-500/10 hover:text-red-500 hover:opacity-100 disabled:opacity-30"
+                          >
+                            <FacetedGlyph kind="close" size={10} />
+                          </button>
+                        )}
+                      </li>
+                    )
+                  })}
                 </ul>
                 <div className="mx-3 mt-5 border-t border-border/60 pt-3">
                   <label className="text-[10px] text-muted-foreground">
