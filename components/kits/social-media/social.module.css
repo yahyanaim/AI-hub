@@ -484,6 +484,18 @@
 .transcript {
   padding: clamp(1rem, 2.15cqi, 1.7rem);
 }
+.postAction {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.7rem;
+  color: var(--ink);
+  font-size: 0.8rem;
+}
+.postAction button {
+  color: var(--accent);
+  min-height: 2.4rem;
+}
 .row + .row {
   border-top: 1px solid var(--edge);
 }
