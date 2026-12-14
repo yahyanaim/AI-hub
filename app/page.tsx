@@ -5,6 +5,7 @@ import { getTopDevTools, DEV_TOOLS_COUNT } from '@/lib/server/index-dev-tools'
 import { getTopRepos, REPOS_COUNT } from '@/lib/server/index-repos'
 import { COURSES_COUNT } from '@/lib/server/index-courses'
 import { OFFERS_COUNT } from '@/lib/server/index-offers'
+import { KITS } from '@/lib/kits/catalog'
 import { HomeView } from '@/components/home/HomeView'
 import { PartnersMarquee } from '@/components/layout/PartnersMarquee'
 import { HOME_FAQS } from '@/components/home/FaqSection'
@@ -55,6 +56,7 @@ export default function HomePage() {
     repos: REPOS_COUNT,
     courses: COURSES_COUNT,
     offers: OFFERS_COUNT,
+    kits: KITS.length,
   }
   return (
     <>

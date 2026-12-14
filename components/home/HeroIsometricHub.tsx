@@ -10,6 +10,7 @@ interface HeroIsometricHubProps {
   editCount: number
   courseCount: number
   offerCount: number
+  kitCount?: number
 }
 
 interface SatelliteNode {
@@ -71,6 +72,7 @@ export const HeroIsometricHub = memo(function HeroIsometricHub({
   editCount,
   courseCount,
   offerCount,
+  kitCount = 0,
 }: HeroIsometricHubProps) {
   const [paused, setPaused] = useState(false)
   const [activeId, setActiveId] = useState<string | null>(null)
@@ -104,10 +106,10 @@ export const HeroIsometricHub = memo(function HeroIsometricHub({
       pulseDelay: '-0.8s',
     },
     {
-      id: 'automation',
-      label: 'Find by Goal',
-      meta: 'AI & n8n',
-      href: '/find-by-goal',
+      id: 'kits',
+      label: 'Free Kits',
+      meta: kitCount > 0 ? `${kitCount}+ tools` : 'Browser tools',
+      href: '/kits',
       icon: 'iso-48-network',
       side: 'left',
       insetXPct: 2,

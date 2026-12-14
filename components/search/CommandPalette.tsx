@@ -21,15 +21,18 @@ import {
   type Offer,
 } from '@/types'
 
+import type { Kit } from '@/lib/kits/types'
+
 interface SearchResult {
-  type: 'tool' | 'devtool' | 'course' | 'repo' | 'offer'
+  type: 'kit' | 'tool' | 'devtool' | 'course' | 'repo' | 'offer'
   id: string
   slug: string
   title: string
   subtitle: string
   meta?: string
   href: string
-  item: Tool | DevTool | Repo | Course | Offer
+  item: Kit | Tool | DevTool | Repo | Course | Offer
+  kitIcon?: string
 }
 
 function tokenize(s: string): string[] {
@@ -62,8 +65,33 @@ export function CommandPalette() {
   // responsive; the list updates a render behind the input.
   const deferredQuery = useDeferredValue(query)
   const [activeIndex, setActiveIndex] = useState(0)
+  const [kitsCatalog, setKitsCatalog] = useState<{
+    kits: Kit[]
+    categoryNames: Record<string, string>
+    categoryIcons: Record<string, string>
+  } | null>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const listRef = useRef<HTMLDivElement>(null)
+
+  // Load the lightweight Kits inventory strictly on-demand when ⌘K opens
+  // so zero Kits/WASM bytes ever enter the homepage initial bundle.
+  useEffect(() => {
+    if (!paletteOpen || kitsCatalog) return
+    let cancelled = false
+    void import('@/lib/kits/catalog').then((mod) => {
+      if (cancelled) return
+      const categoryNames: Record<string, string> = {}
+      const categoryIcons: Record<string, string> = {}
+      for (const c of mod.KIT_CATEGORIES) {
+        categoryNames[c.slug] = c.name
+        categoryIcons[c.slug] = c.icon
+      }
+      setKitsCatalog({ kits: mod.KITS, categoryNames, categoryIcons })
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [paletteOpen, kitsCatalog])
 
   useEffect(() => {
     const handler = (e: KeyboardEvent) => {
@@ -106,6 +134,29 @@ export function CommandPalette() {
           : queryWords.some((word) =>
               fields.filter(Boolean).some((f) => f.toLowerCase().includes(word))
             )
+
+      const kitResults: SearchResult[] = (kitsCatalog?.kits ?? [])
+        .filter((k) =>
+          match([
+            k.name,
+            k.slug.replace(/-/g, ' '),
+            k.description,
+            kitsCatalog?.categoryNames[k.category] ?? k.category,
+            ...(k.keywords ?? []),
+          ])
+        )
+        .slice(0, 5)
+        .map((k) => ({
+          type: 'kit' as const,
+          id: k.slug,
+          slug: k.slug,
+          title: k.name,
+          subtitle: k.description,
+          meta: `${kitsCatalog?.categoryNames[k.category] ?? k.category} · Free`,
+          href: `/kits/${k.category}/${k.slug}`,
+          item: k,
+          kitIcon: kitsCatalog?.categoryIcons[k.category] ?? 'grid',
+        }))
 
       const toolResults: SearchResult[] = tools
         .filter((t) =>
@@ -205,13 +256,13 @@ export function CommandPalette() {
           item: o,
         }))
 
-      return [...toolResults, ...devToolResults, ...courseResults, ...repoResults, ...offerResults]
+      return [...kitResults, ...toolResults, ...devToolResults, ...courseResults, ...repoResults, ...offerResults]
     }
 
     // Strict (all words must match) first; loosen if nothing found.
     const strict = build(true)
     return strict.length ? strict : build(false)
-  }, [queryWords, tools, devTools, courses, repos, offers])
+  }, [queryWords, kitsCatalog, tools, devTools, courses, repos, offers])
 
   const grouped = useMemo(() => {
     const g: Record<string, SearchResult[]> = {}
@@ -278,7 +329,7 @@ export function CommandPalette() {
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Search AI tools, dev tools, courses, repos…"
+            placeholder="Search AI tools, 566 free kits, dev tools, courses…"
             className="w-full bg-transparent py-4 text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
             aria-label="Search query"
             role="combobox"
@@ -350,15 +401,17 @@ export function CommandPalette() {
 
           {Object.entries(grouped).map(([group, items]) => {
             const label =
-              group === 'tool'
-                ? 'Tools'
-                : group === 'devtool'
-                  ? 'Dev Tools'
-                  : group === 'course'
-                    ? 'Courses'
-                    : group === 'offer'
-                      ? 'Offers'
-                      : 'Repos'
+              group === 'kit'
+                ? 'Free Kits (Instant Tools)'
+                : group === 'tool'
+                  ? 'AI Tools'
+                  : group === 'devtool'
+                    ? 'Dev Tools'
+                    : group === 'course'
+                      ? 'Courses'
+                      : group === 'offer'
+                        ? 'Offers'
+                        : 'Editing Tools'
             // Precompute a stable id->index map once per render instead of indexOf per row.
             const indexById = new Map(results.map((r, i) => [`${r.type}:${r.id}`, i]))
             return (
@@ -385,7 +438,11 @@ export function CommandPalette() {
                           : 'hover:bg-muted/60'
                       )}
                     >
-                      {r.type === 'tool' || r.type === 'devtool' || r.type === 'course' ? (
+                      {r.type === 'kit' ? (
+                        <span className="liquid-glass-control flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-brand-orange">
+                          <FacetedGlyph kind={(r.kitIcon ?? 'grid') as any} className="h-4 w-4" />
+                        </span>
+                      ) : r.type === 'tool' || r.type === 'devtool' || r.type === 'course' ? (
                         <Logo
                           src={(r.item as Tool | DevTool | Course).logoUrl}
                           name={r.title}

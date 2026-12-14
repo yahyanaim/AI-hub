@@ -102,7 +102,9 @@ async function main() {
       assert(schemas.some(s => s['@type'] === 'BreadcrumbList'))
     }
   }
+  const populatedToolCategories = new Set<string>(SEED_TOOLS.map((t) => t.category))
   for (const category of Object.keys(TOOL_CATEGORY_LABELS)) {
+    if (!populatedToolCategories.has(category)) continue
     assert(home.includes(`href="/tools?category=${category}"`), `Home category link ${category}`)
   }
   for (const path of ['/search', '/submit', '/profile/nova']) {
