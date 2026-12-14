@@ -1,5 +1,6 @@
 import 'server-only'
 import { socialTools, type SocialResult, type SocialRow } from '@/lib/kits/social-media/catalog'
+import { redditPostId } from '@/lib/kits/social-media/reddit'
 import { record, SocialError, type Lookup } from './input'
 import { endpoints } from './endpoints'
 import { ensureFree } from './schema'
@@ -128,8 +129,8 @@ function original(item: Item, lookup: Lookup) {
   if (typeof id !== 'string') return undefined
   if (platform === 'YouTube' && /^[\w-]{11}$/.test(id))
     return 'https://www.youtube.com/watch?v=' + id
-  if (platform === 'Reddit' && /^[a-z0-9]{4,12}$/i.test(id))
-    return 'https://www.reddit.com/comments/' + id + '/'
+  if (platform === 'Reddit' && /^(?:t3_)?[a-z0-9]{3,12}$/i.test(id))
+    return 'https://www.reddit.com/comments/' + id.replace(/^t3_/i, '') + '/'
   const creator = get(item, 'author.uniqueId author.unique_id username')
   if (
     platform === 'TikTok' &&
@@ -150,6 +151,14 @@ function normalize(item: unknown, lookup: Lookup): SocialRow {
   if (!record(item)) return malformed()
   if (item.kind === 't3' || item.kind === 't1') item = item.data
   if (!record(item)) return malformed()
+  if (lookup.slug === 'reddit-post-analyzer') {
+    const id = get(item, 'id postId post_id')
+    if (
+      id != null &&
+      (typeof id !== 'string' || id.replace(/^t3_/i, '').toLowerCase() !== lookup.value)
+    )
+      return malformed()
+  }
   const text = clean(
     get(
       item,
@@ -266,6 +275,9 @@ export function readRun(body: unknown, lookup: Lookup): SocialResult {
   if ((group === 'comments' || group === 'search') && !Array.isArray(data)) return malformed()
   if (list.length > (group === 'transcript' ? 3000 : 100)) return malformed()
   const rows = list.map((row) => normalize(row, lookup))
+  if (lookup.slug === 'reddit-post-analyzer' && rows.length) {
+    if (rows.length !== 1 || redditPostId(rows[0]?.url) !== lookup.value) return malformed()
+  }
   const result = {
     rows,
     source: lookup.url,

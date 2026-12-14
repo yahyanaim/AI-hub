@@ -8,6 +8,7 @@ import { setTimeout as wait } from 'node:timers/promises'
 import { NextRequest } from 'next/server'
 import { getKit } from '../lib/kits/catalog'
 import { socialTools, type SocialSlug, type SocialField } from '../lib/kits/social-media/catalog'
+import { fillPost, missingPostId, redditPostId } from '../lib/kits/social-media/reddit'
 import { asCsv } from '../lib/kits/social-media/export'
 import { endpoints } from '../lib/server/monid/endpoints'
 import { parseLookup, boundedJson, SocialError } from '../lib/server/monid/input'
@@ -235,6 +236,67 @@ async function contracts() {
   )
   assert.deepEqual(reddit.rows[0]?.metrics, { Score: -2, 'Upvote ratio (%)': 33 })
   assert.equal(reddit.rows[0]?.published, '2026-01-01')
+  const lookup = parseLookup({ slug: 'reddit-search', value: 'sample' })
+  const partial = readRun(
+    complete('reddit-search', {
+      posts: [
+        {
+          title: 'Short result',
+          id: 't3_1xvtz0z',
+          text: null,
+          author: null,
+          postedAt: null,
+          likes: null,
+          comments: 0,
+          subreddit: 'design',
+        },
+      ],
+    }),
+    lookup,
+  ).rows[0]!
+  assert.equal(missingPostId(partial), '1xvtz0z')
+  assert.equal(redditPostId('https://www.reddit.com/r/design/comments/AbcDEF/topic/'), 'abcdef')
+  assert.equal(redditPostId('https://www.reddit.com.invalid/comments/abcdef/'), undefined)
+  assert.equal(redditPostId('https://www.reddit.com/user/abcdef/'), undefined)
+  assert.deepEqual(partial.metrics, { Comments: 0 })
+  const full = readRun(
+    complete(post.slug, {
+      id: 't3_1xvtz0z',
+      title: 'Post title',
+      author: 'tester',
+      text: '<b>Description</b>',
+      comments: 28,
+      likes: 12,
+      postedAt: '2026-12-01',
+    }),
+    post,
+  ).rows[0]!
+  assert.throws(
+    () => readRun(complete(post.slug, { id: 't3_another', title: 'Wrong post' }), post),
+    rejects('provider'),
+  )
+  const enriched = fillPost(partial, full)
+  assert.equal(enriched.title, partial.title)
+  assert.equal(enriched.creator, 'tester')
+  assert.equal(enriched.text, 'Description')
+  assert.deepEqual(enriched.metrics, { Score: 12, Comments: 0 })
+  assert.equal(missingPostId(enriched), undefined)
+  assert.match(asCsv([enriched]), /Description/)
+  assert.equal(
+    fillPost(partial, { ...full, url: 'https://www.reddit.com/comments/different/' }),
+    partial,
+  )
+  assert.throws(
+    () =>
+      readRun(
+        complete(post.slug, {
+          title: 'Mismatch',
+          url: 'https://www.reddit.com/comments/different/',
+        }),
+        post,
+      ),
+    rejects('provider'),
+  )
   assert.deepEqual(
     readRun(
       {
@@ -346,7 +408,12 @@ async function integration() {
       assert.equal(new Headers(init?.headers).get('Authorization'), 'Bearer ' + key)
       const body = JSON.parse(String(init?.body))
       assert.equal(body.provider, 'sft')
-      const target = mode === 'slow-reddit' ? 'reddit-search' : search
+      const target =
+        mode === 'post-detail'
+          ? 'reddit-post-analyzer'
+          : mode === 'slow-reddit' || mode === 'partial-reddit'
+            ? 'reddit-search'
+            : search
       assert.equal(body.endpoint, endpoints[target])
       if (url === 'https://api.monid.ai/v1/inspect') {
         inspections++
@@ -358,9 +425,40 @@ async function integration() {
         })
       }
       assert.equal(url, 'https://api.monid.ai/v1/run')
+      if (mode === 'post-detail') {
+        assert.deepEqual(body.input, { body: { post: '1xvtz0z' } })
+        runs++
+        return Response.json(
+          complete(target, {
+            title: 'One post',
+            author: 'tester',
+            text: 'Public details',
+            likes: 0,
+            comments: 2,
+            postedAt: '2026-12-01',
+          }),
+        )
+      }
       assert.equal(typeof body.input.body.query, 'string')
       assert.deepEqual(body.input, { body: { query: body.input.body.query, limit: 10 } })
       runs++
+      if (mode === 'partial-reddit')
+        return Response.json(
+          complete(target, {
+            posts: [
+              {
+                id: '1xvtz0z',
+                title: 'First',
+                subreddit: 'design',
+                text: null,
+                likes: null,
+                comments: null,
+                postedAt: null,
+              },
+              { id: 'abcd123', title: 'Second', subreddit: 'art' },
+            ],
+          }),
+        )
       if (mode === 'slow-reddit') {
         assert.ok(init?.signal)
         await wait(11000, undefined, { signal: init.signal })
@@ -398,6 +496,33 @@ async function integration() {
     assert.equal(runs, 1)
     assert.equal(inspections, 1)
     assert.equal((await status()).day, 1)
+    await reset()
+    mode = 'partial-reddit'
+    const sparse = await execute(reddit, user())
+    assert.equal(sparse.result.rows[0]?.text, undefined)
+    assert.equal(runs, 1)
+    mode = 'post-detail'
+    const post = parseLookup({ slug: 'reddit-post-analyzer', value: '1xvtz0z' })
+    await execute(post, user())
+    mode = 'partial-reddit'
+    const loaded = await execute(reddit, user())
+    assert.equal(loaded.cached, true)
+    assert.equal(loaded.result.rows[0]?.text, 'Public details')
+    assert.equal(loaded.result.rows[0]?.metrics.Score, 0)
+    assert.equal(loaded.result.rows[1]?.text, undefined)
+    assert.equal(
+      (await execute({ ...reddit, value: 'second query' }, user())).result.rows[0]?.text,
+      'Public details',
+    )
+    env.MONID_TTL_METADATA = '0'
+    assert.equal((await execute(reddit, user())).result.rows[0]?.text, undefined)
+    delete env.MONID_TTL_METADATA
+    const [postKey] = await cli('KEYS', '*' + lease(post).hash + ':result')
+    await cli('SET', postKey, 'tampered')
+    assert.equal((await execute(reddit, user())).result.rows[0]?.text, undefined)
+    assert.equal(runs, 3)
+    assert.equal(inspections, 3)
+    assert.equal((await status()).day, 3)
     await reset()
     mode = 'interrupt'
     await assert.rejects(execute(query('interrupted'), user()), rejects('offline'))

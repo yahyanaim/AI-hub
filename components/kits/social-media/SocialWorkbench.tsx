@@ -14,6 +14,7 @@ import {
   type SocialSlug,
   type SocialField,
 } from '@/lib/kits/social-media/catalog'
+import { fillPost, missingPostId, redditPostId } from '@/lib/kits/social-media/reddit'
 import { rowText, saveRows } from '@/lib/kits/social-media/export'
 import type { Kit } from '@/lib/kits/types'
 
@@ -51,7 +52,41 @@ export default function SocialWorkbench({
   if (!isSocialSlug(kit.slug)) return null
   return <Lookup slug={kit.slug} name={kit.name} onStatus={onStatus} />
 }
-type Entry = { result: SocialResult; cached: boolean }
+type Entry = { result: SocialResult; cached: boolean; detailedPosts?: string[] }
+type PostRequest = { id: string; busy: boolean; message?: string }
+
+async function requestSocial(
+  slug: SocialSlug,
+  value: string,
+  signal: AbortSignal,
+): Promise<Entry | { error: string }> {
+  if (!navigator.onLine) return { error: 'Connect to the internet to use this tool.' }
+  try {
+    const guard = await getTurnstileHeaders({ action: 'social', signal })
+    const response = await fetch('/api/kits/social-media', {
+      method: 'POST',
+      signal,
+      headers: { 'Content-Type': 'application/json', ...guard },
+      body: JSON.stringify({ slug, value }),
+    })
+    const data = await response.json()
+    if (!response.ok)
+      return {
+        error:
+          data.error === 'input'
+            ? 'Check your input. ' + hints[socialTools[slug].field] + '.'
+            : errors[data.error] || 'Lookup unavailable. Please try again later.',
+      }
+    if (!Array.isArray(data?.result?.rows))
+      return { error: 'Lookup unavailable. Please try again later.' }
+    return data
+  } catch {
+    return {
+      error: 'Could not complete this lookup. Check your connection or browser verification.',
+    }
+  }
+}
+
 function Lookup({
   slug,
   name,
@@ -67,6 +102,8 @@ function Lookup({
   const [filter, setFilter] = useState('')
   const [sort, setSort] = useState('')
   const [entry, setEntry] = useState<Entry>()
+  const [detail, setDetail] = useState<PostRequest>()
+  const redditList = platform === 'Reddit' && group === 'search'
   const [page, setPage] = useState(1)
   const [busy, setBusy] = useState(false)
   const [exporting, setExporting] = useState(false)
@@ -81,7 +118,9 @@ function Lookup({
   const visible = useMemo(() => {
     const list =
       rows?.filter((r) => rowText(r).toLowerCase().includes(filter.trim().toLowerCase())) ?? []
-    if (sort) list.sort((a, b) => (b.metrics[sort] ?? -Infinity) - (a.metrics[sort] ?? -Infinity))
+    if (sort === 'title') list.sort((a, b) => (a.title ?? '').localeCompare(b.title ?? ''))
+    else if (sort)
+      list.sort((a, b) => (b.metrics[sort] ?? -Infinity) - (a.metrics[sort] ?? -Infinity))
     return list
   }, [rows, filter, sort])
   const transcript = group === 'transcript'
@@ -122,39 +161,49 @@ function Lookup({
     if (entry) return
     resetView()
     setPage(1)
-    if (!navigator.onLine) {
-      setAlert('Connect to the internet to use this tool.')
-      return
-    }
     const controller = new AbortController()
     active.current = controller
     setBusy(true)
-    try {
-      const signal = controller.signal
-      const guard = await getTurnstileHeaders({ action: 'social', signal })
-      const response = await fetch('/api/kits/social-media', {
-        method: 'POST',
-        signal,
-        headers: { 'Content-Type': 'application/json', ...guard },
-        body: JSON.stringify({ slug, value }),
-      })
-      const data = await response.json()
-      if (!response.ok) {
-        setAlert(
-          data.error === 'input'
-            ? 'Check your input. ' + hints[field] + '.'
-            : errors[data.error] || 'Lookup unavailable. Please try again later.',
-        )
-        return
-      }
-      setEntry(data)
-    } catch {
-      if (!controller.signal.aborted)
-        setAlert('Could not complete this lookup. Check your connection or browser verification.')
-    } finally {
-      active.current = null
-      setBusy(false)
+    const data = await requestSocial(slug, value, controller.signal)
+    if (controller.signal.aborted) return
+    active.current = null
+    setBusy(false)
+    if ('error' in data) setAlert(data.error)
+    else setEntry(data)
+  }
+
+  async function loadPost(id: string) {
+    if (!entry || !redditList || active.current || entry.detailedPosts?.includes(id)) return
+    const controller = new AbortController()
+    active.current = controller
+    setDetail({ id, busy: true })
+    setNotice('')
+    const data = await requestSocial('reddit-post-analyzer', id, controller.signal)
+    if (controller.signal.aborted) return
+    active.current = null
+    if ('error' in data) {
+      setDetail({ id, busy: false, message: data.error })
+      return
     }
+    const post = data.result.rows[0]
+    if (!post || redditPostId(post.url) !== id) {
+      setDetail({
+        id,
+        busy: false,
+        message: 'This post is unavailable. You can still open the original on Reddit.',
+      })
+      return
+    }
+    // Update the source collection so local sort, filters and exports use the same post.
+    const enriched = entry.result.rows.map((row) =>
+      missingPostId(row) === id ? fillPost(row, post) : row,
+    )
+    setEntry({
+      ...entry,
+      result: { ...entry.result, rows: enriched },
+      detailedPosts: [...(entry.detailedPosts ?? []), id],
+    })
+    setDetail(undefined)
   }
   async function exportData(type: 'copy' | 'csv' | 'json' | 'txt' | 'pdf') {
     setAlert('')
@@ -196,6 +245,11 @@ function Lookup({
             ? 'Post details'
             : 'Video details'
   function changeInput(next: string) {
+    if (detail?.busy) {
+      active.current?.abort()
+      active.current = null
+    }
+    setDetail(undefined)
     setValue(next)
     setEntry(undefined)
     setPage(1)
@@ -396,7 +450,7 @@ function Lookup({
                 ).map((ext) => (
                   <button
                     key={ext}
-                    disabled={exporting || !visible.length}
+                    disabled={exporting || detail?.busy || !visible.length}
                     className={control}
                     onClick={() => void exportData(ext)}
                   >
@@ -426,7 +480,7 @@ function Lookup({
                   aria-label="Filter results"
                 />
               </label>
-              {!!metrics.length && rows.length > 1 && (
+              {(redditList || !!metrics.length) && rows.length > 1 && (
                 <label className="liquid-glass-control">
                   <FacetedGlyph kind="sort" size={15} />
                   <select
@@ -439,6 +493,7 @@ function Lookup({
                     }}
                   >
                     <option value="">Original order</option>
+                    {redditList && <option value="title">Title · A–Z</option>}
                     {metrics.map((m) => (
                       <option key={m} value={m}>
                         {m} · High to low
@@ -460,9 +515,42 @@ function Lookup({
               <Transcript rows={displayed} />
             ) : (
               <div className={styles.feed}>
-                {displayed.map((row) => (
-                  <ResultCard key={rows.indexOf(row)} row={row} tool={tool} sort={sort} />
-                ))}
+                {displayed.map((row) => {
+                  const id = redditList ? missingPostId(row) : undefined
+                  const loaded = id && entry.detailedPosts?.includes(id)
+                  return (
+                    <ResultCard key={rows.indexOf(row)} row={row} tool={tool} sort={sort}>
+                      {loaded &&
+                        !row.creator &&
+                        !row.published &&
+                        !row.text &&
+                        !Object.keys(row.metrics).length && (
+                          <p role="status" className={styles.postAction}>
+                            No further details are available for this post.
+                          </p>
+                        )}
+                      {id && !loaded && (
+                        <div className={styles.postAction}>
+                          <button
+                            type="button"
+                            className={control}
+                            title="Check Monid for the text, author, date and engagement of this post"
+                            disabled={detail?.busy}
+                            onClick={() => loadPost(id)}
+                          >
+                            <FacetedGlyph kind="file" size={14} />
+                            {detail?.id === id && detail.busy
+                              ? 'Loading details…'
+                              : 'Load post details'}
+                          </button>
+                          {detail?.id === id && detail.message && (
+                            <span role="alert">{detail.message}</span>
+                          )}
+                        </div>
+                      )}
+                    </ResultCard>
+                  )
+                })}
               </div>
             )}
             {pageCount > 1 && (

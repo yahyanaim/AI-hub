@@ -27,11 +27,23 @@ export const enabled = () =>
   process.env.MONID_ENABLED === 'true' && !!process.env.MONID_API_KEY?.trim()
 const root = 'aihub:{monid}:v1:'
 export type Identity = { ip: string; device: string; user?: string }
-export const lease = (lookup: Lookup) => {
-  const hash = createHash('sha256')
+function cacheHash(lookup: Lookup) {
+  return createHash('sha256')
     .update(JSON.stringify([endpoints[lookup.slug], lookup.value, lookup.url]))
     .digest('hex')
-  return { token: randomUUID(), hash, lookup }
+}
+export const lease = (lookup: Lookup) => ({ token: randomUUID(), hash: cacheHash(lookup), lookup })
+
+// One read for the current batch, with no reservations, new lookups or TTL changes.
+export async function cachedPosts(lookups: Lookup[]) {
+  if (!lookups.length || lookups.length > 25 || !lifetime('metadata')) return []
+  const hashes = lookups.map(cacheHash)
+  const reply = await redisCommandResult<(string | null)[]>([
+    'MGET',
+    ...hashes.map((hash) => root + hash + ':result'),
+  ])
+  if (!reply.ok || !Array.isArray(reply.result) || reply.result.length !== hashes.length) return []
+  return reply.result.map((data, i) => ({ hash: hashes[i]!, data }))
 }
 type Lease = ReturnType<typeof lease>
 const clock = `

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { FacetedGlyph, type FacetedGlyphKind } from '@/components/ui/FacetedGlyph'
 import type { SocialRow, SocialTool } from '@/lib/kits/social-media/catalog'
 import styles from './social.module.css'
@@ -52,13 +52,24 @@ export function ResultCard({
   row,
   tool,
   sort,
+  children,
 }: {
   row: SocialRow
   tool: SocialTool
   sort: string
+  children?: ReactNode
 }) {
   const detail = tool.group === 'profile' || tool.group === 'metadata'
   const counts = Object.entries(row.metrics)
+  const redditList = tool.platform === 'Reddit' && tool.group === 'search'
+  const creator =
+    redditList && row.creator && /^[a-zA-Z0-9_-]{3,20}$/.test(row.creator)
+      ? 'u/' + row.creator
+      : row.creator
+  const date =
+    redditList && row.published?.match(/^\d{4}-\d{2}-\d{2}T/)
+      ? row.published.slice(0, 10)
+      : row.published
   return (
     <article className={styles.row} data-detail={detail || undefined}>
       {(row.creator || row.community || row.published || row.url) && (
@@ -68,8 +79,8 @@ export function ResultCard({
               {row.community.startsWith('r/') ? row.community : 'r/' + row.community}
             </strong>
           )}
-          {row.creator && <span dir="auto">{row.creator}</span>}
-          {row.published && <span>{row.published}</span>}
+          {creator && <span dir="auto">{creator}</span>}
+          {date && <span title={row.published}>{date}</span>}
           {row.url && <Source url={row.url} platform={tool.platform} />}
         </div>
       )}
@@ -92,6 +103,7 @@ export function ResultCard({
           ))}
         </dl>
       )}
+      {children}
     </article>
   )
 }

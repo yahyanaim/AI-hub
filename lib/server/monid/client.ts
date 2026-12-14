@@ -1,12 +1,14 @@
 import 'server-only'
 import { createHmac } from 'node:crypto'
 import { socialTools, type SocialResult, type SocialSlug } from '@/lib/kits/social-media/catalog'
-import { boundedJson, record, SocialError, type Lookup } from './input'
+import { fillPost, missingPostId, redditPostId } from '@/lib/kits/social-media/reddit'
+import { boundedJson, parseLookup, record, SocialError, type Lookup } from './input'
 import { endpoints } from './endpoints'
 import { bindSchema, type MonidInput } from './schema'
 import { executionMs, inspectionMs } from './timing'
 import { readRun } from './results'
 import {
+  cachedPosts,
   confirmLease,
   enabled,
   finish,
@@ -65,13 +67,43 @@ function cached(hash: string, data: string): SocialResult {
     throw new SocialError('offline')
   return value as SocialResult
 }
+// Search can return only a title and subreddit. Reuse verified post details
+// without copying them into the search cache or running Monid on a cache miss.
+async function present(slug: SocialSlug, result: SocialResult, fromCache: boolean) {
+  const entry = { result, cached: fromCache }
+  if (slug !== 'reddit-search' && slug !== 'subreddit-explorer') return entry
+  const ids = [...new Set(result.rows.map(missingPostId).filter((id): id is string => !!id))]
+  const replies = await cachedPosts(
+    ids.map((value) => parseLookup({ slug: 'reddit-post-analyzer', value })),
+  )
+  const posts = new Map<string, SocialResult['rows'][number]>()
+  for (const [i, { hash, data }] of replies.entries()) {
+    if (typeof data !== 'string') continue
+    try {
+      const post = cached(hash, data).rows[0]
+      if (post && redditPostId(post.url) === ids[i]) posts.set(ids[i]!, post)
+    } catch {
+      // A corrupt optional entry must not replace a valid search result.
+    }
+  }
+  if (!posts.size) return entry
+  const rows = result.rows.map((row) => {
+    const id = missingPostId(row)
+    const post = id && posts.get(id)
+    return post ? fillPost(row, post) : row
+  })
+  const enriched = { ...result, rows }
+  if (Buffer.byteLength(JSON.stringify(enriched)) > 240000) return entry
+  return { result: enriched, cached: fromCache, detailedPosts: [...posts.keys()] }
+}
+
 export async function execute(lookup: Lookup, who: Identity) {
   if (!enabled() || !lifetime(socialTools[lookup.slug].group)) throw new SocialError('disabled')
   const job = lease(lookup)
   const access = await reserve(job, who)
   if (access.state !== 'run') {
     const data = access.state === 'hit' ? access.value : await readJoined(job)
-    return { result: cached(job.hash, data), cached: true }
+    return present(lookup.slug, cached(job.hash, data), true)
   }
   const start = Date.now()
   let result: SocialResult
@@ -92,5 +124,5 @@ export async function execute(lookup: Lookup, who: Identity) {
     sign(job.hash, payload) + payload,
     result.rows.length === 0,
   )
-  return { result, cached: false }
+  return present(lookup.slug, result, false)
 }

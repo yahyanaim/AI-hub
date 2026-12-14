@@ -10,6 +10,7 @@ require.extensions['.css'] = (module) => {
 const Workbench = require('../components/kits/social-media/SocialWorkbench.tsx').default
 const Panel = require('../components/admin/MonidPanel.tsx').default
 const calls = []
+const requests = []
 let copied = ''
 let fixture
 Object.defineProperty(global, 'navigator', {
@@ -43,6 +44,7 @@ global.fetch = async (url, init) => {
   }
   assert.equal(url, '/api/kits/social-media')
   assert.deepEqual(Object.keys(JSON.parse(init.body)).sort(), ['slug', 'value'])
+  requests.push(JSON.parse(init.body))
   if (fixture) return fixture
   return Response.json({
     result: {
@@ -152,6 +154,81 @@ async function main() {
   await click('Copy')
   assert.equal(copied, '01:23 Spoken words')
   assert.equal(calls.length, 5)
+  await act(async () => app.unmount())
+  await mount('reddit-search')
+  await click('AI tools')
+  const partial = {
+    title: 'Post A',
+    community: 'design',
+    url: 'https://www.reddit.com/r/design/comments/abcd123/item/',
+    metrics: {},
+  }
+  const second = {
+    title: 'Post B',
+    url: 'https://www.reddit.com/comments/newpost/',
+    metrics: { Score: 8 },
+  }
+  fixture = success([partial, second])
+  await submit()
+  assert.equal(calls.length, 6)
+  assert.equal(all('select').length, 1)
+  assert.equal(all('dd').length, 1)
+  fixture = Response.json({ error: 'rate' }, { status: 429 })
+  await click('Load post details')
+  assert.equal(all('article').length, 2)
+  assert.match(app.root.findByProps({ role: 'alert' }).children[0], /limit/)
+  const details = {
+    url: 'https://www.reddit.com/comments/abcd123/',
+    title: 'Detail',
+    creator: 'designer',
+    published: '2026-12-01T10:03:00Z',
+    text: 'A new description',
+    metrics: { Score: 0, Comments: 7 },
+  }
+  fixture = success([details])
+  await click('Load post details')
+  assert.deepEqual(requests.at(-1), { slug: 'reddit-post-analyzer', value: 'abcd123' })
+  assert.equal(all('button').filter((b) => b.children.includes('Load post details')).length, 1)
+  assert.ok(all('span').some((s) => s.children[0] === 'u/designer'))
+  assert.ok(all('span').some((s) => s.children[0] === '2026-12-01'))
+  await change(all('select')[0], 'Score')
+  assert.equal(all('h3')[0].children[0], 'Post B')
+  await change(all('input')[1], 'new description')
+  await click('Copy')
+  assert.match(copied, /Post A/)
+  assert.match(copied, /A new description/)
+  assert.match(copied, /Score 0/)
+  assert.match(copied, /Comments 7/)
+  assert.doesNotMatch(copied, /Post B/)
+  assert.equal(calls.length, 8)
+  await act(async () => app.root.findByProps({ 'aria-label': 'Clear input' }).props.onClick())
+  await click('AI tools')
+  fixture = success([partial])
+  await submit()
+  let resolveDetail
+  fixture = new Promise((resolve) => {
+    resolveDetail = resolve
+  })
+  let pending
+  await act(async () => {
+    pending = button('Load post details').props.onClick()
+  })
+  await act(async () => app.root.findByProps({ 'aria-label': 'Clear input' }).props.onClick())
+  await act(async () => {
+    resolveDetail(success([details]))
+    await pending
+  })
+  assert.ok(button('AI tools'))
+  assert.equal(all('article').length, 0)
+  await click('AI tools')
+  fixture = success([partial])
+  await submit()
+  fixture = success([partial])
+  await click('Load post details')
+  assert.equal(button('Load post details'), undefined)
+  assert.ok(
+    all('p').some((p) => p.children.includes('No further details are available for this post.')),
+  )
   await act(async () => app.unmount())
   await act(async () => {
     app = create(React.createElement(Panel))
