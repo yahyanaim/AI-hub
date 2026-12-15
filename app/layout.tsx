@@ -194,6 +194,7 @@ export default function RootLayout({
                 ],
               },
               sameAs: [
+                'https://www.producthunt.com/products/aihubtools',
                 'https://www.crunchbase.com/organization/aihubtools',
                 'https://www.indiehackers.com/product/aihubtools',
                 'https://github.com/yahyanaim/AI-hub',
