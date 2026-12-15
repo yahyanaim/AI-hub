@@ -64,6 +64,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
   const [lineQuery, setLineQuery] = useState('')
   const [zoom, setZoom] = useState<'fit' | number>('fit')
   const [showBoxes, setShowBoxes] = useState(true)
+  const [heatmap, setHeatmap] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [mobilePanel, setMobilePanel] = useState<'document' | 'text'>('document')
   const [rangeSpec, setRangeSpec] = useState('')
@@ -111,6 +112,24 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
     return () => window.removeEventListener('keydown', onKey)
   }, [settingsOpen])
 
+  // Paste-to-OCR (Mathpix-style Ctrl+V / Cmd+V screenshot ingestion)
+  const openRef = useRef<(file?: File | null) => Promise<void>>(async () => {})
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target && (target.tagName === 'TEXTAREA' || target.tagName === 'INPUT' || target.isContentEditable)) return
+      const items = Array.from(e.clipboardData?.items ?? [])
+      const media = items.find((item) => item.kind === 'file' && (item.type.startsWith('image/') || item.type === 'application/pdf'))
+      const pasted = media?.getAsFile()
+      if (pasted) {
+        e.preventDefault()
+        void openRef.current(pasted)
+      }
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [])
+
   // ---------------------------------------------------------------- status line
   const status = useMemo(() => {
     if (error) return error
@@ -146,6 +165,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
       setError(e instanceof Error && /password/i.test(e.message) ? 'This PDF is password-protected. Unlock it with the PDF Unlock tool first.' : 'This document could not be opened.')
     }
   }
+  openRef.current = open
   function onDrop(event: DragEvent) {
     event.preventDefault(); setDragging(false)
     void open(event.dataTransfer.files?.[0])
@@ -451,12 +471,16 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
           <div className={styles.launchLeft}>
             <button type="button" className={styles.dropZone} onClick={() => fileInput.current?.click()}>
               <span className={styles.scannerOrb} aria-hidden="true">
-                <FacetedGlyph kind="file" size={26} onAccent />
+                <FacetedGlyph kind="file" size={28} onAccent />
               </span>
               <span className={styles.dropEyebrow}>On-Device Neural OCR · Ketab v9 + PP-OCRv5</span>
               <strong className={styles.dropTitle}>Drop a scanned PDF or a page image</strong>
               <span className={styles.dropSub}>
-                Click to browse or drag &amp; drop — processed 100% locally in your browser
+                Click to browse, drag &amp; drop, or press{' '}
+                <span className={styles.kbdGroup}>
+                  <kbd className={styles.kbd}>⌘V</kbd> / <kbd className={styles.kbd}>Ctrl+V</kbd>
+                </span>{' '}
+                to paste a screenshot directly
               </span>
               <div className={styles.formatPills} aria-hidden="true">
                 <span>PDF</span>
@@ -464,29 +488,54 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
                 <span>JPG</span>
                 <span>WebP</span>
                 <span>Up to {formatBytes(MAX_FILE_BYTES)}</span>
+                <span>100% Local · Zero Upload</span>
               </div>
             </button>
 
-            <div className={styles.featureGrid} aria-label="OCR Studio capabilities">
-              <div className={styles.featureTile}>
-                <FacetedGlyph kind="lock" size={15} />
-                <div>
-                  <strong>Private &amp; Offline-Capable</strong>
-                  <small>Zero file uploads · runs in ONNX WebAssembly</small>
-                </div>
+            <div className={styles.studioShowcase}>
+              <div className={styles.pipelineStrip} aria-label="Local OCR processing pipeline">
+                {[
+                  ['01', 'Ingest', 'PDF · Image · Paste'],
+                  ['02', 'Detect', 'PP-OCRv5 boxes'],
+                  ['03', 'Read', 'Ketab v9 WASM'],
+                  ['04', 'Export', 'PDF · DOCX · EPUB'],
+                ].map(([num, label, sub]) => (
+                  <div key={num} className={styles.pipeStep}>
+                    <span className={styles.pipeNum}>{num}</span>
+                    <div>
+                      <strong>{label}</strong>
+                      <small>{sub}</small>
+                    </div>
+                  </div>
+                ))}
               </div>
-              <div className={styles.featureTile}>
-                <FacetedGlyph kind="grid" size={15} />
-                <div>
-                  <strong>Multi-Column &amp; RTL Layout</strong>
-                  <small>Persian, Arabic-script print, English &amp; poetry</small>
+
+              <div className={styles.previewMock} aria-hidden="true">
+                <div className={styles.mockDoc}>
+                  <div className={styles.mockHeader}>
+                    <span>Source Scan</span>
+                    <em>Synced Boxes</em>
+                  </div>
+                  <div className={styles.mockLines}>
+                    <span style={{ width: '78%', borderColor: '#2563eb' }} />
+                    <span style={{ width: '94%', borderColor: '#ff6b00' }} />
+                    <span style={{ width: '88%', borderColor: '#ff6b00' }} />
+                    <span style={{ width: '64%', borderColor: '#0d9488' }} />
+                  </div>
                 </div>
-              </div>
-              <div className={styles.featureTile}>
-                <FacetedGlyph kind="download" size={15} />
-                <div>
-                  <strong>7 Pro Export Formats</strong>
-                  <small>Searchable PDF, DOCX, EPUB, MD, HTML, JSON, TXT</small>
+                <div className={styles.mockArrow}>
+                  <FacetedGlyph kind="arrow" size={14} />
+                </div>
+                <div className={styles.mockOut}>
+                  <div className={styles.mockHeader}>
+                    <span>Editable Text &amp; Confidence</span>
+                    <em data-ok="true">98.4% avg</em>
+                  </div>
+                  <div className={styles.mockOutRows}>
+                    <div><i>#1</i><span>Heading · RTL / LTR auto-ordered</span><b>99.1%</b></div>
+                    <div><i>#2</i><span>Click any line or box to verify &amp; edit</span><b>98.2%</b></div>
+                    <div><i>#3</i><span>Export Searchable PDF, DOCX, EPUB, MD</span><b>97.9%</b></div>
+                  </div>
                 </div>
               </div>
             </div>
@@ -497,17 +546,30 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
             </p>
           </div>
 
-          <ModelsCard
-            models={models}
-            options={options}
-            setOptions={setOptions}
-            lowMemory={lowMemory}
-            coreBytes={coreBytes}
-            extraBytes={extraBytes}
-            toDownload={toDownload}
-            onClear={clearModels}
-            offline={offline}
-          />
+          <div className={styles.launchRight}>
+            <ModelsCard
+              models={models}
+              options={options}
+              setOptions={setOptions}
+              lowMemory={lowMemory}
+              coreBytes={coreBytes}
+              extraBytes={extraBytes}
+              toDownload={toDownload}
+              onClear={clearModels}
+              offline={offline}
+            />
+            <div className={styles.exportRibbon} aria-label="Supported export formats">
+              <span className={styles.exportRibbonTitle}>
+                <FacetedGlyph kind="download" size={13} />
+                Ready-to-use export formats
+              </span>
+              <div className={styles.exportRibbonPills}>
+                {['Searchable PDF', 'Word (DOCX)', 'EPUB eBook', 'Markdown', 'HTML', 'JSON', 'Plain TXT'].map((fmt) => (
+                  <span key={fmt}>{fmt}</span>
+                ))}
+              </div>
+            </div>
+          </div>
         </div>
       ) : (
         <>
@@ -587,6 +649,16 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
                   <FacetedGlyph kind="spinner" size={12} className="animate-spin text-brand-orange" />
                   {status}
                 </span>
+                <div className={styles.stagePills} aria-hidden="true">
+                  {(['rendering', 'loading models', 'finding lines', 'reading'] as const).map((step) => {
+                    const active = job?.stage.toLowerCase().includes(step.split(' ')[0]!)
+                    return (
+                      <span key={step} data-active={active || undefined}>
+                        {step === 'rendering' ? 'Render' : step === 'loading models' ? 'Models' : step === 'finding lines' ? 'Detect' : 'Read'}
+                      </span>
+                    )
+                  })}
+                </div>
                 <span className="tabular-nums font-semibold">{activePercent}%</span>
               </div>
               <div
@@ -643,6 +715,12 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
                   <input type="checkbox" checked={showBoxes} onChange={(e) => setShowBoxes(e.target.checked)} />
                   <span>Boxes</span>
                 </label>
+                {result && (
+                  <label className={styles.togglePill} data-checked={heatmap} title="Color boxes and lines by model confidence (green >=90%, amber 75–89%, red <75%)">
+                    <input type="checkbox" checked={heatmap} onChange={(e) => setHeatmap(e.target.checked)} />
+                    <span>Heatmap</span>
+                  </label>
+                )}
               </div>
               <div className={styles.canvasScroll}>
                 {!previewKey && <p className={styles.placeholder}>Rendering page…</p>}
@@ -650,7 +728,11 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
                   <div ref={previewHost} />
                   {showBoxes && result && result.width === previewSize.width && result.height === previewSize.height && result.lines.map((line, i) => {
                     const [x0, y0, x1, y1] = line.box
-                    const color = ROLE_COLORS[line.role] ?? COLUMN_COLORS[Math.max(0, (line as OcrLine & { column?: number }).column ?? 0) % COLUMN_COLORS.length]
+                    const tone = confidenceTone(line.confidence)
+                    const heatColor = tone === 'high' ? '#10b981' : tone === 'mid' ? '#f59e0b' : tone === 'low' ? '#ef4444' : '#3b82f6'
+                    const color = heatmap
+                      ? heatColor
+                      : ROLE_COLORS[line.role] ?? COLUMN_COLORS[Math.max(0, (line as OcrLine & { column?: number }).column ?? 0) % COLUMN_COLORS.length]
                     return (
                       <button
                         type="button"
@@ -658,6 +740,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
                         id={`ocr-box-${i}`}
                         className={styles.lineBox}
                         data-selected={selected === i}
+                        data-heatmap={heatmap || undefined}
                         aria-label={`Line ${i + 1}: ${line.text.slice(0, 60)}`}
                         title={`${ROLE_LABELS[line.role]}${line.confidence !== null ? ` · ${(line.confidence * 100).toFixed(1)}%` : ''}`}
                         onClick={() => selectLine(i, 'box')}
@@ -811,6 +894,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
                           id={`ocr-line-${i}`}
                           className={styles.line}
                           data-selected={selected === i}
+                          data-heat={heatmap ? tone : undefined}
                           style={{ ['--line-accent' as string]: accentColor }}
                           onClick={() => selectLine(i, 'text')}
                         >
