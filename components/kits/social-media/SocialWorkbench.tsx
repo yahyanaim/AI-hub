@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState, useMemo } from 'react'
 import Link from 'next/link'
 import { Source, Transcript, ResultCard } from './SocialResults'
+import { BatchInsights, ComparePanel } from './SocialInsights'
 import { SocialArt } from './SocialArt'
 import { hints, suggestions, formats, tools } from './presentation'
 import styles from './social.module.css'
@@ -14,6 +15,7 @@ import {
   type SocialSlug,
   type SocialField,
 } from '@/lib/kits/social-media/catalog'
+import { computeBatchSummary, engagementRate } from '@/lib/kits/social-media/analytics'
 import { fillPost, missingPostId, redditPostId } from '@/lib/kits/social-media/reddit'
 import { rowText, saveRows } from '@/lib/kits/social-media/export'
 import type { Kit } from '@/lib/kits/types'
@@ -105,6 +107,7 @@ function Lookup({
   const [detail, setDetail] = useState<PostRequest>()
   const redditList = platform === 'Reddit' && group === 'search'
   const [page, setPage] = useState(1)
+  const [compareIds, setCompareIds] = useState<number[]>([])
   const [busy, setBusy] = useState(false)
   const [exporting, setExporting] = useState(false)
   const [alert, setAlert] = useState('')
@@ -115,15 +118,39 @@ function Lookup({
     () => Array.from(new Set(rows?.flatMap((r) => Object.keys(r.metrics)))),
     [rows],
   )
+  const hasEngagement = useMemo(
+    () => Boolean(rows?.some((r) => engagementRate(r.metrics) !== null)),
+    [rows],
+  )
+  const batchSummary = useMemo(
+    () => (rows && rows.length > 1 ? computeBatchSummary(rows, tool) : null),
+    [rows, tool],
+  )
   const visible = useMemo(() => {
     const list =
       rows?.filter((r) => rowText(r).toLowerCase().includes(filter.trim().toLowerCase())) ?? []
     if (sort === 'title') list.sort((a, b) => (a.title ?? '').localeCompare(b.title ?? ''))
+    else if (sort === '__engagement')
+      list.sort(
+        (a, b) =>
+          (engagementRate(b.metrics)?.rate ?? -Infinity) -
+          (engagementRate(a.metrics)?.rate ?? -Infinity),
+      )
     else if (sort)
       list.sort((a, b) => (b.metrics[sort] ?? -Infinity) - (a.metrics[sort] ?? -Infinity))
     return list
   }, [rows, filter, sort])
+  const compareItems = useMemo(
+    () =>
+      rows
+        ? compareIds
+            .filter((idx) => idx >= 0 && idx < rows.length)
+            .map((index) => ({ index, row: rows[index]! }))
+        : [],
+    [compareIds, rows],
+  )
   const transcript = group === 'transcript'
+  const comparable = !transcript && (group === 'search' || group === 'comments') && (rows?.length ?? 0) > 1
   const pageCount = transcript ? 1 : Math.ceil(visible.length / 10)
   const displayed = transcript ? visible : visible.slice((page - 1) * 10, page * 10)
   const action =
@@ -136,6 +163,11 @@ function Lookup({
           : group === 'search'
             ? 'Explore'
             : 'View details'
+  useEffect(() => {
+    if (typeof window === 'undefined') return
+    const q = new URLSearchParams(window.location.search).get('q')?.trim()
+    if (q) setValue(q.slice(0, 512))
+  }, [])
   useEffect(() => () => active.current?.abort(), [])
   useEffect(() => {
     onStatus(
@@ -153,8 +185,14 @@ function Lookup({
   function resetView() {
     setFilter('')
     setSort('')
+    setCompareIds([])
     setAlert('')
     setNotice('')
+  }
+  function toggleCompare(idx: number) {
+    setCompareIds((prev) =>
+      prev.includes(idx) ? prev.filter((item) => item !== idx) : prev.length < 3 ? [...prev, idx] : prev,
+    )
   }
   async function run() {
     if (busy || active.current || !value.trim()) return
@@ -205,7 +243,7 @@ function Lookup({
     })
     setDetail(undefined)
   }
-  async function exportData(type: 'copy' | 'csv' | 'json' | 'txt' | 'pdf') {
+  async function exportData(type: 'copy' | 'csv' | 'json' | 'txt' | 'pdf' | 'srt') {
     setAlert('')
     setNotice('')
     setExporting(true)
@@ -446,7 +484,7 @@ function Lookup({
               )}
               <div className={styles.exports} role="group" aria-label="Export filtered results">
                 {(
-                  ['copy', 'csv', 'json', ...(transcript ? (['txt', 'pdf'] as const) : [])] as const
+                  ['copy', 'csv', 'json', ...(transcript ? (['txt', 'srt', 'pdf'] as const) : [])] as const
                 ).map((ext) => (
                   <button
                     key={ext}
@@ -464,6 +502,26 @@ function Lookup({
               <p role="status" className="mb-3 text-sm">
                 {notice}
               </p>
+            )}
+            {!transcript && (
+              <BatchInsights
+                rows={rows}
+                tool={tool}
+                activeFilter={filter}
+                onSelectFilter={(nextFilter) => {
+                  setFilter(nextFilter)
+                  setPage(1)
+                  setNotice('')
+                }}
+              />
+            )}
+            {compareItems.length >= 2 && (
+              <ComparePanel
+                items={compareItems}
+                tool={tool}
+                onRemove={(idx) => setCompareIds((prev) => prev.filter((item) => item !== idx))}
+                onClear={() => setCompareIds([])}
+              />
             )}
             <div className={styles.controls}>
               <label className="liquid-glass-control">
@@ -493,6 +551,7 @@ function Lookup({
                     }}
                   >
                     <option value="">Original order</option>
+                    {hasEngagement && <option value="__engagement">Engagement rate · High to low</option>}
                     {redditList && <option value="title">Title · A–Z</option>}
                     {metrics.map((m) => (
                       <option key={m} value={m}>
@@ -512,14 +571,45 @@ function Lookup({
                 </button>
               </div>
             ) : transcript ? (
-              <Transcript rows={displayed} />
+              <Transcript
+                rows={displayed}
+                platform={platform}
+                sourceUrl={entry.result.source}
+                sourceInput={value}
+                searchQuery={filter}
+              />
             ) : (
-              <div className={styles.feed}>
-                {displayed.map((row) => {
+              <div
+                className={
+                  platform === 'YouTube' && group === 'search'
+                    ? styles.ytGrid
+                    : platform === 'TikTok' && group === 'search'
+                      ? styles.ttGrid
+                      : group === 'profile' || group === 'metadata'
+                        ? styles.detailStage
+                        : styles.feed
+                }
+              >
+                {displayed.map((row, displayIdx) => {
+                  const sourceIdx = rows.indexOf(row)
                   const id = redditList ? missingPostId(row) : undefined
                   const loaded = id && entry.detailedPosts?.includes(id)
+                  const isCompared = compareIds.includes(sourceIdx)
                   return (
-                    <ResultCard key={rows.indexOf(row)} row={row} tool={tool} sort={sort}>
+                    <ResultCard
+                      key={sourceIdx}
+                      row={row}
+                      tool={tool}
+                      slug={slug}
+                      sort={sort}
+                      rank={group === 'search' ? (page - 1) * 10 + displayIdx + 1 : undefined}
+                      avgPrimary={batchSummary?.avgPrimary}
+                      primaryMetric={batchSummary?.primaryMetric}
+                      sourceInput={value}
+                      compared={isCompared}
+                      compareDisabled={compareIds.length >= 3}
+                      onToggleCompare={comparable ? () => toggleCompare(sourceIdx) : undefined}
+                    >
                       {loaded &&
                         !row.creator &&
                         !row.published &&
