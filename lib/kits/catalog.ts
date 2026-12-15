@@ -119,9 +119,13 @@ const descriptions: Record<KitEngine, string> = {
   recorder: 'Record on your device, preview and download your recording.',
   clock: 'Keep track of time directly in your browser.',
 }
+const descriptionOverrides: Record<string, string> = {
+  'ocr-studio':
+    'Extract text from scanned Persian and Arabic-script books and images with Ketab OCR, locally in your browser.',
+}
 export const KITS: Kit[] = inventory.map((item) => {
   const engine = engineFor(item.slug, item.category)
-  return { ...item, engine, description: descriptions[engine] }
+  return { ...item, engine, description: descriptionOverrides[item.slug] ?? descriptions[engine] }
 })
 export const getKit = (slug: string) => KITS.find((kit) => kit.slug === slug)
 export const kitHref = (kit: Pick<Kit, 'category' | 'slug'>) => `/kits/${kit.category}/${kit.slug}`

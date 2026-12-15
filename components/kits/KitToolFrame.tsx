@@ -146,7 +146,7 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
       )}
       <div className={styles.workspaceBody}>
         {kit.slug === 'ocr-studio' ? (
-          <OcrWorkbench onStatusChange={setStatus} />
+          <OcrWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
         ) : kit.slug === 'latex-editor' ? (
           <KitLatexWorkbench />
         ) : kit.slug === 'totp-generator' ? (

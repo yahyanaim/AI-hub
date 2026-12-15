@@ -17,4 +17,9 @@ const core = path.resolve(path.dirname(require.resolve('@ffmpeg/core')), '../esm
 for (const name of ['ffmpeg-core.js', 'ffmpeg-core.wasm'])
   await cp(path.join(core, name), path.join(root, 'ffmpeg', name))
 await readFile(path.join(root, 'ffmpeg/ffmpeg-core.wasm'))
-console.log('Prepared local PDF and media workers for Kits.')
+// OCR Studio: ONNX Runtime Web (pinned in package.json), WebAssembly build only, served from this origin.
+const ort = path.resolve('node_modules/onnxruntime-web/dist')
+await mkdir(path.join(root, 'ocr'), { recursive: true })
+for (const name of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'])
+  await cp(path.join(ort, name), path.join(root, 'ocr', name))
+console.log('Prepared local PDF, media and OCR runtimes for Kits.')

@@ -78,7 +78,7 @@ async function main() {
     configurable: true,
     value: new URL('https://kits-tests.invalid/'),
   })
-  check(KITS.length === 548, 'Verified 548-tool inventory')
+  check(KITS.length === 549, 'Verified 549-tool inventory')
   check(new Set(KITS.map((k) => k.slug)).size === KITS.length, 'Unique slugs')
   check(new Set(KITS.map(kitHref)).size === KITS.length, 'Unique URLs')
   for (const kit of KITS) {

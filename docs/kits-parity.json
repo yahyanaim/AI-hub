@@ -3,10 +3,10 @@
   "baselineCommit": "6737df01c5ecd2bd5d316718b7c93ee56a38af41",
   "scope": "The original 548 registered tools; not an inventory of later additions to the reference site.",
   "summary": {
-    "referencePagesRead": 548,
-    "implementationsUpdated": 205,
-    "toolsWithKnownRemainingGaps": 17,
-    "referenceRuntimeVerified": 0
+    "referencePagesRead": 549,
+    "implementationsUpdated": 206,
+    "toolsWithKnownRemainingGaps": 18,
+    "referenceRuntimeVerified": 1
   },
   "limitations": [
     "Public reference descriptions were read for all 548 tools. A recorded implementation update documents code and automated evidence, not a reference runtime match.",
@@ -2891,6 +2891,31 @@
       "tests": "scripts/pdf-editor-tests.ts; scripts/pdf-editor-render-tests.ts",
       "referenceRuntimeVerified": false,
       "browserEvidence": "Browser created, edited and exported a two-page PDF. The same sample was opened in Jellykit and its search found the same text on page 2. A second fixture verified bulk rotation, deletion and Undo in AIHubTools."
+    },
+    {
+      "slug": "ocr-studio",
+      "category": "pdf",
+      "engine": "pdf",
+      "reference": "https://github.com/iw4p/ketab-ocr",
+      "referencePageRead": true,
+      "status": "implementation-updated-runtime-verified",
+      "knownRemainingGaps": [
+        "The table-structure model (book/tables.onnx) does not load in ONNX Runtime Web 1.31.1; table cells come from text positions inside detected table regions (upstream's own fallback).",
+        "Ketab OCR is trained on Persian print: Arabic is read with Persian letter forms and a higher error rate; heavily vocalised text in some fonts is split into extra lines.",
+        "Searchable PDF export keeps an existing text layer of a scanned PDF instead of removing it.",
+        "Inference is single-threaded WebAssembly (no cross-origin isolation); WebGPU is not enabled because it was not verified."
+      ],
+      "referenceRuntimeVerified": true,
+      "implemented": [
+        "Ketab OCR v9 reader and PP-OCRv5 line finder from the pinned Hugging Face revision, SHA-256 checked and cached locally",
+        "Browser port of upstream preprocessing, line cutting, CTC decoding, bidi reconstruction and layout rules (identical output to the Python reference on the benchmark pages)",
+        "Optional English line reader, couplet model and layout-region model",
+        "PDF and PNG/JPG/WebP import, page ranges, whole documents, cancellation, orientation detection, embedded PDF text",
+        "Interactive boxes synchronised with editable lines, Markdown and JSON views, statistics from real results",
+        "TXT, JSON, Markdown, HTML, DOCX, EPUB and searchable PDF exports"
+      ],
+      "tests": "scripts/ocr-studio-tests.mjs; scripts/ocr-studio-browser-tests.mjs",
+      "browserEvidence": "Chrome ran the real models on scanned Arabic pages and matched the Python reference line for line; exports were opened with pdfium, python-docx and an EPUB zip check. See docs/KETAB_OCR.md."
     },
     {
       "slug": "pdf-studio",

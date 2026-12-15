@@ -61,7 +61,7 @@ export function workbenchAction(kit: Kit) {
 
 export const KIT_SIDEBAR_STARTERS: Record<string, string[]> = {
   images: ['photo-editor', 'screenshot-studio', 'image-compress'],
-  pdf: ['pdf-editor', 'pdf-studio', 'pdf-compress'],
+  pdf: ['pdf-editor', 'pdf-studio', 'ocr-studio', 'pdf-compress'],
   data: ['csv-studio', 'json-studio'],
   developer: ['regex-tester', 'diff-checker'],
   text: ['markdown-editor', 'latex-editor', 'text-cleaner'],
