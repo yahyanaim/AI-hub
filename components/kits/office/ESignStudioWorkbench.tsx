@@ -7,6 +7,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { takeKitFiles } from '@/lib/kits/file-handoff'
 import { openRenderedPDF } from '@/lib/kits/engines/pdf'
+import { JellyDropStage, jellyStageStyles } from '../JellyDropStage'
 import styles from './office.module.css'
 
 type VaultAsset = {
@@ -429,7 +430,7 @@ export function ESignStudioWorkbench({
   )
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-empty={!pdfFile}>
       {toolbarTarget ? createPortal(headerBar, toolbarTarget) : null}
       <input
         ref={pdfInput}
@@ -457,55 +458,26 @@ export function ESignStudioWorkbench({
       {error && <p role="alert" className={styles.error}>{error}</p>}
 
       {!pdfFile ? (
-        <div className={styles.dropWrap}>
-          <div
-            className={styles.dropZone}
-            role="button"
-            tabIndex={0}
-            onClick={() => pdfInput.current?.click()}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') pdfInput.current?.click() }}
-          >
-            <span className={styles.orb}>
-              <FacetedGlyph kind="edit" size={24} onAccent />
-            </span>
-            <strong className="text-lg font-bold">Drop a PDF to sign &amp; stamp locally</strong>
-            <p className="max-w-md text-xs text-muted-foreground">
-              Draw or type your electronic signature, design an official company stamp, add dates or initials, and sign multiple pages in seconds — zero uploads, no account.
-            </p>
-            <div className="mt-1 flex flex-wrap justify-center gap-2">
-              <span className={styles.btnAccent}>Choose a PDF</span>
-              <button
-                type="button"
-                className={styles.btn}
-                onClick={(e) => {
-                  e.stopPropagation()
-                  void createSampleContractPdf().then(openPdf)
-                }}
-              >
-                Try sample contract
-              </button>
-            </div>
-          </div>
-
-          <div className={`${styles.surface} ${styles.sideCard}`}>
-            <strong className="text-sm font-bold">What you can do here</strong>
-            <div className={styles.stepList}>
-              {[
-                ['1', 'Draw, type, or upload signature', 'Upload a photo on paper and we auto-remove the white background.'],
-                ['2', 'Create official company stamps', 'Design round or rectangular stamps with your name, role, and date.'],
-                ['3', 'Drag, resize & sign all pages', 'Place signatures visually and download a clean signed PDF locally.'],
-              ].map(([n, t, d]) => (
-                <div key={n} className={styles.stepItem}>
-                  <span className={styles.stepBadge}>{n}</span>
-                  <div>
-                    <div className="text-xs font-bold">{t}</div>
-                    <div className="text-[11px] text-muted-foreground">{d}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <JellyDropStage
+          tone="pdf"
+          icon="edit"
+          tip="Draw, type, or upload your signature, design circular or box company stamps, and apply them across every page of your PDF locally."
+          title="Drop a PDF to sign"
+          subtitle="Place electronic signatures, official stamps, dates, and initials anywhere on your document. Nothing is uploaded."
+          buttonLabel="Choose file"
+          onPick={() => pdfInput.current?.click()}
+          onDropFiles={(dropped) => { if (dropped[0]) void openPdf(dropped[0]) }}
+          belowActions={
+            <button
+              type="button"
+              className={jellyStageStyles.subtleBtn}
+              onClick={() => void createSampleContractPdf().then(openPdf)}
+            >
+              Try sample contract
+            </button>
+          }
+          belowNote="Visual electronic signatures & stamps · Saved privately in your browser."
+        />
       ) : (
         <div className={styles.splitStudio}>
           {/* Left Signature & Stamp Creator Sidebar */}

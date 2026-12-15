@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type
 import { createPortal } from 'react-dom'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
+import { JellyDropStage, jellyStageStyles } from '../JellyDropStage'
 import { openRenderedPDF } from '@/lib/kits/engines/pdf'
 import {
   MODEL_INFO, MAX_FILE_BYTES, MAX_PAGES, OcrWorkerClient, downloadBlob, formatBytes, isImage, isPdf, nativePageText,
@@ -435,17 +436,28 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
         <FacetedGlyph kind="folder" size={13} />
         Open
       </button>
+      {!doc && (
+        <button
+          type="button"
+          className={btn}
+          data-active={settingsOpen}
+          onClick={() => setSettingsOpen((v) => !v)}
+        >
+          <FacetedGlyph kind="sliders" size={13} />
+          Options{activeOptionCount > 0 ? ` (${activeOptionCount})` : ''}
+        </button>
+      )}
       {job ? (
         <button type="button" className={btn} onClick={stop}>
           <FacetedGlyph kind="close" size={12} />
           Stop
         </button>
-      ) : (
-        <button type="button" className={accent} disabled={!doc || !previewKey} onClick={() => run([page])}>
+      ) : doc ? (
+        <button type="button" className={accent} disabled={!previewKey} onClick={() => run([page])}>
           <FacetedGlyph kind="sparkles" size={13} onAccent />
-          Extract page
+          {results[page] ? 'Re-read page' : 'Extract page'}
         </button>
-      )}
+      ) : null}
     </div>
   )
 
@@ -456,6 +468,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
       onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false) }}
       onDrop={onDrop}
       data-dragging={dragging}
+      data-empty={!doc}
     >
       {toolbarTarget ? createPortal(headerControls, toolbarTarget) : headerControls}
       <input
@@ -467,122 +480,27 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
       />
 
       {!doc ? (
-        <div className={styles.empty}>
-          <div className={styles.launchLeft}>
-            <button type="button" className={styles.dropZone} onClick={() => fileInput.current?.click()}>
-              <span className={styles.scannerOrb} aria-hidden="true">
-                <FacetedGlyph kind="file" size={28} onAccent />
-              </span>
-              <span className={styles.dropEyebrow}>Free PDF &amp; Image to Text</span>
-              <strong className={styles.dropTitle}>Drop a scanned PDF or a page image</strong>
-              <span className={styles.dropSub}>
-                Drag a file here, click below to choose one, or press{' '}
-                <span className={styles.kbdGroup}>
-                  <kbd className={styles.kbd}>⌘V</kbd> / <kbd className={styles.kbd}>Ctrl+V</kbd>
-                </span>{' '}
-                to paste a screenshot.
-              </span>
-              <span className={styles.dropCta} aria-hidden="true">
-                <FacetedGlyph kind="upload" size={14} onAccent />
-                Choose a PDF or image
-              </span>
-              <div className={styles.formatPills} aria-hidden="true">
-                <span>PDF</span>
-                <span>PNG · JPG · WebP</span>
-                <span>Up to {formatBytes(MAX_FILE_BYTES)}</span>
-                <span>100% Private</span>
-              </div>
+        <JellyDropStage
+          tone="pdf"
+          icon="file"
+          tip={`Works best on printed Arabic, Persian, and English pages (books, contracts, forms, screenshots). First run saves a ${formatBytes(toDownload || coreBytes)} pack locally so it works offline.`}
+          title="Drop a scanned PDF or a page image"
+          subtitle="Turn scanned PDFs, book pages, or screenshots into editable text, Word (.docx), or a Searchable PDF. Nothing is uploaded."
+          buttonLabel="Choose file"
+          dragging={dragging}
+          onPick={() => fileInput.current?.click()}
+          belowActions={
+            <button
+              type="button"
+              className={jellyStageStyles.subtleBtn}
+              onClick={() => setSettingsOpen(true)}
+            >
+              <FacetedGlyph kind="sliders" size={13} />
+              Reading options{activeOptionCount > 0 ? ` (${activeOptionCount} active)` : ''}
             </button>
-
-            <div className={styles.studioShowcase}>
-              <div className={styles.pipelineStrip} aria-label="How it works">
-                {[
-                  ['1', 'Add a file', 'PDF, photo, or paste'],
-                  ['2', 'Extract text', 'Reads every line for you'],
-                  ['3', 'Edit & save', 'Copy or export to Word/PDF'],
-                ].map(([num, label, sub]) => (
-                  <div key={num} className={styles.pipeStep}>
-                    <span className={styles.pipeNum}>{num}</span>
-                    <div>
-                      <strong>{label}</strong>
-                      <small>{sub}</small>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className={styles.previewMock} aria-hidden="true">
-                <div className={styles.mockDoc}>
-                  <div className={styles.mockHeader}>
-                    <span>Your Scan or Photo</span>
-                    <em>PDF / Image</em>
-                  </div>
-                  <div className={styles.mockLines}>
-                    <span style={{ width: '78%', borderColor: '#2563eb' }} />
-                    <span style={{ width: '94%', borderColor: '#ff6b00' }} />
-                    <span style={{ width: '88%', borderColor: '#ff6b00' }} />
-                    <span style={{ width: '64%', borderColor: '#0d9488' }} />
-                  </div>
-                </div>
-                <div className={styles.mockArrow}>
-                  <FacetedGlyph kind="arrow" size={14} />
-                </div>
-                <div className={styles.mockOut}>
-                  <div className={styles.mockHeader}>
-                    <span>Editable Text</span>
-                    <em data-ok="true">Ready in seconds</em>
-                  </div>
-                  <div className={styles.mockOutRows}>
-                    <div><i>1</i><span>Click any line to fix a word</span></div>
-                    <div><i>2</i><span>Copy all text in one click</span></div>
-                    <div><i>3</i><span>Download as Word, PDF, or Text</span></div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <p className={styles.note}>
-              Best for printed Arabic, Persian, and English pages (books, contracts, forms, screenshots). Not designed for handwriting.
-            </p>
-          </div>
-
-          <div className={styles.launchRight}>
-            <ModelsCard
-              models={models}
-              options={options}
-              setOptions={setOptions}
-              lowMemory={lowMemory}
-              coreBytes={coreBytes}
-              extraBytes={extraBytes}
-              toDownload={toDownload}
-              onClear={clearModels}
-              offline={offline}
-            />
-            <div className={styles.exportRibbon} aria-label="Best document types">
-              <span className={styles.exportRibbonTitle}>
-                <FacetedGlyph kind="sparkles" size={13} />
-                Works great on
-              </span>
-              <div className={styles.useCaseList}>
-                <span>Scanned books &amp; PDFs</span>
-                <span>Contracts &amp; forms</span>
-                <span>Screenshots &amp; slides</span>
-                <span>Arabic, Persian &amp; English</span>
-              </div>
-            </div>
-            <div className={styles.exportRibbon} aria-label="Download formats">
-              <span className={styles.exportRibbonTitle}>
-                <FacetedGlyph kind="download" size={13} />
-                Download your text as
-              </span>
-              <div className={styles.exportRibbonPills}>
-                {['Word (.docx)', 'Searchable PDF', 'Plain Text (.txt)', 'eBook (.epub)', 'Markdown', 'HTML', 'JSON'].map((fmt) => (
-                  <span key={fmt}>{fmt}</span>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
+          }
+          belowNote="Supports PDF, PNG, JPG, and WebP up to 210 MB · Not designed for handwriting."
+        />
       ) : (
         <>
           <div className={styles.toolbar}>
@@ -1021,9 +939,11 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
         document.body,
       )}
 
-      <p className={styles.privacy}>
-        <FacetedGlyph kind="lock" size={11} /> Private by design: your documents and text stay on your device and are never uploaded.
-      </p>
+      {doc && (
+        <p className={styles.privacy}>
+          <FacetedGlyph kind="lock" size={11} /> Private by design: your documents and text stay on your device and are never uploaded.
+        </p>
+      )}
     </div>
   )
 }

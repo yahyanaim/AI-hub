@@ -12,6 +12,10 @@
     radial-gradient(ellipse 60% 40% at 85% 0%, #ff6b000f, transparent 70%),
     hsl(var(--background) / 0.14);
 }
+.root[data-empty='true'] {
+  padding: 0;
+  gap: 0;
+}
 .root[data-dragging='true'] {
   outline: 2px dashed #ff6b00b8;
   outline-offset: -6px;

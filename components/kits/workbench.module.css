@@ -513,10 +513,10 @@
   display: flex;
   flex: 1;
   min-height: 20rem;
-  align-items: center;
-  justify-content: center;
+  align-items: stretch;
+  justify-content: stretch;
   overflow: auto;
-  padding: 2rem;
+  padding: 0;
 }
 .dropCard {
   width: min(100%, 36rem);
@@ -987,7 +987,7 @@
   }
   .emptyStage {
     min-height: 25rem;
-    padding: 1rem;
+    padding: 0;
   }
   .dropCard {
     padding: 2.5rem 1.25rem;

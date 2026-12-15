@@ -1,0 +1,276 @@
+'use client'
+
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
+import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
+import { takeKitFiles } from '@/lib/kits/file-handoff'
+import { JellyDropStage, jellyStageStyles } from '../JellyDropStage'
+import styles from './office.module.css'
+
+export type CraftAppId = 'wordcraft' | 'pdfcraft'
+
+const CONFIG: Record<
+  CraftAppId,
+  {
+    slug: string
+    name: string
+    tone: 'text' | 'pdf'
+    accept: string
+    tip: string
+    title: string
+    subtitle: string
+    blankLabel: string
+    belowNote: string
+    iframeSrc: string
+  }
+> = {
+  wordcraft: {
+    slug: 'word-editor',
+    name: 'WordCraft',
+    tone: 'text',
+    accept: '.docx,.rtf,.odt,.md,.txt',
+    tip: 'Powered by open-source WordCraft (Rust + WebAssembly). Full ribbon, styles, tables, track changes, and native .docx / PDF export — runs 100% locally in your browser.',
+    title: 'Drop a Word (.docx) document',
+    subtitle:
+      'Open an existing .docx, RTF, or Markdown file, or start a blank document with full Word-style formatting. Nothing is uploaded.',
+    blankLabel: 'Start with a blank document',
+    belowNote: 'First open downloads the local WordCraft engine once (~42 MB), then caches offline.',
+    iframeSrc: '/craft-assets/wordcraft/index.html',
+  },
+  pdfcraft: {
+    slug: 'pdf-editor',
+    name: 'PdfCraft',
+    tone: 'pdf',
+    accept: 'application/pdf,.pdf',
+    tip: 'Powered by open-source PdfCraft (Rust + WebAssembly). Full Acrobat-grade PDF reading, text editing, annotations, signing, page organizer, and built-in OCR — 100% local.',
+    title: 'Drop a PDF to edit',
+    subtitle:
+      'Open any PDF to edit text, annotate, fill forms, sign, organize pages, or run local OCR directly in your browser. Nothing is uploaded.',
+    blankLabel: 'Open PdfCraft workspace',
+    belowNote: 'First open downloads the local PdfCraft engine once (~38 MB), then caches offline.',
+    iframeSrc: '/craft-assets/pdfcraft/index.html',
+  },
+}
+
+export function CraftWasmWorkbench({
+  app,
+  toolbarTarget,
+  onStatusChange,
+  onSwitchLite,
+  liteLabel = 'Quick Lite Editor',
+}: {
+  app: CraftAppId
+  toolbarTarget?: HTMLElement | null
+  onStatusChange?: (status: string) => void
+  onSwitchLite?: () => void
+  liteLabel?: string
+}) {
+  const cfg = CONFIG[app]
+  const [launched, setLaunched] = useState(false)
+  const [hostMode, setHostMode] = useState(false)
+  const [ready, setReady] = useState(false)
+  const [error, setError] = useState('')
+  const [dirty, setDirty] = useState(false)
+  const pendingFile = useRef<File | null>(null)
+  const iframeRef = useRef<HTMLIFrameElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
+
+  const sendFileToIframe = useCallback(
+    async (file: File) => {
+      const win = iframeRef.current?.contentWindow
+      if (!win) return
+      try {
+        const bytes = await file.arrayBuffer()
+        win.postMessage(
+          { type: `${app}:open`, name: file.name, bytes },
+          window.location.origin,
+          [bytes],
+        )
+        onStatusChange?.(`Opened ${file.name} in ${cfg.name}`)
+      } catch (err) {
+        setError((err as Error).message || `Could not open ${file.name}.`)
+      }
+    },
+    [app, cfg.name, onStatusChange],
+  )
+
+  const openFile = useCallback(
+    (file: File) => {
+      setError('')
+      pendingFile.current = file
+      if (launched && ready && hostMode) {
+        void sendFileToIframe(file)
+        pendingFile.current = null
+      } else {
+        setHostMode(true)
+        setReady(false)
+        setLaunched(true)
+        onStatusChange?.(`Loading ${cfg.name} to open ${file.name}…`)
+      }
+    },
+    [cfg.name, hostMode, launched, onStatusChange, ready, sendFileToIframe],
+  )
+
+  useEffect(() => {
+    const incoming = takeKitFiles(cfg.slug)
+    if (incoming.length && incoming[0]) openFile(incoming[0])
+  }, [cfg.slug, openFile])
+
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      if (launched) return
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
+      const file = Array.from(event.clipboardData?.files ?? [])[0]
+      if (file) {
+        event.preventDefault()
+        openFile(file)
+      }
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [launched, openFile])
+
+  useEffect(() => {
+    const onMessage = (event: MessageEvent) => {
+      if (event.origin !== window.location.origin) return
+      const msg = event.data as { type?: string; name?: string; bytes?: ArrayBuffer | Uint8Array; dirty?: boolean; error?: string } | null
+      if (!msg || typeof msg.type !== 'string') return
+
+      if (msg.type === `${app}:loaded`) {
+        onStatusChange?.(`${cfg.name} ready · Running locally via WebAssembly`)
+      } else if (msg.type === `${app}:ready`) {
+        setReady(true)
+        onStatusChange?.(`${cfg.name} ready · Running locally via WebAssembly`)
+        if (pendingFile.current) {
+          const f = pendingFile.current
+          pendingFile.current = null
+          void sendFileToIframe(f)
+        }
+      } else if (msg.type === `${app}:save` && msg.bytes) {
+        const buffer = msg.bytes instanceof Uint8Array ? msg.bytes.slice().buffer : msg.bytes
+        const blob = new Blob([buffer])
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        a.href = url
+        a.download = msg.name || (app === 'wordcraft' ? 'document.docx' : 'document.pdf')
+        a.click()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        onStatusChange?.(`Saved ${a.download} locally`)
+      } else if (msg.type === `${app}:dirty`) {
+        setDirty(Boolean(msg.dirty))
+      } else if (msg.type === `${app}:failed`) {
+        setError(msg.error || `${cfg.name} failed to start (requires WebGL2 or WebGPU).`)
+      }
+    }
+    window.addEventListener('message', onMessage)
+    return () => window.removeEventListener('message', onMessage)
+  }, [app, cfg.name, onStatusChange, sendFileToIframe])
+
+  const headerControls = (
+    <div className={styles.headerActions}>
+      <button type="button" className={styles.btn} onClick={() => fileInput.current?.click()}>
+        <FacetedGlyph kind="upload" size={13} />
+        Open file
+      </button>
+      {launched && (
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={() => {
+            const el = iframeRef.current
+            if (el?.requestFullscreen) void el.requestFullscreen().catch(() => {})
+          }}
+        >
+          Fullscreen
+        </button>
+      )}
+      {onSwitchLite && (
+        <button type="button" className={styles.btn} onClick={onSwitchLite} title={`Switch to ${liteLabel}`}>
+          {liteLabel}
+        </button>
+      )}
+    </div>
+  )
+
+  return (
+    <div className={styles.root} data-empty={!launched} style={launched ? { padding: 0, gap: 0 } : undefined}>
+      {toolbarTarget ? createPortal(headerControls, toolbarTarget) : null}
+      <input
+        ref={fileInput}
+        type="file"
+        accept={cfg.accept}
+        className="hidden"
+        onChange={(e) => {
+          const f = e.target.files?.[0]
+          if (f) openFile(f)
+          e.target.value = ''
+        }}
+      />
+
+      {error && (
+        <div className="p-3">
+          <p role="alert" className={styles.error}>
+            {error}{' '}
+            {onSwitchLite && (
+              <button type="button" className="ml-2 underline font-semibold" onClick={onSwitchLite}>
+                Switch to {liteLabel}
+              </button>
+            )}
+          </p>
+        </div>
+      )}
+
+      {!launched ? (
+        <JellyDropStage
+          tone={cfg.tone}
+          icon={app === 'wordcraft' ? 'edit' : 'file'}
+          tip={cfg.tip}
+          title={cfg.title}
+          subtitle={cfg.subtitle}
+          buttonLabel="Choose file"
+          onPick={() => fileInput.current?.click()}
+          onDropFiles={(dropped) => {
+            if (dropped[0]) openFile(dropped[0])
+          }}
+          belowActions={
+            <>
+              <button
+                type="button"
+                className={jellyStageStyles.subtleBtn}
+                onClick={() => {
+                  setError('')
+                  setHostMode(false)
+                  setReady(false)
+                  setLaunched(true)
+                  onStatusChange?.(`Loading ${cfg.name} locally…`)
+                }}
+              >
+                <FacetedGlyph kind="sparkles" size={13} />
+                {cfg.blankLabel}
+              </button>
+              {onSwitchLite && (
+                <button type="button" className={jellyStageStyles.subtleBtn} onClick={onSwitchLite}>
+                  {liteLabel}
+                </button>
+              )}
+            </>
+          }
+          belowNote={cfg.belowNote}
+        />
+      ) : (
+        <iframe
+          ref={iframeRef}
+          key={`${app}-${hostMode ? 'host' : 'standalone'}`}
+          src={hostMode ? `${cfg.iframeSrc}?host=parent` : cfg.iframeSrc}
+          title={`${cfg.name}${dirty ? ' (unsaved changes)' : ''}`}
+          className="h-full w-full flex-1 border-0"
+          style={{ minHeight: 'calc(100dvh - 9.5rem)' }}
+          sandbox="allow-scripts allow-same-origin allow-downloads allow-popups"
+          allow="fullscreen; clipboard-read; clipboard-write"
+          allowFullScreen
+        />
+      )}
+    </div>
+  )
+}

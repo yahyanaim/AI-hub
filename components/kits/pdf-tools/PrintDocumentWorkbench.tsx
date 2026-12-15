@@ -4,6 +4,7 @@ import { createPortal } from 'react-dom'
 import { takeKitFiles } from '@/lib/kits/file-handoff'
 import type { Kit } from '@/lib/kits/types'
 import { preparePrintDocument, type PrintDocument } from '@/lib/kits/pdf-tools/print-document'
+import { JellyDropStage } from '../JellyDropStage'
 import styles from './print-document.module.css'
 
 export function PrintDocumentWorkbench({
@@ -32,6 +33,7 @@ export function PrintDocumentWorkbench({
     [ready, setReady] = useState(false),
     [error, setError] = useState('')
   const frame = useRef<HTMLIFrameElement>(null),
+    pickerRef = useRef<HTMLInputElement>(null),
     generation = useRef(0),
     docx = kit.slug === 'docx-to-pdf',
     xlsx = kit.slug === 'xlsx-to-pdf',
@@ -88,6 +90,23 @@ export function PrintDocumentWorkbench({
     invalidate()
     setError('')
     setFile(value || null)
+    if (value && binaryDoc) {
+      const id = ++generation.current
+      setBusy(true)
+      try {
+        const result = await preparePrintDocument(
+          kit.slug,
+          { text: '', secondary: '', files: [value], options: {} },
+          { paper, landscape, margin, fontSize },
+        )
+        if (generation.current === id) setDocument(result)
+      } catch (reason) {
+        if (generation.current === id) setError((reason as Error).message)
+      } finally {
+        if (generation.current === id) setBusy(false)
+      }
+      return
+    }
     if (value && !binaryDoc) {
       const id = generation.current
       try {
@@ -140,6 +159,36 @@ export function PrintDocumentWorkbench({
   return (
     <section className={styles.workspace} aria-label={`${kit.name} document preview`}>
       {toolbarTarget ? createPortal(toolbar, toolbarTarget) : toolbar}
+      {binaryDoc && !file ? (
+        <>
+          <input
+            ref={pickerRef}
+            type="file"
+            className="hidden"
+            accept={docx ? '.docx' : '.xlsx,.csv,.tsv'}
+            onChange={(event) => void openFile(event.target.files?.[0])}
+          />
+          <JellyDropStage
+            tone="pdf"
+            icon="file"
+            tip={
+              xlsx
+                ? 'Reads multi-sheet .xlsx workbooks and CSV files with live formula evaluation. Choose paper size, landscape orientation, and margins after opening.'
+                : 'Converts Word (.docx) documents into clean, printable PDF pages locally in your browser.'
+            }
+            title={xlsx ? 'Drop Excel (.xlsx) or CSV files' : 'Drop a Word (.docx) document'}
+            subtitle={
+              xlsx
+                ? 'Convert spreadsheets and tables into clean printable PDFs. Nothing is uploaded.'
+                : 'Convert Word documents into clean printable PDFs directly in your browser. Nothing is uploaded.'
+            }
+            buttonLabel="Choose file"
+            showPasteHint={false}
+            onPick={() => pickerRef.current?.click()}
+            onDropFiles={(dropped) => { if (dropped[0]) void openFile(dropped[0]) }}
+          />
+        </>
+      ) : (
       <div className={styles.columns}>
         <div className={styles.settings}>
           <label className={styles.field}>
@@ -266,6 +315,7 @@ export function PrintDocumentWorkbench({
           )}
         </div>
       </div>
+      )}
     </section>
   )
 }

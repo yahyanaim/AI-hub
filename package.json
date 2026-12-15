@@ -3,9 +3,9 @@
   "version": "1.0.0",
   "private": true,
   "scripts": {
-    "predev": "node scripts/prepare-kits-assets.mjs && node scripts/prepare-latex-assets.mjs",
+    "predev": "node scripts/prepare-kits-assets.mjs && node scripts/prepare-latex-assets.mjs && node scripts/prepare-craft-assets.mjs",
     "dev": "next dev",
-    "prebuild": "node scripts/gen-legacy-redirects.mjs && node scripts/prepare-kits-assets.mjs && node scripts/prepare-latex-assets.mjs",
+    "prebuild": "node scripts/gen-legacy-redirects.mjs && node scripts/prepare-kits-assets.mjs && node scripts/prepare-latex-assets.mjs && node scripts/prepare-craft-assets.mjs",
     "build": "NEXT_PUBLIC_BUILD_TIME=$(date -u +%Y-%m-%dT%H:%M:%SZ) next build",
     "start": "next start",
     "lint": "next lint",

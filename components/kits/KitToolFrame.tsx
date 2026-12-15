@@ -84,6 +84,13 @@ const WordEditorWorkbench = dynamic(
     loading: () => <p className="p-6 text-sm text-muted-foreground">Opening Word &amp; Document Editor…</p>,
   },
 )
+const CraftWasmWorkbench = dynamic(
+  () => import('./office/CraftWasmWorkbench').then((module) => module.CraftWasmWorkbench),
+  {
+    ssr: false,
+    loading: () => <p className="p-6 text-sm text-muted-foreground">Opening ArtCraft studio…</p>,
+  },
+)
 const ESignStudioWorkbench = dynamic(
   () => import('./office/ESignStudioWorkbench').then((module) => module.ESignStudioWorkbench),
   {
@@ -104,8 +111,10 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
   const [relatedOpen, setRelatedOpen] = useState(false)
   const [status, setStatus] = useState('Ready')
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
+  const [useLiteCraft, setUseLiteCraft] = useState(false)
   const requestTool = kit.slug === 'http-client'
   useEffect(() => {
+    setUseLiteCraft(false)
     saveKitList(
       RECENT_KITS,
       [kit.slug, ...readKitList(RECENT_KITS).filter((slug) => slug !== kit.slug)].slice(0, 24),
@@ -185,7 +194,34 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
         ) : kit.slug === 'spreadsheet-editor' ? (
           <SpreadsheetEditorWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
         ) : kit.slug === 'word-editor' ? (
-          <WordEditorWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
+          useLiteCraft ? (
+            <WordEditorWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
+          ) : (
+            <CraftWasmWorkbench
+              app="wordcraft"
+              toolbarTarget={toolbar}
+              onStatusChange={setStatus}
+              onSwitchLite={() => setUseLiteCraft(true)}
+              liteLabel="Lite Word Editor"
+            />
+          )
+        ) : kit.slug === 'pdf-editor' ? (
+          useLiteCraft ? (
+            <PdfEditorWorkbench
+              key={kit.slug}
+              kit={kit}
+              toolbarTarget={toolbar}
+              onStatusChange={setStatus}
+            />
+          ) : (
+            <CraftWasmWorkbench
+              app="pdfcraft"
+              toolbarTarget={toolbar}
+              onStatusChange={setStatus}
+              onSwitchLite={() => setUseLiteCraft(true)}
+              liteLabel="Lite PDF Editor"
+            />
+          )
         ) : kit.slug === 'image-watermark-remover' ? (
           <WatermarkRemoverWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
         ) : kit.slug === 'latex-editor' ? (

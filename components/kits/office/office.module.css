@@ -13,6 +13,11 @@
     hsl(var(--background) / 0.14);
 }
 
+.root[data-empty='true'] {
+  padding: 0;
+  gap: 0;
+}
+
 .surface {
   border: 1px solid hsl(var(--border) / 0.75);
   border-radius: 1.1rem;
@@ -249,7 +254,7 @@
 }
 .gridWrap {
   flex: 1;
-  min-height: 24rem;
+  min-height: 16rem;
   overflow: auto;
   border-radius: 1rem;
   border: 1px solid hsl(var(--border) / 0.8);

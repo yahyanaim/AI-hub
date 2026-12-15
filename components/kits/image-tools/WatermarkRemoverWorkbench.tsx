@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { takeKitFiles } from '@/lib/kits/file-handoff'
+import { JellyDropStage, jellyStageStyles } from '../JellyDropStage'
 import styles from '../office/office.module.css'
 
 /**
@@ -368,7 +369,7 @@ export function WatermarkRemoverWorkbench({
   )
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-empty={!dims}>
       {toolbarTarget ? createPortal(headerBar, toolbarTarget) : null}
       <input
         ref={fileInput}
@@ -385,47 +386,22 @@ export function WatermarkRemoverWorkbench({
       {error && <p role="alert" className={styles.error}>{error}</p>}
 
       {!dims ? (
-        <div className={styles.dropWrap}>
-          <div className={styles.dropZone} onClick={() => fileInput.current?.click()} role="button" tabIndex={0}
-            onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') fileInput.current?.click() }}>
-            <span className={styles.orb}>
-              <FacetedGlyph kind="sparkles" size={24} onAccent />
-            </span>
-            <strong className="text-lg font-bold">Drop an image to erase watermarks or objects</strong>
-            <p className="max-w-md text-xs text-muted-foreground">
-              Click to pick a photo, drag &amp; drop, or paste with ⌘V / Ctrl+V. Paint over any text, date stamp, or logo to erase it cleanly on your device.
-            </p>
-            <div className="mt-1 flex flex-wrap justify-center gap-2">
-              <span className={styles.btnAccent}>Choose an image</span>
-              <button
-                type="button"
-                className={styles.btn}
-                onClick={(e) => { e.stopPropagation(); loadSamplePhoto() }}
-              >
-                Try sample photo
-              </button>
-            </div>
-          </div>
-
-          <div className={`${styles.surface} ${styles.sideCard}`}>
-            <strong className="text-sm font-bold">How it works (3 easy steps)</strong>
-            <div className={styles.stepList}>
-              {[
-                ['1', 'Open or paste a photo', 'PNG, JPG, and WebP stay 100% on your device.'],
-                ['2', 'Brush over the watermark', 'Adjust brush size and paint over text, logos, or date stamps.'],
-                ['3', 'Erase & download', 'Click Remove Watermark — repeat for fine touch-ups, then save.'],
-              ].map(([n, title, desc]) => (
-                <div key={n} className={styles.stepItem}>
-                  <span className={styles.stepBadge}>{n}</span>
-                  <div>
-                    <div className="text-xs font-bold">{title}</div>
-                    <div className="text-[11px] text-muted-foreground">{desc}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
+        <JellyDropStage
+          tone="images"
+          icon="sparkles"
+          tip="Paint over the mark and click Remove Watermark. Solid marks, logos, and date stamps are rebuilt cleanly from nearby pixels. Only use on images you own or may edit."
+          title="Drop an image"
+          subtitle="Paint over a watermark, logo, date stamp, or unwanted object. Everything runs locally on this device — nothing is uploaded."
+          buttonLabel="Choose file"
+          onPick={() => fileInput.current?.click()}
+          onDropFiles={(dropped) => { if (dropped[0]) void loadImageFile(dropped[0]) }}
+          belowActions={
+            <button type="button" className={jellyStageStyles.subtleBtn} onClick={loadSamplePhoto}>
+              Try sample photo
+            </button>
+          }
+          belowNote="Only remove watermarks from images you own or have permission to edit."
+        />
       ) : (
         <>
           <div className={`${styles.surface} ${styles.toolbar}`}>

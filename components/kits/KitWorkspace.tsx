@@ -21,6 +21,7 @@ import { workbenchAction, workbenchControls, workbenchProfile } from '@/lib/kits
 import { KitPDFPreview, KitResultView } from './KitResultView'
 import { DocumentItemsEditor } from './document-tools/DocumentItemsEditor'
 import { KitClock, KitRecorder } from './KitInteractive'
+import { JellyDropStage } from './JellyDropStage'
 import { supportsLiveKitPreview } from '@/lib/kits/live-preview'
 import { useLiveKitPreview } from './useLiveKitPreview'
 const KitSqlEditor = dynamic(
@@ -783,7 +784,7 @@ export function KitWorkspace({
       >
         {fileFirst ? (
           <div
-            className={cn(styles.dropCard, dragging && styles.dragging)}
+            className="flex min-h-0 flex-1"
             tabIndex={0}
             onPaste={(event) => {
               if (event.clipboardData.files.length) {
@@ -792,45 +793,53 @@ export function KitWorkspace({
               }
             }}
           >
-            <span className={styles.dropIcon}>
-              <FacetedGlyph
-                kind={
-                  kit.engine === 'image'
-                    ? 'image-plus'
-                    : kit.engine === 'media'
-                      ? 'activity'
-                      : 'file'
-                }
-                size={32}
-              />
-            </span>
-            <h2 className="text-2xl font-bold tracking-tight">
-              {fileAccept(kit) === 'image/*'
-                ? 'Drop a photo to get started'
-                : fileAccept(kit) === 'application/pdf'
-                  ? 'Drop your PDF to get started'
-                  : 'Drop your files to get started'}
-            </h2>
-            <p className="mx-auto mt-3 max-w-sm text-xs leading-relaxed text-muted-foreground">
-              {fileAccept(kit) === 'image/*'
-                ? 'JPEG, PNG, WebP, AVIF, GIF or a pasted screenshot'
-                : 'Choose a file from your device to open it in ' + kit.name + '.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => picker.current?.click()}
-              className="liquid-glass-btn-accent mt-7 rounded-xl px-6 py-3 text-sm font-semibold"
-            >
-              Choose files
-            </button>
-            <p className="mt-6 text-[10px] text-muted-foreground">
-              Files stay on this device · Up to 100 files · 128 MB
-            </p>
-            {KIT_NOTES[kit.slug] && (
-              <p className="mt-4 max-w-md text-xs leading-relaxed text-muted-foreground">
-                {KIT_NOTES[kit.slug]}
-              </p>
-            )}
+            <JellyDropStage
+              tone={
+                kit.category === 'pdf'
+                  ? 'pdf'
+                  : kit.category === 'images'
+                    ? 'images'
+                    : kit.category === 'data'
+                      ? 'data'
+                      : kit.category === 'text'
+                        ? 'text'
+                        : 'brand'
+              }
+              icon={
+                kit.engine === 'image'
+                  ? 'image-plus'
+                  : kit.engine === 'media'
+                    ? 'activity'
+                    : 'file'
+              }
+              tip={KIT_NOTES[kit.slug]}
+              title={
+                kit.slug === 'heic-to-jpg'
+                  ? 'Drop iPhone HEIC photos to convert'
+                  : kit.slug === 'pdf-watermark-remover'
+                    ? 'Drop a PDF with a watermark'
+                    : kit.slug === 'pdf-to-markdown'
+                      ? 'Drop a PDF to convert to Markdown'
+                      : kit.slug === 'pdf-to-excel'
+                        ? 'Drop a PDF with tables'
+                        : fileAccept(kit)?.includes('image/')
+                          ? 'Drop an image'
+                          : fileAccept(kit) === 'application/pdf'
+                            ? 'Drop a PDF'
+                            : 'Drop your files'
+              }
+              subtitle={
+                kit.slug === 'heic-to-jpg'
+                  ? 'Convert Apple HEIC and HEIF photos to JPG or PNG locally in your browser. Nothing is uploaded.'
+                  : kit.slug === 'pdf-watermark-remover'
+                    ? 'Remove watermarks, text overlays, or faint background stamps from PDF pages locally. Nothing is uploaded.'
+                    : kit.description + ' Nothing is uploaded.'
+              }
+              buttonLabel="Choose files"
+              dragging={dragging}
+              onPick={() => picker.current?.click()}
+              belowNote="Up to 100 files · 128 MB · Runs locally in your browser"
+            />
           </div>
         ) : (
           <>

@@ -72,6 +72,8 @@ const nextConfig = {
         ],
       },
       { source: '/latex-assets/:path*', headers: [{ key: 'Content-Security-Policy', value: LATEX_CSP }, { key: 'Cache-Control', value: isProd ? 'public, max-age=31536000, immutable' : 'no-store' }] },
+      { source: '/craft-assets/:app/index.html', headers: [{ key: 'Content-Security-Policy', value: KITS_CSP }, { key: 'Cache-Control', value: 'public, max-age=0, must-revalidate' }] },
+      { source: '/craft-assets/:path*', headers: [{ key: 'Content-Security-Policy', value: KITS_CSP }, { key: 'Cache-Control', value: isProd ? 'public, max-age=31536000, immutable' : 'no-store' }] },
       {
         // OCR Studio engine modules and its service worker: same policy as Kits (WebAssembly, HTTPS model fetches).
         source: '/ocr-studio/:path*',
@@ -91,7 +93,7 @@ const nextConfig = {
       {
         // Enforced app-wide CSP; routes that return their own strict sandbox CSP
         // (/p/*, /api/portfolio/raw, receipt preview) are excluded to avoid dual CSP headers.
-        source: '/((?!p/|latex-assets/|kits(?:/|$)|kits-assets/|ocr-studio/|api/portfolio/raw|api/admin/cv-credit-requests/receipt).*)',
+        source: '/((?!p/|latex-assets/|craft-assets/|kits(?:/|$)|kits-assets/|ocr-studio/|api/portfolio/raw|api/admin/cv-credit-requests/receipt).*)',
         headers: [
           {
             key: 'Content-Security-Policy',
