@@ -483,9 +483,8 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
         <JellyDropStage
           tone="pdf"
           icon="file"
-          tip={`Works best on printed Arabic, Persian, and English pages (books, contracts, forms, screenshots). First run saves a ${formatBytes(toDownload || coreBytes)} pack locally so it works offline.`}
-          title="Drop a scanned PDF or a page image"
-          subtitle="Turn scanned PDFs, book pages, or screenshots into editable text, Word (.docx), or a Searchable PDF. Nothing is uploaded."
+          title="Extract text from scanned PDFs & images"
+          subtitle="Turn scanned PDFs, book pages, or screenshots in Arabic, Persian, or English into editable text, Word (.docx), or a Searchable PDF."
           buttonLabel="Choose file"
           dragging={dragging}
           onPick={() => fileInput.current?.click()}
@@ -495,11 +494,11 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
               className={jellyStageStyles.subtleBtn}
               onClick={() => setSettingsOpen(true)}
             >
-              <FacetedGlyph kind="sliders" size={13} />
-              Reading options{activeOptionCount > 0 ? ` (${activeOptionCount} active)` : ''}
+              <FacetedGlyph kind="sliders" size={14} />
+              Reading options{activeOptionCount > 0 ? ` (${activeOptionCount})` : ''}
             </button>
           }
-          belowNote="Supports PDF, PNG, JPG, and WebP up to 210 MB · Not designed for handwriting."
+          belowNote="Drop PDF or image files here · No upload · PDF, PNG, JPG, and WebP up to 210 MB"
         />
       ) : (
         <>

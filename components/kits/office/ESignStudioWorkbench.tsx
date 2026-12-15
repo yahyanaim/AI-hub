@@ -461,10 +461,9 @@ export function ESignStudioWorkbench({
         <JellyDropStage
           tone="pdf"
           icon="edit"
-          tip="Draw, type, or upload your signature, design circular or box company stamps, and apply them across every page of your PDF locally."
-          title="Drop a PDF to sign"
-          subtitle="Place electronic signatures, official stamps, dates, and initials anywhere on your document. Nothing is uploaded."
-          buttonLabel="Choose file"
+          title="Sign & stamp your PDF locally"
+          subtitle="Open a PDF to draw, type, or upload your signature, design official company stamps, and place dates or initials on any page."
+          buttonLabel="Choose PDF"
           onPick={() => pdfInput.current?.click()}
           onDropFiles={(dropped) => { if (dropped[0]) void openPdf(dropped[0]) }}
           belowActions={
@@ -476,7 +475,7 @@ export function ESignStudioWorkbench({
               Try sample contract
             </button>
           }
-          belowNote="Visual electronic signatures & stamps · Saved privately in your browser."
+          belowNote="Drop a PDF here · No upload · Signatures and stamps stay privately in your browser"
         />
       ) : (
         <div className={styles.splitStudio}>

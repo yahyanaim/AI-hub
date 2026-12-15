@@ -6,23 +6,12 @@ import styles from './jelly-stage.module.css'
 
 export type JellyStageTone = 'pdf' | 'images' | 'data' | 'text' | 'brand'
 
-const TONE_ACCENT: Record<JellyStageTone, string> = {
-  pdf: '#e06c62',
-  images: '#7c8fe8',
-  data: '#10b981',
-  text: '#f59e0b',
-  brand: '#ff6b00',
-}
-
 export function JellyDropStage({
-  tone = 'brand',
   icon = 'file',
-  tip,
   title,
   subtitle,
   buttonLabel = 'Choose file',
-  showPasteHint = true,
-  trustLabel = 'Your files stay on this device',
+  trustLabel = 'Files stay on this device',
   belowNote,
   belowActions,
   dragging = false,
@@ -45,14 +34,14 @@ export function JellyDropStage({
   onDropFiles?: (files: File[]) => void
   children?: ReactNode
 }) {
-  const [tipDismissed, setTipDismissed] = useState(false)
   const [localDrag, setLocalDrag] = useState(false)
-  const accent = TONE_ACCENT[tone] ?? TONE_ACCENT.brand
+  const isDragging = dragging || localDrag
+  const footnote = belowNote || `Drop files here · No upload · ${trustLabel}`
 
   return (
     <div
-      className={styles.shell}
-      style={{ ['--stage-accent' as string]: accent }}
+      className={styles.empty}
+      data-dragging={isDragging || undefined}
       onDragOver={(e) => {
         if (!onDropFiles) return
         e.preventDefault()
@@ -67,58 +56,21 @@ export function JellyDropStage({
         if (dropped.length) onDropFiles(dropped)
       }}
     >
-      {tip && !tipDismissed && (
-        <div className={styles.tipBanner} role="note">
-          <span className={styles.tipIcon} aria-hidden="true">
-            <FacetedGlyph kind="info" size={16} />
-          </span>
-          <span className={styles.tipText}>{tip}</span>
-          <button
-            type="button"
-            className={styles.tipClose}
-            aria-label="Dismiss tip"
-            onClick={() => setTipDismissed(true)}
-          >
-            <FacetedGlyph kind="close" size={13} />
-          </button>
-        </div>
-      )}
-
-      <div className={styles.stage}>
+      <FacetedGlyph kind={icon} size={44} />
+      <h2>{title}</h2>
+      <p>{subtitle}</p>
+      <div className={styles.emptyActions}>
         <button
           type="button"
-          className={styles.card}
-          data-dragging={dragging || localDrag || undefined}
+          className="liquid-glass-btn-accent rounded-xl px-5 py-2.5 text-sm font-semibold"
           onClick={onPick}
         >
-          <span className={styles.iconTile} aria-hidden="true">
-            <FacetedGlyph kind={icon} size={28} />
-          </span>
-          <strong className={styles.title}>{title}</strong>
-          <p className={styles.subtitle}>{subtitle}</p>
-          <div className={styles.actionsRow}>
-            <span className={styles.chooseBtn}>{buttonLabel}</span>
-            {showPasteHint && (
-              <span className={styles.pasteHint} aria-hidden="true">
-                or paste <kbd className={styles.kbd}>⌘</kbd>
-                <kbd className={styles.kbd}>V</kbd>
-              </span>
-            )}
-          </div>
-          <span className={styles.localTrust}>
-            <span className={styles.trustDot} aria-hidden="true" />
-            {trustLabel}
-          </span>
+          {buttonLabel}
         </button>
-
-        {(belowActions || belowNote || children) && (
-          <div className={styles.belowArea}>
-            {belowActions && <div className={styles.belowActions}>{belowActions}</div>}
-            {belowNote && <p className={styles.belowNote}>{belowNote}</p>}
-            {children}
-          </div>
-        )}
+        {belowActions}
       </div>
+      <p>{footnote}</p>
+      {children}
     </div>
   )
 }

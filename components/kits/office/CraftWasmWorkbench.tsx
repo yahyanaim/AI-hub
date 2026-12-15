@@ -29,12 +29,12 @@ const CONFIG: Record<
     name: 'WordCraft',
     tone: 'text',
     accept: '.docx,.rtf,.odt,.md,.txt',
-    tip: 'Powered by open-source WordCraft (Rust + WebAssembly). Full ribbon, styles, tables, track changes, and native .docx / PDF export — runs 100% locally in your browser.',
-    title: 'Drop a Word (.docx) document',
+    tip: '',
+    title: 'Edit Word documents right in your browser',
     subtitle:
-      'Open an existing .docx, RTF, or Markdown file, or start a blank document with full Word-style formatting. Nothing is uploaded.',
-    blankLabel: 'Start with a blank document',
-    belowNote: 'First open downloads the local WordCraft engine once (~42 MB), then caches offline.',
+      'Open an existing .docx, RTF, or Markdown file, or start a blank document with full Word-style formatting, tables, and PDF export.',
+    blankLabel: 'Create blank document',
+    belowNote: 'Drop .docx, RTF, ODT, or Markdown files here · No upload · Downloads local engine once (~42 MB)',
     iframeSrc: '/craft-assets/wordcraft/index.html',
   },
   pdfcraft: {
@@ -42,12 +42,12 @@ const CONFIG: Record<
     name: 'PdfCraft',
     tone: 'pdf',
     accept: 'application/pdf,.pdf',
-    tip: 'Powered by open-source PdfCraft (Rust + WebAssembly). Full Acrobat-grade PDF reading, text editing, annotations, signing, page organizer, and built-in OCR — 100% local.',
-    title: 'Drop a PDF to edit',
+    tip: '',
+    title: 'Edit, annotate & sign PDFs locally',
     subtitle:
-      'Open any PDF to edit text, annotate, fill forms, sign, organize pages, or run local OCR directly in your browser. Nothing is uploaded.',
-    blankLabel: 'Open PdfCraft workspace',
-    belowNote: 'First open downloads the local PdfCraft engine once (~38 MB), then caches offline.',
+      'Open any PDF to edit text, annotate, fill forms, sign, organize pages, or run local OCR directly in your browser.',
+    blankLabel: 'Open blank workspace',
+    belowNote: 'Drop a PDF here · No upload · Downloads local engine once (~38 MB)',
     iframeSrc: '/craft-assets/pdfcraft/index.html',
   },
 }
@@ -228,7 +228,7 @@ export function CraftWasmWorkbench({
           tip={cfg.tip}
           title={cfg.title}
           subtitle={cfg.subtitle}
-          buttonLabel="Choose file"
+          buttonLabel={app === 'wordcraft' ? 'Choose document' : 'Choose PDF'}
           onPick={() => fileInput.current?.click()}
           onDropFiles={(dropped) => {
             if (dropped[0]) openFile(dropped[0])
@@ -246,7 +246,6 @@ export function CraftWasmWorkbench({
                   onStatusChange?.(`Loading ${cfg.name} locally…`)
                 }}
               >
-                <FacetedGlyph kind="sparkles" size={13} />
                 {cfg.blankLabel}
               </button>
               {onSwitchLite && (

@@ -838,7 +838,7 @@ export function KitWorkspace({
               buttonLabel="Choose files"
               dragging={dragging}
               onPick={() => picker.current?.click()}
-              belowNote="Up to 100 files · 128 MB · Runs locally in your browser"
+              belowNote="Drop files here · No upload · Up to 100 files · 128 MB"
             />
           </div>
         ) : (

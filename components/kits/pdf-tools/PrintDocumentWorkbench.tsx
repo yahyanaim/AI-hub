@@ -171,21 +171,21 @@ export function PrintDocumentWorkbench({
           <JellyDropStage
             tone="pdf"
             icon="file"
-            tip={
-              xlsx
-                ? 'Reads multi-sheet .xlsx workbooks and CSV files with live formula evaluation. Choose paper size, landscape orientation, and margins after opening.'
-                : 'Converts Word (.docx) documents into clean, printable PDF pages locally in your browser.'
-            }
-            title={xlsx ? 'Drop Excel (.xlsx) or CSV files' : 'Drop a Word (.docx) document'}
+            title={xlsx ? 'Convert Excel or CSV to PDF' : 'Convert Word (.docx) to PDF'}
             subtitle={
               xlsx
-                ? 'Convert spreadsheets and tables into clean printable PDFs. Nothing is uploaded.'
-                : 'Convert Word documents into clean printable PDFs directly in your browser. Nothing is uploaded.'
+                ? 'Open an Excel workbook (.xlsx) or CSV table to configure paper size, margins, and landscape layout before printing to PDF.'
+                : 'Open a Word (.docx) document to format and export clean, printable PDF pages right in your browser.'
             }
             buttonLabel="Choose file"
             showPasteHint={false}
             onPick={() => pickerRef.current?.click()}
             onDropFiles={(dropped) => { if (dropped[0]) void openFile(dropped[0]) }}
+            belowNote={
+              xlsx
+                ? 'Drop .xlsx, .csv, or .tsv files here · No upload · Live formula evaluation'
+                : 'Drop .docx files here · No upload · Converts locally in your browser'
+            }
           />
         </>
       ) : (

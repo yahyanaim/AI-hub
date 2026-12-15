@@ -389,10 +389,9 @@ export function WatermarkRemoverWorkbench({
         <JellyDropStage
           tone="images"
           icon="sparkles"
-          tip="Paint over the mark and click Remove Watermark. Solid marks, logos, and date stamps are rebuilt cleanly from nearby pixels. Only use on images you own or may edit."
-          title="Drop an image"
-          subtitle="Paint over a watermark, logo, date stamp, or unwanted object. Everything runs locally on this device — nothing is uploaded."
-          buttonLabel="Choose file"
+          title="Remove watermarks, logos & date stamps"
+          subtitle="Open an image and brush over any watermark, logo, or unwanted object to rebuild the background cleanly in your browser."
+          buttonLabel="Choose image"
           onPick={() => fileInput.current?.click()}
           onDropFiles={(dropped) => { if (dropped[0]) void loadImageFile(dropped[0]) }}
           belowActions={
@@ -400,7 +399,7 @@ export function WatermarkRemoverWorkbench({
               Try sample photo
             </button>
           }
-          belowNote="Only remove watermarks from images you own or have permission to edit."
+          belowNote="Drop images here · No upload · PNG, JPEG, WebP · Only edit images you own or may edit"
         />
       ) : (
         <>
