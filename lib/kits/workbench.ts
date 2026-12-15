@@ -60,11 +60,11 @@ export function workbenchAction(kit: Kit) {
 }
 
 export const KIT_SIDEBAR_STARTERS: Record<string, string[]> = {
-  images: ['photo-editor', 'screenshot-studio', 'image-compress'],
-  pdf: ['pdf-editor', 'pdf-studio', 'ocr-studio', 'pdf-compress'],
-  data: ['csv-studio', 'json-studio'],
+  images: ['photo-editor', 'image-watermark-remover', 'heic-to-jpg', 'screenshot-studio'],
+  pdf: ['pdf-editor', 'esign-studio', 'ocr-studio', 'pdf-to-markdown', 'pdf-compress'],
+  data: ['spreadsheet-editor', 'csv-studio', 'json-studio'],
   developer: ['regex-tester', 'diff-checker'],
-  text: ['markdown-editor', 'latex-editor', 'text-cleaner'],
+  text: ['word-editor', 'latex-editor', 'markdown-editor'],
   design: ['color-tools', 'gradient-generator'],
   files: ['file-inspector', 'zip-tool', 'batch-images'],
   utilities: ['scientific-calculator-pro', 'unit-converter'],

@@ -33,7 +33,9 @@ export function PrintDocumentWorkbench({
     [error, setError] = useState('')
   const frame = useRef<HTMLIFrameElement>(null),
     generation = useRef(0),
-    docx = kit.slug === 'docx-to-pdf'
+    docx = kit.slug === 'docx-to-pdf',
+    xlsx = kit.slug === 'xlsx-to-pdf',
+    binaryDoc = docx || xlsx
   useEffect(() => {
     const operations = generation
     const incoming = takeKitFiles(kit.slug)
@@ -69,7 +71,7 @@ export function PrintDocumentWorkbench({
     try {
       const result = await preparePrintDocument(
         kit.slug,
-        { text: source, secondary: '', files: docx && file ? [file] : [], options: {} },
+        { text: source, secondary: '', files: binaryDoc && file ? [file] : [], options: {} },
         { paper, landscape, margin, fontSize },
       )
       if (generation.current === id) setDocument(result)
@@ -86,7 +88,7 @@ export function PrintDocumentWorkbench({
     invalidate()
     setError('')
     setFile(value || null)
-    if (value && !docx) {
+    if (value && !binaryDoc) {
       const id = generation.current
       try {
         if (value.size > 2_000_000) throw new Error('Keep source files under 2 MB.')
@@ -124,7 +126,7 @@ export function PrintDocumentWorkbench({
   }
   const toolbar = (
     <div className={styles.toolbar}>
-      <button disabled={busy || (docx && !file)} onClick={() => void preview()}>
+      <button disabled={busy || (binaryDoc && !file)} onClick={() => void preview()}>
         {busy ? 'Preparing…' : 'Preview'}
       </button>
       <button disabled={!document || !ready || busy} onClick={() => void print()}>
@@ -141,22 +143,24 @@ export function PrintDocumentWorkbench({
       <div className={styles.columns}>
         <div className={styles.settings}>
           <label className={styles.field}>
-            Open {docx ? 'Word document' : 'source file'}
+            Open {docx ? 'Word document (.docx)' : xlsx ? 'Excel or CSV file (.xlsx, .csv)' : 'source file'}
             <input
               type="file"
               accept={
                 docx
                   ? '.docx'
-                  : kit.slug === 'text-to-pdf'
-                    ? '.txt'
-                    : kit.slug === 'markdown-to-pdf'
-                      ? '.md,.markdown,.txt'
-                      : '.html,.htm,.txt'
+                  : xlsx
+                    ? '.xlsx,.csv,.tsv'
+                    : kit.slug === 'text-to-pdf'
+                      ? '.txt'
+                      : kit.slug === 'markdown-to-pdf'
+                        ? '.md,.markdown,.txt'
+                        : '.html,.htm,.txt'
               }
               onChange={(event) => void openFile(event.target.files?.[0])}
             />
           </label>
-          {!docx && (
+          {!binaryDoc && (
             <label className={styles.field}>
               {kit.slug === 'text-to-pdf'
                 ? 'Text'

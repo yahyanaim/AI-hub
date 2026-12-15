@@ -16,7 +16,7 @@ import { stripImageMetadata } from '../image-tools/metadata'
 import { IMAGE_EFFECTS, SYSTEM_IMAGE_FONTS, socialPreset } from '../image-tools/config'
 
 export const IMAGE_SLUGS =
-  'color-extractor image-palette favicon-generator text-favicon sprite-sheet-generator placeholder-image image-to-ascii gif-maker contact-sheet meme-generator add-caption photo-editor screenshot-studio image-compress image-convert image-resize image-crop image-rotate image-metadata remove-metadata image-optimizer batch-resize batch-convert batch-compress image-redact image-pixelate image-split image-combine image-dimensions image-compare image-watermark image-filters image-effects grayscale-image sepia-filter invert-image duotone-generator posterize-image threshold-image emboss-image edge-detection photo-to-sketch halftone-generator pixel-art-maker colorize-image vignette-effect film-grain blur-image sharpen-image gamma-correction hue-shift solarize-image image-color-blindness image-viewer image-transform image-flip batch-rotate batch-crop image-border rounded-corners circle-crop screenshot-stitch-vertical screenshot-stitch-horizontal browser-mockup macos-window-frame windows-window-frame phone-mockup laptop-mockup jpg-to-png png-to-jpg jpg-to-webp png-to-webp webp-to-jpg webp-to-png avif-to-jpg avif-to-png bmp-to-png gif-to-png image-to-ico app-icon-generator remove-background remove-white-background signature-extractor green-screen-remover add-text-to-image image-to-base64 svg-to-png color-blindness-simulator background-generator mesh-gradient-generator pattern-generator noise-texture-generator css-pattern-generator social-image-maker social-image-resizer instagram-post-image instagram-story-image x-post-image x-header-image linkedin-post-image linkedin-banner-image youtube-thumbnail-image youtube-banner-image og-image-maker profile-picture-maker batch-images exif-viewer exif-remover'.split(
+  'color-extractor image-palette favicon-generator text-favicon sprite-sheet-generator placeholder-image image-to-ascii gif-maker contact-sheet meme-generator add-caption photo-editor screenshot-studio image-compress image-convert image-resize image-crop image-rotate image-metadata remove-metadata image-optimizer batch-resize batch-convert batch-compress image-redact image-pixelate image-split image-combine image-dimensions image-compare image-watermark image-watermark-remover image-filters image-effects grayscale-image sepia-filter invert-image duotone-generator posterize-image threshold-image emboss-image edge-detection photo-to-sketch halftone-generator pixel-art-maker colorize-image vignette-effect film-grain blur-image sharpen-image gamma-correction hue-shift solarize-image image-color-blindness image-viewer image-transform image-flip batch-rotate batch-crop image-border rounded-corners circle-crop screenshot-stitch-vertical screenshot-stitch-horizontal browser-mockup macos-window-frame windows-window-frame phone-mockup laptop-mockup jpg-to-png heic-to-jpg png-to-jpg jpg-to-webp png-to-webp webp-to-jpg webp-to-png avif-to-jpg avif-to-png bmp-to-png gif-to-png image-to-ico app-icon-generator remove-background remove-white-background signature-extractor green-screen-remover add-text-to-image image-to-base64 svg-to-png color-blindness-simulator background-generator mesh-gradient-generator pattern-generator noise-texture-generator css-pattern-generator social-image-maker social-image-resizer instagram-post-image instagram-story-image x-post-image x-header-image linkedin-post-image linkedin-banner-image youtube-thumbnail-image youtube-banner-image og-image-maker profile-picture-maker batch-images exif-viewer exif-remover'.split(
     ' ',
   )
 export function canvas(width: number, height: number) {
@@ -763,6 +763,51 @@ export async function runImage(
       height: image.height,
       metadata: await exifr.parse(file).catch(() => null),
     })
+  }
+  if (slug === 'heic-to-jpg') {
+    if (!input.files.length) throw new Error('Choose one or more iPhone HEIC / HEIF photos.')
+    const quality = clamp(num(input, 'quality', 92) / 100, 0.1, 1)
+    const targetFmt = opt(input, 'format', 'jpeg') === 'png' ? 'image/png' : 'image/jpeg'
+    const ext = targetFmt === 'image/png' ? '.png' : '.jpg'
+    const outFiles: KitFile[] = []
+    for (const f of input.files) {
+      if (context.signal?.aborted) throw new Error('Processing cancelled.')
+      let blob: Blob
+      const looksHeic = /\.(heic|heif)$/i.test(f.name) || /heic|heif/i.test(f.type)
+      if (looksHeic) {
+        try {
+          const { heicTo } = await import('heic-to')
+          blob = await heicTo({ blob: f, type: targetFmt, quality })
+        } catch {
+          // Fallback to native browser decoding (Safari / macOS)
+          const img = await loadImage(f)
+          const c = canvas(img.width, img.height)
+          const g = ctx(c)
+          if (targetFmt === 'image/jpeg') {
+            g.fillStyle = '#ffffff'
+            g.fillRect(0, 0, c.width, c.height)
+          }
+          g.drawImage(img, 0, 0)
+          blob = await canvasBlob(c, targetFmt, quality)
+        }
+      } else {
+        const img = await loadImage(f)
+        const c = canvas(img.width, img.height)
+        const g = ctx(c)
+        if (targetFmt === 'image/jpeg') {
+          g.fillStyle = '#ffffff'
+          g.fillRect(0, 0, c.width, c.height)
+        }
+        g.drawImage(img, 0, 0)
+        blob = await canvasBlob(c, targetFmt, quality)
+      }
+      outFiles.push({ name: filename(f.name, ext), blob })
+    }
+    return {
+      files: outFiles,
+      preview: 'image',
+      text: `Converted ${outFiles.length} photo${outFiles.length > 1 ? 's' : ''} locally in your browser.`,
+    }
   }
   const generated = generators.has(slug) || slug === 'social-image-maker',
     images: HTMLImageElement[] = []

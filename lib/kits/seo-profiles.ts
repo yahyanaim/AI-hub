@@ -893,6 +893,289 @@ export const FLAGSHIP_KIT_SEO: Record<string, FlagshipKitSeo> = {
       },
     ],
   },
+  'esign-studio': {
+    title: 'Free E-Sign & Stamp Studio — Sign PDF & Add Official Stamps Locally',
+    description:
+      'Draw, type, or upload electronic signatures, create circular or rectangular company stamps, and sign multi-page PDFs 100% locally with zero uploads or accounts.',
+    keywords: [
+      'sign pdf online free',
+      'electronic signature studio',
+      'pdf stamp maker free',
+      'docusign free local alternative',
+    ],
+    highlights: [
+      'Draw smooth ink signatures, type in cursive styles, or upload a photo with automatic white-background removal.',
+      'Built-in Official Company Stamp creator (round & box stamps) with custom organization name, status, date, and ink color.',
+      'Drag, resize, apply across all PDF pages in one click, and save your signatures in a private local browser vault.',
+    ],
+    steps: [
+      'Open your PDF or click "Try sample contract" to test immediately.',
+      'Draw, type, or design a signature or official company stamp in the left panel.',
+      'Drag and resize on any PDF page, optionally apply to all pages, and click Download Signed PDF.',
+    ],
+    faqs: [
+      {
+        q: 'Are my signed PDF contracts or signatures uploaded to any server?',
+        a: 'Never. All PDF rendering, stamp generation, and signature embedding happen locally inside your browser.',
+      },
+      {
+        q: 'Can I sign or stamp every page of a multi-page PDF at once?',
+        a: 'Yes. Select any placed signature or stamp and click "Apply selected to all pages" to duplicate it across every page.',
+      },
+      {
+        q: 'Does it save my signature so I do not have to redraw it?',
+        a: 'Yes. Created signatures and stamps are saved in your browser local storage vault until you clear them.',
+      },
+    ],
+  },
+  'spreadsheet-editor': {
+    title: 'Free Online Excel & Table Editor (.xlsx / .csv) — Formulas & Export Locally',
+    description:
+      'Open, create, and edit Excel (.xlsx) and CSV spreadsheets in your browser with live formulas (SUM, AVERAGE, IF, ROUND), multiple sheets, sorting, and local export.',
+    keywords: [
+      'online excel editor free',
+      'edit xlsx in browser',
+      'browser spreadsheet with formulas',
+      'free excel alternative no sign up',
+    ],
+    highlights: [
+      'Opens and exports real Microsoft Excel (.xlsx) workbooks with multiple sheets plus CSV and PDF.',
+      'Built-in safe formula engine supporting SUM, AVERAGE, MIN, MAX, COUNT, ROUND, ABS, IF, CONCAT, and math expressions.',
+      'Ready-to-use templates (Monthly Budget, Invoice & Tax) with instant sorting, search, and bold/currency formatting.',
+    ],
+    steps: [
+      'Start with a built-in template or click "Open .xlsx / .csv" to load your own spreadsheet.',
+      'Double-click any cell or use the formula bar (fx) to edit values and formulas like =SUM(B2:B6).',
+      'Click "Download Excel (.xlsx)", CSV, or PDF to save your updated workbook locally.',
+    ],
+    faqs: [
+      {
+        q: 'Does Excel & Table Editor open real .xlsx files?',
+        a: 'Yes. It reads and writes standards-compliant .xlsx workbooks directly in your browser using local ZIP/XML parsing.',
+      },
+      {
+        q: 'Which Excel formulas are supported?',
+        a: 'You can use SUM, AVERAGE/AVG, MIN, MAX, COUNT, COUNTA, ROUND, ABS, IF, CONCAT, cell ranges (A1:B10), and arithmetic expressions.',
+      },
+      {
+        q: 'Is my financial or client spreadsheet uploaded anywhere?',
+        a: 'No. Every calculation and export runs 100% locally on your device with zero uploads.',
+      },
+    ],
+  },
+  'word-editor': {
+    title: 'Free Online Word & Document Editor (.docx) — Write, Format & Export Locally',
+    description:
+      'Open, write, and edit Word (.docx) documents in your browser with headings, tables, Arabic RTL/LTR support, auto-save, and instant export to DOCX, PDF, or Markdown.',
+    keywords: [
+      'online word editor free',
+      'edit docx in browser',
+      'free word processor arabic rtl',
+      'docx editor no sign up',
+    ],
+    highlights: [
+      'Opens existing .docx, Markdown, HTML, and TXT files directly into a clean page editor.',
+      'Full formatting toolbar with headings, lists, tables, fonts, alignment, and 1-click Arabic RTL / LTR switching.',
+      'Auto-saves drafts locally in your browser and exports real Microsoft Word (.docx), PDF, and Markdown files.',
+    ],
+    steps: [
+      'Choose a template (Project Proposal, Cover Letter, Arabic RTL) or open an existing .docx file.',
+      'Edit text, format headings, add bullet lists or tables, and adjust alignment or RTL/LTR direction.',
+      'Click "Word (.docx)", "PDF", or "MD" to export your finished document locally.',
+    ],
+    faqs: [
+      {
+        q: 'Can I open an existing Microsoft Word (.docx) file and save it back as .docx?',
+        a: 'Yes. Word & Document Editor converts .docx locally into editable formatting and exports standards-compliant .docx files.',
+      },
+      {
+        q: 'Does it support Arabic documents (Right-to-Left)?',
+        a: 'Yes. Toggle the RTL (عربي) button in the toolbar or load the Arabic template for full RTL writing and DOCX/PDF export.',
+      },
+      {
+        q: 'Are my drafts stored in the cloud?',
+        a: 'No. Auto-saved drafts stay strictly in your browser local storage and are never sent to any server.',
+      },
+    ],
+  },
+  'image-watermark-remover': {
+    title: 'Free Image Watermark & Object Remover — Brush Erase Locally',
+    description:
+      'Erase watermarks, date stamps, logos, or unwanted objects from PNG, JPG, and WebP photos using a local brush inpainting canvas. Zero uploads, zero sign-up.',
+    keywords: [
+      'remove watermark from image free',
+      'erase object from photo online',
+      'local watermark remover browser',
+      'remove date stamp from photo',
+    ],
+    highlights: [
+      'Interactive brush canvas with adjustable brush size, paste support (Cmd/Ctrl+V), and unlimited undo steps.',
+      'Multi-pass local boundary-diffusion inpainting fills erased regions cleanly on your device.',
+      'Built-in Compare Original button and clean PNG, JPG, or WebP export with zero watermarks.',
+    ],
+    steps: [
+      'Open a photo, paste a screenshot, or click "Try sample photo".',
+      'Adjust the brush size and paint over the watermark, date stamp, or unwanted object.',
+      'Click "Remove Watermark", refine if needed, and download your clean image.',
+    ],
+    faqs: [
+      {
+        q: 'Are my photos uploaded to an AI server to remove watermarks?',
+        a: 'No. All brush masking and pixel inpainting run 100% inside your browser canvas.',
+      },
+      {
+        q: 'Can I undo or compare before and after?',
+        a: 'Yes. Click Undo to step back anytime or press Compare Original to inspect the difference.',
+      },
+    ],
+  },
+  'heic-to-jpg': {
+    title: 'Free HEIC to JPG Converter — Convert iPhone Photos Locally',
+    description:
+      'Convert iPhone HEIC and HEIF photos to standard JPG or PNG images directly in your browser with batch support, quality control, and zero server uploads.',
+    keywords: [
+      'heic to jpg free',
+      'convert iphone heic photo online',
+      'heif to jpeg local browser',
+      'batch heic converter free',
+    ],
+    highlights: [
+      'Decodes Apple HEIC/HEIF photos locally on Chrome, Firefox, Edge, and Safari using WebAssembly.',
+      'Batch convert multiple iPhone photos at once with adjustable JPG quality or lossless PNG output.',
+      '100% private — your personal photos never leave your phone or computer.',
+    ],
+    steps: [
+      'Drop one or more .heic or .heif files from your iPhone or Mac.',
+      'Select JPG or PNG and adjust output quality if desired.',
+      'Click Convert to download your ready-to-share images immediately.',
+    ],
+    faqs: [
+      {
+        q: 'Does HEIC to JPG work on Windows Chrome and Firefox?',
+        a: 'Yes. It includes a local browser HEIC decoder so it works across Chrome, Firefox, Edge, and Safari.',
+      },
+      {
+        q: 'Is there a limit on how many iPhone photos I can convert?',
+        a: 'No daily limits, no accounts, and no watermarks.',
+      },
+    ],
+  },
+  'pdf-to-markdown': {
+    title: 'Free PDF to Markdown Converter — Clean Headings & Text for AI & Notion',
+    description:
+      'Convert PDF documents into structured Markdown (.md) with automatic H1–H3 heading detection, bullet lists, and page breaks locally in your browser.',
+    keywords: [
+      'pdf to markdown free',
+      'convert pdf to md for chatgpt',
+      'pdf to obsidian markdown',
+      'local pdf to markdown converter',
+    ],
+    highlights: [
+      'Detects document headings (#, ##, ###) by relative font size and rebuilds clean paragraphs.',
+      'Optional page-break dividers (---) and instant copy or .md file download.',
+      'Ideal for feeding PDFs into ChatGPT, Claude, Notion, or Obsidian without uploading private docs.',
+    ],
+    steps: [
+      'Drop any text-based PDF into the converter.',
+      'Optionally specify a page range or toggle --- page dividers.',
+      'Click Convert to copy clean Markdown or download the .md file.',
+    ],
+    faqs: [
+      {
+        q: 'Does PDF to Markdown preserve headings and bullet lists?',
+        a: 'Yes. It analyzes font sizes and line spacing to detect headings, bullets, and paragraph breaks automatically.',
+      },
+      {
+        q: 'What if my PDF is a scanned image?',
+        a: 'Use OCR Studio first to extract text from scanned pages, which also exports directly to Markdown.',
+      },
+    ],
+  },
+  'pdf-to-excel': {
+    title: 'Free PDF to Excel (.xlsx) & CSV Table Extractor — Local Browser Tool',
+    description:
+      'Extract tables and rows from PDF files directly into editable Microsoft Excel (.xlsx) and CSV spreadsheets locally in your browser with zero uploads.',
+    keywords: [
+      'pdf to excel free',
+      'extract tables from pdf to xlsx',
+      'pdf to csv local browser',
+      'convert bank statement pdf to excel locally',
+    ],
+    highlights: [
+      'Clusters PDF text coordinates into aligned rows and columns automatically.',
+      'Exports both a real multi-sheet Excel (.xlsx) workbook and a clean CSV file.',
+      '100% client-side — ideal for sensitive bank statements, invoices, and financial reports.',
+    ],
+    steps: [
+      'Drop your PDF containing tabular data (invoices, reports, statements).',
+      'Choose specific pages if needed and click Convert.',
+      'Download the extracted Excel (.xlsx) or CSV file immediately.',
+    ],
+    faqs: [
+      {
+        q: 'Is it safe to convert bank statements or financial PDFs here?',
+        a: 'Yes. Extraction runs strictly inside your browser memory with zero network uploads.',
+      },
+      {
+        q: 'Does it create a separate sheet for each PDF page?',
+        a: 'Yes. Multi-page PDFs produce cleanly named sheets (Page 1, Page 2, etc.) inside the .xlsx file.',
+      },
+    ],
+  },
+  'xlsx-to-pdf': {
+    title: 'Free Excel (.xlsx) & CSV to PDF Converter — Printable Tables Locally',
+    description:
+      'Convert Microsoft Excel (.xlsx) workbooks and CSV spreadsheets into clean, printable PDF tables with paper size, landscape orientation, and margin controls.',
+    keywords: [
+      'xlsx to pdf free',
+      'excel to pdf converter locally',
+      'csv to pdf table',
+      'convert spreadsheet to pdf no upload',
+    ],
+    highlights: [
+      'Reads multi-sheet .xlsx workbooks and CSV files locally with live formula evaluation.',
+      'Customize A4/Letter paper size, landscape orientation, margins, and font size with live preview.',
+      'Zero cloud uploads — keep private spreadsheets completely offline.',
+    ],
+    steps: [
+      'Choose an Excel (.xlsx) or CSV file from your device.',
+      'Select Landscape or Portrait, adjust paper size and margins, and click Preview.',
+      'Click Print / Save PDF to save a crisp vector PDF.',
+    ],
+    faqs: [
+      {
+        q: 'Does Excel to PDF evaluate formulas like SUM before converting?',
+        a: 'Yes. Standard formulas are evaluated locally so the exported PDF displays the calculated values.',
+      },
+    ],
+  },
+  'pdf-watermark-remover': {
+    title: 'Free PDF Watermark Remover — Strip Text Overlays & Clean Scans Locally',
+    description:
+      'Remove text, vector, or faint background watermarks from PDF files locally in your browser using Smart Layer Strip or Clean-Scan mode with zero uploads.',
+    keywords: [
+      'remove watermark from pdf free',
+      'pdf watermark remover local',
+      'clean pdf background stamp',
+      'strip draft watermark pdf',
+    ],
+    highlights: [
+      'Smart Mode strips watermark annotations and matching text overlays while keeping selectable PDF text.',
+      'Clean-Scan Mode washes out flattened light-gray or tinted background watermarks while keeping dark ink sharp.',
+      'Processes everything locally in your browser so confidential PDFs stay private.',
+    ],
+    steps: [
+      'Drop your watermarked PDF into the workspace.',
+      'Choose Smart mode (optionally enter the watermark text) or Clean-Scan mode for flattened watermarks.',
+      'Click Process to download your cleaned PDF.',
+    ],
+    faqs: [
+      {
+        q: 'When should I use Smart mode vs Clean-Scan mode?',
+        a: 'Start with Smart mode to keep crisp selectable text. If the watermark is flattened into the page image, switch to Clean-Scan mode.',
+      },
+    ],
+  },
 }
 
 export const FLAGSHIP_KIT_SLUGS = new Set(Object.keys(FLAGSHIP_KIT_SEO))

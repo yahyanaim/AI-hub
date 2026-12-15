@@ -2748,5 +2748,50 @@
     "slug": "chmod-calculator",
     "name": "chmod Calculator",
     "category": "developer"
+  },
+  {
+    "slug": "xlsx-to-pdf",
+    "name": "Excel to PDF",
+    "category": "pdf"
+  },
+  {
+    "slug": "pdf-watermark-remover",
+    "name": "Remove PDF Watermark",
+    "category": "pdf"
+  },
+  {
+    "slug": "pdf-to-markdown",
+    "name": "PDF to Markdown",
+    "category": "pdf"
+  },
+  {
+    "slug": "pdf-to-excel",
+    "name": "PDF to Excel",
+    "category": "pdf"
+  },
+  {
+    "slug": "esign-studio",
+    "name": "E-Sign & Stamp Studio",
+    "category": "pdf"
+  },
+  {
+    "slug": "image-watermark-remover",
+    "name": "Remove Watermark from Image",
+    "category": "images"
+  },
+  {
+    "slug": "heic-to-jpg",
+    "name": "HEIC to JPG",
+    "category": "images"
+  },
+  {
+    "slug": "spreadsheet-editor",
+    "name": "Excel & Table Editor",
+    "category": "data"
+  },
+  {
+    "slug": "word-editor",
+    "name": "Word & Document Editor",
+    "category": "text"
   }
 ]

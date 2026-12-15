@@ -121,7 +121,25 @@ const descriptions: Record<KitEngine, string> = {
 }
 const descriptionOverrides: Record<string, string> = {
   'ocr-studio':
-    'Extract text from scanned Persian and Arabic-script books and images with Ketab OCR, locally in your browser.',
+    'Extract text from scanned Arabic, Persian, and English PDFs and images locally in your browser.',
+  'esign-studio':
+    'Draw, type, or upload electronic signatures, design official company stamps, and sign multi-page PDFs locally.',
+  'spreadsheet-editor':
+    'Create and edit Excel (.xlsx) and CSV spreadsheets with live formulas (SUM, AVERAGE, IF) and export locally.',
+  'word-editor':
+    'Write and edit Word (.docx) documents with headings, tables, Arabic RTL support, and export to DOCX or PDF.',
+  'image-watermark-remover':
+    'Brush over watermarks, logos, or date stamps on any photo and erase them cleanly on your device.',
+  'heic-to-jpg':
+    'Convert iPhone HEIC and HEIF photos into standard JPG or PNG images directly in your browser.',
+  'xlsx-to-pdf':
+    'Convert Excel (.xlsx) and CSV spreadsheets into clean, printable PDF tables locally.',
+  'pdf-to-markdown':
+    'Convert PDF documents into clean Markdown with automatic headings and paragraphs for AI, Notion, or Obsidian.',
+  'pdf-to-excel':
+    'Extract tables from PDF files into editable Excel (.xlsx) and CSV spreadsheets locally.',
+  'pdf-watermark-remover':
+    'Strip text/vector watermarks or scrub faint background stamps from PDF pages locally.',
 }
 export const KITS: Kit[] = inventory.map((item) => {
   const engine = engineFor(item.slug, item.category)

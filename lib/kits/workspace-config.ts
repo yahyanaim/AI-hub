@@ -159,6 +159,30 @@ const keys = (kit: Kit): string[] => {
 export function workspaceFields(kit: Kit, options: Record<string, string> = {}): KitField[] {
   if (kit.slug === 'fancy-text-generator')
     return [select('style', 'Unicode style', ['All styles', ...Object.keys(fancyVariants(''))])]
+  if (kit.slug === 'pdf-watermark-remover')
+    return [
+      select('watermarkMode', 'Removal mode', ['smart', 'clean-scan']),
+      field('caption', 'Watermark text to remove (optional, for Smart mode)', ''),
+      field('pages', 'Pages (1,3,5-8; blank = all)', ''),
+      number('quality', 'Scrub strength (Clean-Scan mode, %)', 75, 10, 95),
+      field('password', 'Current password (if encrypted)', '', 'password'),
+    ]
+  if (kit.slug === 'pdf-to-markdown')
+    return [
+      field('pages', 'Pages (1,3,5-8; blank = all)', ''),
+      field('pageBreaks', 'Insert --- divider between pages', 'true', 'checkbox'),
+      field('password', 'Current password (if encrypted)', '', 'password'),
+    ]
+  if (kit.slug === 'pdf-to-excel')
+    return [
+      field('pages', 'Pages (1,3,5-8; blank = all)', ''),
+      field('password', 'Current password (if encrypted)', '', 'password'),
+    ]
+  if (kit.slug === 'heic-to-jpg')
+    return [
+      select('format', 'Output format', ['jpeg', 'png']),
+      number('quality', 'JPG quality (%)', 92, 10, 100),
+    ]
   const override =
     mediaParityFields(kit, options) ||
     developerSecurityFields(kit, options) ||
@@ -527,21 +551,24 @@ export function acceptsFiles(kit: Kit): boolean {
   )
 }
 export function fileAccept(kit: Kit): string | undefined {
+  if (kit.slug === 'heic-to-jpg') return '.heic,.heif,image/heic,image/heif,image/*'
   if (kit.engine === 'image' || kit.slug === 'qr-scanner') return 'image/*'
   if (kit.engine === 'pdf')
     return kit.slug === 'images-to-pdf'
       ? 'image/*'
       : kit.slug === 'docx-to-pdf'
         ? '.docx'
-        : kit.slug === 'pptx-to-pdf'
-          ? '.pptx'
-          : kit.slug === 'pdf-sign'
-            ? 'application/pdf,image/*'
-            : kit.slug.includes('text-to') ||
-                kit.slug === 'markdown-to-pdf' ||
-                kit.slug === 'html-to-pdf'
-              ? '.txt,.md,.html'
-              : 'application/pdf'
+        : kit.slug === 'xlsx-to-pdf'
+          ? '.xlsx,.csv,.tsv'
+          : kit.slug === 'pptx-to-pdf'
+            ? '.pptx'
+            : kit.slug === 'pdf-sign'
+              ? 'application/pdf,image/*'
+              : kit.slug.includes('text-to') ||
+                  kit.slug === 'markdown-to-pdf' ||
+                  kit.slug === 'html-to-pdf'
+                ? '.txt,.md,.html'
+                : 'application/pdf'
   if (kit.engine === 'media')
     return kit.slug === 'gif-maker-media' ? 'image/*' : 'audio/*,video/*,image/gif'
   return undefined
@@ -592,4 +619,9 @@ export const KIT_NOTES: Record<string, string> = {
   'pdf-delete-blank':
     'Detects pages that are almost entirely white. Review the result before deleting the original.',
   'font-pairing': 'Previews a system serif and sans serif pairing with your own text.',
+  'pdf-watermark-remover':
+    'Smart mode strips text/vector watermark layers while preserving selectable text. Use Clean-Scan mode for flattened or faint gray watermarks.',
+  'esign-studio':
+    'Embeds visual electronic signatures and custom stamps locally in your browser. Does not create a cryptographic certificate signature.',
+  'heic-to-jpg': 'Decodes iPhone HEIC/HEIF photos locally in your browser with zero uploads.',
 }

@@ -134,6 +134,11 @@ export async function preparePrintDocument(
         ).convertToHtml({ arrayBuffer }, { styleMap: ["br[type='page'] => hr.page-break:fresh"] })
     html = `<html><head><title>${escapeHtml(file.name.replace(/\.docx$/i, ''))}</title></head><body>${result.value}</body></html>`
     warnings = result.messages.map((message) => message.message)
+  } else if (slug === 'xlsx-to-pdf') {
+    const file = requireFile(input)
+    const { readWorkbook, workbookToHtml } = await import('../office/xlsx')
+    const wb = await readWorkbook(file)
+    html = workbookToHtml(wb)
   } else if (slug === 'text-to-pdf') {
     html = `<pre>${escapeHtml(await inputText(input))}</pre>`
   } else if (slug === 'markdown-to-pdf') {

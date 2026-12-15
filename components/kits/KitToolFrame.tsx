@@ -70,6 +70,34 @@ const DataStudioWorkbench = dynamic(
     loading: () => <p className="p-6 text-sm text-muted-foreground">Opening data studio…</p>,
   },
 )
+const SpreadsheetEditorWorkbench = dynamic(
+  () => import('./office/SpreadsheetEditorWorkbench').then((module) => module.SpreadsheetEditorWorkbench),
+  {
+    ssr: false,
+    loading: () => <p className="p-6 text-sm text-muted-foreground">Opening Excel &amp; Table Editor…</p>,
+  },
+)
+const WordEditorWorkbench = dynamic(
+  () => import('./office/WordEditorWorkbench').then((module) => module.WordEditorWorkbench),
+  {
+    ssr: false,
+    loading: () => <p className="p-6 text-sm text-muted-foreground">Opening Word &amp; Document Editor…</p>,
+  },
+)
+const ESignStudioWorkbench = dynamic(
+  () => import('./office/ESignStudioWorkbench').then((module) => module.ESignStudioWorkbench),
+  {
+    ssr: false,
+    loading: () => <p className="p-6 text-sm text-muted-foreground">Opening E-Sign &amp; Stamp Studio…</p>,
+  },
+)
+const WatermarkRemoverWorkbench = dynamic(
+  () => import('./image-tools/WatermarkRemoverWorkbench').then((module) => module.WatermarkRemoverWorkbench),
+  {
+    ssr: false,
+    loading: () => <p className="p-6 text-sm text-muted-foreground">Opening Watermark Remover…</p>,
+  },
+)
 
 export function KitToolFrame({ kit }: { kit: Kit }) {
   const category = KIT_CATEGORIES.find((item) => item.slug === kit.category)!
@@ -152,6 +180,14 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
       <div className={styles.workspaceBody}>
         {kit.slug === 'ocr-studio' ? (
           <OcrWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
+        ) : kit.slug === 'esign-studio' ? (
+          <ESignStudioWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
+        ) : kit.slug === 'spreadsheet-editor' ? (
+          <SpreadsheetEditorWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
+        ) : kit.slug === 'word-editor' ? (
+          <WordEditorWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
+        ) : kit.slug === 'image-watermark-remover' ? (
+          <WatermarkRemoverWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
         ) : kit.slug === 'latex-editor' ? (
           <KitLatexWorkbench />
         ) : kit.slug === 'totp-generator' ? (
@@ -181,7 +217,7 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
             toolbarTarget={toolbar}
             onStatusChange={setStatus}
           />
-        ) : ['text-to-pdf', 'html-to-pdf', 'markdown-to-pdf', 'docx-to-pdf'].includes(kit.slug) ? (
+        ) : ['text-to-pdf', 'html-to-pdf', 'markdown-to-pdf', 'docx-to-pdf', 'xlsx-to-pdf'].includes(kit.slug) ? (
           <PrintDocumentWorkbench
             key={kit.slug}
             kit={kit}

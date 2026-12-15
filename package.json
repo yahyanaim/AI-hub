@@ -68,6 +68,7 @@
     "geist": "^1.7.2",
     "gifenc": "1.0.3",
     "gifuct-js": "2.1.2",
+    "heic-to": "^1.6.7",
     "highlight.js": "11.10.0",
     "html-minifier-terser": "7.2.0",
     "html2canvas": "^1.4.1",

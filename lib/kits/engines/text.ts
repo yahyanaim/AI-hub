@@ -333,6 +333,7 @@ export const TEXT_SLUGS = [
   'markdown-preview',
   'markdown-to-html',
   'latex-editor',
+  'word-editor',
 ]
 export async function runText(slug: string, input: KitInput): Promise<KitResult> {
   const text = await inputText(input)
@@ -363,6 +364,10 @@ export async function runText(slug: string, input: KitInput): Promise<KitResult>
       return textResult(await marked.parse(escapeHtml(text)))
     }
     return { markdown: text, text }
+  }
+  if (slug === 'word-editor') {
+    const html = `<p>${escapeHtml(text).replace(/\n+/g, '</p><p>')}</p>`
+    return { html, text }
   }
   if (slug === 'latex-editor') {
     const katex = await import('katex')

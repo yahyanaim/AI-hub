@@ -68,7 +68,7 @@ function sql(data: Row[], table: string) {
     .join('\n')
 }
 export const DATA_SLUGS =
-  'csv-studio json-studio csv-analyzer csv-cleaner csv-chart csv-duplicates csv-missing csv-split-column csv-merge-columns csv-sort-filter csv-to-json json-to-csv json-formatter json-validator json-viewer json-schema json-diff tsv-to-csv csv-to-tsv csv-delimiter-converter csv-validator csv-formatter yaml-json json-minifier json-sort-keys json-flatten json-unflatten json-escape json-unescape json-path json-to-typescript csv-to-sql json-to-sql mock-data-generator mock-csv mock-json sql-insert-generator'.split(
+  'spreadsheet-editor csv-studio json-studio csv-analyzer csv-cleaner csv-chart csv-duplicates csv-missing csv-split-column csv-merge-columns csv-sort-filter csv-to-json json-to-csv json-formatter json-validator json-viewer json-schema json-diff tsv-to-csv csv-to-tsv csv-delimiter-converter csv-validator csv-formatter yaml-json json-minifier json-sort-keys json-flatten json-unflatten json-escape json-unescape json-path json-to-typescript csv-to-sql json-to-sql mock-data-generator mock-csv mock-json sql-insert-generator'.split(
     ' ',
   )
 export async function runData(slug: string, input: KitInput): Promise<KitResult> {
@@ -199,6 +199,20 @@ export async function runData(slug: string, input: KitInput): Promise<KitResult>
       }
     }
   }
+  if (slug === 'spreadsheet-editor') {
+    if (input.files.length) {
+      const { readWorkbook } = await import('../office/xlsx')
+      const wb = await readWorkbook(input.files[0]!)
+      return textResult({ title: wb.title, sheets: wb.sheets.length, preview: wb.sheets[0]?.rows.slice(0, 20) })
+    }
+    try {
+      return textResult(JSON.parse(text))
+    } catch {
+      const { default: papa } = await import('papaparse')
+      const parsed = papa.parse<string[]>(text, { skipEmptyLines: true })
+      return textResult({ rows: parsed.data.length, preview: parsed.data.slice(0, 20) })
+    }
+  }
   const { default: papa } = await import('papaparse')
   const delimiter = slug.startsWith('tsv-') ? '\t' : opt(input, 'delimiter', ',')
   const parsed = papa.parse<Row>(text, { header: true, skipEmptyLines: true, delimiter })
@@ -312,6 +326,7 @@ export async function runData(slug: string, input: KitInput): Promise<KitResult>
         preview: 'image',
       }
     }
+    case 'spreadsheet-editor':
     case 'csv-studio':
     case 'csv-analyzer':
       return textResult({

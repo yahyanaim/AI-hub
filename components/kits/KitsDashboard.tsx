@@ -1,7 +1,7 @@
 'use client'
 
 import Link from 'next/link'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { getKit, KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
@@ -12,40 +12,40 @@ import { KitCard } from './KitCard'
 import styles from './kits.module.css'
 
 const featured: Record<string, string[]> = {
-  images: ['photo-editor', 'screenshot-studio'],
-  pdf: ['pdf-editor', 'pdf-studio'],
-  data: ['csv-studio', 'json-studio'],
+  images: ['photo-editor', 'image-watermark-remover'],
+  pdf: ['esign-studio', 'ocr-studio'],
+  data: ['spreadsheet-editor', 'csv-studio'],
   developer: ['regex-tester', 'diff-checker'],
-  text: ['markdown-editor', 'text-cleaner'],
+  text: ['word-editor', 'latex-editor'],
   design: ['color-tools', 'gradient-generator'],
   files: ['file-inspector', 'zip-tool'],
   utilities: ['scientific-calculator-pro', 'unit-converter'],
   business: ['invoice-generator', 'receipt-generator'],
   social: ['social-image-maker', 'social-character-counter'],
-  media: ['audio-inspector', 'video-frames'],
+  media: ['meeting-studio', 'video-frames'],
   security: ['password-generator', 'encrypt-text'],
 }
 const quickActions = [
-  'image-compress',
-  'image-convert',
+  'esign-studio',
+  'spreadsheet-editor',
+  'word-editor',
+  'ocr-studio',
+  'latex-editor',
+  'pdf-to-markdown',
+  'pdf-to-excel',
+  'image-watermark-remover',
+  'heic-to-jpg',
+  'xlsx-to-pdf',
   'pdf-merge',
-  'pdf-split',
-  'json-studio',
-  'csv-studio',
-  'qr-generator',
-  'password-generator',
-  'word-counter',
-  'color-tools',
-  'zip-tool',
-  'unit-converter',
+  'image-compress',
 ]
 const essentials = [
-  'photo-editor',
-  'pdf-editor',
-  'json-studio',
-  'image-compress',
-  'qr-generator',
-  'markdown-editor',
+  'esign-studio',
+  'spreadsheet-editor',
+  'word-editor',
+  'ocr-studio',
+  'latex-editor',
+  'meeting-studio',
 ]
 
 function KitLink({ kit }: { kit: Kit }) {
@@ -79,6 +79,19 @@ export function KitsDashboard() {
     setError(message)
     if (!message) setFiles(next)
   }
+  useEffect(() => {
+    const onPaste = (event: ClipboardEvent) => {
+      const target = event.target as HTMLElement | null
+      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
+      const pasted = Array.from(event.clipboardData?.files ?? [])
+      if (pasted.length) {
+        event.preventDefault()
+        choose(pasted)
+      }
+    }
+    window.addEventListener('paste', onPaste)
+    return () => window.removeEventListener('paste', onPaste)
+  }, [])
   function openWith(kit: Kit) {
     try {
       handOffKitFiles(kit.slug, files)

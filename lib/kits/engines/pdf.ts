@@ -13,7 +13,7 @@ import {
 import { canvas, canvasBlob, ctx, loadImage } from './image'
 
 export const PDF_SLUGS =
-  'pdf-to-text text-to-pdf markdown-to-pdf pdf-editor ocr-studio pdf-studio pdf-compress images-to-pdf pdf-viewer pdf-merge pdf-split pdf-extract pdf-delete-pages pdf-reorder pdf-rotate pdf-duplicate pdf-reverse pdf-organizer pdf-annotate pdf-sign pdf-to-images pdf-inspector pdf-remove-metadata pdf-size-analyzer pdf-watermark pdf-page-numbers pdf-images pdf-screenshot pdf-delete-blank pdf-compare pdf-redact pdf-header-footer pdf-add-date pdf-bates pdf-flatten pdf-structure pdf-page-counter pdf-page-dimensions pdf-version pdf-fonts pdf-attachments pdf-color-space docx-to-pdf pptx-to-pdf html-to-pdf pdf-word-counter pdf-to-html pdf-presentation pdf-to-webp pdf-to-jpg pdf-to-png pdf-extract-odd-even pdf-unlock pdf-protect pdf-change-password pdf-restrict pdf-n-up pdf-booklet pdf-crop pdf-resize pdf-margins pdf-interleave'.split(
+  'pdf-to-text text-to-pdf markdown-to-pdf pdf-editor ocr-studio esign-studio pdf-studio pdf-compress images-to-pdf pdf-viewer pdf-merge pdf-split pdf-extract pdf-delete-pages pdf-reorder pdf-rotate pdf-duplicate pdf-reverse pdf-organizer pdf-annotate pdf-sign pdf-to-images pdf-to-markdown pdf-to-excel pdf-inspector pdf-remove-metadata pdf-size-analyzer pdf-watermark pdf-watermark-remover pdf-page-numbers pdf-images pdf-screenshot pdf-delete-blank pdf-compare pdf-redact pdf-header-footer pdf-add-date pdf-bates pdf-flatten pdf-structure pdf-page-counter pdf-page-dimensions pdf-version pdf-fonts pdf-attachments pdf-color-space docx-to-pdf pptx-to-pdf xlsx-to-pdf html-to-pdf pdf-word-counter pdf-to-html pdf-presentation pdf-to-webp pdf-to-jpg pdf-to-png pdf-extract-odd-even pdf-unlock pdf-protect pdf-change-password pdf-restrict pdf-n-up pdf-booklet pdf-crop pdf-resize pdf-margins pdf-interleave'.split(
     ' ',
   )
 export function pageIndices(text: string, count: number): number[] {
@@ -68,7 +68,7 @@ export async function runPDF(
   context: KitContext = {},
   renderPDF: typeof openRenderedPDF = openRenderedPDF,
 ): Promise<KitResult> {
-  if (['text-to-pdf', 'markdown-to-pdf', 'html-to-pdf', 'docx-to-pdf'].includes(slug)) {
+  if (['text-to-pdf', 'markdown-to-pdf', 'html-to-pdf', 'docx-to-pdf', 'xlsx-to-pdf'].includes(slug)) {
     const { preparePrintDocument } = await import('../pdf-tools/print-document')
     const document = await preparePrintDocument(slug, input, {
       paper: opt(input, 'paper', 'A4'),
@@ -88,6 +88,77 @@ export async function runPDF(
     }
   }
   if (slug === 'pptx-to-pdf') return (await import('../pdf-tools/pptx')).pptxToPdf(input)
+  if (slug === 'pdf-to-markdown') {
+    const file = requireFile(input)
+    const { pdfToMarkdown } = await import('../pdf-tools/pdf-extract-pro')
+    const out = await pdfToMarkdown(
+      file,
+      {
+        password: opt(input, 'password'),
+        pages: opt(input, 'pages'),
+        pageBreaks: opt(input, 'pageBreaks', 'true') !== 'false',
+      },
+      renderPDF,
+    )
+    return {
+      text: out.markdown,
+      files: [
+        {
+          name: filename(file.name, '.md'),
+          blob: new Blob([out.markdown], { type: 'text/markdown;charset=utf-8' }),
+        },
+      ],
+    }
+  }
+  if (slug === 'pdf-to-excel') {
+    const file = requireFile(input)
+    const { pdfToExcel } = await import('../pdf-tools/pdf-extract-pro')
+    const out = await pdfToExcel(
+      file,
+      { password: opt(input, 'password'), pages: opt(input, 'pages') },
+      renderPDF,
+    )
+    return {
+      text: `Extracted ${out.totalRows} rows across ${out.sheetsCount} sheet(s).\n\n${out.preview}`,
+      files: [
+        {
+          name: filename(file.name, '.xlsx'),
+          blob: new Blob([out.xlsx.slice().buffer], {
+            type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+          }),
+        },
+        {
+          name: filename(file.name, '.csv'),
+          blob: new Blob([out.csv], { type: 'text/csv;charset=utf-8' }),
+        },
+      ],
+    }
+  }
+  if (slug === 'pdf-watermark-remover') {
+    const file = requireFile(input)
+    const { removePdfWatermark } = await import('../pdf-tools/pdf-extract-pro')
+    const out = await removePdfWatermark(
+      file,
+      {
+        password: opt(input, 'password'),
+        pages: opt(input, 'pages'),
+        mode: opt(input, 'watermarkMode', 'smart'),
+        caption: opt(input, 'caption', ''),
+        quality: num(input, 'quality', 75),
+        scale: num(input, 'scale', 1.5),
+      },
+      renderPDF,
+    )
+    return {
+      text: out.summary,
+      files: [
+        {
+          name: filename(file.name, '-clean.pdf'),
+          blob: new Blob([out.pdf.slice().buffer], { type: 'application/pdf' }),
+        },
+      ],
+    }
+  }
   const { PDFDocument, degrees, rgb, PDFName } = await import('pdf-lib')
   const { inspectPdfResources, pageDetails, pdfVersionInfo, PAPER_SIZES, embeddedImageRgba } =
     await import('../pdf-tools/inspect')
