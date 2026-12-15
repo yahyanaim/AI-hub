@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import type { PDFDocumentProxy } from 'pdfjs-dist'
-import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
+import { FacetedGlyph, type FacetedGlyphKind } from '@/components/ui/FacetedGlyph'
+import { JellyDropStage, jellyStageStyles } from './JellyDropStage'
 import type { Kit } from '@/lib/kits/types'
 import { takeKitFiles, validateKitFiles } from '@/lib/kits/file-handoff'
 import {
@@ -34,24 +35,24 @@ import {
 import { readPdfRecovery, writePdfRecovery } from './pdf-editor/recovery'
 import styles from './pdf-editor/pdf-editor.module.css'
 
-const tools: { tool: PdfTool; label: string; symbol: string }[] = [
-  { tool: 'select', label: 'Select and move', symbol: '↖' },
-  { tool: 'edit-text', label: 'Edit existing text', symbol: 'T↔' },
-  { tool: 'text', label: 'Add text', symbol: 'T' },
-  { tool: 'pen', label: 'Pen', symbol: '✎' },
-  { tool: 'marker', label: 'Highlighter pen', symbol: '▰' },
-  { tool: 'eraser', label: 'Eraser (removes strokes)', symbol: '⌫' },
-  { tool: 'highlight', label: 'Highlight area', symbol: 'H' },
-  { tool: 'underline', label: 'Underline', symbol: 'U̲' },
-  { tool: 'strike', label: 'Strikethrough', symbol: 'S̶' },
-  { tool: 'rectangle', label: 'Rectangle', symbol: '□' },
-  { tool: 'ellipse', label: 'Ellipse', symbol: '○' },
-  { tool: 'line', label: 'Line', symbol: '╱' },
-  { tool: 'arrow', label: 'Arrow', symbol: '→' },
-  { tool: 'comment', label: 'Comment', symbol: '▤' },
-  { tool: 'link', label: 'Link', symbol: '↗' },
-  { tool: 'redact', label: 'Redact (removes content)', symbol: '■' },
-  { tool: 'forms', label: 'Fill forms', symbol: '☑' },
+const tools: { tool: PdfTool; label: string; icon: FacetedGlyphKind }[] = [
+  { tool: 'select', label: 'Select and move', icon: 'cursor' },
+  { tool: 'edit-text', label: 'Edit existing text', icon: 'text-edit' },
+  { tool: 'text', label: 'Add text', icon: 'type-text' },
+  { tool: 'pen', label: 'Pen', icon: 'edit' },
+  { tool: 'marker', label: 'Highlighter pen', icon: 'highlighter' },
+  { tool: 'eraser', label: 'Eraser (removes strokes)', icon: 'eraser' },
+  { tool: 'highlight', label: 'Highlight area', icon: 'sparkles' },
+  { tool: 'underline', label: 'Underline', icon: 'underline' },
+  { tool: 'strike', label: 'Strikethrough', icon: 'strike' },
+  { tool: 'rectangle', label: 'Rectangle', icon: 'rect' },
+  { tool: 'ellipse', label: 'Ellipse', icon: 'circle' },
+  { tool: 'line', label: 'Line', icon: 'line-diag' },
+  { tool: 'arrow', label: 'Arrow', icon: 'arrow' },
+  { tool: 'comment', label: 'Comment', icon: 'message' },
+  { tool: 'link', label: 'Link', icon: 'link' },
+  { tool: 'redact', label: 'Redact (removes content)', icon: 'redact' },
+  { tool: 'forms', label: 'Fill forms', icon: 'checklist' },
 ]
 const initialStyle: PdfObjectStyle = {
   color: '#172554',
@@ -117,10 +118,12 @@ export function PdfEditorWorkbench({
   kit,
   toolbarTarget,
   onStatusChange,
+  onSwitchCraft,
 }: {
   kit: Kit
   toolbarTarget?: HTMLElement | null
   onStatusChange?: (status: string) => void
+  onSwitchCraft?: () => void
 }) {
   const [document, setDocument] = useState<PdfEditorDocument | null>(null)
   const documentRef = useRef<PdfEditorDocument | null>(null)
@@ -635,6 +638,16 @@ export function PdfEditorWorkbench({
 
   const headerActions = (
     <>
+      {onSwitchCraft && (
+        <button
+          type="button"
+          onClick={onSwitchCraft}
+          className={styles.softButton}
+          title="Switch to full PdfCraft WASM engine"
+        >
+          <FacetedGlyph kind="cpu" size={13} /> Pro WASM
+        </button>
+      )}
       <button
         type="button"
         onClick={() => choosePdf()}
@@ -649,7 +662,7 @@ export function PdfEditorWorkbench({
         disabled={!document || !!busy}
         className={styles.primaryButton}
       >
-        <FacetedGlyph kind="download" size={13} /> Export PDF
+        <FacetedGlyph kind="download" size={13} onAccent /> Export PDF
       </button>
     </>
   )
@@ -803,25 +816,46 @@ export function PdfEditorWorkbench({
         </form>
       )}
       {!document ? (
-        <div className={styles.empty}>
-          <FacetedGlyph kind="file" size={56} />
-          <h2>Drop a PDF to edit</h2>
-          <p>
-            Add text, images, signatures, comments and shapes. Fill forms and organize pages, right
-            here.
-          </p>
-          <button className={styles.primaryButton} onClick={() => choosePdf()} disabled={!!busy}>
-            Choose PDF files
-          </button>
-          <button className={styles.softButton} onClick={() => void newBlank()} disabled={!!busy}>
-            Start with a blank page
-          </button>
+        <JellyDropStage
+          tone="pdf"
+          icon="file"
+          title="Edit, annotate & sign PDFs locally"
+          subtitle="Add or edit text, insert images and signatures, draw shapes, redact content, fill forms, and organize pages right in your browser."
+          buttonLabel="Choose PDF files"
+          onPick={() => choosePdf()}
+          onDropFiles={(dropped) => {
+            if (!busy && dropped.length) void openFiles(dropped, false)
+          }}
+          belowActions={
+            <>
+              <button
+                type="button"
+                className={jellyStageStyles.subtleBtn}
+                onClick={() => void newBlank()}
+                disabled={!!busy}
+              >
+                Create blank page
+              </button>
+              {onSwitchCraft && (
+                <button
+                  type="button"
+                  className={jellyStageStyles.subtleBtn}
+                  onClick={onSwitchCraft}
+                >
+                  PdfCraft WASM
+                </button>
+              )}
+            </>
+          }
+          belowNote={busy || 'Drop PDF files here · No upload · All edits stay on your device'}
+        >
           {recovery && (
             <div className={styles.recoveryPrompt}>
               <p>
                 Recovery copy: {recovery.filename} · {recovery.pages.length} pages
               </p>
               <button
+                type="button"
                 onClick={() => {
                   replaceDocument(recovery)
                   setRecoveryEnabled(true)
@@ -831,6 +865,7 @@ export function PdfEditorWorkbench({
                 Restore recovery copy
               </button>
               <button
+                type="button"
                 onClick={() => {
                   void writePdfRecovery(null)
                   setRecovery(null)
@@ -840,10 +875,7 @@ export function PdfEditorWorkbench({
               </button>
             </div>
           )}
-          <span className={styles.note}>
-            {busy || 'Files stay on your device · No account required'}
-          </span>
-        </div>
+        </JellyDropStage>
       ) : (
         <>
           <div className={styles.menubar} aria-label="Editor menu">
@@ -887,40 +919,47 @@ export function PdfEditorWorkbench({
               disabled={!past.current.length || !!busy}
               onClick={undo}
             >
-              ↶
+              <FacetedGlyph kind="undo" size={14} />
             </button>
             <button
               type="button"
               aria-label="Redo"
+              title="Redo"
               disabled={!future.current.length || !!busy}
               onClick={redo}
             >
-              ↷
+              <FacetedGlyph kind="redo" size={14} />
             </button>
             <span className={styles.menuDivider} />
             <button
+              type="button"
               aria-label="Zoom out"
+              title="Zoom out"
               onClick={() => setZoom((value) => Math.max(20, value - 10))}
             >
-              −
+              <FacetedGlyph kind="minus" size={12} />
             </button>
-            <button aria-label="Reset zoom to 100%" onClick={() => setZoom(100)}>
+            <button type="button" aria-label="Reset zoom to 100%" onClick={() => setZoom(100)}>
               {zoom}%
             </button>
             <button
+              type="button"
               aria-label="Zoom in"
+              title="Zoom in"
               onClick={() => setZoom((value) => Math.min(300, value + 10))}
             >
-              +
+              <FacetedGlyph kind="plus" size={12} />
             </button>
-            <button aria-label="Fit width" onClick={() => fit('width')}>
-              ↔
+            <button type="button" aria-label="Fit width" title="Fit width" onClick={() => fit('width')}>
+              <FacetedGlyph kind="fit-width" size={14} />
             </button>
-            <button aria-label="Fit page" onClick={() => fit('page')}>
-              ⛶
+            <button type="button" aria-label="Fit page" title="Fit page" onClick={() => fit('page')}>
+              <FacetedGlyph kind="expand" size={13} />
             </button>
             <button
+              type="button"
               aria-label="Search text"
+              title="Search text"
               aria-pressed={searchOpen}
               onClick={() => setSearchOpen((value) => !value)}
             >
@@ -940,25 +979,28 @@ export function PdfEditorWorkbench({
                   setPendingImage(null)
                 }}
               >
-                {item.symbol}
+                <FacetedGlyph kind={item.icon} size={15} />
               </button>
             ))}
-            <button aria-label="Insert image" title="Insert image" onClick={() => chooseImage()}>
-              <FacetedGlyph kind="image-plus" size={16} />
+            <span className={styles.menuDivider} />
+            <button type="button" aria-label="Insert image" title="Insert image" onClick={() => chooseImage()}>
+              <FacetedGlyph kind="image-plus" size={15} />
             </button>
             <button
+              type="button"
               aria-label="Add signature"
               title="Draw or type a signature"
               onClick={() => setDialog('signature')}
             >
-              ✍
+              <FacetedGlyph kind="signature" size={15} />
             </button>
             <button
+              type="button"
               aria-label="Upload signature image"
               title="Upload signature image"
               onClick={() => chooseImage(true)}
             >
-              ⤒
+              <FacetedGlyph kind="upload" size={15} />
             </button>
             <span className={styles.toolHint}>
               {pendingImage

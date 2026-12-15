@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { takeKitFiles } from '@/lib/kits/file-handoff'
+import { JellyDropStage, jellyStageStyles } from '../JellyDropStage'
 import {
   cellRef,
   colIndexToLetter,
@@ -88,6 +89,7 @@ export function SpreadsheetEditorWorkbench({
   toolbarTarget?: HTMLElement | null
   onStatusChange?: (status: string) => void
 }) {
+  const [opened, setOpened] = useState(false)
   const [workbook, setWorkbook] = useState<WorkbookData>(() => padForEditing(TEMPLATES.budget!))
   const [sheetIdx, setSheetIdx] = useState(0)
   const [selected, setSelected] = useState<{ r: number; c: number }>({ r: 0, c: 0 })
@@ -108,6 +110,7 @@ export function SpreadsheetEditorWorkbench({
     try {
       const wb = await readWorkbook(file)
       setWorkbook(padForEditing(wb))
+      setOpened(true)
       setSheetIdx(0)
       setSelected({ r: 0, c: 0 })
       setEditing(false)
@@ -276,21 +279,32 @@ export function SpreadsheetEditorWorkbench({
     return val
   }
 
+  function openTemplate(key: string) {
+    const tpl = TEMPLATES[key]
+    if (!tpl) return
+    setWorkbook(padForEditing(tpl))
+    setOpened(true)
+    setSheetIdx(0)
+    setSelected({ r: 0, c: 0 })
+    setEditing(false)
+    onStatusChange?.(`Loaded ${tpl.title} template`)
+  }
+
   const headerBar = (
     <div className={styles.headerActions}>
       <button type="button" className={styles.btn} onClick={() => fileInput.current?.click()}>
-        <FacetedGlyph kind="upload" size={13} />
+        <FacetedGlyph kind="folder" size={13} />
         Open .xlsx / .csv
       </button>
-      <button type="button" className={styles.btnAccent} onClick={exportXlsx}>
+      <button type="button" className={styles.btnAccent} disabled={!opened} onClick={exportXlsx}>
         <FacetedGlyph kind="download" size={13} onAccent />
-        Download Excel (.xlsx)
+        Export Excel (.xlsx)
       </button>
     </div>
   )
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-empty={!opened ? 'true' : undefined}>
       {toolbarTarget ? createPortal(headerBar, toolbarTarget) : null}
       <input
         ref={fileInput}
@@ -306,7 +320,40 @@ export function SpreadsheetEditorWorkbench({
 
       {error && <p role="alert" className={styles.error}>{error}</p>}
 
-      {/* Primary Ribbon Toolbar */}
+      {!opened ? (
+        <JellyDropStage
+          tone="data"
+          icon="table"
+          title="Edit Excel spreadsheets & tables locally"
+          subtitle="Open any .xlsx, CSV, or TSV workbook, or start a blank sheet with live formulas (SUM, AVERAGE, IF), multi-sheet tabs, sorting, and instant Excel or PDF export."
+          buttonLabel="Choose spreadsheet"
+          onPick={() => fileInput.current?.click()}
+          onDropFiles={(dropped) => {
+            if (dropped[0]) void openSpreadsheet(dropped[0])
+          }}
+          belowActions={
+            <>
+              <button
+                type="button"
+                className={jellyStageStyles.subtleBtn}
+                onClick={() => openTemplate('blank')}
+              >
+                Create blank sheet
+              </button>
+              <button
+                type="button"
+                className={jellyStageStyles.subtleBtn}
+                onClick={() => openTemplate('budget')}
+              >
+                Try Budget template
+              </button>
+            </>
+          }
+          belowNote="Drop .xlsx, .csv, or .tsv files here · No upload · Live formula engine runs in your browser"
+        />
+      ) : (
+        <>
+      {/* Primary Liquid Glass Ribbon Toolbar */}
       <div className={`${styles.surface} ${styles.toolbar}`}>
         <div className={styles.toolbarGroup}>
           <input
@@ -321,13 +368,7 @@ export function SpreadsheetEditorWorkbench({
             aria-label="Load template"
             defaultValue=""
             onChange={(e) => {
-              const tpl = TEMPLATES[e.target.value]
-              if (tpl) {
-                setWorkbook(padForEditing(tpl))
-                setSheetIdx(0)
-                setSelected({ r: 0, c: 0 })
-                onStatusChange?.(`Loaded ${tpl.title} template`)
-              }
+              if (e.target.value) openTemplate(e.target.value)
               e.target.value = ''
             }}
           >
@@ -343,26 +384,30 @@ export function SpreadsheetEditorWorkbench({
         <div className={styles.toolbarGroup}>
           <button
             type="button"
-            className={styles.btn}
+            className={`${styles.btn} ${styles.iconBtn}`}
             data-active={!!selectedStyle.bold}
             title="Bold cell"
+            aria-label="Bold cell"
             onClick={() => toggleStyle({ bold: !selectedStyle.bold })}
           >
-            <strong>B</strong>
+            <FacetedGlyph kind="bold" size={13} />
           </button>
           <button
             type="button"
-            className={styles.btn}
+            className={`${styles.btn} ${styles.iconBtn}`}
             data-active={!!selectedStyle.currency}
             title="Format as currency ($)"
+            aria-label="Format as currency"
             onClick={() => toggleStyle({ currency: !selectedStyle.currency, align: 'right' })}
           >
-            $
+            <FacetedGlyph kind="currency" size={13} />
           </button>
           <button type="button" className={styles.btn} onClick={() => insertQuickFormula('SUM')} title="Insert SUM formula">
-            Σ SUM
+            <FacetedGlyph kind="sigma" size={12} />
+            SUM
           </button>
           <button type="button" className={styles.btn} onClick={() => insertQuickFormula('AVERAGE')} title="Insert AVERAGE formula">
+            <FacetedGlyph kind="bar-chart" size={12} />
             AVG
           </button>
         </div>
@@ -370,12 +415,30 @@ export function SpreadsheetEditorWorkbench({
         <span className={styles.divider} />
 
         <div className={styles.toolbarGroup}>
-          <button type="button" className={styles.btn} onClick={addRow}>+ Row</button>
-          <button type="button" className={styles.btn} onClick={addColumn}>+ Col</button>
-          <button type="button" className={styles.btn} onClick={deleteSelectedRow} title="Delete selected row">− Row</button>
-          <button type="button" className={styles.btn} onClick={deleteSelectedCol} title="Delete selected column">− Col</button>
-          <button type="button" className={styles.btn} onClick={() => sortBySelectedColumn('asc')} title="Sort selected column A to Z">A→Z</button>
-          <button type="button" className={styles.btn} onClick={() => sortBySelectedColumn('desc')} title="Sort selected column Z to A">Z→A</button>
+          <button type="button" className={styles.btn} onClick={addRow}>
+            <FacetedGlyph kind="plus" size={11} />
+            Row
+          </button>
+          <button type="button" className={styles.btn} onClick={addColumn}>
+            <FacetedGlyph kind="plus" size={11} />
+            Col
+          </button>
+          <button type="button" className={styles.btn} onClick={deleteSelectedRow} title="Delete selected row">
+            <FacetedGlyph kind="minus" size={11} />
+            Row
+          </button>
+          <button type="button" className={styles.btn} onClick={deleteSelectedCol} title="Delete selected column">
+            <FacetedGlyph kind="minus" size={11} />
+            Col
+          </button>
+          <button type="button" className={styles.btn} onClick={() => sortBySelectedColumn('asc')} title="Sort selected column A to Z">
+            <FacetedGlyph kind="sort" size={12} />
+            A→Z
+          </button>
+          <button type="button" className={styles.btn} onClick={() => sortBySelectedColumn('desc')} title="Sort selected column Z to A">
+            <FacetedGlyph kind="sort" size={12} />
+            Z→A
+          </button>
         </div>
 
         <span className={styles.spacer} />
@@ -389,9 +452,18 @@ export function SpreadsheetEditorWorkbench({
             style={{ width: '9rem' }}
             onChange={(e) => setSearch(e.target.value)}
           />
-          <button type="button" className={styles.btn} onClick={exportCsv}>CSV</button>
-          <button type="button" className={styles.btn} onClick={printPdf}>PDF</button>
-          <button type="button" className={styles.btnAccent} onClick={exportXlsx}>Excel (.xlsx)</button>
+          <button type="button" className={styles.btn} onClick={exportCsv}>
+            <FacetedGlyph kind="file" size={12} />
+            CSV
+          </button>
+          <button type="button" className={styles.btn} onClick={printPdf}>
+            <FacetedGlyph kind="file" size={12} />
+            PDF
+          </button>
+          <button type="button" className={styles.btnAccent} onClick={exportXlsx}>
+            <FacetedGlyph kind="download" size={12} onAccent />
+            Excel (.xlsx)
+          </button>
         </div>
       </div>
 
@@ -531,12 +603,17 @@ export function SpreadsheetEditorWorkbench({
             {s.name}
           </button>
         ))}
-        <button type="button" className={styles.btn} onClick={addSheet}>+ Add sheet</button>
+        <button type="button" className={styles.btn} onClick={addSheet}>
+          <FacetedGlyph kind="plus" size={11} />
+          Add sheet
+        </button>
         <span className={styles.spacer} />
         <span className="text-[11px] text-muted-foreground">
           {sheet.rows.length} rows × {sheet.rows[0]?.length ?? 0} cols · Double-click any cell to edit
         </span>
       </div>
+        </>
+      )}
     </div>
   )
 }

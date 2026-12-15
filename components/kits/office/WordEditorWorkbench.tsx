@@ -5,6 +5,7 @@ import { createPortal } from 'react-dom'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { takeKitFiles } from '@/lib/kits/file-handoff'
 import { htmlToDocx, htmlToMarkdown, readDocxToHtml } from '@/lib/kits/office/docx'
+import { JellyDropStage, jellyStageStyles } from '../JellyDropStage'
 import styles from './office.module.css'
 
 const DOC_TEMPLATES: Record<string, { title: string; rtl?: boolean; html: string }> = {
@@ -45,13 +46,23 @@ const DOC_TEMPLATES: Record<string, { title: string; rtl?: boolean; html: string
 
 const STORAGE_KEY = 'aihub-word-editor-draft-v1'
 
+interface SavedDraft {
+  title?: string
+  rtl?: boolean
+  html?: string
+}
+
 export function WordEditorWorkbench({
   toolbarTarget,
   onStatusChange,
+  onSwitchCraft,
 }: {
   toolbarTarget?: HTMLElement | null
   onStatusChange?: (status: string) => void
+  onSwitchCraft?: () => void
 }) {
+  const [opened, setOpened] = useState(false)
+  const [savedDraft, setSavedDraft] = useState<SavedDraft | null>(null)
   const [title, setTitle] = useState(DOC_TEMPLATES.report!.title)
   const [rtl, setRtl] = useState(false)
   const [fontFamily, setFontFamily] = useState('Inter, system-ui, sans-serif')
@@ -59,6 +70,7 @@ export function WordEditorWorkbench({
   const [plainText, setPlainText] = useState('')
   const [error, setError] = useState('')
   const editorRef = useRef<HTMLDivElement>(null)
+  const pendingHtmlRef = useRef<string | null>(null)
   const fileInput = useRef<HTMLInputElement>(null)
 
   const syncMetrics = useCallback(() => {
@@ -73,57 +85,67 @@ export function WordEditorWorkbench({
   }, [title, rtl])
 
   useEffect(() => {
-    const el = editorRef.current
-    if (!el) return
     try {
-      const saved = localStorage.getItem(STORAGE_KEY)
-      if (saved) {
-        const parsed = JSON.parse(saved) as { title?: string; rtl?: boolean; html?: string }
-        if (parsed.html) {
-          el.innerHTML = parsed.html
-          if (parsed.title) setTitle(parsed.title)
-          if (typeof parsed.rtl === 'boolean') setRtl(parsed.rtl)
-          setPlainText(el.innerText || '')
-          return
-        }
+      const raw = localStorage.getItem(STORAGE_KEY)
+      if (raw) {
+        const parsed = JSON.parse(raw) as SavedDraft
+        if (parsed.html && parsed.html.trim()) setSavedDraft(parsed)
       }
     } catch {
-      // Fall back to default template
+      // Ignore malformed draft
     }
-    el.innerHTML = DOC_TEMPLATES.report!.html
-    setPlainText(el.innerText || '')
   }, [])
+
+  const applyHtml = useCallback((html: string) => {
+    if (editorRef.current) {
+      editorRef.current.innerHTML = html
+      setPlainText(editorRef.current.innerText || '')
+      pendingHtmlRef.current = null
+    } else {
+      pendingHtmlRef.current = html
+      setOpened(true)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!opened || !editorRef.current) return
+    if (pendingHtmlRef.current !== null) {
+      editorRef.current.innerHTML = pendingHtmlRef.current
+      pendingHtmlRef.current = null
+      setPlainText(editorRef.current.innerText || '')
+    }
+  }, [opened])
 
   const openDocumentFile = useCallback(async (file: File) => {
     setError('')
     try {
-      const el = editorRef.current
-      if (!el) return
       const cleanName = file.name.replace(/\.[^.]+$/, '') || 'Document'
+      let nextHtml = '<p></p>'
       if (/\.docx$/i.test(file.name)) {
         const { html } = await readDocxToHtml(file)
-        el.innerHTML = html
+        nextHtml = html
       } else if (/\.(md|markdown)$/i.test(file.name)) {
         const { marked } = await import('marked')
-        el.innerHTML = await marked.parse(await file.text(), { async: false, gfm: true })
+        nextHtml = await marked.parse(await file.text(), { async: false, gfm: true })
       } else if (/\.html?$/i.test(file.name)) {
         const parsed = new DOMParser().parseFromString(await file.text(), 'text/html')
         parsed.querySelectorAll('script,iframe,style,object,embed').forEach((n) => n.remove())
-        el.innerHTML = parsed.body.innerHTML || '<p></p>'
+        nextHtml = parsed.body.innerHTML || '<p></p>'
       } else {
         const text = await file.text()
-        el.innerHTML = text
+        nextHtml = text
           .split(/\n{2,}/)
           .map((p) => `<p>${p.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/\n/g, '<br>')}</p>`)
           .join('')
       }
       setTitle(cleanName)
-      setPlainText(el.innerText || '')
+      setOpened(true)
+      applyHtml(nextHtml)
       onStatusChange?.(`Opened ${file.name} locally`)
     } catch (err) {
       setError((err as Error).message)
     }
-  }, [onStatusChange])
+  }, [applyHtml, onStatusChange])
 
   useEffect(() => {
     const incoming = takeKitFiles('word-editor')
@@ -147,12 +169,21 @@ export function WordEditorWorkbench({
 
   function loadTemplate(key: string) {
     const tpl = DOC_TEMPLATES[key]
-    if (!tpl || !editorRef.current) return
-    editorRef.current.innerHTML = tpl.html
+    if (!tpl) return
     setTitle(tpl.title)
     setRtl(!!tpl.rtl)
-    setPlainText(editorRef.current.innerText || '')
+    setOpened(true)
+    applyHtml(tpl.html)
     onStatusChange?.(`Loaded ${tpl.title} template`)
+  }
+
+  function resumeDraft() {
+    if (!savedDraft?.html) return
+    if (savedDraft.title) setTitle(savedDraft.title)
+    if (typeof savedDraft.rtl === 'boolean') setRtl(savedDraft.rtl)
+    setOpened(true)
+    applyHtml(savedDraft.html)
+    onStatusChange?.(`Resumed ${savedDraft.title || 'saved draft'}`)
   }
 
   function exportDocx() {
@@ -211,19 +242,30 @@ export function WordEditorWorkbench({
 
   const headerBar = (
     <div className={styles.headerActions}>
+      {onSwitchCraft && (
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={onSwitchCraft}
+          title="Switch to full WordCraft WASM engine"
+        >
+          <FacetedGlyph kind="cpu" size={13} />
+          Pro WASM
+        </button>
+      )}
       <button type="button" className={styles.btn} onClick={() => fileInput.current?.click()}>
-        <FacetedGlyph kind="upload" size={13} />
+        <FacetedGlyph kind="folder" size={13} />
         Open .docx / .md
       </button>
-      <button type="button" className={styles.btnAccent} onClick={exportDocx}>
+      <button type="button" className={styles.btnAccent} disabled={!opened} onClick={exportDocx}>
         <FacetedGlyph kind="download" size={13} onAccent />
-        Download Word (.docx)
+        Export Word (.docx)
       </button>
     </div>
   )
 
   return (
-    <div className={styles.root}>
+    <div className={styles.root} data-empty={!opened ? 'true' : undefined}>
       {toolbarTarget ? createPortal(headerBar, toolbarTarget) : null}
       <input
         ref={fileInput}
@@ -239,129 +281,223 @@ export function WordEditorWorkbench({
 
       {error && <p role="alert" className={styles.error}>{error}</p>}
 
-      {/* Formatting Ribbon */}
-      <div className={`${styles.surface} ${styles.toolbar}`}>
-        <div className={styles.toolbarGroup}>
-          <input
-            className={styles.input}
-            value={title}
-            aria-label="Document title"
-            style={{ width: '9.5rem', fontWeight: 700 }}
-            onChange={(e) => setTitle(e.target.value)}
-          />
-          <select
-            className={styles.select}
-            aria-label="Load document template"
-            defaultValue=""
-            onChange={(e) => {
-              if (e.target.value) loadTemplate(e.target.value)
-              e.target.value = ''
-            }}
-          >
-            <option value="" disabled>Templates…</option>
-            <option value="report">Project Proposal</option>
-            <option value="letter">Cover Letter</option>
-            <option value="arabic">وثيقة عربية (RTL)</option>
-            <option value="blank">Blank Page</option>
-          </select>
-        </div>
-
-        <span className={styles.divider} />
-
-        <div className={styles.toolbarGroup}>
-          <select
-            className={styles.select}
-            aria-label="Paragraph style"
-            defaultValue="P"
-            onChange={(e) => exec('formatBlock', e.target.value)}
-          >
-            <option value="P">Normal text</option>
-            <option value="H1">Heading 1</option>
-            <option value="H2">Heading 2</option>
-            <option value="H3">Heading 3</option>
-            <option value="BLOCKQUOTE">Quote</option>
-          </select>
-          <select
-            className={styles.select}
-            aria-label="Font family"
-            value={fontFamily}
-            onChange={(e) => setFontFamily(e.target.value)}
-          >
-            <option value="Inter, system-ui, sans-serif">Modern Sans</option>
-            <option value="Georgia, Cambria, serif">Classic Serif</option>
-            <option value="'Noto Naskh Arabic', 'Geeza Pro', Tahoma, sans-serif">Arabic Clean</option>
-            <option value="ui-monospace, SFMono-Regular, Menlo, monospace">Monospace</option>
-          </select>
-        </div>
-
-        <span className={styles.divider} />
-
-        <div className={styles.toolbarGroup}>
-          <button type="button" className={styles.btn} onClick={() => exec('bold')} title="Bold"><strong>B</strong></button>
-          <button type="button" className={styles.btn} onClick={() => exec('italic')} title="Italic"><em>I</em></button>
-          <button type="button" className={styles.btn} onClick={() => exec('underline')} title="Underline"><u>U</u></button>
-          <button type="button" className={styles.btn} onClick={() => exec('strikeThrough')} title="Strikethrough"><s>S</s></button>
-          <button type="button" className={styles.btn} onClick={() => exec('insertUnorderedList')} title="Bullet list">• List</button>
-          <button type="button" className={styles.btn} onClick={() => exec('insertOrderedList')} title="Numbered list">1. List</button>
-          <button type="button" className={styles.btn} onClick={insertTable} title="Insert table">+ Table</button>
-        </div>
-
-        <span className={styles.divider} />
-
-        <div className={styles.toolbarGroup}>
-          <button type="button" className={styles.btn} onClick={() => exec('justifyLeft')} title="Align left">Left</button>
-          <button type="button" className={styles.btn} onClick={() => exec('justifyCenter')} title="Center">Center</button>
-          <button type="button" className={styles.btn} onClick={() => exec('justifyRight')} title="Align right">Right</button>
-          <button
-            type="button"
-            className={styles.btn}
-            data-active={rtl}
-            onClick={() => setRtl((v) => !v)}
-            title="Switch between Left-to-Right and Right-to-Left (Arabic)"
-          >
-            {rtl ? 'RTL (عربي)' : 'LTR'}
-          </button>
-        </div>
-
-        <span className={styles.spacer} />
-
-        <div className={styles.toolbarGroup}>
-          <button type="button" className={styles.btn} onClick={exportMarkdown}>MD</button>
-          <button type="button" className={styles.btn} onClick={printPdf}>PDF</button>
-          <button type="button" className={styles.btnAccent} onClick={exportDocx}>Word (.docx)</button>
-        </div>
-      </div>
-
-      {/* Document Page Canvas */}
-      <div className={styles.paperViewport}>
-        <div
-          ref={editorRef}
-          contentEditable
-          suppressContentEditableWarning
-          dir={rtl ? 'rtl' : 'ltr'}
-          className={styles.paperPage}
-          style={{
-            fontFamily,
-            transform: zoom !== 100 ? `scale(${zoom / 100})` : undefined,
-            transformOrigin: 'top center',
+      {!opened ? (
+        <JellyDropStage
+          tone="text"
+          icon="edit"
+          title="Write & edit Word documents locally"
+          subtitle="Open an existing .docx, Markdown, or text file, or start a blank page with headings, tables, Arabic RTL support, and instant Word or PDF export."
+          buttonLabel="Choose document"
+          onPick={() => fileInput.current?.click()}
+          onDropFiles={(dropped) => {
+            if (dropped[0]) void openDocumentFile(dropped[0])
           }}
-          aria-label="Word document editor"
-          onInput={syncMetrics}
+          belowActions={
+            <>
+              <button
+                type="button"
+                className={jellyStageStyles.subtleBtn}
+                onClick={() => loadTemplate('blank')}
+              >
+                Create blank document
+              </button>
+              <button
+                type="button"
+                className={jellyStageStyles.subtleBtn}
+                onClick={() => loadTemplate('report')}
+              >
+                Try sample template
+              </button>
+              {savedDraft?.html && (
+                <button
+                  type="button"
+                  className={jellyStageStyles.subtleBtn}
+                  onClick={resumeDraft}
+                >
+                  Resume draft
+                </button>
+              )}
+              {onSwitchCraft && (
+                <button
+                  type="button"
+                  className={jellyStageStyles.subtleBtn}
+                  onClick={onSwitchCraft}
+                >
+                  WordCraft WASM
+                </button>
+              )}
+            </>
+          }
+          belowNote="Drop .docx, .md, .html, or .txt files here · No upload · Auto-saved privately on this device"
         />
-      </div>
+      ) : (
+        <>
+          {/* Liquid Glass Formatting Ribbon */}
+          <div className={`${styles.surface} ${styles.toolbar}`}>
+            <div className={styles.toolbarGroup}>
+              <input
+                className={styles.input}
+                value={title}
+                aria-label="Document title"
+                style={{ width: '9.5rem', fontWeight: 700 }}
+                onChange={(e) => setTitle(e.target.value)}
+              />
+              <select
+                className={styles.select}
+                aria-label="Load document template"
+                defaultValue=""
+                onChange={(e) => {
+                  if (e.target.value) loadTemplate(e.target.value)
+                  e.target.value = ''
+                }}
+              >
+                <option value="" disabled>Templates…</option>
+                <option value="report">Project Proposal</option>
+                <option value="letter">Cover Letter</option>
+                <option value="arabic">وثيقة عربية (RTL)</option>
+                <option value="blank">Blank Page</option>
+              </select>
+            </div>
 
-      {/* Status & Zoom Bar */}
-      <div className={`${styles.surface} ${styles.sheetTabs}`}>
-        <span className="text-xs font-semibold text-muted-foreground">
-          {stats.words} words · {stats.chars} characters · Auto-saved locally
-        </span>
-        <span className={styles.spacer} />
-        <div className={styles.toolbarGroup}>
-          <button type="button" className={styles.btn} onClick={() => setZoom((z) => Math.max(70, z - 10))}>−</button>
-          <button type="button" className={styles.btn} onClick={() => setZoom(100)}>{zoom}%</button>
-          <button type="button" className={styles.btn} onClick={() => setZoom((z) => Math.min(140, z + 10))}>+</button>
-        </div>
-      </div>
+            <span className={styles.divider} />
+
+            <div className={styles.toolbarGroup}>
+              <button type="button" className={`${styles.btn} ${styles.iconBtn}`} onClick={() => exec('undo')} title="Undo" aria-label="Undo">
+                <FacetedGlyph kind="undo" size={13} />
+              </button>
+              <button type="button" className={`${styles.btn} ${styles.iconBtn}`} onClick={() => exec('redo')} title="Redo" aria-label="Redo">
+                <FacetedGlyph kind="redo" size={13} />
+              </button>
+              <select
+                className={styles.select}
+                aria-label="Paragraph style"
+                defaultValue="P"
+                onChange={(e) => exec('formatBlock', e.target.value)}
+              >
+                <option value="P">Normal text</option>
+                <option value="H1">Heading 1</option>
+                <option value="H2">Heading 2</option>
+                <option value="H3">Heading 3</option>
+                <option value="BLOCKQUOTE">Quote</option>
+              </select>
+              <select
+                className={styles.select}
+                aria-label="Font family"
+                value={fontFamily}
+                onChange={(e) => setFontFamily(e.target.value)}
+              >
+                <option value="Inter, system-ui, sans-serif">Modern Sans</option>
+                <option value="Georgia, Cambria, serif">Classic Serif</option>
+                <option value="'Noto Naskh Arabic', 'Geeza Pro', Tahoma, sans-serif">Arabic Clean</option>
+                <option value="ui-monospace, SFMono-Regular, Menlo, monospace">Monospace</option>
+              </select>
+            </div>
+
+            <span className={styles.divider} />
+
+            <div className={styles.toolbarGroup}>
+              <button type="button" className={`${styles.btn} ${styles.iconBtn}`} onClick={() => exec('bold')} title="Bold" aria-label="Bold">
+                <FacetedGlyph kind="bold" size={13} />
+              </button>
+              <button type="button" className={`${styles.btn} ${styles.iconBtn}`} onClick={() => exec('italic')} title="Italic" aria-label="Italic">
+                <FacetedGlyph kind="italic" size={13} />
+              </button>
+              <button type="button" className={`${styles.btn} ${styles.iconBtn}`} onClick={() => exec('underline')} title="Underline" aria-label="Underline">
+                <FacetedGlyph kind="underline" size={13} />
+              </button>
+              <button type="button" className={`${styles.btn} ${styles.iconBtn}`} onClick={() => exec('strikeThrough')} title="Strikethrough" aria-label="Strikethrough">
+                <FacetedGlyph kind="strike" size={13} />
+              </button>
+              <button type="button" className={`${styles.btn} ${styles.iconBtn}`} onClick={() => exec('insertUnorderedList')} title="Bullet list" aria-label="Bullet list">
+                <FacetedGlyph kind="list" size={13} />
+              </button>
+              <button type="button" className={`${styles.btn} ${styles.iconBtn}`} onClick={() => exec('insertOrderedList')} title="Numbered list" aria-label="Numbered list">
+                <FacetedGlyph kind="list-ordered" size={13} />
+              </button>
+              <button type="button" className={styles.btn} onClick={insertTable} title="Insert table">
+                <FacetedGlyph kind="table" size={13} />
+                Table
+              </button>
+            </div>
+
+            <span className={styles.divider} />
+
+            <div className={styles.toolbarGroup}>
+              <button type="button" className={`${styles.btn} ${styles.iconBtn}`} onClick={() => exec('justifyLeft')} title="Align left" aria-label="Align left">
+                <FacetedGlyph kind="align-left" size={13} />
+              </button>
+              <button type="button" className={`${styles.btn} ${styles.iconBtn}`} onClick={() => exec('justifyCenter')} title="Center" aria-label="Center">
+                <FacetedGlyph kind="align-center" size={13} />
+              </button>
+              <button type="button" className={`${styles.btn} ${styles.iconBtn}`} onClick={() => exec('justifyRight')} title="Align right" aria-label="Align right">
+                <FacetedGlyph kind="align-right" size={13} />
+              </button>
+              <button
+                type="button"
+                className={styles.btn}
+                data-active={rtl}
+                onClick={() => setRtl((v) => !v)}
+                title="Switch between Left-to-Right and Right-to-Left (Arabic)"
+              >
+                <FacetedGlyph kind="rtl" size={13} />
+                {rtl ? 'RTL (عربي)' : 'LTR'}
+              </button>
+            </div>
+
+            <span className={styles.spacer} />
+
+            <div className={styles.toolbarGroup}>
+              <button type="button" className={styles.btn} onClick={exportMarkdown}>
+                <FacetedGlyph kind="file" size={12} />
+                MD
+              </button>
+              <button type="button" className={styles.btn} onClick={printPdf}>
+                <FacetedGlyph kind="file" size={12} />
+                PDF
+              </button>
+              <button type="button" className={styles.btnAccent} onClick={exportDocx}>
+                <FacetedGlyph kind="download" size={12} onAccent />
+                Word (.docx)
+              </button>
+            </div>
+          </div>
+
+          {/* Document Page Canvas */}
+          <div className={styles.paperViewport}>
+            <div
+              ref={editorRef}
+              contentEditable
+              suppressContentEditableWarning
+              dir={rtl ? 'rtl' : 'ltr'}
+              className={styles.paperPage}
+              style={{
+                fontFamily,
+                transform: zoom !== 100 ? `scale(${zoom / 100})` : undefined,
+                transformOrigin: 'top center',
+              }}
+              aria-label="Word document editor"
+              onInput={syncMetrics}
+            />
+          </div>
+
+          {/* Status & Zoom Bar */}
+          <div className={`${styles.surface} ${styles.sheetTabs}`}>
+            <span className="text-xs font-semibold text-muted-foreground">
+              {stats.words} words · {stats.chars} characters · Auto-saved locally
+            </span>
+            <span className={styles.spacer} />
+            <div className={styles.toolbarGroup}>
+              <button type="button" className={`${styles.btn} ${styles.iconBtn}`} aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(70, z - 10))}>
+                <FacetedGlyph kind="minus" size={11} />
+              </button>
+              <button type="button" className={styles.btn} onClick={() => setZoom(100)}>{zoom}%</button>
+              <button type="button" className={`${styles.btn} ${styles.iconBtn}`} aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(140, z + 10))}>
+                <FacetedGlyph kind="plus" size={11} />
+              </button>
+            </div>
+          </div>
+        </>
+      )}
     </div>
   )
 }
