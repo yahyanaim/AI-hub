@@ -41,12 +41,21 @@ async function claimTurnstileTokenOnce(token: string): Promise<'ok' | 'reused' |
   return 'ok'
 }
 
+let warnedMissingTurnstileSiteKey = false
+
 export function isTurnstileServerConfigured(): boolean {
   const secret = process.env.TURNSTILE_SECRET_KEY?.trim()
   const siteKey = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY?.trim()
   if (!secret) return false
   if (siteKey) return true
-  return process.env.TURNSTILE_ENFORCE_WITHOUT_SITE_KEY === '1'
+  if (process.env.TURNSTILE_ENFORCE_WITHOUT_SITE_KEY === '1') return true
+  if (!warnedMissingTurnstileSiteKey) {
+    warnedMissingTurnstileSiteKey = true
+    console.warn(
+      '[bot-guard] TURNSTILE_SECRET_KEY is set but NEXT_PUBLIC_TURNSTILE_SITE_KEY is missing — Turnstile verification is inactive. Set NEXT_PUBLIC_TURNSTILE_SITE_KEY or TURNSTILE_ENFORCE_WITHOUT_SITE_KEY=1.'
+    )
+  }
+  return false
 }
 
 function hasRiskSignals(request: Request): boolean {

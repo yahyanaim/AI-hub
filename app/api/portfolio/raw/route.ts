@@ -3,7 +3,7 @@ import { getUserPortfolioWithHtml } from '@/lib/server/portfolio-storage'
 import { getActiveUserSessionFromRequest } from '@/lib/server/user-session'
 
 const PORTFOLIO_SANDBOX_CSP =
-  "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox; default-src 'none'; script-src 'unsafe-inline' https:; style-src 'unsafe-inline' https:; img-src https: data: blob:; font-src https: data:; media-src https: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+  "sandbox allow-scripts allow-popups; default-src 'none'; script-src 'unsafe-inline' https:; style-src 'unsafe-inline' https:; img-src https: data: blob:; font-src https: data:; media-src https: data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
 
 export async function GET(req: NextRequest) {
   const user = await getActiveUserSessionFromRequest(req)

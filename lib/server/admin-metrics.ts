@@ -1,5 +1,29 @@
 import 'server-only'
 import { isRedisConfigured, redisCommandResult, redisPipeline } from '@/lib/server/redis'
+import { KITS } from '@/lib/kits/catalog'
+
+const VALID_KIT_SLUGS = new Set(KITS.map((k) => k.slug))
+const ALLOWED_EXACT_PATHS = new Set([
+  '/',
+  '/tools',
+  '/dev-tools',
+  '/edittools',
+  '/kits',
+  '/courses',
+  '/offers',
+  '/chat',
+  '/find-by-goal',
+  '/search',
+  '/submit',
+  '/support',
+  '/about',
+  '/privacy',
+  '/terms',
+  '/my-mentoring',
+  '/guides',
+])
+const ALLOWED_PREFIX_RE =
+  /^\/(tools|dev-tools|edittools|kits|courses|offers|mentoring|profile|guides|categories)(\/[A-Za-z0-9_-]{1,80}){1,2}$/
 
 export type AdminMetricField =
   | 'signups'
@@ -67,6 +91,7 @@ export const METRICS_STARTED_KEY = 'aihunt:metrics:started_at'
 export const METRICS_DAY_PREFIX = 'aihunt:metrics:d:'
 export const ACTIVE_HLL_PREFIX = 'aihunt:metrics:active:d:'
 export const PAGES_DAY_PREFIX = 'aihunt:metrics:pages:d:'
+export const USAGE_DAY_PREFIX = 'aihunt:usage:d:'
 export const LIVE_VISITORS_KEY = 'aihunt:metrics:live_visitors'
 export const TOTAL_VISITORS_HLL_KEY = 'aihunt:metrics:visitors:total'
 export const LIVE_WINDOW_MS = 5 * 60 * 1000
@@ -88,6 +113,7 @@ const memLifetimeMetrics = new Map<string, number>()
 let memAdminAudit: AdminAuditEntry[] = []
 const memActiveByDay = new Map<string, Set<string>>()
 const memPagesByDay = new Map<string, Map<string, number>>()
+const memUsageByDay = new Map<string, Map<string, number>>()
 const memLiveVisitors = new Map<string, number>()
 const memTotalVisitors = new Set<string>()
 let memTrackingStartedAt: string | null = null
@@ -284,8 +310,9 @@ export function getMemMetricsSnapshot(days: string[]): {
 }
 
 export function normalizePagePath(rawPath: string): string | null {
-  const clean = rawPath.split(/[?#]/)[0]?.trim() ?? ''
+  const clean = (rawPath.split(/[?#]/)[0]?.trim() ?? '').replace(/\/+$/, '') || '/'
   if (!clean.startsWith('/')) return null
+  if (clean.length > 120) return null
   if (
     clean.startsWith('/admin') ||
     clean.startsWith('/api') ||
@@ -294,7 +321,42 @@ export function normalizePagePath(rawPath: string): string | null {
   ) {
     return null
   }
-  return clean.length > 120 ? clean.slice(0, 120) : clean
+  if (ALLOWED_EXACT_PATHS.has(clean)) return clean
+  if (ALLOWED_PREFIX_RE.test(clean)) return clean
+  return null
+}
+
+export function extractCatalogUsage(path: string): { kind: 'kits' | 'tools'; slug: string } | null {
+  const parts = path.split('/').filter(Boolean)
+  if (parts[0] === 'kits' && parts.length === 3) {
+    const slug = parts[2]!
+    return VALID_KIT_SLUGS.has(slug) ? { kind: 'kits', slug } : null
+  }
+  if (parts[0] === 'tools' && parts.length === 3) return { kind: 'tools', slug: `ai:${parts[2]}` }
+  if (parts[0] === 'dev-tools' && parts.length === 3) return { kind: 'tools', slug: `dev:${parts[2]}` }
+  if (parts[0] === 'edittools' && parts.length === 2) return { kind: 'tools', slug: `edit:${parts[1]}` }
+  if (parts[0] === 'courses' && parts.length === 3) return { kind: 'tools', slug: `course:${parts[2]}` }
+  if (parts[0] === 'offers' && parts.length === 3) return { kind: 'tools', slug: `offer:${parts[2]}` }
+  return null
+}
+
+function recordMemUsage(day: string, kind: 'kits' | 'tools', slug: string) {
+  const bucketKey = `${day}:${kind}`
+  const map = memUsageByDay.get(bucketKey) ?? new Map<string, number>()
+  map.set(slug, (map.get(slug) ?? 0) + 1)
+  memUsageByDay.set(bucketKey, map)
+}
+
+function pushRedisUsageCmds(cmds: string[][], day: string, path: string) {
+  const usage = extractCatalogUsage(path)
+  if (!usage) return
+  const usageKey = `${USAGE_DAY_PREFIX}${day}:${usage.kind}`
+  cmds.push(['HINCRBY', usageKey, usage.slug, '1'])
+  if (!memExpiredKeys.has(usageKey)) {
+    if (memExpiredKeys.size > 200) memExpiredKeys.clear()
+    memExpiredKeys.add(usageKey)
+    cmds.push(['EXPIRE', usageKey, String(PAGES_TTL_SECONDS)])
+  }
 }
 
 export async function recordPageview(rawPath: string, date = new Date()): Promise<void> {
@@ -311,6 +373,9 @@ export async function recordPageview(rawPath: string, date = new Date()): Promis
     const pages = memPagesByDay.get(day) ?? new Map<string, number>()
     pages.set(path, (pages.get(path) ?? 0) + 1)
     memPagesByDay.set(day, pages)
+
+    const usage = extractCatalogUsage(path)
+    if (usage) recordMemUsage(day, usage.kind, usage.slug)
     return
   }
 
@@ -325,7 +390,84 @@ export async function recordPageview(rawPath: string, date = new Date()): Promis
     memExpiredKeys.add(pagesKey)
     cmds.push(['EXPIRE', pagesKey, String(PAGES_TTL_SECONDS)])
   }
+  pushRedisUsageCmds(cmds, day, path)
   await redisPipeline(cmds).catch(() => null)
+}
+
+export type ToolUsageSummary = {
+  topKits: Array<{ slug: string; uses: number }>
+  topTools: Array<{ slug: string; uses: number }>
+  distinctKitsUsed: number
+  distinctToolsUsed: number
+  totalKitUses: number
+  totalToolViews: number
+}
+
+function parseHgetallPairs(raw: unknown): Array<[string, number]> {
+  const out: Array<[string, number]> = []
+  if (Array.isArray(raw)) {
+    for (let i = 0; i + 1 < raw.length; i += 2) {
+      const k = String(raw[i] ?? '')
+      const v = Number(raw[i + 1] ?? 0)
+      if (k && Number.isFinite(v) && v > 0) out.push([k, v])
+    }
+  } else if (raw && typeof raw === 'object') {
+    for (const [k, val] of Object.entries(raw as Record<string, unknown>)) {
+      const v = Number(val ?? 0)
+      if (k && Number.isFinite(v) && v > 0) out.push([k, v])
+    }
+  }
+  return out
+}
+
+export async function getToolUsageSummary(days: string[], limit = 10): Promise<ToolUsageSummary> {
+  const windowDays = days.slice(-14)
+  const kitTotals = new Map<string, number>()
+  const toolTotals = new Map<string, number>()
+
+  if (!isRedisConfigured()) {
+    for (const day of windowDays) {
+      const kits = memUsageByDay.get(`${day}:kits`)
+      if (kits) kits.forEach((v, k) => kitTotals.set(k, (kitTotals.get(k) ?? 0) + v))
+      const tools = memUsageByDay.get(`${day}:tools`)
+      if (tools) tools.forEach((v, k) => toolTotals.set(k, (toolTotals.get(k) ?? 0) + v))
+    }
+  } else if (windowDays.length > 0) {
+    const cmds: string[][] = [
+      ...windowDays.map((d) => ['HGETALL', `${USAGE_DAY_PREFIX}${d}:kits`]),
+      ...windowDays.map((d) => ['HGETALL', `${USAGE_DAY_PREFIX}${d}:tools`]),
+    ]
+    const res = await redisPipeline(cmds).catch(() => [])
+    const n = windowDays.length
+    for (let i = 0; i < n; i++) {
+      for (const [slug, count] of parseHgetallPairs(res[i]?.result)) {
+        kitTotals.set(slug, (kitTotals.get(slug) ?? 0) + count)
+      }
+      for (const [slug, count] of parseHgetallPairs(res[n + i]?.result)) {
+        toolTotals.set(slug, (toolTotals.get(slug) ?? 0) + count)
+      }
+    }
+  }
+
+  let totalKitUses = 0
+  kitTotals.forEach((v) => { totalKitUses += v })
+  let totalToolViews = 0
+  toolTotals.forEach((v) => { totalToolViews += v })
+
+  return {
+    topKits: Array.from(kitTotals.entries())
+      .map(([slug, uses]) => ({ slug, uses }))
+      .sort((a, b) => b.uses - a.uses)
+      .slice(0, limit),
+    topTools: Array.from(toolTotals.entries())
+      .map(([slug, uses]) => ({ slug, uses }))
+      .sort((a, b) => b.uses - a.uses)
+      .slice(0, limit),
+    distinctKitsUsed: kitTotals.size,
+    distinctToolsUsed: toolTotals.size,
+    totalKitUses,
+    totalToolViews,
+  }
 }
 
 export async function getTopPages(
@@ -450,6 +592,8 @@ export async function recordLiveVisit(
       const pages = memPagesByDay.get(day) ?? new Map<string, number>()
       pages.set(path, (pages.get(path) ?? 0) + 1)
       memPagesByDay.set(day, pages)
+      const usage = extractCatalogUsage(path)
+      if (usage) recordMemUsage(day, usage.kind, usage.slug)
     }
     return
   }
@@ -487,6 +631,7 @@ export async function recordLiveVisit(
       memExpiredKeys.add(pagesKey)
       cmds.push(['EXPIRE', pagesKey, String(PAGES_TTL_SECONDS)])
     }
+    pushRedisUsageCmds(cmds, day, path)
   }
   if (cmds.length === 0) return
   await redisPipeline(cmds).catch(() => null)

@@ -2554,6 +2554,60 @@ export function AdminDashboardClient({
                         }
                       />
                     </div>
+                    {data.toolUsage && (
+                      <div className="grid gap-4 lg:grid-cols-2">
+                        <HorizontalBreakdown
+                          title="Top Used Kits (Last 14 Days)"
+                          subtitle={
+                            data.toolUsage.distinctKitsUsed > 0
+                              ? `${data.toolUsage.distinctKitsUsed} distinct kits used · ${data.toolUsage.totalKitUses} total opens`
+                              : 'Per-kit usage appears automatically as visitors open browser kits'
+                          }
+                          variant="donut"
+                          items={
+                            data.toolUsage.topKits.length > 0
+                              ? data.toolUsage.topKits.map((k, idx) => ({
+                                  label: k.slug,
+                                  value: k.uses,
+                                  colorClass: [
+                                    'bg-brand-orange',
+                                    'bg-emerald-500',
+                                    'bg-indigo-500',
+                                    'bg-amber-400',
+                                    'bg-slate-900',
+                                    'bg-slate-400',
+                                  ][idx % 6],
+                                }))
+                              : [{ label: 'No kit opens recorded yet', value: 0, colorClass: 'bg-slate-300' }]
+                          }
+                        />
+                        <HorizontalBreakdown
+                          title="Top Viewed Tools & Resources (Last 14 Days)"
+                          subtitle={
+                            data.toolUsage.distinctToolsUsed > 0
+                              ? `${data.toolUsage.distinctToolsUsed} distinct catalog items viewed · ${data.toolUsage.totalToolViews} total views`
+                              : 'Per-tool counts appear automatically as visitors open tool, course, or offer pages'
+                          }
+                          variant="donut"
+                          items={
+                            data.toolUsage.topTools.length > 0
+                              ? data.toolUsage.topTools.map((t, idx) => ({
+                                  label: t.slug,
+                                  value: t.uses,
+                                  colorClass: [
+                                    'bg-slate-900',
+                                    'bg-brand-orange',
+                                    'bg-emerald-500',
+                                    'bg-amber-400',
+                                    'bg-indigo-500',
+                                    'bg-slate-400',
+                                  ][idx % 6],
+                                }))
+                              : [{ label: 'No tool views recorded yet', value: 0, colorClass: 'bg-slate-300' }]
+                          }
+                        />
+                      </div>
+                    )}
                     {(() => {
                       const prevByDate = new Map(
                         data.series.map((r, i) => [r.date, i > 0 ? data.series[i - 1] : undefined])

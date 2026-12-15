@@ -6,13 +6,17 @@
 
 import type { Offer } from '@/types'
 
-// TODO: replace with your real numbers.
-export const WHATSAPP_NUMBER = '212600000000' // digits only, country code + number
-export const PAYMENT_RIB = 'RIB 000-000-00000000000000 (Banque — Your Name)'
+const RAW_WHATSAPP = (process.env.WHATSAPP_NUMBER ?? '').replace(/\D+/g, '')
+const RAW_RIB = (process.env.PAYMENT_RIB ?? '').trim()
 
-// Feature flag — guides are hidden until you finish working on them.
-// Set to true to re-enable: cards, /guides routes, and sitemap entries.
-export const GUIDES_ENABLED = false
+export const WHATSAPP_NUMBER = RAW_WHATSAPP || ''
+export const PAYMENT_RIB = RAW_RIB || ''
+
+// Feature flag — guides stay disabled unless explicitly turned on AND real payment details are configured.
+export const GUIDES_ENABLED =
+  process.env.NEXT_PUBLIC_GUIDES_ENABLED === 'true' &&
+  WHATSAPP_NUMBER.length >= 8 &&
+  PAYMENT_RIB.length >= 8
 export const GUIDE_PRICE_LABEL = (o: Offer) =>
   o.price ? `${o.price} ${o.currency ?? 'MAD'}` : ''
 

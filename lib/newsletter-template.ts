@@ -1,4 +1,18 @@
 import { SITE_URL } from '@/lib/site'
+import { SEED_TOOLS, SEED_DEV_TOOLS, SEED_REPOS, SEED_COURSES, SEED_OFFERS } from '@/lib/seed'
+import { KITS } from '@/lib/kits/catalog'
+
+const NEWSLETTER_CATALOG_LABEL = `${(
+  Math.floor(
+    (SEED_TOOLS.length +
+      SEED_DEV_TOOLS.length +
+      SEED_REPOS.length +
+      SEED_COURSES.length +
+      SEED_OFFERS.length +
+      KITS.length) /
+      100
+  ) * 100
+).toLocaleString('en-US')}+`
 
 export type NewsletterItemKind = 'tool' | 'devtool' | 'edittool'
 
@@ -335,7 +349,7 @@ export function buildNewsletterHtml(opts: NewsletterTemplateOptions): string {
                 <tr>
                   <td style="padding:24px 22px;font-family:${FONT_STACK};">
                     <div class="dm-title" style="font-family:${FONT_STACK};font-size:16px;font-weight:700;color:#111827;letter-spacing:-0.015em;margin-bottom:6px;">Want more tools?</div>
-                    <p class="dm-body" style="margin:0 0 18px 0;font-family:${FONT_STACK};font-size:14.5px;color:#4B5563;line-height:1.55;">Browse 2,700+ curated tools on AIHubTools or ask our free AI Career Advisor for a custom stack.</p>
+                    <p class="dm-body" style="margin:0 0 18px 0;font-family:${FONT_STACK};font-size:14.5px;color:#4B5563;line-height:1.55;">Browse ${NEWSLETTER_CATALOG_LABEL} curated AI tools, dev tools &amp; ${KITS.length} free browser kits on AIHubTools, or ask our free AI Career Advisor for a custom stack.</p>
                     <table role="presentation" cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;">
                       <tr>
                         <td align="center" style="border-radius:10px;background-color:#FF6B00;">

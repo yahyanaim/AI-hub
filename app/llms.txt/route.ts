@@ -31,7 +31,7 @@ export async function GET() {
     '',
     `- URL: ${base}`,
     '- Location: Morocco (MA), worldwide audience',
-    '- Languages: English, French, Arabic',
+    '- Languages: English (primary UI), Arabic (Offers toggle, OCR & RTL document editors)',
     '- Contact: via GitHub https://github.com/yahyanaim/AI-hub',
     '',
     '## Core sections',

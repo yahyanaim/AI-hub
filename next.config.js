@@ -29,6 +29,7 @@ const LATEX_CSP = APP_CSP
   .replace("script-src 'self'", "script-src 'self' 'wasm-unsafe-eval'");
 
 const nextConfig = {
+  poweredByHeader: false,
   reactStrictMode: true,
   webpack(config) {
     // LibPDF exposes optional cloud-signing adapters. Kits use local PDF

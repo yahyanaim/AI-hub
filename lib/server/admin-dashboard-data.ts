@@ -14,6 +14,7 @@ import {
   getMemTrackingStartedAt,
   getMemVisitorCounts,
   getTopPages,
+  getToolUsageSummary,
   listAdminAuditLogs,
   LIVE_VISITORS_KEY,
   LIVE_WINDOW_MS,
@@ -287,6 +288,7 @@ export async function buildAdminDashboardPayload(opts?: {
   })
   const auxDataPromise = Promise.all([
     getTopPages(days, 10),
+    getToolUsageSummary(days, 10),
     getCloudinaryUsage(),
     listCvCreditRequests().catch(() => []),
     listPromoCodes().catch(() => []),
@@ -425,6 +427,7 @@ export async function buildAdminDashboardPayload(opts?: {
     [depRes, chargesRes],
     [
       topPages,
+      toolUsage,
       cloudinaryUsage,
       allCreditRequests,
       promoCodes,
@@ -628,6 +631,7 @@ export async function buildAdminDashboardPayload(opts?: {
     usersPreview: usersPage,
     content,
     topPages,
+    toolUsage,
     infrastructure: {
       vercel: {
         plan: 'Vercel Pro ($20/month)',

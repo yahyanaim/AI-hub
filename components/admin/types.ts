@@ -190,6 +190,14 @@ export type AdminDashboardPayload = {
     lastBroadcastAt: string | null
   }
   topPages: Array<{ path: string; views: number }>
+  toolUsage?: {
+    topKits: Array<{ slug: string; uses: number }>
+    topTools: Array<{ slug: string; uses: number }>
+    distinctKitsUsed: number
+    distinctToolsUsed: number
+    totalKitUses: number
+    totalToolViews: number
+  }
   infrastructure: {
     vercel: {
       plan: string

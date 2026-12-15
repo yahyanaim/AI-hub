@@ -13,8 +13,15 @@ const baseUrl = SITE_URL
 
 export async function generateMetadata({ params }: { params: Promise<{ username: string }> }): Promise<Metadata> {
   const { username } = await params
-  const user = SEED_USERS.find((u) => u.username === username)
-  if (!user) return { title: 'User Not Found', robots: { index: false, follow: false } }
+  const cleanHandle = username.trim().slice(0, 40)
+  const user = SEED_USERS.find((u) => u.username === cleanHandle)
+  if (!user) {
+    return {
+      title: `@${cleanHandle} — Member Profile`,
+      description: `Member profile for @${cleanHandle} on AIHubTools.`,
+      robots: { index: false, follow: true },
+    }
+  }
   return {
     title: user.displayName,
     description: user.bio ?? `Profile of ${user.displayName} on AIHubTools`,
