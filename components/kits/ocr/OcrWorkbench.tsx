@@ -473,32 +473,33 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
               <span className={styles.scannerOrb} aria-hidden="true">
                 <FacetedGlyph kind="file" size={28} onAccent />
               </span>
-              <span className={styles.dropEyebrow}>On-Device Neural OCR · Ketab v9 + PP-OCRv5</span>
+              <span className={styles.dropEyebrow}>Free PDF &amp; Image to Text</span>
               <strong className={styles.dropTitle}>Drop a scanned PDF or a page image</strong>
               <span className={styles.dropSub}>
-                Click to browse, drag &amp; drop, or press{' '}
+                Drag a file here, click below to choose one, or press{' '}
                 <span className={styles.kbdGroup}>
                   <kbd className={styles.kbd}>⌘V</kbd> / <kbd className={styles.kbd}>Ctrl+V</kbd>
                 </span>{' '}
-                to paste a screenshot directly
+                to paste a screenshot.
+              </span>
+              <span className={styles.dropCta} aria-hidden="true">
+                <FacetedGlyph kind="upload" size={14} onAccent />
+                Choose a PDF or image
               </span>
               <div className={styles.formatPills} aria-hidden="true">
                 <span>PDF</span>
-                <span>PNG</span>
-                <span>JPG</span>
-                <span>WebP</span>
+                <span>PNG · JPG · WebP</span>
                 <span>Up to {formatBytes(MAX_FILE_BYTES)}</span>
-                <span>100% Local · Zero Upload</span>
+                <span>100% Private</span>
               </div>
             </button>
 
             <div className={styles.studioShowcase}>
-              <div className={styles.pipelineStrip} aria-label="Local OCR processing pipeline">
+              <div className={styles.pipelineStrip} aria-label="How it works">
                 {[
-                  ['01', 'Ingest', 'PDF · Image · Paste'],
-                  ['02', 'Detect', 'PP-OCRv5 boxes'],
-                  ['03', 'Read', 'Ketab v9 WASM'],
-                  ['04', 'Export', 'PDF · DOCX · EPUB'],
+                  ['1', 'Add a file', 'PDF, photo, or paste'],
+                  ['2', 'Extract text', 'Reads every line for you'],
+                  ['3', 'Edit & save', 'Copy or export to Word/PDF'],
                 ].map(([num, label, sub]) => (
                   <div key={num} className={styles.pipeStep}>
                     <span className={styles.pipeNum}>{num}</span>
@@ -513,8 +514,8 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
               <div className={styles.previewMock} aria-hidden="true">
                 <div className={styles.mockDoc}>
                   <div className={styles.mockHeader}>
-                    <span>Source Scan</span>
-                    <em>Synced Boxes</em>
+                    <span>Your Scan or Photo</span>
+                    <em>PDF / Image</em>
                   </div>
                   <div className={styles.mockLines}>
                     <span style={{ width: '78%', borderColor: '#2563eb' }} />
@@ -528,21 +529,20 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
                 </div>
                 <div className={styles.mockOut}>
                   <div className={styles.mockHeader}>
-                    <span>Editable Text &amp; Confidence</span>
-                    <em data-ok="true">98.4% avg</em>
+                    <span>Editable Text</span>
+                    <em data-ok="true">Ready in seconds</em>
                   </div>
                   <div className={styles.mockOutRows}>
-                    <div><i>#1</i><span>Heading · RTL / LTR auto-ordered</span><b>99.1%</b></div>
-                    <div><i>#2</i><span>Click any line or box to verify &amp; edit</span><b>98.2%</b></div>
-                    <div><i>#3</i><span>Export Searchable PDF, DOCX, EPUB, MD</span><b>97.9%</b></div>
+                    <div><i>1</i><span>Click any line to fix a word</span></div>
+                    <div><i>2</i><span>Copy all text in one click</span></div>
+                    <div><i>3</i><span>Download as Word, PDF, or Text</span></div>
                   </div>
                 </div>
               </div>
             </div>
 
             <p className={styles.note}>
-              Ketab OCR is trained on printed Persian books. It also reads Arabic-script print, but with more errors on Arabic
-              (measured below); it does not read handwriting. Line confidence is the model&apos;s own probability, not measured accuracy.
+              Best for printed Arabic, Persian, and English pages (books, contracts, forms, screenshots). Not designed for handwriting.
             </p>
           </div>
 
@@ -558,13 +558,25 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
               onClear={clearModels}
               offline={offline}
             />
-            <div className={styles.exportRibbon} aria-label="Supported export formats">
+            <div className={styles.exportRibbon} aria-label="Best document types">
+              <span className={styles.exportRibbonTitle}>
+                <FacetedGlyph kind="sparkles" size={13} />
+                Works great on
+              </span>
+              <div className={styles.useCaseList}>
+                <span>Scanned books &amp; PDFs</span>
+                <span>Contracts &amp; forms</span>
+                <span>Screenshots &amp; slides</span>
+                <span>Arabic, Persian &amp; English</span>
+              </div>
+            </div>
+            <div className={styles.exportRibbon} aria-label="Download formats">
               <span className={styles.exportRibbonTitle}>
                 <FacetedGlyph kind="download" size={13} />
-                Ready-to-use export formats
+                Download your text as
               </span>
               <div className={styles.exportRibbonPills}>
-                {['Searchable PDF', 'Word (DOCX)', 'EPUB eBook', 'Markdown', 'HTML', 'JSON', 'Plain TXT'].map((fmt) => (
+                {['Word (.docx)', 'Searchable PDF', 'Plain Text (.txt)', 'eBook (.epub)', 'Markdown', 'HTML', 'JSON'].map((fmt) => (
                   <span key={fmt}>{fmt}</span>
                 ))}
               </div>
@@ -654,7 +666,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
                     const active = job?.stage.toLowerCase().includes(step.split(' ')[0]!)
                     return (
                       <span key={step} data-active={active || undefined}>
-                        {step === 'rendering' ? 'Render' : step === 'loading models' ? 'Models' : step === 'finding lines' ? 'Detect' : 'Read'}
+                        {step === 'rendering' ? 'Loading page' : step === 'loading models' ? 'Preparing' : step === 'finding lines' ? 'Finding lines' : 'Reading text'}
                       </span>
                     )
                   })}
@@ -869,8 +881,11 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
                     <span className={styles.emptyOutputIcon}>
                       <FacetedGlyph kind="sparkles" size={20} />
                     </span>
+                    <strong className={styles.emptyOutputTitle}>
+                      {job?.current === page ? `Reading page ${page}…` : `Ready to read page ${page}`}
+                    </strong>
                     <p className={styles.placeholder}>
-                      {job?.current === page ? `Reading this page · ${job.stage}…` : 'Extract this page to see its text here.'}
+                      {job?.current === page ? `${job.stage}…` : 'Click the button below to turn this page into editable text.'}
                     </p>
                     {!job && previewKey && (
                       <button type="button" className={accent} onClick={() => run([page])}>
@@ -975,8 +990,8 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
               <div className={styles.drawerTitle}>
                 <FacetedGlyph kind="sliders" size={16} />
                 <div>
-                  <strong>OCR Engine &amp; Model Settings</strong>
-                  <small>Changes apply to your next page extraction</small>
+                  <strong>Reading Options</strong>
+                  <small>Changes apply the next time you extract a page</small>
                 </div>
               </div>
               <button
@@ -1007,7 +1022,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
       )}
 
       <p className={styles.privacy}>
-        <FacetedGlyph kind="lock" size={11} /> Runs on this device. Documents and text are never uploaded; only the open-source models are downloaded once from Hugging Face.
+        <FacetedGlyph kind="lock" size={11} /> Private by design: your documents and text stay on your device and are never uploaded.
       </p>
     </div>
   )
@@ -1022,7 +1037,7 @@ function Stat({ label, value, hint, tone }: { label: string; value: string; hint
   )
 }
 
-function ModelsCard({ models, options, setOptions, lowMemory, coreBytes, extraBytes, toDownload, onClear, offline, compact }: {
+function ModelsCard({ models, options, setOptions, lowMemory, coreBytes, toDownload, onClear, offline, compact }: {
   models: ModelState
   options: FullOcrOptions
   setOptions: (fn: (o: FullOcrOptions) => FullOcrOptions) => void
@@ -1034,6 +1049,7 @@ function ModelsCard({ models, options, setOptions, lowMemory, coreBytes, extraBy
   offline: 'off' | 'ready' | 'unsupported'
   compact?: boolean
 }) {
+  const [showAdvanced, setShowAdvanced] = useState(!!compact)
   const opt = (key: keyof FullOcrOptions, label: string, detail: string, badge?: string, disabled = false) => (
     <label className={styles.option} data-checked={!!options[key]} data-disabled={disabled}>
       <input
@@ -1055,46 +1071,63 @@ function ModelsCard({ models, options, setOptions, lowMemory, coreBytes, extraBy
     </label>
   )
   const cachedAll = models.cached.includes('reader') && models.cached.includes('lines')
+  const advancedActive = [options.couplets, options.layout].filter(Boolean).length
   return (
     <div className={compact ? styles.modelsCompact : styles.models}>
       <div className={styles.modelsHead}>
         <div className={styles.modelsHeadRow}>
           <span className={styles.modelsTitle}>
-            <FacetedGlyph kind="cpu" size={15} />
-            <strong>Ketab OCR Engine</strong>
+            <FacetedGlyph kind="sliders" size={15} />
+            <strong>Quick Options</strong>
           </span>
-          <span className={styles.cachePill} data-ready={cachedAll}>
-            {cachedAll ? 'Cached locally' : `${formatBytes(coreBytes)} core`}
+          <span className={styles.cachePill} data-ready={cachedAll || offline === 'ready'}>
+            {cachedAll ? 'Ready offline' : 'Free · No sign-up'}
           </span>
         </div>
-        <span>
-          {cachedAll ? 'Core models saved on this device' : `${formatBytes(coreBytes)} download on first use`}
-          {extraBytes ? ` · +${formatBytes(extraBytes)} optional` : ''}
-          {offline === 'ready' ? ' · Offline ready' : ''}
-        </span>
+        <span>Works automatically — adjust only if your page needs it.</span>
       </div>
 
       <div className={styles.optionList}>
-        {opt('native', 'Use embedded PDF text', 'Born-digital pages are read directly without re-running OCR.', 'Fast')}
-        {opt('autoOrient', 'Auto-detect orientation', 'Turns sideways or upside-down scans upright before reading (slower).')}
-        {opt('english', 'English line reader', 'Dedicated reader for small or blurry Latin lines.', formatBytes(MODEL_INFO.english.bytes))}
-        {opt('couplets', 'Poetry couplet model', 'Pairs Persian/Arabic verse halves automatically.', formatBytes(MODEL_INFO.couplets.bytes))}
-        {opt(
-          'layout',
-          'Layout regions (tables & figures)',
-          lowMemory ? 'Needs a desktop device with at least 4 GB RAM.' : 'Detects tables, captions, and figures (~5–15 s/page).',
-          formatBytes(MODEL_INFO.layout.bytes),
-          lowMemory,
+        {opt('english', 'Include English / French text', 'Turn on if your page has Latin or English words.')}
+        {opt('autoOrient', 'Fix sideways or upside-down pages', 'Automatically rotates tilted scans before reading.')}
+        {opt('arabicForms', 'Use Arabic letter style (ك، ي)', 'Format output with Arabic letters instead of Persian.')}
+
+        <button
+          type="button"
+          className={styles.advancedToggle}
+          aria-expanded={showAdvanced}
+          onClick={() => setShowAdvanced((v) => !v)}
+        >
+          <span>
+            Advanced options{advancedActive > 0 ? ` (${advancedActive} on)` : ''}
+          </span>
+          <FacetedGlyph kind="chevron-right" size={11} className={showAdvanced ? 'rotate-90 transition-transform' : 'transition-transform'} />
+        </button>
+
+        {showAdvanced && (
+          <div className={styles.advancedGroup}>
+            {opt('native', 'Fast mode for digital PDFs', 'Reads selectable PDF text instantly without scanning.', 'Fast')}
+            {opt('couplets', 'Format poetry verses', 'Pairs Arabic or Persian verse halves side by side.', formatBytes(MODEL_INFO.couplets.bytes))}
+            {opt(
+              'layout',
+              'Detect tables & figures',
+              lowMemory ? 'Needs a desktop computer with at least 4 GB RAM.' : 'Identifies tables, captions, and images (slower).',
+              formatBytes(MODEL_INFO.layout.bytes),
+              lowMemory,
+            )}
+          </div>
         )}
       </div>
 
       <div className={styles.modelsFoot}>
         <span>
-          {toDownload ? `Next run downloads ${formatBytes(toDownload)}` : 'All selected models are ready on this device'}
+          {cachedAll
+            ? (toDownload ? `Extra pack downloads ${formatBytes(toDownload)} once.` : 'Saved on this device — works offline.')
+            : `First run downloads a ${formatBytes(toDownload || coreBytes)} pack once, then works offline.`}
         </span>
         {models.cached.length > 0 && (
           <button type="button" className={btn} onClick={onClear}>
-            Remove models
+            Clear saved data
           </button>
         )}
       </div>

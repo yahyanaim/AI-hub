@@ -617,8 +617,7 @@
   min-height: 0;
 }
 .launchRight .models {
-  flex: 1;
-  justify-content: space-between;
+  flex: 0 0 auto;
 }
 .dropZone {
   display: flex;
@@ -659,8 +658,8 @@
 }
 .pipelineStrip {
   display: grid;
-  gap: 0.5rem;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 0.55rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .pipeStep {
   display: flex;
@@ -828,6 +827,20 @@
   font-weight: 650;
   color: hsl(var(--foreground));
 }
+.useCaseList {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.35rem;
+}
+.useCaseList span {
+  padding: 0.35rem 0.55rem;
+  border-radius: 0.65rem;
+  border: 1px solid hsl(var(--border) / 0.65);
+  background: hsl(var(--background) / 0.55);
+  font-size: 0.69rem;
+  font-weight: 600;
+  color: hsl(var(--foreground));
+}
 .stagePills {
   display: inline-flex;
   align-items: center;
@@ -891,10 +904,33 @@
   letter-spacing: -0.02em;
 }
 .dropSub {
-  font-size: 0.78rem;
+  font-size: 0.8rem;
   color: hsl(var(--muted-foreground));
   max-width: 46ch;
   line-height: 1.55;
+}
+.dropCta {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+  padding: 0.52rem 1.15rem;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff7b1a, #e55600);
+  color: #fff;
+  font-size: 0.8rem;
+  font-weight: 700;
+  box-shadow: 0 10px 24px -10px #e55600aa;
+  transition: transform 0.16s ease, box-shadow 0.16s ease;
+}
+.dropZone:hover .dropCta {
+  transform: translateY(-1px);
+  box-shadow: 0 14px 28px -10px #e55600cc;
+}
+.emptyOutputTitle {
+  font-size: 0.92rem;
+  font-weight: 750;
+  color: hsl(var(--foreground));
 }
 .formatPills {
   display: flex;
@@ -1069,7 +1105,33 @@
   line-height: 1.45;
   color: hsl(var(--muted-foreground));
 }
+.advancedToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0.5rem 0.7rem;
+  border-radius: 0.75rem;
+  border: 1px dashed hsl(var(--border) / 0.8);
+  background: hsl(var(--secondary) / 0.35);
+  font-size: 0.73rem;
+  font-weight: 650;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  transition: border-color 0.15s, color 0.15s, background-color 0.15s;
+}
+.advancedToggle:hover {
+  border-color: #ff6b0066;
+  color: hsl(var(--foreground));
+  background: hsl(var(--secondary) / 0.6);
+}
+.advancedGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
 .modelsFoot {
+  margin-top: auto;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1150,7 +1212,7 @@
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .pipelineStrip {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
   }
   .previewMock {
     grid-template-columns: minmax(0, 1fr);
