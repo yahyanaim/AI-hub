@@ -55,6 +55,7 @@ jobs:
       - run: pnpm test:kits-expanded
       - run: pnpm test:kits-components
       - run: pnpm test:kits-pdf-render
+      - run: pnpm test:ocr-studio
       - run: pnpm lint
       - run: pnpm tsc --noEmit
       - run: pnpm build

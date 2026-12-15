@@ -1275,6 +1275,11 @@
     "category": "pdf"
   },
   {
+    "slug": "ocr-studio",
+    "name": "OCR Studio",
+    "category": "pdf"
+  },
+  {
     "slug": "pdf-studio",
     "name": "PDF Studio",
     "category": "pdf"

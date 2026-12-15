@@ -14,6 +14,10 @@ import { KitActions } from './KitActions'
 import styles from './workbench.module.css'
 import { IMAGE_TOOL_WORKBENCH_SLUGS } from '@/lib/kits/image-tools/config'
 import { FILE_TOOL_WORKBENCH_SLUGS } from '@/lib/kits/file-tools/fields'
+const OcrWorkbench = dynamic(
+  () => import('./ocr/OcrWorkbench').then((module) => module.OcrWorkbench),
+  { ssr: false, loading: () => <p className="p-6 text-sm text-muted-foreground">Opening OCR Studio…</p> },
+)
 const SocialWorkbench = dynamic(() => import('./social-media/SocialWorkbench'), {
   ssr: false,
   loading: () => <div className="m-5 h-44 animate-pulse rounded-2xl bg-muted/30" role="status" aria-label="Opening social tool" />,
@@ -154,6 +158,8 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
       <div className={styles.workspaceBody}>
         {online ? (
           <SocialWorkbench key={kit.slug} kit={kit} onStatus={setStatus} />
+        ) : kit.slug === 'ocr-studio' ? (
+          <OcrWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
         ) : kit.slug === 'latex-editor' ? (
           <KitLatexWorkbench />
         ) : kit.slug === 'totp-generator' ? (

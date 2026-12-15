@@ -1,0 +1,15 @@
+OCR Studio (AIHubTools Kits) — third-party notices
+
+Ketab OCR — https://github.com/iw4p/ketab-ocr — Apache License 2.0 (LICENSE-ketab-ocr.txt).
+The JavaScript modules in this folder (imgproc, bidi, detector, reader, layout, page, extras) are a browser port of
+Ketab OCR's Python code (ocr.py, bidi.py, book/text_lines.py, book/rules.py, book/footnotes.py, book/analyze.py,
+book/english.py, book/couplets.py, book/layout_detector.py, book/tables.py, book/searchable_pdf.py), modified for
+the browser. Changes: rewritten in JavaScript; OpenCV/NumPy operations re-implemented; reading order keeps lines that
+span two columns out of the column grouping; page orientation detection added.
+
+Ketab OCR models — https://huggingface.co/iw4p/ketab-ocr, revision be242846e44186d500231c10f3ec3f9a5e43c535,
+Apache License 2.0. They are downloaded by the user's browser from Hugging Face and are not redistributed here.
+book/lines.onnx and book/english.onnx are PaddleOCR PP-OCRv5 models (Apache-2.0); book/layout.onnx is an
+RT-DETRv2 layout model (Apache-2.0), as listed on the model card.
+
+ONNX Runtime Web — https://github.com/microsoft/onnxruntime — MIT License (served from /kits-assets/ocr/).
