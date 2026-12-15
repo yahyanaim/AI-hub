@@ -7,11 +7,11 @@ import { safeJsonLd } from '@/lib/json-ld'
 const baseUrl = SITE_URL
 
 export const metadata: Metadata = {
-  title: 'Find AI Tools by Goal - Describe It, Get Matches',
+  title: 'Find by Goal',
   description:
-    'Start with your goal and get matched AI tools from our catalogue. See why each matched, compare pricing, or ask the AI for guidance. Free, no account needed.',
+    'Describe your goal and get matched AI tools from our curated catalogue with clear match reasons and pricing comparisons. Free, no account needed.',
   openGraph: {
-    title: 'Find AI Tools by Goal - AIHubTools',
+    title: 'Find AI Tools by Goal | AIHubTools',
     description:
       'Describe what you want to accomplish and get matched tools with honest match reasons.',
     url: `${baseUrl}/find-by-goal`,
@@ -22,7 +22,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Find AI Tools by Goal - AIHubTools',
+    title: 'Find AI Tools by Goal | AIHubTools',
     description: 'Describe your goal, get matched AI tools with match reasons.',
     images: [SITE_HERO_IMAGE],
   },

@@ -11,12 +11,23 @@ import { FooterGate } from '@/components/layout/FooterGate'
 import { SupportReminder } from '@/components/layout/SupportReminder'
 import { GlobalModals } from '@/components/layout/GlobalModals'
 import { Analytics } from '@vercel/analytics/react'
+import { SpeedInsights } from '@vercel/speed-insights/next'
 import { PageviewTracker } from '@/components/analytics/PageviewTracker'
 import { ChatBotClient as ChatBot } from '@/components/chat/ChatBotClient'
 import { safeJsonLd } from '@/lib/json-ld'
 import seedCounts from '@/lib/seed-counts.json'
+import { KITS } from '@/lib/kits/catalog'
 
 const roundDownTen = (n: number) => `${(Math.floor(n / 10) * 10).toLocaleString('en-US')}+`
+const kitsCount = KITS.length
+const totalResourcesLabel = roundDownTen(
+  seedCounts.tools +
+    seedCounts.devtools +
+    seedCounts.repos +
+    seedCounts.courses +
+    seedCounts.offers +
+    kitsCount
+)
 
 const jakarta = Plus_Jakarta_Sans({
   subsets: ['latin'],
@@ -39,11 +50,10 @@ export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
   applicationName: 'AIHubTools',
   title: {
-    default: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
-    template: '%s, AIHubTools',
+    default: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
+    template: '%s | AIHubTools',
   },
-  description:
-    'AIHubTools is a community-driven platform to discover the best AI tools, developer tools, editing tools, coding courses, and free AI career advisor resources in Morocco and worldwide.',
+  description: `Discover ${totalResourcesLabel} curated AI tools, developer tools, ${kitsCount} free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.`,
   authors: [{ name: 'Yahia Naim' }],
   creator: 'Yahia Naim',
   publisher: 'AIHubTools',
@@ -60,16 +70,18 @@ export const metadata: Metadata = {
   },
   icons: {
     icon: [
-      { url: '/icons/favicon-192.png?v=5', sizes: '192x192', type: 'image/png' },
-      { url: '/icons/favicon-512.png?v=5', sizes: '512x512', type: 'image/png' },
+      { url: '/favicon.ico', sizes: 'any' },
+      { url: '/icons/favicon-48.png?v=6', sizes: '48x48', type: 'image/png' },
+      { url: '/icons/favicon-96.png?v=6', sizes: '96x96', type: 'image/png' },
+      { url: '/icons/favicon-192.png?v=6', sizes: '192x192', type: 'image/png' },
+      { url: '/icons/favicon-512.png?v=6', sizes: '512x512', type: 'image/png' },
     ],
-    shortcut: [{ url: '/icons/favicon-192.png?v=5', type: 'image/png' }],
-    apple: [{ url: '/icons/icon-180.png?v=5', sizes: '180x180', type: 'image/png' }],
+    shortcut: [{ url: '/favicon.ico' }],
+    apple: [{ url: '/icons/icon-180.png?v=6', sizes: '180x180', type: 'image/png' }],
   },
   openGraph: {
-    title: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
-    description:
-      'Discover the best AI tools, developer tools, editing tools, coding courses, and free AI career advisor on AIHubTools, built in Morocco for developers and students worldwide.',
+    title: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
+    description: `Discover ${totalResourcesLabel} curated AI tools, developer tools, ${kitsCount} free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.`,
     url: baseUrl,
     siteName: 'AIHubTools',
     type: 'website',
@@ -79,15 +91,14 @@ export const metadata: Metadata = {
         url: SITE_HERO_IMAGE,
         width: 1200,
         height: 630,
-        alt: 'AIHubTools, Discover AI Tools, Dev Tools & Courses',
+        alt: 'AIHubTools — Discover AI Tools, Dev Tools, Free Kits & Courses',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AIHubTools, AI Tools, Dev Tools & Courses',
-    description:
-      'Community-driven directory of AI tools, dev tools, editing tools, courses, and free AI career advisor.',
+    title: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
+    description: `Community-driven directory of AI tools, dev tools, ${kitsCount} free browser kits, coding courses, offers, and a free AI Career Advisor.`,
     images: [SITE_HERO_IMAGE],
     creator: '@yahianaim',
   },
@@ -129,9 +140,9 @@ export default function RootLayout({
               '@type': 'WebSite',
               '@id': `${baseUrl}/#website`,
               name: 'AIHubTools',
-              alternateName: ['AI Hub Tools', 'AIHubTools', 'aihubtools.ma'],
+              alternateName: ['AI Hub Tools', 'aihubtools.ma'],
               url: baseUrl,
-              description: 'AIHubTools is a community-driven directory of AI tools, developer tools, editing tools, coding courses, developer offers, and a free AI Career Advisor, built in Morocco for builders worldwide.',
+              description: `AIHubTools is a community-driven directory of ${totalResourcesLabel} AI tools, developer tools, ${kitsCount} free browser kits, editing tools, coding courses, developer offers, and a free AI Career Advisor — built in Morocco for builders worldwide.`,
               inLanguage: 'en',
               publisher: { '@id': `${baseUrl}/#organization` },
               potentialAction: {
@@ -162,24 +173,33 @@ export default function RootLayout({
               '@type': 'Organization',
               '@id': `${baseUrl}/#organization`,
               name: 'AIHubTools',
-              alternateName: ['AI Hub Tools', 'AI Hunt'],
+              alternateName: ['AI Hub Tools', 'aihubtools.ma'],
               url: baseUrl,
-              description: 'Community-curated directory of AI tools, developer tools, free online editing tools, courses, student perks, and an AI Career Advisor. Built in Morocco for learners and builders worldwide.',
+              description: 'Community-curated directory of AI tools, developer tools, free browser kits, editing tools, coding courses, student perks, and an AI Career Advisor. Built in Morocco for learners and builders worldwide.',
               areaServed: ['Morocco', 'Worldwide'],
-              knowsAbout: ['Artificial Intelligence Tools', 'Developer Tools', 'Online Editing Tools', 'Coding Courses', 'Student Tech Perks', 'Career Roadmaps'],
+              knowsAbout: ['Artificial Intelligence Tools', 'Developer Tools', 'Free Online Browser Kits', 'Online Editing Tools', 'Coding Courses', 'Student Tech Perks', 'Career Roadmaps'],
               logo: {
                 '@type': 'ImageObject',
-                url: `${baseUrl}/icons/favicon-192.png`,
-                width: 192,
-                height: 192,
+                url: `${baseUrl}/icons/favicon-512.png`,
+                width: 512,
+                height: 512,
               },
               founder: {
                 '@type': 'Person',
                 name: 'Yahia Naim',
+                sameAs: [
+                  'https://www.crunchbase.com/person/yahia-naim',
+                  'https://github.com/yahyanaim',
+                  'https://x.com/yahianaim',
+                ],
               },
               sameAs: [
+                'https://www.crunchbase.com/organization/aihubtools',
+                'https://www.indiehackers.com/product/aihubtools',
                 'https://github.com/yahyanaim/AI-hub',
                 'https://x.com/yahianaim',
+                'https://www.instagram.com/yahia_naiiiim/',
+                'https://www.facebook.com/yaaahya.naim/',
               ],
             }),
           }}
@@ -194,13 +214,6 @@ export default function RootLayout({
               '@id': `${baseUrl}/#navigation`,
               name: 'AIHubTools Main Navigation',
               itemListElement: [
-                {
-                  '@type': 'SiteNavigationElement',
-                  position: 7,
-                  name: 'Kits',
-                  description: 'Free browser tools for images, PDFs, code, text and everyday work.',
-                  url: `${baseUrl}/kits`,
-                },
                 {
                   '@type': 'SiteNavigationElement',
                   position: 1,
@@ -218,30 +231,44 @@ export default function RootLayout({
                 {
                   '@type': 'SiteNavigationElement',
                   position: 3,
+                  name: 'Kits',
+                  description: `${kitsCount} free browser tools for images, PDFs, code, text, and everyday work.`,
+                  url: `${baseUrl}/kits`,
+                },
+                {
+                  '@type': 'SiteNavigationElement',
+                  position: 4,
+                  name: 'Courses',
+                  description: `Learn AI, coding, and data skills with ${roundDownTen(seedCounts.courses)} curated free and certificate courses.`,
+                  url: `${baseUrl}/courses`,
+                },
+                {
+                  '@type': 'SiteNavigationElement',
+                  position: 5,
+                  name: 'Offers',
+                  description: 'Student perks, free cloud credits, fellowships, and developer offers.',
+                  url: `${baseUrl}/offers`,
+                },
+                {
+                  '@type': 'SiteNavigationElement',
+                  position: 6,
+                  name: 'AI Career Advisor',
+                  description: 'Free AI Career Advisor, ATS CV builder, interactive learning calendar, and portfolio studio.',
+                  url: `${baseUrl}/chat`,
+                },
+                {
+                  '@type': 'SiteNavigationElement',
+                  position: 7,
                   name: 'Editing Tools',
                   description: `Explore ${roundDownTen(seedCounts.repos)} free online photo, video, PDF, design, and audio editing tools.`,
                   url: `${baseUrl}/edittools`,
                 },
                 {
                   '@type': 'SiteNavigationElement',
-                  position: 4,
-                  name: 'Courses',
-                  description: `Learn AI, SQL, coding, and data skills with ${roundDownTen(seedCounts.courses)} curated free and certificate courses.`,
-                  url: `${baseUrl}/courses`,
-                },
-                {
-                  '@type': 'SiteNavigationElement',
-                  position: 5,
-                  name: 'AI Career Advisor',
-                  description: 'Free AI Career Advisor, ATS CV builder, and developer portfolio studio.',
-                  url: `${baseUrl}/chat`,
-                },
-                {
-                  '@type': 'SiteNavigationElement',
-                  position: 6,
-                  name: 'Offers',
-                  description: 'Student perks, free cloud credits, fellowships, and developer offers.',
-                  url: `${baseUrl}/offers`,
+                  position: 8,
+                  name: 'About',
+                  description: 'Learn how AIHubTools curates tools, courses, kits, and scholarships in Morocco and worldwide.',
+                  url: `${baseUrl}/about`,
                 },
               ],
             }),
@@ -265,11 +292,14 @@ export default function RootLayout({
               <div className="container-page">
                 <SupportReminder />
               </div>
+            </ChatBare>
+            <ChatBare showInKits>
               <FooterGate />
             </ChatBare>
           </div>
           <GlobalModals />
           <Analytics />
+          <SpeedInsights />
           <PageviewTracker />
           {process.env.NEXT_PUBLIC_GA_ID && (
             <>

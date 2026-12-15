@@ -502,7 +502,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
                 <button type="button" className={btn} disabled={!result} onClick={() => copy(fullText, 'Page text')}>Copy page</button>
                 {pagesDone.length > 1 && <button type="button" className={btn} onClick={() => copy(plainText(donePages()), 'All pages')}>Copy all</button>}
               </div>
-              <dl className={styles.stats}>
+              <dl className={styles.stats} aria-label="Page statistics">
                 <Stat label="Lines" value={stats ? String(stats.lines) : '—'} />
                 <Stat label="Columns" value={stats ? String(stats.columns) : '—'} />
                 <Stat label="Model confidence" value={stats ? (stats.confidence === null ? 'PDF text' : `${(stats.confidence * 100).toFixed(1)}%`) : '—'} hint="Mean per-letter probability from the model. It is not measured accuracy." />

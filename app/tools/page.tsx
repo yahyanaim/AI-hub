@@ -15,21 +15,21 @@ const topTools = getTopTools(10)
 const firstPage = toolsFirstPage()
 
 export const metadata: Metadata = {
-  title: 'Best AI Tools - Free Directory to Browse & Discover',
-  description: 'Discover the best AI tools in one free directory. Browse by category: coding, writing, image, video, audio and productivity. Community-ranked with new tools added regularly.',
+  title: 'AI Tools',
+  description: 'Discover 1,300+ free and community-ranked AI tools for coding, writing, image, video, audio, and productivity on AIHubTools.',
   openGraph: {
-    title: 'Best AI Tools Directory',
-    description: 'Discover the best free AI tools by category: coding, writing, design, video, productivity and more. Ranked by the community.',
+    title: 'AI Tools | AIHubTools',
+    description: 'Discover 1,300+ free and community-ranked AI tools by category: coding, writing, design, video, productivity, and more.',
     url: `${baseUrl}/tools`,
     siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AIHubTools Tools' }],
+    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AI Tools Directory on AIHubTools' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Best AI Tools Directory - AIHubTools',
-    description: 'Discover the best free AI tools, ranked by the community.',
+    title: 'AI Tools | AIHubTools',
+    description: 'Discover 1,300+ free and community-ranked AI tools across every category.',
     images: [SITE_HERO_IMAGE],
   },
   alternates: { canonical: `${baseUrl}/tools` },

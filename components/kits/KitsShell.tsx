@@ -49,6 +49,7 @@ export function KitsShell({ children }: { children: React.ReactNode }) {
     <div
       ref={shell}
       className={styles.appShell}
+      data-directory-root={pathname === '/kits' ? 'true' : undefined}
       data-collapsed={collapsed}
       data-mobile-open={mobileOpen}
     >

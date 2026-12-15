@@ -8,8 +8,6 @@ import { PromptLeakGuard, PROMPT_LEAK_REFUSAL, MODEL_IDENTITY_REPLY } from '@/li
 import { buildModelConversation, signAssistantReply, stripLinks, type IncomingTurn } from '@/lib/server/chat-context'
 import { isModelIdentityRequest, isPromptExtractionRequest } from '@/lib/server/prompt-extraction'
 import { getBudgetConfig } from '@/lib/server/budget-config'
-import { LATEX_EDITOR_SYSTEM_PROMPT } from '@/lib/server/latex-prompt'
-import { readLatexAiContext } from '@/lib/latex/ai'
 import { recordAdminMetric, recordAdminMetricWithActiveVisitor } from '@/lib/server/admin-metrics'
 import { checkExpensiveAiBotGuard } from '@/lib/server/bot-guard'
 import { isChatLocked } from '@/lib/server/chat-lock'
@@ -196,10 +194,8 @@ export async function POST(request: Request) {
     // 400 requests and canned prompt-extraction refusals never burn global quota.
     const body = await request.json().catch(() => null)
     const { messages } = body ?? {}
-    const isLatexRequest = body?.mode === 'latex'
-    const latex = isLatexRequest ? readLatexAiContext(body?.latex) : null
-    if (isLatexRequest && !latex) {
-      return jsonErr({ error: 'Select LaTeX source of up to 14,000 characters and try again.' }, 400)
+    if (body?.mode === 'latex') {
+      return jsonErr({ error: 'The LaTeX editor is available in Kits.' }, 400)
     }
 
     if (
@@ -302,7 +298,7 @@ export async function POST(request: Request) {
 
     // Attached CV (parsed text from the client) rides along in memory for the
     // request only — included as context, never persisted anywhere.
-    const cvRaw = !isLatexRequest && typeof (body as { cv?: unknown })?.cv === 'string' ? (body as { cv: string }).cv : ''
+    const cvRaw = typeof (body as { cv?: unknown })?.cv === 'string' ? (body as { cv: string }).cv : ''
     const cv = cvRaw.length > MAX_CV_CHARS ? cvRaw.slice(0, MAX_CV_CHARS) : cvRaw
 
     // Live GitHub snapshot when the user shared a github.com link recently.
@@ -310,7 +306,7 @@ export async function POST(request: Request) {
       .slice(-4)
       .map((m: { role: string; content: string }) => (m.role === 'user' ? m.content : ''))
       .join(' ')
-    const ghSnapshot = isLatexRequest ? null : await githubSnapshotFromText(recentUserText)
+    const ghSnapshot = await githubSnapshotFromText(recentUserText)
 
     const primaryModel = process.env.NVIDIA_MODEL || DEFAULT_CHAT_MODEL
 
@@ -320,13 +316,13 @@ export async function POST(request: Request) {
     // burn 6k-11k thinking tokens reconciling Phase 0 vs ATS CV instructions).
     const lastUserMsg =
       [...conversation].reverse().find((m: { role: string }) => m.role === 'user')?.content || ''
-    const isAtsRequest = !isLatexRequest && detectAtsCvIntent(String(lastUserMsg), {
+    const isAtsRequest = detectAtsCvIntent(String(lastUserMsg), {
       hasCv: Boolean(cv),
       messageCount: conversation.length,
     })
 
-    const activeBasePrompt = isLatexRequest ? LATEX_EDITOR_SYSTEM_PROMPT : isAtsRequest ? ATS_CV_SYSTEM_PROMPT : SYSTEM_PROMPT
-    const effectiveConversation = isLatexRequest ? conversation.slice(-2) : isAtsRequest ? conversation.slice(-4) : conversation
+    const activeBasePrompt = isAtsRequest ? ATS_CV_SYSTEM_PROMPT : SYSTEM_PROMPT
+    const effectiveConversation = isAtsRequest ? conversation.slice(-4) : conversation
 
     // Only the app's own rules carry system authority. Both the attached CV and
     // the GitHub snapshot ALWAYS ride inside <untrusted_context> in the user turn
@@ -336,7 +332,6 @@ export async function POST(request: Request) {
     const modelConversation = buildModelConversation(effectiveConversation, {
       cv,
       githubSnapshot: ghSnapshot,
-      latex: latex || undefined,
     })
 
     const upstreamControllers = new Set<AbortController>()

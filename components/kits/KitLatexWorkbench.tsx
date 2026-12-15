@@ -1,10 +1,10 @@
 'use client'
 
 import dynamic from 'next/dynamic'
-import { useRouter } from 'next/navigation'
+import { useApp } from '@/lib/store'
 
 const Editor = dynamic(
-  () => import('@/components/chat/latex/LatexWorkspace').then((module) => module.LatexWorkspace),
+  () => import('./latex/LatexWorkspace').then((module) => module.LatexWorkspace),
   {
     ssr: false,
     loading: () => (
@@ -16,15 +16,7 @@ const Editor = dynamic(
 )
 
 export function KitLatexWorkbench() {
-  const router = useRouter()
-  return (
-    <Editor
-      embedded
-      owner="kits-local"
-      aiAvailable={false}
-      fullscreen
-      onClose={() => router.push('/kits')}
-      onToggleFullscreen={() => {}}
-    />
-  )
+  const { currentUser } = useApp()
+  const legacyOwner = currentUser?.username.toLowerCase() || 'guest'
+  return <Editor key={legacyOwner} legacyOwner={legacyOwner} />
 }

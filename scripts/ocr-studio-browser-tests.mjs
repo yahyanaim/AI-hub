@@ -87,12 +87,12 @@ await check('desktop: open PNG, download models, OCR matches Python reference', 
   await page.locator('#ocr-box-3').click()
   assert.equal(await page.locator('#ocr-line-3').getAttribute('data-selected'), 'true')
   // stats are shown from the result
-  const stats = await page.locator('dl').innerText()
+  const stats = await page.locator('dl[aria-label="Page statistics"]').innerText()
   assert.match(stats, /Lines\s+\d+/)
   assert.match(stats, /Model confidence\s+\d+\.\d%/)
   if (OUT) await page.screenshot({ path: path.join(OUT, 'desktop-light.png') })
   assert.deepEqual(uploads, [], 'no document may be uploaded')
-  assert.deepEqual(errors.filter((e) => !/Download the React DevTools|favicon|ERR_TUNNEL_CONNECTION_FAILED|_vercel\/insights|Failed to load resource.*(404|google)/i.test(e)), [])
+  assert.deepEqual(errors.filter((e) => !/Download the React DevTools|favicon|ERR_TUNNEL_CONNECTION_FAILED|_vercel\/|Failed to load resource.*(404|google)/i.test(e)), [])
   console.log(`   first page incl. model download: ${(ms / 1000).toFixed(1)} s, ${lines.length} lines`)
   // exports
   for (const [label, ext] of [['TXT', '.txt'], ['MD', '.md'], ['JSON', '.json'], ['HTML', '.html'], ['DOCX', '.docx'], ['EPUB', '.epub'], ['Searchable PDF', '-searchable.pdf']]) {

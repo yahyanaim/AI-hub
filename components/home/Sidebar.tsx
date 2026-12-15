@@ -16,27 +16,43 @@ export function Sidebar({
   const { tools } = useApp()
 
   const allCategories = useMemo(() => {
-    if (tools.length === 0 && initialCategoryCounts) {
-      return Object.entries(TOOL_CATEGORY_LABELS).map(([key, label]) => ({
-        key,
-        label,
-        type: 'tools' as const,
-        count: initialCategoryCounts[key] ?? 0,
-      }))
-    }
-    const counts = new Map<string, number>()
-    for (const t of tools) counts.set(t.category, (counts.get(t.category) ?? 0) + 1)
-    return Object.entries(TOOL_CATEGORY_LABELS).map(([key, label]) => ({
-      key,
-      label,
-      type: 'tools' as const,
-      count: counts.get(key) ?? 0,
-    }))
+    const raw =
+      tools.length === 0 && initialCategoryCounts
+        ? Object.entries(TOOL_CATEGORY_LABELS).map(([key, label]) => ({
+            key,
+            label,
+            type: 'tools' as const,
+            count: initialCategoryCounts[key] ?? 0,
+          }))
+        : (() => {
+            const counts = new Map<string, number>()
+            for (const t of tools) counts.set(t.category, (counts.get(t.category) ?? 0) + 1)
+            return Object.entries(TOOL_CATEGORY_LABELS).map(([key, label]) => ({
+              key,
+              label,
+              type: 'tools' as const,
+              count: counts.get(key) ?? 0,
+            }))
+          })()
+    // Hide empty categories (e.g. count === 0) so users never land on an empty filter.
+    return raw.filter((cat) => cat.count > 0)
   }, [tools, initialCategoryCounts])
 
-  const topTools = useMemo(() => {
+  // Distinct from "Today's top tools" (which shows the top 6 by upvotes) so the
+  // sidebar always highlights fresh/rising picks instead of repeating the same 5 cards.
+  const trendingTools = useMemo(() => {
     const src = tools.length ? tools : initialTools
-    return [...src].sort((a, b) => b.upvotes - a.upvotes).slice(0, 5)
+    const byUpvotes = [...src].sort((a, b) => b.upvotes - a.upvotes)
+    const topSixIds = new Set(byUpvotes.slice(0, 6).map((t) => t.id))
+    const remaining = byUpvotes.filter((t) => !topSixIds.has(t.id))
+    const pool = remaining.length >= 5 ? remaining : byUpvotes
+    return [...pool]
+      .sort((a, b) => {
+        const scoreA = (a.featured ? 150 : 0) + a.bookmarks * 1.2 + a.upvotes * 0.6
+        const scoreB = (b.featured ? 150 : 0) + b.bookmarks * 1.2 + b.upvotes * 0.6
+        return scoreB - scoreA
+      })
+      .slice(0, 5)
   }, [tools, initialTools])
 
   return (
@@ -77,7 +93,7 @@ export function Sidebar({
           Trending Tools
         </h3>
         <div className="space-y-2">
-          {topTools.map((tool, i) => (
+          {trendingTools.map((tool, i) => (
             <Link
               key={tool.id}
               href={`/tools/${tool.category}/${tool.slug}`}
@@ -109,20 +125,20 @@ export function Sidebar({
         </h3>
         <div className="space-y-2.5">
           <Link
+            href="/kits"
+            className="liquid-glass-btn-accent group/kits flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-semibold active:scale-[0.98]"
+          >
+            <FacetedGlyph kind="grid" className="h-4 w-4 group-hover/kits:hidden" />
+            <FacetedGlyph kind="grid" onAccent className="hidden h-4 w-4 group-hover/kits:block" />
+            Explore Free Kits
+          </Link>
+          <Link
             href="/submit"
             className="liquid-glass-btn-accent group/submit flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-semibold active:scale-[0.98]"
           >
             <FacetedGlyph kind="star" className="h-4 w-4 group-hover/submit:hidden" />
             <FacetedGlyph kind="star" onAccent className="hidden h-4 w-4 group-hover/submit:block" />
             Submit a Tool
-          </Link>
-          <Link
-            href="/edittools"
-            className="liquid-glass-btn-accent group/repos flex items-center gap-3 rounded-full px-4 py-2.5 text-sm font-semibold active:scale-[0.98]"
-          >
-            <FacetedGlyph kind="repository" className="h-4 w-4 group-hover/repos:hidden" />
-            <FacetedGlyph kind="repository" onAccent className="hidden h-4 w-4 group-hover/repos:block" />
-            Browse Repos
           </Link>
         </div>
       </div>

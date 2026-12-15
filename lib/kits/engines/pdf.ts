@@ -1,3 +1,4 @@
+import type { PDFPageProxy } from 'pdfjs-dist'
 import type { KitContext, KitFile, KitInput, KitResult } from '../types'
 import {
   escapeHtml,
@@ -40,7 +41,16 @@ export async function openRenderedPDF(file: Blob, password = '') {
     cMapPacked: true,
     standardFontDataUrl: '/kits-assets/standard_fonts/',
   })
-  return task.promise
+  try {
+    return await task.promise
+  } catch (error) {
+    await task.destroy().catch(() => {})
+    throw error
+  }
+}
+export async function readPDFPageText(page: Pick<PDFPageProxy, 'getTextContent'>) {
+  const { items } = await page.getTextContent()
+  return items.map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : '')).join('')
 }
 async function decryptBytes(file: File, password: string) {
   const bytes = new Uint8Array(await file.arrayBuffer())
@@ -186,13 +196,7 @@ export async function runPDF(
       if (textOnly) {
         const pages: string[] = []
         for (const index of indices) {
-          const page = await source.getPage(index + 1),
-            content = await page.getTextContent()
-          pages.push(
-            content.items
-              .map((item) => ('str' in item ? item.str + (item.hasEOL ? '\n' : ' ') : ''))
-              .join(''),
-          )
+          pages.push(await readPDFPageText(await source.getPage(index + 1)))
         }
         const text = pages.join('\n\n')
         if (slug === 'pdf-word-counter')

@@ -10,7 +10,7 @@ import { cn } from '@/lib/utils'
 import { Markdown } from '@/components/ui/Markdown'
 import { Avatar } from '@/components/ui/Avatar'
 import { AtsCvPreview, exportAtsPdf, normalizeAtsBody, stripMd, triggerPdfDownload } from '@/lib/chat/ats-cv'
-import { detectLearningCalendarIntent, stripClientUiTokens } from '@/lib/chat/intent'
+import { detectLearningCalendarIntent, parseSchedulePreferencesFromText, stripClientUiTokens } from '@/lib/chat/intent'
 import { readChatReply } from '@/lib/chat/stream'
 import { fetchAuthMe, invalidateAuthMeCache } from '@/lib/client/auth-me'
 import { getTurnstileHeaders } from '@/lib/client/turnstile'
@@ -33,14 +33,6 @@ const RoadmapCalendarWorkspace = dynamic(
         Loading interactive calendar…
       </div>
     ),
-  }
-)
-
-const LatexWorkspace = dynamic(
-  () => import('@/components/chat/latex/LatexWorkspace').then((module) => module.LatexWorkspace),
-  {
-    ssr: false,
-    loading: () => <div className="flex h-full items-center justify-center p-6 text-xs text-muted-foreground">Opening LaTeX editor…</div>,
   }
 )
 
@@ -192,22 +184,6 @@ export default function ChatPage() {
   const [error, setError] = useState('')
   const [retryPrompt, setRetryPrompt] = useState<string | null>(null)
   const [sidebarOpen, setSidebarOpen] = useState(true)
-  const [latexOpen, setLatexOpen] = useState(false)
-  const [latexFullscreen, setLatexFullscreen] = useState(false)
-  useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('tool') === 'latex') {
-      setLatexOpen(true)
-      setLatexFullscreen(true)
-      setSidebarOpen(false)
-    }
-  }, [])
-  function openLatexEditor() {
-    setLatexOpen(true)
-    setSidebarOpen(false)
-    setOpenDocId(null)
-    setOpenPortfolio(null)
-    setOpenRoadmapId(null)
-  }
   const [isMobile, setIsMobile] = useState(false)
   const [searchOpen, setSearchOpen] = useState(false)
   const [search, setSearch] = useState('')
@@ -266,12 +242,6 @@ export default function ChatPage() {
   const [roadmapSaving, setRoadmapSaving] = useState(false)
   const [roadmapBuilderOpen, setRoadmapBuilderOpen] = useState(false)
   const [roadmapBuilderDefaults, setRoadmapBuilderDefaults] = useState<RoadmapBuilderDefaults | undefined>(undefined)
-  useEffect(() => {
-    if (openDocId || openPortfolio || openRoadmapId) {
-      setLatexOpen(false)
-      setLatexFullscreen(false)
-    }
-  }, [openDocId, openPortfolio, openRoadmapId])
   const [chatReschedulePreview, setChatReschedulePreview] = useState<{
     roadmapId: string
     preview: ReschedulePreview
@@ -1393,14 +1363,7 @@ export default function ChatPage() {
               return 'UTC'
             }
           })()
-          const hrsMatch = text.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\s*(?:\/|per|a)?\s*day/i)
-          const monthsMatch = text.match(/(\d+)\s*[- ]?\s*months?/i)
-          const weeksMatch = text.match(/(\d+)\s*[- ]?\s*weeks?/i)
-          const targetWeeks = weeksMatch?.[1]
-            ? Math.max(2, Math.min(24, Number.parseInt(weeksMatch[1], 10) || 8))
-            : monthsMatch?.[1]
-              ? Math.max(4, Math.min(24, (Number.parseInt(monthsMatch[1], 10) || 2) * 4))
-              : 8
+          const parsedPrefs = parseSchedulePreferencesFromText(`${messages.map((m) => m.content).join('\n')}\n${text}`)
           const summaryParts = [latestDoc?.body.slice(0, 2000), cvText ? `CV background:\n${cvText.slice(0, 1500)}` : '', text]
             .filter(Boolean)
             .join('\n\n')
@@ -1410,10 +1373,11 @@ export default function ChatPage() {
             signal: calAbort.signal,
             body: JSON.stringify({
               careerObjective: inferredCareer.slice(0, 120),
-              hoursPerDay: hrsMatch?.[1] ? Math.max(0.5, Math.min(8, Number.parseFloat(hrsMatch[1]) || 2)) : 2,
-              targetWeeks,
+              hoursPerDay: parsedPrefs.hoursPerDay,
+              targetWeeks: parsedPrefs.targetWeeks,
+              availableDays: parsedPrefs.availableDays,
               timezone: detectedTz,
-              pricingPreference: /\bpaid\b/i.test(text) ? 'any' : 'free',
+              pricingPreference: parsedPrefs.pricingPreference,
               conversationSummary: summaryParts.slice(0, 4500),
             }),
           })
@@ -1634,14 +1598,7 @@ export default function ChatPage() {
               }
             })()
             const convoJoined = withUser.map((m) => m.content).join('\n')
-            const hrsMatch = convoJoined.match(/(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)\s*(?:\/|per|a)?\s*day/i)
-            const monthsMatch = `${docTitle} ${convoJoined}`.match(/(\d+)\s*[- ]?\s*months?/i)
-            const weeksMatch = `${docTitle} ${convoJoined}`.match(/(\d+)\s*[- ]?\s*weeks?/i)
-            const targetWeeks = weeksMatch?.[1]
-              ? Math.max(2, Math.min(24, Number.parseInt(weeksMatch[1], 10) || 8))
-              : monthsMatch?.[1]
-                ? Math.max(4, Math.min(24, (Number.parseInt(monthsMatch[1], 10) || 2) * 4))
-                : 8
+            const parsedPrefs = parseSchedulePreferencesFromText(`${docTitle}\n${convoJoined}`)
             const careerGoal =
               docTitle.replace(/^.*?[-—:]\s*/, '').replace(/roadmap/i, '').trim() ||
               docTitle
@@ -1651,10 +1608,11 @@ export default function ChatPage() {
               signal: abortController.signal,
               body: JSON.stringify({
                 careerObjective: careerGoal.slice(0, 120),
-                hoursPerDay: hrsMatch?.[1] ? Math.max(0.5, Math.min(8, Number.parseFloat(hrsMatch[1]) || 2)) : 2,
-                targetWeeks,
+                hoursPerDay: parsedPrefs.hoursPerDay,
+                targetWeeks: parsedPrefs.targetWeeks,
+                availableDays: parsedPrefs.availableDays,
                 timezone: detectedTz,
-                pricingPreference: 'free',
+                pricingPreference: parsedPrefs.pricingPreference,
                 conversationSummary: docBody.slice(0, 4500),
                 fast: true,
               }),
@@ -2479,7 +2437,6 @@ export default function ChatPage() {
       >
         {cvBusy ? <FacetedGlyph kind="spinner" className="h-4 w-4 animate-spin" /> : <FacetedGlyph kind="attachment" className="h-4 w-4" />}
       </button>
-      <button type="button" onClick={openLatexEditor} className="liquid-glass-control flex h-8 shrink-0 items-center justify-center gap-1.5 rounded-full px-2.5 text-xs font-semibold text-brand-orange" aria-label="Open LaTeX editor" title="Edit LaTeX files and compile a PDF locally"><FacetedGlyph kind="repository" size={14} /><span className="hidden sm:inline">LaTeX</span></button>
       <textarea
         ref={inputRef}
         rows={1}
@@ -2766,37 +2723,6 @@ export default function ChatPage() {
   )
 
   // ---- Not signed in: require the account --------------------------------
-  const latexPane = latexOpen && accountChecked ? (
-    <div className={cn(
-      'liquid-glass-sidebar flex min-h-0 flex-col overflow-hidden border-l border-white/60 dark:border-white/10',
-      latexFullscreen || !username
-        ? 'fixed inset-0 z-50 h-dvh w-full rounded-none'
-        : 'absolute inset-y-0 right-0 z-40 w-full md:relative md:z-auto md:h-full md:shrink-0 md:w-[min(1120px,76vw)]'
-    )}>
-      <LatexWorkspace
-        key={username || 'guest'}
-        owner={username || 'guest'}
-        aiAvailable={Boolean(username) && !chatLocked}
-        aiUnavailableReason={!username
-          ? 'Sign in to use AI assistance. Editing and PDF compilation work locally.'
-          : chatLocked
-            ? 'AI assistance is temporarily locked by the administrator. Local editing and compilation remain available.'
-            : undefined}
-        fullscreen={latexFullscreen || !username}
-        onToggleFullscreen={() => {
-          if (!username) {
-            setLatexOpen(false)
-            setLatexFullscreen(false)
-          } else setLatexFullscreen((value) => !value)
-        }}
-        onClose={() => { setLatexOpen(false); setLatexFullscreen(false) }}
-      />
-    </div>
-  ) : null
-
-  if (!accountChecked && latexOpen) return <div className="flex h-dvh items-center justify-center text-xs text-muted-foreground">Opening your LaTeX workspace…</div>
-  if (accountChecked && !username && latexOpen) return latexPane
-
   if (accountChecked && !username) {
     const submitChatAuth = async (e: React.FormEvent) => {
       e.preventDefault()
@@ -2883,9 +2809,9 @@ export default function ChatPage() {
           <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-brand-orange/10">
             <FacetedGlyph kind="message" className="h-6 w-6 text-brand-orange" />
           </div>
-          <h1 className="text-center text-lg font-bold text-foreground">
+          <h2 className="text-center text-lg font-bold text-foreground">
             {signupMode === 'signup' ? 'Create your account' : 'Sign in to AIHubTools'}
-          </h1>
+          </h2>
           <p className="mt-2 text-center text-sm text-muted-foreground">
             Your account &amp; monthly quota stay synced across every browser.
           </p>
@@ -2961,7 +2887,6 @@ export default function ChatPage() {
               {signupBusy ? 'Please wait...' : signupMode === 'signup' ? 'Create account' : 'Sign in'}
             </button>
           </form>
-          <button type="button" onClick={openLatexEditor} className="liquid-glass-btn mt-4 flex w-full items-center justify-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold"><FacetedGlyph kind="repository" size={14} />Open LaTeX editor<span className="font-normal text-muted-foreground">· Local workspace</span></button>
         </div>
       </div>
     )
@@ -3297,11 +3222,10 @@ export default function ChatPage() {
         )}
       </div>
 
-      {latexPane}
       {/* ---- Document pane (ChatGPT canvas-style: sits beside the chat on
             desktop, full-screen on mobile) ---------------------------------- */}
       <AnimatePresence>
-        {openDoc && !latexOpen && (
+        {openDoc && (
           <motion.div
             key="doc-panel"
             initial={{ x: '100%' }}
@@ -3486,7 +3410,7 @@ export default function ChatPage() {
           </motion.div>
         )}
 
-        {openPortfolio && !openDoc && !latexOpen && (
+        {openPortfolio && !openDoc && (
           <motion.div
             key="portfolio-panel"
             initial={{ x: '100%' }}
@@ -3806,7 +3730,7 @@ export default function ChatPage() {
           </motion.div>
         )}
 
-        {openRoadmap && !openDoc && !openPortfolio && !latexOpen && (
+        {openRoadmap && !openDoc && !openPortfolio && (
           <motion.div
             key="roadmap-calendar-panel"
             initial={{ x: '100%' }}

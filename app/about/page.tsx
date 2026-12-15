@@ -3,16 +3,21 @@ import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
 import { SEED_TOOLS, SEED_DEV_TOOLS, SEED_REPOS, SEED_COURSES, SEED_OFFERS } from '@/lib/seed'
+import { KITS } from '@/lib/kits/catalog'
 import { safeJsonLd } from '@/lib/json-ld'
 
 const baseUrl = SITE_URL
 const totalEntries =
-  SEED_TOOLS.length + SEED_DEV_TOOLS.length + SEED_REPOS.length + SEED_COURSES.length + SEED_OFFERS.length
+  SEED_TOOLS.length +
+  SEED_DEV_TOOLS.length +
+  SEED_REPOS.length +
+  SEED_COURSES.length +
+  SEED_OFFERS.length +
+  KITS.length
 
 export const metadata: Metadata = {
-  title: { absolute: 'About AIHubTools — Curated AI Directory, Career Advisor & Learning Hub' },
-  description:
-    'AIHubTools is a Morocco-first global hub for curated AI tools, dev tools, structured courses, student offers, an AI Career Advisor with interactive learning calendars, and mentoring scholarships.',
+  title: 'About',
+  description: `AIHubTools is a Morocco-first global hub for curated AI tools, dev tools, ${KITS.length} free browser kits, coding courses, student offers, an AI Career Advisor, and mentoring scholarships.`,
   openGraph: {
     title: 'About AIHubTools',
     description:

@@ -28,6 +28,8 @@ import {
 } from '@/lib/roadmap/rescheduler'
 import { buildGoogleCalendarEventUrl, buildRoadmapIcs } from '@/lib/roadmap/ics-export'
 import { renderGoogleCalendarStyleEmail } from '@/lib/server/roadmap-email'
+import { detectLearningCalendarIntent, parseSchedulePreferencesFromText } from '@/lib/chat/intent'
+import { SYSTEM_PROMPT } from '@/lib/server/chat-prompts'
 import {
   __resetRoadmapStoreForTests,
   deleteUserRoadmap,
@@ -408,6 +410,26 @@ async function main() {
         )
       }
     }
+  })
+
+  // 13. Career Advisor Anti-Loop & Schedule Preference Extraction (e.g. "no weekend", "3month", "1.5h per day")
+  await runTest('13. Career Advisor parses "1.5h per day in 3month no weekend" accurately and enforces Phase 0 anti-loop', () => {
+    const intent = detectLearningCalendarIntent(
+      'can you build to me a learning path in calnedar to learn data science , i have 3month to learn it 1.5h per day ,with free courses'
+    )
+    assert.equal(intent.matched, true)
+    assert.ok(/data science/i.test(intent.careerObjective), `Expected data science in "${intent.careerObjective}"`)
+
+    const prefs = parseSchedulePreferencesFromText(
+      'Interactive Learning Calendar/ 1.5h per day in 3month no weekend, with free courses'
+    )
+    assert.equal(prefs.hoursPerDay, 1.5)
+    assert.equal(prefs.targetWeeks, 12)
+    assert.deepEqual(prefs.availableDays, ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'])
+    assert.equal(prefs.pricingPreference, 'free')
+
+    assert.ok(SYSTEM_PROMPT.includes('NEVER ask Q1, Q2, or Q3 more than ONCE'))
+    assert.ok(SYSTEM_PROMPT.includes('FAST-TRACK TO PHASE 3'))
   })
 
   console.log(`\nResults: ${passed} passed, ${failed} failed\n`)

@@ -85,6 +85,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // belong in the sitemap. Legacy one-segment tool URLs 308 at the middleware
   // layer and are never listed here.
 
+  const populatedToolCategories = new Set<string>(SEED_TOOLS.map((t) => t.category))
   const byToolCategory = new Map<string, Date>()
   for (const t of SEED_TOOLS) {
     const d = safeDate(t.updatedAt)
@@ -93,12 +94,14 @@ export default function sitemap(): MetadataRoute.Sitemap {
     if (!prev || d > prev) byToolCategory.set(t.category, d)
   }
 
-  const toolCategoryPages = Object.keys(TOOL_CATEGORY_LABELS).map((category) => ({
-    url: `${baseUrl}/tools/${category}`,
-    lastModified: byToolCategory.get(category),
-    changeFrequency: 'weekly' as const,
-    priority: 0.6,
-  }))
+  const toolCategoryPages = Object.keys(TOOL_CATEGORY_LABELS)
+    .filter((category) => populatedToolCategories.has(category))
+    .map((category) => ({
+      url: `${baseUrl}/tools/${category}`,
+      lastModified: byToolCategory.get(category),
+      changeFrequency: 'weekly' as const,
+      priority: 0.6,
+    }))
 
   const devToolPages = SEED_DEV_TOOLS.map((tool) => ({
     url: `${baseUrl}/dev-tools/${tool.category}/${tool.slug}`,
@@ -169,7 +172,17 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // NOTE: prompts intentionally omitted — no /prompts route exists yet.
   // Re-add when the route ships to avoid sitemap 404s.
 
-  const kitPages = KITS.map(kit => ({ url: baseUrl + kitHref(kit), changeFrequency: 'monthly' as const, priority: 0.6 }))
-  const kitCategoryPages = KIT_CATEGORIES.map(category => ({ url: `${baseUrl}/kits/${category.slug}`, changeFrequency: 'weekly' as const, priority: 0.7 }))
-  return [...staticPages, ...toolPages, ...toolCategoryPages, ...devToolPages, ...devToolCategoryPages, ...repoPages, ...coursePages, ...courseCategoryPages, ...offerCategoryPages, ...offerPages, ...guidePages, ...kitPages, ...kitCategoryPages]
+  const monidOnline =
+    process.env.MONID_ENABLED === 'true' && !!process.env.MONID_API_KEY?.trim()
+  const kitPages = KITS
+    .filter((kit) => monidOnline || kit.category !== 'social-media')
+    .map((kit) => ({ url: baseUrl + kitHref(kit), changeFrequency: 'monthly' as const, priority: 0.6 }))
+  const kitCategoryPages = KIT_CATEGORIES
+    .filter((category) => monidOnline || category.slug !== 'social-media')
+    .map((category) => ({ url: `${baseUrl}/kits/${category.slug}`, changeFrequency: 'weekly' as const, priority: 0.7 }))
+  const publicMentoringPages = [
+    { url: `${baseUrl}/mentoring/englishcamp`, changeFrequency: 'weekly' as const, priority: 0.7 },
+    { url: `${baseUrl}/mentoring/englishcamp/early-access`, changeFrequency: 'weekly' as const, priority: 0.8 },
+  ]
+  return [...staticPages, ...toolPages, ...toolCategoryPages, ...devToolPages, ...devToolCategoryPages, ...repoPages, ...coursePages, ...courseCategoryPages, ...offerCategoryPages, ...offerPages, ...guidePages, ...kitPages, ...kitCategoryPages, ...publicMentoringPages]
 }

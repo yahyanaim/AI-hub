@@ -25,9 +25,10 @@ interface HeroSectionProps {
   repoCount: number
   courseCount: number
   offerCount: number
+  kitCount?: number
 }
 
-const PHRASES = ['AI tools', 'dev tools', 'courses']
+const PHRASES = ['AI tools', 'free kits', 'dev tools', 'courses']
 const phraseAt = (i: number) => PHRASES[i % PHRASES.length] ?? 'AI tools'
 
 /** Isolated typewriter leaf so 35–75ms ticks never re-render HeroSection or HeroIsometricHub. */
@@ -71,8 +72,8 @@ function HeroTypewriter() {
   )
 }
 
-export function HeroSection({ onSearch, toolCount, promptCount, repoCount, courseCount, offerCount }: HeroSectionProps) {
-  const totalCount = toolCount + promptCount + repoCount + courseCount + offerCount
+export function HeroSection({ onSearch, toolCount, promptCount, repoCount, courseCount, offerCount, kitCount = 0 }: HeroSectionProps) {
+  const totalCount = toolCount + promptCount + repoCount + courseCount + offerCount + kitCount
 
   return (
     <section className="relative overflow-x-clip bg-transparent py-10 md:py-16">
@@ -91,12 +92,9 @@ export function HeroSection({ onSearch, toolCount, promptCount, repoCount, cours
           </div>
 
           <h1 className="font-heading text-[min(9vw,3.75rem)] font-extrabold leading-tight tracking-tight text-foreground sm:text-5xl md:text-6xl">
-            {/* Static keyword-rich H1 for Google + screen readers. The animated
-                word is decorative only (aria-hidden) so crawlers always see the
-                full phrase even with JS disabled. */}
-            <span className="sr-only">Discover the best AI tools, dev tools and courses on AIHubTools</span>
+            Discover the best
+            <span className="sr-only"> AI tools, dev tools, free kits and courses on AIHubTools</span>
             <span aria-hidden="true">
-              Discover the best
               <HeroTypewriter />
             </span>
           </h1>
@@ -104,8 +102,7 @@ export function HeroSection({ onSearch, toolCount, promptCount, repoCount, cours
           {/* Plain p (not motion.p): the LCP subtitle must be visible on first
               paint, no initial opacity: 0, no transition delay. */}
           <p className="mx-auto mt-4 max-w-xl text-center text-base text-muted-foreground lg:mx-0 lg:text-left">
-            Community-driven directory to discover AI tools, n8n automation, dev tools,
-            coding courses and freelancing skills. Free resources for developers and students in Morocco and worldwide.
+            Your all-in-one free hub to discover smarter tools, get work done in seconds, and master your next skill — zero clutter, no sign-up required.
           </p>
 
           <div className="mx-auto mt-8 max-w-md lg:mx-0">
@@ -115,7 +112,7 @@ export function HeroSection({ onSearch, toolCount, promptCount, repoCount, cours
               className="liquid-glass-control group flex w-full items-center gap-3 rounded-2xl px-4 py-3.5 text-left text-sm text-muted-foreground transition-all hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-orange"
             >
               <FacetedGlyph kind="search" className="h-4 w-4 shrink-0" />
-              <span className="flex-1">Search tools, dev tools, repos...</span>
+              <span className="flex-1">Search AI tools, free kits, dev tools, courses…</span>
               <kbd className="hidden rounded-md border border-border/80 bg-background/70 px-1.5 py-0.5 font-sans text-xs text-muted-foreground sm:inline-block">
                 &#8984;K
               </kbd>
@@ -127,12 +124,12 @@ export function HeroSection({ onSearch, toolCount, promptCount, repoCount, cours
               <FacetedGlyph kind="trending" onAccent className="h-4 w-4" />
               Browse tools
             </Link>
-            <Link href="/submit" className="liquid-glass-btn-accent group/hero-submit inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold active:scale-[0.98]">
-              <FacetedGlyph kind="sparkles" className="h-4 w-4 group-hover/hero-submit:hidden" />
-              <FacetedGlyph kind="sparkles" onAccent className="hidden h-4 w-4 group-hover/hero-submit:block" />
-              Submit yours
-              <FacetedGlyph kind="arrow" className="h-4 w-4 group-hover/hero-submit:hidden" />
-              <FacetedGlyph kind="arrow" onAccent className="hidden h-4 w-4 group-hover/hero-submit:block" />
+            <Link href="/find-by-goal" className="liquid-glass-btn-accent group/hero-goal inline-flex items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-semibold active:scale-[0.98]">
+              <FacetedGlyph kind="sparkles" className="h-4 w-4 group-hover/hero-goal:hidden" />
+              <FacetedGlyph kind="sparkles" onAccent className="hidden h-4 w-4 group-hover/hero-goal:block" />
+              Find by goal
+              <FacetedGlyph kind="arrow" className="h-4 w-4 group-hover/hero-goal:hidden" />
+              <FacetedGlyph kind="arrow" onAccent className="hidden h-4 w-4 group-hover/hero-goal:block" />
             </Link>
           </div>
         </div>
@@ -145,6 +142,7 @@ export function HeroSection({ onSearch, toolCount, promptCount, repoCount, cours
             editCount={repoCount}
             courseCount={courseCount}
             offerCount={offerCount}
+            kitCount={kitCount}
           />
         </div>
       </div>

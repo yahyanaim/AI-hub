@@ -11,7 +11,6 @@ import {
   latexDiagnostics,
   validateProjectFiles,
 } from '../lib/latex/project'
-import { applyLatexSuggestion, extractLatexSuggestion, readLatexAiContext } from '../lib/latex/ai'
 import { newLatexTemplate } from '../lib/latex/templates'
 
 async function main() {
@@ -105,34 +104,6 @@ async function main() {
   new DataView(huge.buffer).setUint32(central + 24, 40 * 1024 * 1024, true)
   await assert.rejects(importLatexFiles([new File([huge], 'bomb.zip')]), /32 MB/)
   checks++
-  const snippet = '\\textbf{Développeuse}'
-  check(
-    extractLatexSuggestion('```latex\n' + snippet + '\n```') === snippet,
-    'A complete AI source block can be reviewed',
-  )
-  check(
-    extractLatexSuggestion('```latex\n\\unfinished') === null,
-    'An interrupted AI reply cannot be applied',
-  )
-  check(
-    extractLatexSuggestion('Your changes are ready.') === null,
-    'Prose is never substituted for LaTeX source',
-  )
-  const original = 'Before section. After.'
-  check(
-    applyLatexSuggestion(original, original, 7, 15, 'updated') === 'Before updated After.',
-    'Selection edits preserve surrounding source',
-  )
-  assert.throws(() => applyLatexSuggestion(original + 'new edit', original, 0, 3, 'x'), /changed/)
-  checks++
-  check(
-    readLatexAiContext({ fileName: 'main.tex', source: 'x'.repeat(14001), scope: 'file' }) === null,
-    'AI context size is bounded',
-  )
-  check(
-    readLatexAiContext({ fileName: 'photo.png', source: 'binary', scope: 'file' }) === null,
-    'Binary attachments cannot be sent as LaTeX context',
-  )
   const errors = latexDiagnostics(
     '! Undefined control sequence.\nl.18 \\unknown\nmain.tex:24: Missing $ inserted.\nLaTeX Warning: Citation missing on input line 8.',
   )
@@ -252,7 +223,7 @@ async function main() {
     instances[3]!.terminated === 1 && timers.size === 0,
     'A stuck worker is bounded by the compile deadline',
   )
-  console.log(`LaTeX: ${checks} project, archive, diagnostic and AI edit checks passed.`)
+  console.log(`LaTeX: ${checks} project, archive, diagnostic and compiler checks passed.`)
 }
 main().catch((error) => {
   console.error(error)

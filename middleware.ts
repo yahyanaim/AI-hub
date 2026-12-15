@@ -321,6 +321,10 @@ export async function middleware(request: NextRequest) {
     const slug = safeDecode(m[2] ?? '')
     if (!slug) return new NextResponse('Bad Request', { status: 400 })
     if (section === 'tools') {
+      // Empty /tools/open-source category consolidates into /tools/open-source-ai
+      if (slug === 'open-source') {
+        return NextResponse.redirect(new URL('/tools/open-source-ai', request.url), 308)
+      }
       if (legacy.toolCategories.includes(slug)) return NextResponse.next()
       const category = (legacy.tools as Record<string, string>)[slug]
       if (category) return NextResponse.redirect(new URL(`/tools/${category}/${slug}`, request.url), 308)

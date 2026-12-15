@@ -1,3 +1,4 @@
+import { socialTools } from '../lib/kits/social-media/catalog'
 import assert from 'node:assert/strict'
 import { KITS, KIT_CATEGORIES, kitHref } from '../lib/kits/catalog'
 import { workspaceFields } from '../lib/kits/workspace-config'
@@ -38,7 +39,8 @@ const support: Record<KitEngine, string[]> = {
   files: FILE_SLUGS,
   media: MEDIA_SLUGS,
   document: DOCUMENT_SLUGS,
-  recorder: ['screen-recorder', 'webcam-recorder', 'voice-recorder', 'webcam-photo'],
+  'social-media': Object.keys(socialTools),
+  recorder: ['screen-recorder', 'webcam-recorder', 'voice-recorder', 'webcam-photo', 'meeting-studio'],
   clock: ['stopwatch', 'timer', 'pomodoro-timer', 'countdown-timer', 'world-clock'],
 }
 const input = (
@@ -78,7 +80,7 @@ async function main() {
     configurable: true,
     value: new URL('https://kits-tests.invalid/'),
   })
-  check(KITS.length === 549, 'Verified 549-tool inventory')
+  check(KITS.length === 567, 'Verified 567-tool inventory')
   check(new Set(KITS.map((k) => k.slug)).size === KITS.length, 'Unique slugs')
   check(new Set(KITS.map(kitHref)).size === KITS.length, 'Unique URLs')
   for (const kit of KITS) {

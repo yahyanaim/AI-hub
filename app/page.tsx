@@ -5,21 +5,27 @@ import { getTopDevTools, DEV_TOOLS_COUNT } from '@/lib/server/index-dev-tools'
 import { getTopRepos, REPOS_COUNT } from '@/lib/server/index-repos'
 import { COURSES_COUNT } from '@/lib/server/index-courses'
 import { OFFERS_COUNT } from '@/lib/server/index-offers'
+import { KITS } from '@/lib/kits/catalog'
 import { HomeView } from '@/components/home/HomeView'
 import { PartnersMarquee } from '@/components/layout/PartnersMarquee'
 import { HOME_FAQS } from '@/components/home/FaqSection'
 import { safeJsonLd } from '@/lib/json-ld'
 
+const kitsCount = KITS.length
+const totalResourcesLabel = `${(
+  Math.floor(
+    (TOOLS_COUNT + DEV_TOOLS_COUNT + REPOS_COUNT + COURSES_COUNT + OFFERS_COUNT + kitsCount) / 10
+  ) * 10
+).toLocaleString('en-US')}+`
+
 export const metadata: Metadata = {
   title: {
-    absolute: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
+    absolute: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
   },
-  description:
-    'AIHubTools (AIHubTools) is a Morocco-first directory to discover 2,700+ AI tools, developer tools, editing tools, coding courses, and developer offers. Free and community-ranked.',
+  description: `Discover ${totalResourcesLabel} curated AI tools, developer tools, ${kitsCount} free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.`,
   openGraph: {
-    title: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
-    description:
-      'Morocco-first directory of 2,700+ AI tools, dev tools, editing tools, coding courses, and developer offers. Free, ranked by the community.',
+    title: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
+    description: `Discover ${totalResourcesLabel} curated AI tools, developer tools, ${kitsCount} free browser kits, coding courses, tech offers, and a free AI Career Advisor on AIHubTools.`,
     url: SITE_URL,
     siteName: 'AIHubTools',
     type: 'website',
@@ -29,15 +35,14 @@ export const metadata: Metadata = {
         url: SITE_HERO_IMAGE,
         width: 1200,
         height: 630,
-        alt: 'AIHubTools homepage, discover AI tools, dev tools, courses and developer resources',
+        alt: 'AIHubTools — Discover AI tools, dev tools, free kits, courses and developer offers',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'AIHubTools, AI Tools, Dev Tools, Editing Tools & Courses',
-    description:
-      'Morocco-first directory of AI tools, dev tools, editing tools, coding courses and developer offers. Free, ranked by the community.',
+    title: 'AIHubTools — AI Tools, Dev Tools, Free Kits & Courses',
+    description: `Discover ${totalResourcesLabel} curated AI tools, dev tools, ${kitsCount} free browser kits, coding courses, and developer offers on AIHubTools.`,
     images: [SITE_HERO_IMAGE],
   },
   alternates: { canonical: SITE_URL },
@@ -55,6 +60,7 @@ export default function HomePage() {
     repos: REPOS_COUNT,
     courses: COURSES_COUNT,
     offers: OFFERS_COUNT,
+    kits: KITS.length,
   }
   return (
     <>

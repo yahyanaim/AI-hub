@@ -14,21 +14,21 @@ const topDevTools = [...SEED_DEV_TOOLS].sort((a, b) => b.upvotes - a.upvotes).sl
 const firstPage = devToolsFirstPage()
 
 export const metadata: Metadata = {
-  title: 'Developer Tools Directory - Best Dev Tools for Engineers',
-  description: 'IDEs, CI/CD, testing, monitoring, databases and API tools, community-ranked developer tools for engineers, including AI coding assistants. Popular with developers in Morocco and worldwide.',
+  title: 'Dev Tools',
+  description: 'Explore 950+ curated developer tools: IDEs, CI/CD, APIs, databases, cloud utilities, and AI coding assistants ranked by engineers.',
   openGraph: {
-    title: 'Developer Tools Directory - AIHubTools',
-    description: 'Discover essential developer tools: IDEs, CI/CD, testing, monitoring, databases, APIs and AI coding assistants. Curated for engineers.',
+    title: 'Dev Tools | AIHubTools',
+    description: 'Explore 950+ curated developer tools: IDEs, CI/CD, testing, monitoring, databases, APIs, and AI coding assistants.',
     url: `${baseUrl}/dev-tools`,
     siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AIHubTools Dev Tools' }],
+    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'Developer Tools on AIHubTools' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Developer Tools Directory - AIHubTools',
-    description: 'Discover essential developer tools: IDEs, CI/CD, testing, monitoring, and more.',
+    title: 'Dev Tools | AIHubTools',
+    description: 'Explore 950+ curated developer tools: IDEs, CI/CD, testing, monitoring, APIs, and more.',
     images: [SITE_HERO_IMAGE],
   },
   alternates: { canonical: `${baseUrl}/dev-tools` },

@@ -47,3 +47,17 @@ export async function saveLatexProject(owner: string, project: LatexProject) {
     db.close()
   }
 }
+export async function deleteLatexProject(owner: string, projectId: string) {
+  const db = await openDatabase()
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const tx = db.transaction('projects', 'readwrite')
+      tx.objectStore('projects').delete(`${owner}:${projectId}`)
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+      tx.onabort = () => reject(tx.error)
+    })
+  } finally {
+    db.close()
+  }
+}

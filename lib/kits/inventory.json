@@ -990,6 +990,11 @@
     "category": "business"
   },
   {
+    "slug": "meeting-studio",
+    "name": "Meeting Studio",
+    "category": "media"
+  },
+  {
     "slug": "audio-inspector",
     "name": "Audio Inspector",
     "category": "media"
@@ -2743,5 +2748,90 @@
     "slug": "chmod-calculator",
     "name": "chmod Calculator",
     "category": "developer"
+  },
+  {
+    "slug": "youtube-transcript-extractor",
+    "name": "YouTube Transcript Extractor",
+    "category": "social-media"
+  },
+  {
+    "slug": "youtube-video-search",
+    "name": "YouTube Video Search",
+    "category": "social-media"
+  },
+  {
+    "slug": "youtube-video-analytics",
+    "name": "YouTube Video Analytics",
+    "category": "social-media"
+  },
+  {
+    "slug": "youtube-comments-extractor",
+    "name": "YouTube Comments Extractor",
+    "category": "social-media"
+  },
+  {
+    "slug": "youtube-channel-analytics",
+    "name": "YouTube Channel Analytics",
+    "category": "social-media"
+  },
+  {
+    "slug": "youtube-channel-video-explorer",
+    "name": "YouTube Channel Video Explorer",
+    "category": "social-media"
+  },
+  {
+    "slug": "tiktok-video-search",
+    "name": "TikTok Video Search",
+    "category": "social-media"
+  },
+  {
+    "slug": "tiktok-profile-analytics",
+    "name": "TikTok Profile Analytics",
+    "category": "social-media"
+  },
+  {
+    "slug": "tiktok-video-analytics",
+    "name": "TikTok Video Analytics",
+    "category": "social-media"
+  },
+  {
+    "slug": "tiktok-transcript-extractor",
+    "name": "TikTok Transcript Extractor",
+    "category": "social-media"
+  },
+  {
+    "slug": "tiktok-comments-extractor",
+    "name": "TikTok Comments Extractor",
+    "category": "social-media"
+  },
+  {
+    "slug": "tiktok-profile-video-explorer",
+    "name": "TikTok Profile Video Explorer",
+    "category": "social-media"
+  },
+  {
+    "slug": "reddit-search",
+    "name": "Reddit Search",
+    "category": "social-media"
+  },
+  {
+    "slug": "subreddit-explorer",
+    "name": "Subreddit Explorer",
+    "category": "social-media"
+  },
+  {
+    "slug": "reddit-post-analyzer",
+    "name": "Reddit Post Analyzer",
+    "category": "social-media"
+  },
+  {
+    "slug": "reddit-comments-extractor",
+    "name": "Reddit Comments Extractor",
+    "category": "social-media"
+  },
+  {
+    "slug": "reddit-profile-explorer",
+    "name": "Reddit Profile Explorer",
+    "category": "social-media"
   }
 ]

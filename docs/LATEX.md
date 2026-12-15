@@ -1,14 +1,14 @@
-# LaTeX in the AI Career Advisor
+# LaTeX Editor in Kits
 
-The Career Advisor composer includes a LaTeX button. The editor opens beside the chat on desktop and as a full-screen workspace on mobile. `/chat?tool=latex` opens it directly. Local editing and PDF compilation work without an account; AI assistance uses the existing authenticated `/api/chat` endpoint. Surfaces, controls, typography and colors reuse AIHubTools' Liquid Glass styles.
+Open the [LaTeX Editor](/kits/text/latex-editor) to convert a PDF, edit LaTeX projects or compile a PDF locally. The workspace uses the site’s Liquid Glass controls and works without an account.
 
 ## Workspace and files
 
 - CodeMirror 6 provides syntax highlighting, autocomplete, search, history, line numbers and Cmd/Ctrl+S to compile.
 - Projects contain editable `.tex`, `.bib`, `.sty`, `.cls` and other text files, plus image/font/PDF assets. Users choose the main `.tex` file.
-- Import accepts standalone files or ZIP projects, including nested folders. Export downloads the current source, project ZIP, or last successful PDF.
+- Import accepts standalone files or ZIP projects, including nested folders. Export downloads the current source, project ZIP, or a PDF compiled from the current revision.
 - Article, CV and Arabic templates are included. Arabic uses XeLaTeX, polyglossia, bidi and a locally supplied Amiri font. XeTeX's ActualText output is enabled for compatible PDF readers.
-- Drafts and assets are saved in IndexedDB, namespaced by account handle or guest. They are not added to chat history or uploaded to application storage. Signing in does not migrate guest projects. Removing browser data discards local projects; export a ZIP for a portable backup.
+- Drafts and assets are saved in IndexedDB. Existing Career Advisor drafts appear in the Kits project picker under their original account or guest storage scope. New drafts use the Kits storage scope. Removing browser data discards local projects; export a ZIP for a portable backup.
 
 ## Compilation and build assets
 
@@ -27,28 +27,37 @@ The first browser compilation downloads roughly **220 MB** of runtime and packag
 
 pdfLaTeX and XeLaTeX support automatic reruns and BibTeX detection. Compilation can be cancelled and has a three-minute total limit. The worker terminates after completion, cancellation, failure or closing the editor. PDF.js displays the last successful PDF and marks it stale after project changes.
 
-Only `/chat` and `/latex-assets/*` gain `wasm-unsafe-eval` CSP permission. Runtime requests stay on the same origin; no global COOP/COEP changes or third-party runtime origins are required.
+The Kits and TeX asset routes allow WebAssembly through their scoped CSP. Runtime requests stay on the same origin; no global COOP/COEP changes or third-party runtime origins are required.
 
-## AI edits
+## PDF to LaTeX
 
-The editor submits `mode: "latex"`, the user's instruction and either selected source or the current file to `/api/chat`. Project images, other files, CV attachments and prior chat history do not accompany that request. Existing account checks, administrator locks, bot checks, rate limits, execution budgets, streaming, output guards and assistant signatures remain in use.
+Choose **Upload PDF**. The default **LaTeX document** mode generates editable code in `main.tex`. Review the code, choose **Compile** and then **Download PDF**. The **.tex** button saves the source and **ZIP** includes any companion files. Single-PDF project imports also use the selected mode. Saved projects keep their source. Upload the original PDF again to change the conversion mode.
 
-The server chooses a fixed LaTeX prompt. Source is placed in an untrusted context block; the browser cannot supply a system prompt. A complete fenced response becomes a proposal shown beside the original source. Nothing is applied automatically. Applying requires the original file to remain unchanged and the result to meet size limits. Users can discard or undo an accepted edit. Local editing and compilation consume no AI requests.
+- **LaTeX document** uses the article class. The importer estimates titles, headings, paragraphs, lists and emphasis from selectable text. Eligible separate pictures become PNGs with `\includegraphics` (up to 32 pictures and 12 MB per project). Text-only documents can be standalone source files. Review reading order, tables, complex graphics and equations. Image-only pages are embedded and require OCR to become editable.
+
+- **Original layout** keeps the page sizes, artwork and unchanged text. Edit the second argument of a single-line `\PDFText` entry in `main.tex`. Compile and ZIP export prepare the same local copy of the project. Compatible replacements reuse the PDF’s own font codes, color, size and text transformation. Text can grow into clear space to its right. If space is tight the editor narrows the text horizontally and reports this in the workspace.
+
+### How layout edits work
+
+The earlier converter covered each edited run with a rectangle of one sampled color and drew an approximate TeX font on top. This could hide artwork and leave two copies of a name in extracted text. Longer edits shrank vertically. In XeLaTeX, loading just the regular font file also lost bold and italic styles.
+
+The editor now matches the page, baseline, original text, font and occurrence against the PDF.js text layer and checks character codes against the PDF content stream. It replaces compatible text operands in a temporary PDF and compensates the text advance to keep the next field in place. The corresponding layout references are updated in that same snapshot so TeX does not draw the replacement twice. The draft keeps its original asset for undo and subsequent edits. The exported ZIP includes the prepared PDF under the original filename. Reopen the project in AIHubTools to apply this processing to further edits. An external TeX compiler alone uses the overlay macros for new changes.
+
+The editor reports fallback edits separately. Missing glyphs in subset fonts, complex scripts, TeX commands and ambiguous text runs can require TeX typesetting. Where the original run can be isolated, it is cleared before the replacement is drawn. Otherwise the original overlay remains and text may still be extractable. **Never use this feature for redaction.** For longer rewrites choose LaTeX document.
 
 ## Limits
 
+- PDF conversion supports unlocked PDFs up to 32 MB and 200 pages.
 - 100 files and 32 MB expanded project size; 512 KB per editable source file.
 - ZIP imports reject unsafe paths and oversized expanded archives. Duplicate project paths are rejected.
-- AI context: 14,000 source characters; UI instruction: 2,000 characters. Select a smaller fragment for larger files.
 - Packages, browser memory, cache capacity and device speed constrain compilation. This is not a complete desktop TeX installation. Uploaded `.sty`, `.cls`, fonts and other assets can extend a project.
 - BibTeX is supported; Biber, shell escape and external programs are not configured. Use compatible bibliography settings or supply a prebuilt `.bbl`.
 - Text extraction and RTL copy/paste behavior vary between PDF readers. Review exported documents in the reader or downstream service you intend to use.
-- The LaTeX Kit embeds this document editor with a separate `kits-local` draft namespace; the chat AI form is hidden in Kits. The Career Advisor retains AI editing and its existing layout.
 
 Source and license links: `/licenses/latex-engine.txt`, with the AGPL and Amiri OFL texts alongside it. Original bidi source, documentation and license: `/latex-source/bidi-26.01.08.tds.zip`.
 
 ## Validation
 
-`pnpm test:latex` covers archives, unsafe paths, Unicode/binary round trips, limits, diagnostics, safe AI edits, worker cancellation/deadlines, and build-time LZ4 decoding. `pnpm test:chat-stream` exercises the actual route with a mocked provider, including prompt isolation and invalid-request budget release.
+`node --import tsx scripts/kits-pdf-parity-tests.ts` compares rendered pixels against a separately generated reference after ZIP export. It covers repeated labels, rotated pages, colored banners, TeX overlays, escaped characters and two fields sharing one PDF text instruction.
 
-Browser checks cover real Arabic and French compilation, nested includes, an image, BibTeX references, PDF/ZIP downloads, a deliberate error with line navigation, cancellation followed by recompilation, restoration after reload and a 390 px mobile workspace. Live AI-provider calls require a signed-in account; route integration tests use a mocked provider.
+`pnpm test:latex` covers archives, unsafe paths, Unicode/binary round trips, limits, diagnostics, worker cancellation/deadlines, and build-time LZ4 decoding. `pnpm test:chat-stream` exercises the actual route with a mocked provider, including rejection of retired LaTeX requests before using AI quota.

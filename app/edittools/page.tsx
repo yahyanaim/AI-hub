@@ -14,21 +14,21 @@ const topRepos = [...SEED_REPOS].sort((a, b) => b.upvotes - a.upvotes).slice(0, 
 const firstPage = reposFirstPage()
 
 export const metadata: Metadata = {
-  title: 'Editing Tools - Free PDF, Image, Video & Audio Editors',
-  description: 'Free online editing tools: PDF editors, image and photo editors, video and audio editors, converters and design tools. Community-ranked and reviewed.',
+  title: 'Editing Tools',
+  description: 'Browse 690+ free online editing tools: PDF editors, photo & image editors, video and audio editors, converters, and design apps.',
   openGraph: {
-    title: 'Editing Tools - AIHubTools',
-    description: 'Discover free PDF editors, image tools, video and audio editors, converters and design tools, ranked by the community.',
+    title: 'Editing Tools | AIHubTools',
+    description: 'Browse 690+ free PDF editors, image tools, video and audio editors, converters, and design tools ranked by the community.',
     url: `${baseUrl}/edittools`,
     siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AIHubTools Editing Tools' }],
+    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'Editing Tools on AIHubTools' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Editing Tools - AIHubTools',
-    description: 'Free PDF, image, video and audio editors, ranked by the community.',
+    title: 'Editing Tools | AIHubTools',
+    description: 'Browse 690+ free PDF, image, video, and audio editors ranked by the community.',
     images: [SITE_HERO_IMAGE],
   },
   alternates: { canonical: `${baseUrl}/edittools` },

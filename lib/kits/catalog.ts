@@ -1,3 +1,4 @@
+import { isSocialSlug, socialTools } from './social-media/catalog'
 import inventory from './inventory.json'
 import type { Kit, KitEngine, KitField } from './types'
 
@@ -52,6 +53,12 @@ export const KIT_CATEGORIES = [
     description: 'Create documents and calculate business numbers.',
   },
   {
+    slug: 'social-media',
+    name: 'Social Media Tools',
+    icon: 'share',
+    description: 'Search YouTube, TikTok and Reddit online. Explore profiles, comments, transcripts and engagement.',
+  },
+  {
     slug: 'social',
     name: 'Social',
     icon: 'message',
@@ -85,13 +92,14 @@ const docs = set(
   'invoice-generator receipt-generator quote-generator bill-generator expense-report packing-slip purchase-order proforma-invoice credit-note invoice-hours',
 )
 const clocks = set('stopwatch timer pomodoro-timer countdown-timer world-clock')
-const recorders = set('screen-recorder webcam-recorder voice-recorder webcam-photo')
+const recorders = set('screen-recorder webcam-recorder voice-recorder webcam-photo meeting-studio')
 const textExtras = set(
   'social-character-counter caption-formatter line-break-formatter hashtag-formatter thread-splitter',
 )
 const qr = set('qr-generator wifi-qr vcard-qr qr-scanner barcode-generator ean-barcode upc-barcode')
 
 function engineFor(slug: string, category: string): KitEngine {
+  if (category === 'social-media') return 'social-media'
   if (recorders.has(slug)) return 'recorder'
   if (clocks.has(slug)) return 'clock'
   if (docs.has(slug)) return 'document'
@@ -116,6 +124,7 @@ const descriptions: Record<KitEngine, string> = {
   security: 'Generate and process sensitive values on your own device.',
   media: 'Process audio and video locally. Large files can take longer.',
   document: 'Fill in your details and export a printable PDF document.',
+  'social-media': 'Explore public social content online.',
   recorder: 'Record on your device, preview and download your recording.',
   clock: 'Keep track of time directly in your browser.',
 }
@@ -125,6 +134,15 @@ const descriptionOverrides: Record<string, string> = {
 }
 export const KITS: Kit[] = inventory.map((item) => {
   const engine = engineFor(item.slug, item.category)
+  if (isSocialSlug(item.slug)) {
+    const tool = socialTools[item.slug]
+    return { ...item, engine, description: tool.description, keywords: [tool.platform, tool.group, 'online', 'Monid'] }
+  }
+  if (item.slug === 'meeting-studio') return {
+    ...item, engine,
+    description: 'Record, transcribe and analyze meetings with AI. Edit transcripts and export notes, decisions and action items.',
+    keywords: ['Whisper', 'audio', 'recorder', 'meeting minutes', 'summary', 'subtitles', 'transcription', 'اجتماعات', 'réunion'],
+  }
   return { ...item, engine, description: descriptionOverrides[item.slug] ?? descriptions[engine] }
 })
 export const getKit = (slug: string) => KITS.find((kit) => kit.slug === slug)

@@ -29,6 +29,7 @@ export async function generateMetadata({ params }: { params: Promise<{ category:
     return {
       title,
       description,
+      ...(count === 0 ? { robots: { index: false, follow: true } } : {}),
       openGraph: {
         title: `${title} - AIHubTools`,
         description,

@@ -7,6 +7,7 @@ import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
 import { RECENT_KITS, readKitList, saveKitList } from '@/lib/kits/preferences'
 import type { Kit } from '@/lib/kits/types'
+import { SocialLogo } from './social-media/SocialLogo'
 import { KitWorkspace } from './KitWorkspace'
 import { KitLatexWorkbench } from './KitLatexWorkbench'
 import { KitActions } from './KitActions'
@@ -17,6 +18,14 @@ const OcrWorkbench = dynamic(
   () => import('./ocr/OcrWorkbench').then((module) => module.OcrWorkbench),
   { ssr: false, loading: () => <p className="p-6 text-sm text-muted-foreground">Opening OCR Studio…</p> },
 )
+const SocialWorkbench = dynamic(() => import('./social-media/SocialWorkbench'), {
+  ssr: false,
+  loading: () => <div className="m-5 h-44 animate-pulse rounded-2xl bg-muted/30" role="status" aria-label="Opening social tool" />,
+})
+const MeetingStudio = dynamic(() => import('./meeting/MeetingStudio'), {
+  ssr: false,
+  loading: () => <p className="p-6 text-sm text-muted-foreground">Opening Meeting Studio…</p>,
+})
 const TotpWorkbench = dynamic(
   () => import('./developer-tools/TotpWorkbench').then((module) => module.TotpWorkbench),
   { ssr: false },
@@ -72,6 +81,7 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
   const [relatedOpen, setRelatedOpen] = useState(false)
   const [status, setStatus] = useState('Ready')
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
+  const online = kit.engine === 'social-media'
   const requestTool = kit.slug === 'http-client'
   useEffect(() => {
     saveKitList(
@@ -79,13 +89,14 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
       [kit.slug, ...readKitList(RECENT_KITS).filter((slug) => slug !== kit.slug)].slice(0, 24),
     )
   }, [kit.slug])
+  if (kit.slug === 'meeting-studio') return <MeetingStudio kit={kit} />
   return (
     <section className={styles.toolFrame} aria-label={`${kit.name} workspace`}>
       <header className={styles.toolHeader}>
         <span className="liquid-glass-control flex h-10 w-10 shrink-0 items-center justify-center rounded-xl text-brand-orange">
-          <FacetedGlyph kind={category.icon} size={20} />
+          {online ? <SocialLogo slug={kit.slug} size={22} /> : <FacetedGlyph kind={category.icon} size={20} />}
         </span>
-        <div className={styles.toolTitle}>
+        <div className={styles.toolTitle} data-online={online || undefined}>
           <nav aria-label="Breadcrumb">
             <Link href={`/kits/${kit.category}`}>{category.name}</Link>
           </nav>
@@ -105,14 +116,14 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
         </button>
         <div ref={setToolbar} className={styles.headerActions} aria-label="Tool actions" />
         <span className={styles.localBadge}>
-          <FacetedGlyph kind={requestTool ? 'link' : 'lock'} size={10} />
-          <span>{requestTool ? 'Browser request' : 'Local'}</span>
+          <FacetedGlyph kind={online || requestTool ? 'link' : 'lock'} size={10} />
+          <span>{online ? 'Online' : requestTool ? 'Browser request' : 'Local'}</span>
         </span>
       </header>
       {relatedOpen && (
         <nav id="kit-related-tools" aria-label="Related tools" className={styles.relatedPanel}>
           <div className="mb-3 flex items-center justify-between gap-4">
-            <h2 className="text-sm font-semibold">More {category.name.toLowerCase()} tools</h2>
+            <h2 className="text-sm font-semibold">More {category.name.toLowerCase()}{!online && ' tools'}</h2>
             <button
               type="button"
               aria-label="Close related tools"
@@ -140,12 +151,14 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
             href={`/kits/${kit.category}`}
             className="mt-4 inline-flex text-xs font-semibold text-brand-orange"
           >
-            All {category.name.toLowerCase()} tools →
+            All {category.name.toLowerCase()}{!online && ' tools'} →
           </Link>
         </nav>
       )}
       <div className={styles.workspaceBody}>
-        {kit.slug === 'ocr-studio' ? (
+        {online ? (
+          <SocialWorkbench key={kit.slug} kit={kit} onStatus={setStatus} />
+        ) : kit.slug === 'ocr-studio' ? (
           <OcrWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
         ) : kit.slug === 'latex-editor' ? (
           <KitLatexWorkbench />
@@ -229,7 +242,7 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
             <span className="truncate">{status}</span>
           </span>
           <span>
-            {requestTool
+            {online ? 'Internet required · Powered by Monid' : requestTool
               ? 'Requests go only to the endpoint you choose'
               : 'Runs in your browser · Files stay on this device'}
           </span>

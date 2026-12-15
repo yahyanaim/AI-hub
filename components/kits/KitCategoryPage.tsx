@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import dynamic from 'next/dynamic'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
@@ -14,7 +15,12 @@ import type { Kit } from '@/lib/kits/types'
 import { cn } from '@/lib/utils'
 import { KitCard } from './KitCard'
 import { KitPagination, useKitPagination } from './KitPagination'
+import { SocialLogo } from './social-media/SocialLogo'
 import styles from './category.module.css'
+
+const SocialArt = dynamic(() => import('./social-media/SocialArt').then((mod) => mod.SocialArt), {
+  loading: () => <div className="h-28 w-44" />,
+})
 
 const popular: Record<string, string[]> = {
   images: ['image-convert', 'image-resize', 'image-crop', 'image-watermark', 'image-metadata'],
@@ -74,6 +80,7 @@ function inputType(kit: Kit): string {
   }
   if (kit.engine === 'developer') return 'Code'
   if (kit.engine === 'media') return acceptsFiles(kit) ? 'Audio / Video' : 'Values'
+  if (kit.engine === 'social-media') return kit.keywords?.[0] ?? 'Online'
   if (kit.engine === 'recorder') return 'Browser'
   if (kit.engine === 'files') return 'Files'
   if (['calculator', 'design', 'clock'].includes(kit.engine)) return 'Values'
@@ -90,7 +97,8 @@ type Sort = (typeof sortOptions)[number]
 export function KitCategoryPage({ category }: { category: string }) {
   const info = KIT_CATEGORIES.find((item) => item.slug === category)!
   const number = String(KIT_CATEGORIES.indexOf(info) + 1).padStart(2, '0')
-  const title = category === 'images' ? 'Image tools' : info.name + ' tools'
+  const online = category === 'social-media'
+  const title = online ? info.name : category === 'images' ? 'Image tools' : info.name + ' tools'
   const params = useSearchParams()
   const [query, setQuery] = useState(params.get('q') || '')
   const [sort, setSort] = useState<Sort>(
@@ -150,7 +158,7 @@ export function KitCategoryPage({ category }: { category: string }) {
       .filter(
         (kit) =>
           (input === 'All' || inputType(kit) === input) &&
-          (kit.name + ' ' + kit.description).toLowerCase().includes(query.trim().toLowerCase()),
+          [kit.name, kit.description, ...(kit.keywords || [])].join(' ').toLowerCase().includes(query.trim().toLowerCase()),
       )
       .sort((a, b) => {
         if (sort === 'A–Z') return a.name.localeCompare(b.name)
@@ -165,9 +173,10 @@ export function KitCategoryPage({ category }: { category: string }) {
       })
   }, [featured, shortcuts, tools, input, query, sort, recent])
   const pagination = useKitPagination(filtered.length, collection)
+  const platforms: [string, number][] = online ? [['All', tools.length], ...inputs] : []
 
   return (
-    <div className={styles.categoryPage}>
+    <div className={styles.categoryPage} data-social={online || undefined}>
       <nav className={styles.breadcrumb} aria-label="Category breadcrumb">
         <Link href="/kits" className="inline-flex items-center gap-2 hover:text-brand-orange">
           <FacetedGlyph kind="chevron-left" size={12} /> Home
@@ -176,7 +185,7 @@ export function KitCategoryPage({ category }: { category: string }) {
           {number} / {KIT_CATEGORIES.length} · {info.name}
         </span>
         <span className="ml-auto inline-flex items-center gap-1.5 text-brand-orange">
-          <FacetedGlyph kind="lock" size={11} /> Local
+          <FacetedGlyph kind={online ? 'link' : 'lock'} size={11} /> {online ? 'Online' : 'Local'}
         </span>
       </nav>
       <ListingHeader
@@ -187,31 +196,35 @@ export function KitCategoryPage({ category }: { category: string }) {
           description: info.description,
           descriptionExtra: (
             <p className="mt-3 flex items-center gap-1.5 text-xs text-slate-300">
-              <FacetedGlyph kind="lock" size={13} /> Runs in your browser
+              <FacetedGlyph kind={online ? 'link' : 'lock'} size={13} /> {online ? 'Internet required · Public lookups are sent to Monid' : 'Runs in your browser'}
             </p>
           ),
           categoryLabel: 'Category',
           categoryOptions: [],
         }}
         art={
-          <FacetedGlyph
-            kind={info.icon}
-            size={148}
-            className="h-[104px] w-[132px] text-brand-orange md:h-[116px] md:w-[148px]"
-          />
+          online ? <SocialArt /> : (
+            <FacetedGlyph
+              kind={info.icon}
+              size={148}
+              className="h-[104px] w-[132px] text-brand-orange md:h-[116px] md:w-[148px]"
+            />
+          )
         }
       />
 
-      <section aria-labelledby="category-featured">
-        <h2 id="category-featured" className={styles.sectionTitle}>
-          Featured
-        </h2>
-        <div className={styles.featuredGrid}>
-          {featured.map((kit) => (
-            <KitCard key={kit.slug} kit={kit} preview headingLevel={3} />
-          ))}
-        </div>
-      </section>
+      {!online && (
+        <section aria-labelledby="category-featured">
+          <h2 id="category-featured" className={styles.sectionTitle}>
+            Featured
+          </h2>
+          <div className={styles.featuredGrid}>
+            {featured.map((kit) => (
+              <KitCard key={kit.slug} kit={kit} preview headingLevel={3} />
+            ))}
+          </div>
+        </section>
+      )}
 
       {!!shortcuts.length && (
         <section aria-labelledby="category-popular">
@@ -244,67 +257,92 @@ export function KitCategoryPage({ category }: { category: string }) {
       )}
 
       <section ref={collection} className="scroll-mt-6" aria-labelledby="category-all-tools">
-        <div className={styles.collectionHeading}>
-          <h2 id="category-all-tools" className={styles.sectionTitle}>
-            All {info.name} tools
-          </h2>
-          <label className={cn(styles.filter, 'liquid-glass-control')}>
-            <FacetedGlyph kind="search" size={14} />
-            <input
-              type="search"
-              aria-label={`Filter ${info.name} tools`}
-              placeholder={`Filter ${tools.length} tools`}
-              value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
-                updateFilters({ q: event.target.value })
-              }}
-            />
-          </label>
-        </div>
-        <div className="mb-6 space-y-3 border-b border-border pb-4">
-          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Sort tools">
-            <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-              <FacetedGlyph kind="sliders" className="h-3.5 w-3.5" /> Sort
-            </span>
-            <Dropdown
-              label=""
-              value={sort}
-              options={sortOptions.map((option) => ({ value: option, label: option }))}
-              onChange={(value) => {
-                setSort(value as Sort)
-                updateFilters({ sort: value === 'Recommended' ? '' : value })
-              }}
-            />
-            {(query || input !== 'All' || sort !== 'Recommended') && (
-              <div className="ml-auto">
-                <ClearButton onClick={clearFilters} />
-              </div>
+        {online && (
+          <div role="group" aria-label="Filter by platform" className={styles.platforms}>
+            {platforms.map(([platform, count]) => {
+              const first = tools.find((kit) => inputType(kit) === platform)
+              return (
+                <button
+                  type="button"
+                  key={platform}
+                  aria-pressed={input === platform}
+                  className="liquid-glass-control"
+                  onClick={() => {
+                    setInput(platform)
+                    updateFilters({ input: platform === 'All' ? '' : platform })
+                  }}
+                >
+                  {first ? <SocialLogo slug={first.slug} size={22} /> : <FacetedGlyph kind="grid" size={16} />}
+                  {platform}
+                  <span>{count}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+        <div className={online ? styles.socialToolbar : 'contents'}>
+          <div className={styles.collectionHeading}>
+            <h2 id="category-all-tools" className={online ? 'sr-only' : styles.sectionTitle}>
+              All {info.name}{!online && ' tools'}
+            </h2>
+            <label className={cn(styles.filter, 'liquid-glass-control')}>
+              <FacetedGlyph kind="search" size={14} />
+              <input
+                type="search"
+                aria-label={`Filter ${title}`}
+                placeholder={online ? 'Find a tool' : `Filter ${tools.length} tools`}
+                value={query}
+                onChange={(event) => {
+                  setQuery(event.target.value)
+                  updateFilters({ q: event.target.value })
+                }}
+              />
+            </label>
+          </div>
+          <div className={online ? styles.socialSort : 'mb-6 space-y-3 border-b border-border pb-4'}>
+            <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Sort tools">
+              <span className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                <FacetedGlyph kind="sliders" className="h-3.5 w-3.5" /> Sort
+              </span>
+              <Dropdown
+                label=""
+                value={sort}
+                options={sortOptions.map((option) => ({ value: option, label: option }))}
+                onChange={(value) => {
+                  setSort(value as Sort)
+                  updateFilters({ sort: value === 'Recommended' ? '' : value })
+                }}
+              />
+              {(query || input !== 'All' || sort !== 'Recommended') && (
+                <div className="ml-auto">
+                  <ClearButton onClick={clearFilters} />
+                </div>
+              )}
+            </div>
+            {!online && inputs.length > 1 && (
+              <ChipFilter
+                label="Filter by input"
+                value={input}
+                options={[
+                  { value: 'All', label: 'All' },
+                  ...inputs.map(([kind, count]) => ({
+                    value: kind,
+                    label: `Works with ${kind} (${count})`,
+                  })),
+                ]}
+                onChange={(value) => {
+                  setInput(value)
+                  updateFilters({ input: value === 'All' ? '' : value })
+                }}
+              />
             )}
           </div>
-          {inputs.length > 1 && (
-            <ChipFilter
-              label="Filter by input"
-              value={input}
-              options={[
-                { value: 'All', label: 'All' },
-                ...inputs.map(([kind, count]) => ({
-                  value: kind,
-                  label: `Works with ${kind} (${count})`,
-                })),
-              ]}
-              onChange={(value) => {
-                setInput(value)
-                updateFilters({ input: value === 'All' ? '' : value })
-              }}
-            />
-          )}
         </div>
         <p className="mb-4 text-sm text-muted-foreground" aria-live="polite">
           <span className="font-semibold text-foreground">{filtered.length}</span>{' '}
           {filtered.length === 1 ? 'tool' : 'tools'}
           {query ? ` matching “${query}”` : ''}
-          {' · '}Page {pagination.page} of {pagination.totalPages}
+          {(!online || pagination.totalPages > 1) && ` · Page ${pagination.page} of ${pagination.totalPages}`}
         </p>
         {filtered.length ? (
           <ul className={styles.toolsGrid}>

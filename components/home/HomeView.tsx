@@ -17,6 +17,7 @@ interface HomeCounts {
   repos: number
   courses: number
   offers: number
+  kits?: number
 }
 
 /**
@@ -67,6 +68,7 @@ export function HomeView({
         repoCount={repos.length ? repos.length : initialCounts.repos}
         courseCount={courses.length ? courses.length : initialCounts.courses}
         offerCount={offers.length ? offers.length : initialCounts.offers}
+        kitCount={initialCounts.kits ?? 0}
       />
 
       {/* Main content with sidebar */}

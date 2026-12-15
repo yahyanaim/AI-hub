@@ -14,21 +14,21 @@ const topOffers = [...SEED_OFFERS].sort((a, b) => b.upvotes - a.upvotes).slice(0
 const firstPage = offersFirstPage()
 
 export const metadata: Metadata = {
-  title: 'Tech Opportunities & Deals for Developers',
-  description: 'Fellowships, programs, student perks and developer deals with step-by-step claim guides. Curated tech opportunities, including programs for Morocco.',
+  title: 'Offers & Deals',
+  description: 'Discover 340+ student perks, free cloud credits, fellowships, scholarships, and developer deals with step-by-step claim guides.',
   openGraph: {
-    title: 'Tech Opportunities & Deals - AIHubTools',
-    description: 'Curated fellowships, programs and developer deals with step-by-step how-to-claim guides.',
+    title: 'Offers & Deals | AIHubTools',
+    description: 'Curated student perks, free cloud credits, fellowships, and developer deals with step-by-step claim guides.',
     url: `${baseUrl}/offers`,
     siteName: 'AIHubTools',
     type: 'website',
     locale: 'en_US',
-    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'AIHubTools Offers' }],
+    images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: 'Developer Offers & Perks on AIHubTools' }],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Offers & Deals for Developers - AIHubTools',
-    description: 'Curated offers and free programs with step-by-step guides.',
+    title: 'Offers & Deals | AIHubTools',
+    description: 'Curated student perks, fellowships, and free developer offers with claim guides.',
     images: [SITE_HERO_IMAGE],
   },
   alternates: { canonical: `${baseUrl}/offers` },

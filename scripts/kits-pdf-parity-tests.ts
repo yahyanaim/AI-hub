@@ -21,6 +21,9 @@ import {
 import { nonWhiteBounds } from '../lib/kits/pdf-tools/geometry'
 import { pdfParityFields } from '../lib/kits/pdf-parity-fields'
 import type { KitInput, KitResult } from '../lib/kits/types'
+import { preparePdfEdits } from '../lib/latex/pdf-edits'
+import { importPdfAsLatex } from '../lib/latex/pdf-import'
+import { exportLatexZip, importLatexFiles } from '../lib/latex/project'
 const require = createRequire(import.meta.url)
 if (!Promise.withResolvers)
   Promise.withResolvers = <T>() => {
@@ -86,6 +89,273 @@ async function check(label: string, run: () => unknown) {
   console.log('ok    ' + label)
 }
 async function main() {
+  await check(
+    'default PDF import generates standalone article source with editable blocks',
+    async () => {
+      const doc = await PDFDocument.create()
+      const page = doc.addPage([490, 630])
+      const bold = await doc.embedFont(StandardFonts.HelveticaBold)
+      const italic = await doc.embedFont(StandardFonts.HelveticaOblique)
+      page.drawText('Research & design', { x: 36, y: 576, size: 26, font: bold })
+      page.drawText('Summary', { x: 36, y: 510, size: 18, font: bold })
+      page.drawText('A paragraph wraps across multiple lines in the original', {
+        x: 36,
+        y: 480,
+        size: 12,
+      })
+      page.drawText('document and should be editable as a paragraph.', { x: 36, y: 464, size: 12 })
+      page.drawText('• Time saved: 25%', { x: 36, y: 415, size: 12 })
+      page.drawText('• More findings', { x: 36, y: 396, size: 12 })
+      page.drawText('Review', { x: 36, y: 370, size: 12, font: italic })
+      page.drawText('\\end{document}', { x: 36, y: 330, size: 12 })
+      const { project, embeddedPages } = await importPdfAsLatex(
+        new File([await doc.save()], 'article.pdf'),
+        render,
+      )
+      assert.equal(embeddedPages, 0)
+      assert.deepEqual(
+        project.files.map((f) => f.path),
+        ['main.tex'],
+      )
+      const source = project.files[0]!.text!
+      assert.ok(source.includes('\\title{Research \\& design}'))
+      assert.ok(source.includes('\\maketitle'))
+      assert.ok(source.includes('\\section*{Summary}'))
+      assert.ok(source.includes('original document and should'))
+      assert.ok(source.includes('\\begin{itemize}'))
+      assert.ok(source.includes('\\item Time saved: 25\\%'))
+      assert.ok(source.includes('\\emph{Review}'))
+      assert.equal(source.match(/\\end\{document\}/g)?.length, 1)
+      assert.doesNotMatch(source, /original\.pdf|PDFText|PDFPage|includepdf/)
+    },
+  )
+
+  await check('standalone LaTeX includes visible figures as portable PNG assets', async () => {
+    const doc = await PDFDocument.create()
+    const page = doc.addPage([360, 500])
+    page.drawText('Photo with caption', { x: 35, y: 396, size: 14 })
+    const art = native.createCanvas(120, 75)
+    art.getContext('2d').fillRect(0, 0, 120, 75)
+    page.drawImage(await doc.embedPng(art.encodeSync('png')), {
+      x: 35,
+      y: 245,
+      width: 120,
+      height: 75,
+    })
+    const { project } = await importPdfAsLatex(new File([await doc.save()], 'photo.pdf'), render)
+    assert.deepEqual(
+      project.files.map((f) => f.path),
+      ['main.tex', 'figure-1.png'],
+    )
+    assert.match(project.files[0]!.text!, /\\includegraphics.*\{figure-1\.png\}/)
+    assert.deepEqual(project.files[1]!.bytes!.slice(0, 4), Uint8Array.from([137, 80, 78, 71]))
+    assert.deepEqual(
+      await importLatexFiles([new File([exportLatexZip(project)], 'project.zip')]),
+      project.files,
+    )
+  })
+
+  await check('PDF to LaTeX exports editable text and preserves pages without a text layer', async () => {
+    const input = await PDFDocument.create()
+    input.addPage().drawText(String.raw`Café: 50% & {team} \end{document}`, { x: 40, y: 600 })
+    input.addPage().drawRectangle({ x: 40, y: 500, width: 80, height: 30 })
+    input.addPage().drawText('Final page', { x: 40, y: 600 })
+    const file = new File([await input.save()], 'Example.pdf', { type: 'application/pdf' })
+    const { project, embeddedPages } = await importPdfAsLatex(file, render, 'layout')
+    const source = project.files[0]!.text!
+    assert.equal(project.name, 'Example')
+    assert.equal(project.engine, 'xelatex')
+    assert.match(source, /Café: 50\\% \\& \\\{team\\\}/)
+    assert.ok(source.includes('\\textbackslash{}end\\{document\\}'))
+    assert.ok(source.includes('\\includepdf[pages=2,fitpaper=true]{original.pdf}'))
+    assert.ok(source.includes('\\PDFPage{1}'))
+    assert.ok(source.includes('\\PDFPage{3}'))
+    assert.match(source, /Final page/)
+    assert.equal(embeddedPages, 1)
+    assert.deepEqual(project.files[1]!.bytes, new Uint8Array(await file.arrayBuffer()))
+    const archive = new File([exportLatexZip(project)], 'Example.zip')
+    assert.deepEqual(await importLatexFiles([archive]), project.files)
+    const flow = await importPdfAsLatex(file, render, 'flow')
+    assert.equal(flow.project.engine, 'xelatex')
+    assert.equal(flow.embeddedPages, 1)
+    assert.ok(flow.project.files[0]!.text!.includes('\\includepdf[pages=2,fitpaper=true]{original.pdf}'))
+    assert.equal(flow.project.files.length, 2)
+  })
+
+  await check('PDF to LaTeX keeps page artwork and positions edits on colored and rotated pages', async () => {
+    const input = await PDFDocument.create()
+    const font = await input.embedFont(StandardFonts.HelveticaBold)
+    const page = input.addPage([420, 520])
+    page.drawRectangle({ x: 0, y: 400, width: 420, height: 120, color: rgb(0, 0, 1) })
+    page.drawText('Heading', { font, size: 32, x: 30, y: 460, color: rgb(1, 1, 1) })
+    const rotated = input.addPage([240, 361])
+    rotated.setRotation(degrees(90))
+    rotated.drawText('Rotated', { x: 60, y: 41, size: 19 })
+    const file = new File([await input.save()], 'Styled.pdf')
+    const { project, embeddedPages } = await importPdfAsLatex(file, render, 'layout')
+    assert.equal(embeddedPages, 0)
+    assert.equal(project.engine, 'pdflatex')
+    const main = project.files[0]!.text!
+    assert.ok(main.includes('\\PDFText{1}{Heading}'))
+    assert.ok(main.includes('\\PDFText{2}{Rotated}'))
+    assert.ok(!main.includes('margin=1in'))
+    const data = project.files.find((f) => f.path === 'layout.def')!.text!
+    assert.ok(data.includes('pages=#1,fitpaper=true'))
+    assert.ok(data.includes('\\PDFRef{1}{30,460}{0}{32}'))
+    assert.ok(data.includes('\\sffamily\\bfseries}{FFFFFF}{0000FF}{Heading}'))
+    assert.ok(data.includes('\\PDFRef{2}{41,180}{-90}{19}'))
+    assert.deepEqual(project.files.find((f) => f.path === 'original.pdf')!.bytes, new Uint8Array(await file.arrayBuffer()))
+  })
+
+  await check(
+    'layout edits render exactly like the original font and artwork, including after ZIP export',
+    async () => {
+      const fixture = async (title: string, second: string) => {
+        const doc = await PDFDocument.create()
+        const font = await doc.embedFont(StandardFonts.HelveticaBoldOblique)
+        const page = doc.addPage([400, 240])
+        page.drawRectangle({ x: 0, y: 130, width: 400, height: 110, color: rgb(0.08, 0.28, 0.43) })
+        page.drawCircle({ x: 96, y: 186, size: 49, color: rgb(0.16, 0.44, 0.54) })
+        page.drawText(title, { font, x: 24, y: 175, size: 30, color: rgb(1, 1, 1) })
+        page.drawText('Repeated', { x: 24, y: 90, size: 14 })
+        page.drawText(second, { x: 24, y: 50, size: 14 })
+        return doc.save()
+      }
+      const raster = async (bytes: Uint8Array) => {
+        const pdf = await render(new Blob([new Uint8Array(bytes)]))
+        try {
+          const page = await pdf.getPage(1)
+          const canvas = native.createCanvas(800, 480)
+          await page.render({
+            canvasContext: canvas.getContext('2d') as unknown as CanvasRenderingContext2D,
+            viewport: page.getViewport({ scale: 2 }),
+          }).promise
+          const text = (await page.getTextContent()).items.flatMap((i) =>
+            'str' in i && i.str.trim() ? [i.str] : [],
+          )
+          return { text, pixels: canvas.data() }
+        } finally {
+          await pdf.destroy()
+        }
+      }
+      const original = await fixture('Jane Doe', 'Repeated')
+      const { project } = await importPdfAsLatex(new File([original], 'CV.pdf'), render, 'layout')
+      assert.equal((await preparePdfEdits(project, render)).project, project)
+      const source = project.files[0]!.text!
+      project.files[0]!.text = source
+        .replace('Jane Doe', 'Nora Bell')
+        .replace('{3}{Repeated}', String.raw`{3}{Café \& 50\%}`)
+      const result = await preparePdfEdits(project, render)
+      assert.equal(result.native, 2)
+      assert.equal(result.fitted, 0)
+      assert.equal(result.fallback, 0)
+      const zip = new File([exportLatexZip(result.project)], 'CV.zip')
+      const files = await importLatexFiles([zip])
+      const compiled = await raster(files.find((f) => f.path === 'original.pdf')!.bytes!)
+      const expected = await raster(await fixture('Nora Bell', 'Café & 50%'))
+      assert.deepEqual(compiled.text, ['Nora Bell', 'Repeated', 'Café & 50%'])
+      assert.ok(
+        compiled.pixels.equals(expected.pixels),
+        'Every pixel should match the independently drawn reference',
+      )
+      assert.ok(files.find((f) => f.path === 'layout.def')!.text!.includes('{Nora Bell}'))
+      assert.deepEqual(project.files[1]!.bytes, original)
+      project.files[0]!.text = source
+      assert.equal((await preparePdfEdits(project, render)).project, project)
+    },
+  )
+
+  await check(
+    'PDF edits fit a banner without changing font height and preserve rotated text and fallback artwork',
+    async () => {
+      const doc = await PDFDocument.create()
+      const font = await doc.embedFont(StandardFonts.TimesRomanBold)
+      const page = doc.addPage([420, 240])
+      page.drawRectangle({ x: 12, y: 145, width: 112, height: 50, color: rgb(0.14, 0.2, 0.34) })
+      page.drawText('Title', { font, size: 22, x: 24, y: 164, color: rgb(1, 1, 1) })
+      page.drawText('One', { font, size: 15, x: 24, y: 90 })
+      page.drawText('Keep', { font, size: 15, x: 146, y: 90 })
+      const rotated = doc.addPage([340, 200])
+      rotated.setRotation(degrees(90))
+      rotated.drawText('Rotate', { x: 18, y: 40, font, size: 18 })
+      const { project } = await importPdfAsLatex(new File([await doc.save()], 'banner.pdf'), render, 'layout')
+      project.files[0]!.text = project.files[0]!.text!.replace('Title', 'Longer title here')
+        .replace('{One}', String.raw`{\textit{Two}}`)
+        .replace('Rotate', 'Turn')
+      const output = await preparePdfEdits(project, render)
+      assert.equal(output.native, 2)
+      assert.equal(output.fitted, 1)
+      assert.equal(output.fallback, 1)
+      assert.match(output.project.files[2]!.text!, /\\csname PDFClear2\\endcsname/)
+      const archive = new File([exportLatexZip(output.project)], 'restored.zip')
+      const reopened = { ...project, files: await importLatexFiles([archive]) }
+      reopened.files[0]!.text = reopened.files[0]!.text!.replace('\\textit{Two}', 'One')
+      assert.equal((await preparePdfEdits(reopened, render)).fallback, 1)
+      assert.match(reopened.files[2]!.text!, /\\PDFRef\{2\}.*\{\}$/m)
+      const pdf = await render(new Blob([new Uint8Array(output.project.files[1]!.bytes!)]))
+      try {
+        const content = (await (await pdf.getPage(1)).getTextContent()).items
+        const title = content.find((i) => 'str' in i && i.str === 'Longer title here')
+        assert.ok(title && 'height' in title)
+        near(title.height, 22)
+        assert.ok(title.width <= 100)
+        assert.ok(!content.some((i) => 'str' in i && i.str === 'One'))
+        assert.ok(content.some((i) => 'str' in i && i.str === 'Keep' && i.transform[4] === 146))
+        const page2 = await pdf.getPage(2)
+        assert.equal(page2.rotate, 90)
+        assert.ok((await page2.getTextContent()).items.some((i) => 'str' in i && i.str === 'Turn'))
+      } finally {
+        await pdf.destroy()
+      }
+    },
+  )
+
+  await check(
+    'kerning, literal strings and two columns in one TJ keep the next field anchored',
+    async () => {
+      const doc = await PDFDocument.create()
+      const font = await doc.embedFont(StandardFonts.Helvetica)
+      const page = doc.addPage([450, 180])
+      page.node.setFontDictionary(PDFName.of('F'), font.ref)
+      const stream = doc.context.flateStream(String.raw`% (unrelated) Tj
+BT /F 16 Tf 30 110 Td [(Part \(A\)) -12000 (2024)] TJ ET`)
+      page.node.set(PDFName.of('Contents'), doc.context.register(stream))
+      const file = new File([await doc.save()], 'columns.pdf')
+      const { project } = await importPdfAsLatex(file, render, 'layout')
+      project.files[0]!.text = project.files[0]!.text!.replace('Part (A)', 'Section B').replace(
+        '2024',
+        '2026',
+      )
+      const output = await preparePdfEdits(project, render)
+      assert.equal(output.native, 2)
+      const pdf = await render(new Blob([new Uint8Array(output.project.files[1]!.bytes!)]))
+      try {
+        const content = (await (await pdf.getPage(1)).getTextContent()).items
+        const right = content.find((i) => 'str' in i && i.str === '2026')
+        assert.ok(right && 'transform' in right)
+        near(right.transform[4], 30 + font.widthOfTextAtSize('Part (A)', 16) + 192)
+        assert.ok(content.some((i) => 'str' in i && i.str === 'Section B'))
+      } finally {
+        await pdf.destroy()
+      }
+    },
+  )
+
+  await check('PDF to LaTeX rejects invalid PDFs and offers standalone flowing text', async () => {
+    const input = await PDFDocument.create()
+    input.addPage().drawText('Editable text', { x: 40, y: 600 })
+    const file = new File([await input.save()], 'Text only.pdf')
+    const { project, embeddedPages } = await importPdfAsLatex(file, render, 'flow')
+    assert.equal(embeddedPages, 0)
+    assert.equal(project.engine, 'pdflatex')
+    assert.equal(project.files.length, 1)
+    assert.match(project.files[0]!.text!, /Editable text/)
+    await assert.rejects(
+      importPdfAsLatex(new File(['invalid file'], 'broken.pdf'), render),
+      /could not be opened/,
+    )
+  })
+
   const source = await PDFDocument.create(),
     font = await source.embedFont(StandardFonts.Helvetica)
   for (let index = 0; index < 17; index++) {

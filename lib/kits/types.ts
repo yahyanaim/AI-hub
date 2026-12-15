@@ -11,6 +11,7 @@ export type KitEngine =
   | 'media'
   | 'document'
   | 'recorder'
+  | 'social-media'
   | 'clock'
 export type KitField = {
   key: string
@@ -29,6 +30,7 @@ export type Kit = {
   category: string
   engine: KitEngine
   description: string
+  keywords?: string[]
 }
 export type KitInput = {
   text: string
