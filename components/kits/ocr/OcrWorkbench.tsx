@@ -19,17 +19,26 @@ type View = 'text' | 'lines' | 'markdown' | 'json'
 type Doc = { file: File; kind: 'pdf' | 'png' | 'jpg' | 'webp'; pages: number; pdf: PDFDocumentProxy | null }
 type Job = { pages: number[]; done: number; current: number | null; stage: string; started: number }
 type ModelState = { cached: ModelName[]; loading: { loaded: number; total: number } | null; ready: boolean; threads: number }
+type FullOcrOptions = OcrOptions & { native: boolean; autoOrient: boolean; arabicForms: boolean }
+
 const CORE: ModelName[] = ['reader', 'lines']
 const COLUMN_COLORS = ['#ff6b00', '#0d9488', '#7c3aed', '#2563eb', '#db2777']
 const ROLE_COLORS: Partial<Record<OcrLine['role'], string>> = {
   heading: '#2563eb', footnote: '#7c3aed', header: '#64748b', pagenum: '#64748b', caption: '#0891b2', table: '#ca8a04',
   poetry: '#db2777', code: '#16a34a', figure_text: '#94a3b8', other: '#94a3b8',
 }
-const btn = 'liquid-glass-btn rounded-xl px-3 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40'
-const accent = 'liquid-glass-btn-accent rounded-xl px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40'
+const btn = 'liquid-glass-btn inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-40'
+const accent = 'liquid-glass-btn-accent inline-flex items-center justify-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-40'
 const lowMemoryDevice = () => {
   const mem = (navigator as Navigator & { deviceMemory?: number }).deviceMemory
   return (mem !== undefined && mem < 4) || window.matchMedia('(max-width: 760px)').matches
+}
+
+function confidenceTone(value: number | null): 'high' | 'mid' | 'low' | 'native' {
+  if (value === null) return 'native'
+  if (value >= 0.9) return 'high'
+  if (value >= 0.75) return 'mid'
+  return 'low'
 }
 
 export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?: HTMLElement | null; onStatusChange: (status: string) => void }) {
@@ -52,11 +61,13 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
   const [notice, setNotice] = useState('')
   const [selected, setSelected] = useState<number | null>(null)
   const [view, setView] = useState<View>('lines')
+  const [lineQuery, setLineQuery] = useState('')
   const [zoom, setZoom] = useState<'fit' | number>('fit')
   const [showBoxes, setShowBoxes] = useState(true)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [mobilePanel, setMobilePanel] = useState<'document' | 'text'>('document')
   const [rangeSpec, setRangeSpec] = useState('')
-  const [options, setOptions] = useState<OcrOptions & { native: boolean; autoOrient: boolean; arabicForms: boolean }>({
+  const [options, setOptions] = useState<FullOcrOptions>({
     english: false, couplets: false, layout: false, native: true, autoOrient: false, arabicForms: false,
   })
   const [models, setModels] = useState<ModelState>({ cached: [], loading: null, ready: false, threads: 1 })
@@ -64,11 +75,16 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
   const [lowMemory, setLowMemory] = useState(false)
   const [offline, setOffline] = useState<'off' | 'ready' | 'unsupported'>('off')
   const [exporting, setExporting] = useState('')
+  const [portalReady, setPortalReady] = useState(false)
 
   const result = results[page] ?? null
   const rotation = rotations[page] ?? 0
   const form = useCallback((t: string) => (options.arabicForms ? arabicLetterForms(t) : t), [options.arabicForms])
   const pagesDone = useMemo(() => Object.keys(results).map(Number).sort((a, b) => a - b), [results])
+  const activeOptionCount = useMemo(
+    () => [options.english, options.couplets, options.layout, options.autoOrient].filter(Boolean).length,
+    [options],
+  )
 
   // ---------------------------------------------------------------- worker lifecycle
   const getClient = useCallback(() => {
@@ -79,6 +95,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
     return client.current
   }, [])
   useEffect(() => {
+    setPortalReady(true)
     setLowMemory(lowMemoryDevice())
     if (!('serviceWorker' in navigator) || !('caches' in window)) setOffline('unsupported')
     else navigator.serviceWorker.getRegistration('/kits/pdf/ocr-studio').then((r) => { if (r?.active) setOffline('ready') }).catch(() => {})
@@ -87,6 +104,12 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
     return () => { run.current++; worker.current?.dispose(); worker.current = null }
   }, [getClient])
   useEffect(() => () => { void doc?.pdf?.destroy() }, [doc])
+  useEffect(() => {
+    if (!settingsOpen) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setSettingsOpen(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [settingsOpen])
 
   // ---------------------------------------------------------------- status line
   const status = useMemo(() => {
@@ -102,7 +125,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
   // ---------------------------------------------------------------- opening files
   async function open(file?: File | null) {
     if (!file) return
-    setError(''); setNotice('')
+    setError(''); setNotice(''); setSettingsOpen(false); setLineQuery('')
     if (job) stop()
     if (file.size > MAX_FILE_BYTES) { setError(`This file is ${formatBytes(file.size)}; OCR Studio opens files up to ${formatBytes(MAX_FILE_BYTES)}.`); return }
     if (!isPdf(file) && !isImage(file)) { setError('Choose a PDF, PNG, JPEG or WebP file.'); return }
@@ -164,7 +187,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
     })
   }), [getClient])
 
-  const ocrCanvas = useCallback((canvas: HTMLCanvasElement, opts: typeof options, onStage: (s: string) => void) => new Promise<Omit<OcrPage, 'page' | 'source' | 'rotation' | 'scale'> & { autoRotation?: number }>(async (resolve, reject) => {
+  const ocrCanvas = useCallback((canvas: HTMLCanvasElement, opts: FullOcrOptions, onStage: (s: string) => void) => new Promise<Omit<OcrPage, 'page' | 'source' | 'rotation' | 'scale'> & { autoRotation?: number }>(async (resolve, reject) => {
     try {
       const bitmap = await createImageBitmap(canvas)
       getClient().request({ type: 'page', bitmap, options: { english: opts.english, couplets: opts.couplets, layout: opts.layout, autoOrient: opts.autoOrient } }, (m) => {
@@ -178,7 +201,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
   async function run(pages: number[]) {
     if (!doc || job || !pages.length) return
     const id = ++runId.current
-    setError(''); setNotice('')
+    setError(''); setNotice(''); setSettingsOpen(false)
     const opts = { ...options }
     const state: Job = { pages, done: 0, current: null, stage: 'starting', started: performance.now() }
     setJob({ ...state })
@@ -216,7 +239,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
           else setMatrices((m) => ({ ...m, [n]: { transform: data.transform, rotation: data.rotation } }))
           update({ done: state.done + 1 })
         } finally {
-          if (!keepCanvas) data.canvas.width = 0 // free the page's pixels right away
+          if (!keepCanvas) data.canvas.width = 0
         }
       }
       if (runId.current === id) {
@@ -236,7 +259,7 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
 
   function stop() {
     runId.current++
-    client.current?.hardStop() // interrupts an inference already running; models reload from the local cache
+    client.current?.hardStop()
     setModels((m) => ({ ...m, ready: false, loading: null }))
     setJob(null)
     setNotice('Stopped. Pages already read are kept.')
@@ -247,7 +270,6 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
     try {
       const reg = await navigator.serviceWorker.register('/ocr-studio/sw.js', { scope: '/kits/pdf/ocr-studio', type: 'classic' })
       const sw = reg.active ?? reg.installing ?? reg.waiting
-      // the worker's own files are not in the page's resource timing: list the runtime explicitly
       const runtime = ['/kits-assets/ocr/ort.wasm.min.mjs', '/kits-assets/ocr/ort-wasm-simd-threaded.mjs', '/kits-assets/ocr/ort-wasm-simd-threaded.wasm', '/kits-assets/pdf.worker.min.mjs',
         ...['worker', 'imgproc', 'page', 'reader', 'extras', 'models', 'detector', 'layout', 'bidi', 'bidi-classes'].map((m) => `/ocr-studio/${m}.mjs`)]
       const urls = [location.pathname, ...runtime, ...performance.getEntriesByType('resource').map((r) => r.name)]
@@ -285,7 +307,6 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
       const lines = p.lines.map((l, k) => (k === i ? { ...l, text, visual: l.reader === 'pdf-text' ? text : l.visual } : l))
       return { ...r, [page]: { ...p, lines } }
     })
-    // the searchable PDF writes the visual (left-to-right) order: recompute it from the corrected text
     try {
       const bidi = (await import(/* webpackIgnore: true */ '/ocr-studio/bidi.mjs' as string)) as { visualLabel: (t: string, base?: number) => string }
       const visual = bidi.visualLabel(text, 1)
@@ -329,7 +350,6 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
       const list = await Promise.all(Array.from({ length: total }, async (_, k) => {
         const n = k + 1, r = results[n], m = matrices[n]
         if (!r || !m) return { result: null, matrix: null }
-        // matrices are recorded for the rotation the page was read at
         const pdfPage = await doc.pdf!.getPage(n)
         const vp = pdfPage.getViewport({ scale: r.scale, rotation: (pdfPage.rotate + r.rotation) % 360 })
         return { result: r, matrix: invertViewport(vp.transform), rotate: (pdfPage.rotate + r.rotation) % 360 }
@@ -356,7 +376,13 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
   }
 
   // ---------------------------------------------------------------- derived view data
-  const order = result ? readingOrder(result) : []
+  const order = useMemo(() => (result ? readingOrder(result) : []), [result])
+  const filteredOrder = useMemo(() => {
+    const q = lineQuery.trim().toLowerCase()
+    if (!q || !result) return order
+    return order.filter((i) => form(result.lines[i]?.text ?? '').toLowerCase().includes(q))
+  }, [order, lineQuery, result, form])
+
   const stats = result ? (() => {
     const scored = result.lines.filter((l) => l.confidence !== null)
     return {
@@ -372,6 +398,9 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
   const toDownload = [...CORE, ...(['english', 'couplets', 'layout'] as ModelName[]).filter((n) => options[n as keyof OcrOptions])].filter((n) => !models.cached.includes(n)).reduce((s, n) => s + MODEL_INFO[n].bytes, 0)
   const zoomStyle = zoom === 'fit' ? { width: '100%' } : { width: `${(previewSize.width * zoom) / 100}px` }
   const progress = job ? Math.round(((job.done + (job.stage === 'rendering' ? 0 : 0.5)) / job.pages.length) * 100) : null
+  const activePercent = models.loading
+    ? Math.round((models.loading.loaded / Math.max(1, models.loading.total)) * 100)
+    : progress ?? 0
 
   async function fullscreen() {
     const el = pageFrame.current?.closest(`.${styles.panel}`) as HTMLElement | null
@@ -382,70 +411,214 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
 
   const headerControls: ReactNode = (
     <div className={styles.headerButtons}>
-      <button type="button" className={btn} onClick={() => fileInput.current?.click()} disabled={!!job}>Open</button>
-      {job ? <button type="button" className={btn} onClick={stop}>Stop</button>
-        : <button type="button" className={accent} disabled={!doc || !previewKey} onClick={() => run([page])}>Extract page</button>}
+      <button type="button" className={btn} onClick={() => fileInput.current?.click()} disabled={!!job}>
+        <FacetedGlyph kind="folder" size={13} />
+        Open
+      </button>
+      {job ? (
+        <button type="button" className={btn} onClick={stop}>
+          <FacetedGlyph kind="close" size={12} />
+          Stop
+        </button>
+      ) : (
+        <button type="button" className={accent} disabled={!doc || !previewKey} onClick={() => run([page])}>
+          <FacetedGlyph kind="sparkles" size={13} onAccent />
+          Extract page
+        </button>
+      )}
     </div>
   )
 
   return (
-    <div className={styles.root} onDragOver={(e) => { e.preventDefault(); setDragging(true) }} onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false) }} onDrop={onDrop} data-dragging={dragging}>
+    <div
+      className={styles.root}
+      onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+      onDragLeave={(e) => { if (e.currentTarget === e.target) setDragging(false) }}
+      onDrop={onDrop}
+      data-dragging={dragging}
+    >
       {toolbarTarget ? createPortal(headerControls, toolbarTarget) : headerControls}
-      <input ref={fileInput} type="file" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => { void open(e.target.files?.[0]); e.target.value = '' }} />
+      <input
+        ref={fileInput}
+        type="file"
+        accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/png,image/jpeg,image/webp"
+        className="hidden"
+        onChange={(e) => { void open(e.target.files?.[0]); e.target.value = '' }}
+      />
 
       {!doc ? (
         <div className={styles.empty}>
-          <button type="button" className={styles.dropZone} onClick={() => fileInput.current?.click()}>
-            <span className="liquid-glass-control flex h-12 w-12 items-center justify-center rounded-2xl text-brand-orange"><FacetedGlyph kind="file" size={22} /></span>
-            <strong>Drop a scanned PDF or a page image</strong>
-            <span>PDF · PNG · JPG · WebP · up to {formatBytes(MAX_FILE_BYTES)}</span>
-          </button>
-          <ModelsCard models={models} options={options} setOptions={setOptions} lowMemory={lowMemory} coreBytes={coreBytes} extraBytes={extraBytes} toDownload={toDownload} onClear={clearModels} offline={offline} />
-          <p className={styles.note}>
-            Ketab OCR is trained on printed Persian books. It also reads Arabic-script print, but with more errors on Arabic
-            (measured below); it does not read handwriting. Line confidence is the model&apos;s own probability, not measured accuracy.
-          </p>
+          <div className={styles.launchLeft}>
+            <button type="button" className={styles.dropZone} onClick={() => fileInput.current?.click()}>
+              <span className={styles.scannerOrb} aria-hidden="true">
+                <FacetedGlyph kind="file" size={26} onAccent />
+              </span>
+              <span className={styles.dropEyebrow}>On-Device Neural OCR · Ketab v9 + PP-OCRv5</span>
+              <strong className={styles.dropTitle}>Drop a scanned PDF or a page image</strong>
+              <span className={styles.dropSub}>
+                Click to browse or drag &amp; drop — processed 100% locally in your browser
+              </span>
+              <div className={styles.formatPills} aria-hidden="true">
+                <span>PDF</span>
+                <span>PNG</span>
+                <span>JPG</span>
+                <span>WebP</span>
+                <span>Up to {formatBytes(MAX_FILE_BYTES)}</span>
+              </div>
+            </button>
+
+            <div className={styles.featureGrid} aria-label="OCR Studio capabilities">
+              <div className={styles.featureTile}>
+                <FacetedGlyph kind="lock" size={15} />
+                <div>
+                  <strong>Private &amp; Offline-Capable</strong>
+                  <small>Zero file uploads · runs in ONNX WebAssembly</small>
+                </div>
+              </div>
+              <div className={styles.featureTile}>
+                <FacetedGlyph kind="grid" size={15} />
+                <div>
+                  <strong>Multi-Column &amp; RTL Layout</strong>
+                  <small>Persian, Arabic-script print, English &amp; poetry</small>
+                </div>
+              </div>
+              <div className={styles.featureTile}>
+                <FacetedGlyph kind="download" size={15} />
+                <div>
+                  <strong>7 Pro Export Formats</strong>
+                  <small>Searchable PDF, DOCX, EPUB, MD, HTML, JSON, TXT</small>
+                </div>
+              </div>
+            </div>
+
+            <p className={styles.note}>
+              Ketab OCR is trained on printed Persian books. It also reads Arabic-script print, but with more errors on Arabic
+              (measured below); it does not read handwriting. Line confidence is the model&apos;s own probability, not measured accuracy.
+            </p>
+          </div>
+
+          <ModelsCard
+            models={models}
+            options={options}
+            setOptions={setOptions}
+            lowMemory={lowMemory}
+            coreBytes={coreBytes}
+            extraBytes={extraBytes}
+            toDownload={toDownload}
+            onClear={clearModels}
+            offline={offline}
+          />
         </div>
       ) : (
         <>
           <div className={styles.toolbar}>
-            <span className={styles.fileName} title={doc.file.name}>{doc.file.name}</span>
+            <div className={styles.fileChip}>
+              <span className={styles.fileBadge}>{doc.kind.toUpperCase()}</span>
+              <span className={styles.fileName} title={doc.file.name}>{doc.file.name}</span>
+              <span className={styles.fileMeta}>
+                {doc.pages} {doc.pages === 1 ? 'page' : 'pages'} · {formatBytes(doc.file.size)}
+              </span>
+            </div>
+
             <div className={styles.runGroup}>
               <button type="button" className={accent} disabled={!!job || !previewKey} onClick={() => run([page])}>
-                {results[page] ? 'Re-read page' : 'Extract page'}{!models.ready && toDownload ? ` · ${formatBytes(toDownload)} once` : ''}
+                <FacetedGlyph kind="sparkles" size={13} onAccent />
+                {results[page] ? 'Re-read page' : 'Extract page'}
+                {!models.ready && toDownload ? ` · ${formatBytes(toDownload)} once` : ''}
               </button>
               {doc.pages > 1 && (
-                <>
+                <div className={styles.rangeCapsule}>
                   <label className={styles.range}>
                     <span className="sr-only">Pages to extract</span>
-                    <input value={rangeSpec} onChange={(e) => setRangeSpec(e.target.value)} placeholder="1-5, 8" inputMode="numeric" aria-label="Pages to extract, for example 1-5, 8" />
+                    <input
+                      value={rangeSpec}
+                      onChange={(e) => setRangeSpec(e.target.value)}
+                      placeholder="1-5, 8"
+                      inputMode="numeric"
+                      aria-label="Pages to extract, for example 1-5, 8"
+                    />
                   </label>
-                  <button type="button" className={btn} disabled={!!job} onClick={() => { try { void run(parsePageRange(rangeSpec, doc.pages)) } catch (e) { setError((e as Error).message) } }}>Extract pages</button>
-                  <button type="button" className={btn} disabled={!!job} onClick={() => run(Array.from({ length: doc.pages }, (_, k) => k + 1))}>All {doc.pages}</button>
-                </>
+                  <button
+                    type="button"
+                    className={btn}
+                    disabled={!!job}
+                    onClick={() => {
+                      try { void run(parsePageRange(rangeSpec, doc.pages)) } catch (e) { setError((e as Error).message) }
+                    }}
+                  >
+                    Extract pages
+                  </button>
+                  <button
+                    type="button"
+                    className={btn}
+                    disabled={!!job}
+                    onClick={() => run(Array.from({ length: doc.pages }, (_, k) => k + 1))}
+                  >
+                    All {doc.pages}
+                  </button>
+                </div>
               )}
-              {job && <button type="button" className={btn} onClick={stop}>Stop</button>}
+              {job && (
+                <button type="button" className={btn} onClick={stop}>
+                  <FacetedGlyph kind="close" size={12} />
+                  Stop
+                </button>
+              )}
             </div>
-            <details className={styles.settings}>
-              <summary className={btn}>Settings</summary>
-              <div className={styles.settingsPanel}>
-                <ModelsCard models={models} options={options} setOptions={setOptions} lowMemory={lowMemory} coreBytes={coreBytes} extraBytes={extraBytes} toDownload={toDownload} onClear={clearModels} offline={offline} compact />
-              </div>
-            </details>
+
+            <button
+              type="button"
+              className={btn}
+              data-active={settingsOpen}
+              aria-expanded={settingsOpen}
+              aria-haspopup="dialog"
+              onClick={() => setSettingsOpen((openState) => !openState)}
+            >
+              <FacetedGlyph kind="sliders" size={13} />
+              Settings
+              {activeOptionCount > 0 && <span className={styles.countDot}>{activeOptionCount}</span>}
+            </button>
           </div>
 
           {(job || models.loading) && (
-            <div className={styles.progress} role="progressbar" aria-valuemin={0} aria-valuemax={100}
-              aria-valuenow={models.loading ? Math.round((models.loading.loaded / models.loading.total) * 100) : progress ?? 0}
-              aria-label={status}>
-              <span style={{ width: `${models.loading ? (models.loading.loaded / models.loading.total) * 100 : progress ?? 0}%` }} />
+            <div className={styles.progressWrap}>
+              <div className={styles.progressInfo}>
+                <span className={styles.progressStage}>
+                  <FacetedGlyph kind="spinner" size={12} className="animate-spin text-brand-orange" />
+                  {status}
+                </span>
+                <span className="tabular-nums font-semibold">{activePercent}%</span>
+              </div>
+              <div
+                className={styles.progress}
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={activePercent}
+                aria-label={status}
+              >
+                <span style={{ width: `${activePercent}%` }} />
+              </div>
             </div>
           )}
-          {error && <p role="alert" className={styles.error}>{error}</p>}
+          {error && (
+            <p role="alert" className={styles.error}>
+              <FacetedGlyph kind="info" size={14} />
+              <span>{error}</span>
+            </p>
+          )}
 
           <div className={styles.mobileTabs} role="tablist" aria-label="Panels">
             {(['document', 'text'] as const).map((p) => (
-              <button key={p} type="button" role="tab" aria-selected={mobilePanel === p} className={btn} data-active={mobilePanel === p} onClick={() => setMobilePanel(p)}>
+              <button
+                key={p}
+                type="button"
+                role="tab"
+                aria-selected={mobilePanel === p}
+                className={btn}
+                data-active={mobilePanel === p}
+                onClick={() => setMobilePanel(p)}
+              >
                 {p === 'document' ? 'Document' : `Extracted text${result ? ` · ${result.lines.length}` : ''}`}
               </button>
             ))}
@@ -454,12 +627,22 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
           <div className={styles.panels}>
             <section className={styles.panel} data-mobile-hidden={mobilePanel !== 'document'} aria-label="Document preview">
               <div className={styles.panelHeader}>
-                <strong>Document</strong>
-                <span className={styles.legend} aria-hidden>
-                  {result && result.columns > 1 && Array.from({ length: Math.min(result.columns, COLUMN_COLORS.length) }, (_, k) => <i key={k} style={{ background: COLUMN_COLORS[k] }}>Col {k + 1}</i>)}
-                  {result && [...new Set(result.lines.map((l) => l.role))].filter((r) => ROLE_COLORS[r]).slice(0, 4).map((r) => <i key={r} style={{ background: ROLE_COLORS[r] }}>{ROLE_LABELS[r]}</i>)}
+                <span className={styles.panelTitle}>
+                  <FacetedGlyph kind="file" size={14} />
+                  <strong>Document</strong>
                 </span>
-                <label className={styles.toggle}><input type="checkbox" checked={showBoxes} onChange={(e) => setShowBoxes(e.target.checked)} /> Boxes</label>
+                <span className={styles.legend} aria-hidden>
+                  {result && result.columns > 1 && Array.from({ length: Math.min(result.columns, COLUMN_COLORS.length) }, (_, k) => (
+                    <i key={k} style={{ background: COLUMN_COLORS[k] }}>Col {k + 1}</i>
+                  ))}
+                  {result && [...new Set(result.lines.map((l) => l.role))].filter((r) => ROLE_COLORS[r]).slice(0, 4).map((r) => (
+                    <i key={r} style={{ background: ROLE_COLORS[r] }}>{ROLE_LABELS[r]}</i>
+                  ))}
+                </span>
+                <label className={styles.togglePill} data-checked={showBoxes}>
+                  <input type="checkbox" checked={showBoxes} onChange={(e) => setShowBoxes(e.target.checked)} />
+                  <span>Boxes</span>
+                </label>
               </div>
               <div className={styles.canvasScroll}>
                 {!previewKey && <p className={styles.placeholder}>Rendering page…</p>}
@@ -469,90 +652,223 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
                     const [x0, y0, x1, y1] = line.box
                     const color = ROLE_COLORS[line.role] ?? COLUMN_COLORS[Math.max(0, (line as OcrLine & { column?: number }).column ?? 0) % COLUMN_COLORS.length]
                     return (
-                      <button type="button" key={i} id={`ocr-box-${i}`} className={styles.lineBox} data-selected={selected === i}
-                        aria-label={`Line ${i + 1}: ${line.text.slice(0, 60)}`} title={`${ROLE_LABELS[line.role]}${line.confidence !== null ? ` · ${(line.confidence * 100).toFixed(1)}%` : ''}`}
+                      <button
+                        type="button"
+                        key={i}
+                        id={`ocr-box-${i}`}
+                        className={styles.lineBox}
+                        data-selected={selected === i}
+                        aria-label={`Line ${i + 1}: ${line.text.slice(0, 60)}`}
+                        title={`${ROLE_LABELS[line.role]}${line.confidence !== null ? ` · ${(line.confidence * 100).toFixed(1)}%` : ''}`}
                         onClick={() => selectLine(i, 'box')}
-                        style={{ left: `${(x0 / result.width) * 100}%`, top: `${(y0 / result.height) * 100}%`, width: `${((x1 - x0) / result.width) * 100}%`, height: `${((y1 - y0) / result.height) * 100}%`, ['--box' as string]: color }} />
+                        style={{
+                          left: `${(x0 / result.width) * 100}%`,
+                          top: `${(y0 / result.height) * 100}%`,
+                          width: `${((x1 - x0) / result.width) * 100}%`,
+                          height: `${((y1 - y0) / result.height) * 100}%`,
+                          ['--box' as string]: color,
+                        }}
+                      />
                     )
                   })}
                 </div>
               </div>
               <div className={styles.panelFooter}>
-                <button type="button" className={btn} aria-label="Previous page" disabled={page <= 1} onClick={() => { setPage((p) => p - 1); setSelected(null) }}>‹</button>
-                <label className={styles.pageInput}>
-                  <input type="number" min={1} max={doc.pages} value={page} aria-label="Page number"
-                    onChange={(e) => { const v = Number(e.target.value); if (v >= 1 && v <= doc.pages) { setPage(v); setSelected(null) } }} />
-                  <span>/ {doc.pages}</span>
-                </label>
-                <button type="button" className={btn} aria-label="Next page" disabled={page >= doc.pages} onClick={() => { setPage((p) => p + 1); setSelected(null) }}>›</button>
+                <div className={styles.controlGroup}>
+                  <button type="button" className={btn} aria-label="Previous page" disabled={page <= 1} onClick={() => { setPage((p) => p - 1); setSelected(null) }}>‹</button>
+                  <label className={styles.pageInput}>
+                    <input
+                      type="number"
+                      min={1}
+                      max={doc.pages}
+                      value={page}
+                      aria-label="Page number"
+                      onChange={(e) => { const v = Number(e.target.value); if (v >= 1 && v <= doc.pages) { setPage(v); setSelected(null) } }}
+                    />
+                    <span>/ {doc.pages}</span>
+                  </label>
+                  <button type="button" className={btn} aria-label="Next page" disabled={page >= doc.pages} onClick={() => { setPage((p) => p + 1); setSelected(null) }}>›</button>
+                </div>
                 <span className={styles.spacer} />
-                <button type="button" className={btn} aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(10, (z === 'fit' ? 50 : z) - 10))}>−</button>
-                <button type="button" className={btn} onClick={() => setZoom('fit')} aria-label="Fit width">{zoom === 'fit' ? 'Fit' : `${zoom}%`}</button>
-                <button type="button" className={btn} aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(200, (z === 'fit' ? 50 : z) + 10))}>+</button>
-                <button type="button" className={btn} aria-label="Rotate page clockwise" disabled={!!job} title="Rotate the page (it is read the way it is shown)"
-                  onClick={() => { setRotations((r) => ({ ...r, [page]: (((r[page] ?? 0) + 90) % 360) as Rotation })); setResults((r) => { const { [page]: _drop, ...rest } = r; void _drop; return rest }); setSelected(null) }}>⟳</button>
-                <button type="button" className={btn} aria-label="Fullscreen preview" onClick={fullscreen}>⛶</button>
+                <div className={styles.controlGroup}>
+                  <button type="button" className={btn} aria-label="Zoom out" onClick={() => setZoom((z) => Math.max(10, (z === 'fit' ? 50 : z) - 10))}>−</button>
+                  <button type="button" className={btn} onClick={() => setZoom('fit')} aria-label="Fit width">{zoom === 'fit' ? 'Fit' : `${zoom}%`}</button>
+                  <button type="button" className={btn} aria-label="Zoom in" onClick={() => setZoom((z) => Math.min(200, (z === 'fit' ? 50 : z) + 10))}>+</button>
+                  <button
+                    type="button"
+                    className={btn}
+                    aria-label="Rotate page clockwise"
+                    disabled={!!job}
+                    title="Rotate the page (it is read the way it is shown)"
+                    onClick={() => {
+                      setRotations((r) => ({ ...r, [page]: (((r[page] ?? 0) + 90) % 360) as Rotation }))
+                      setResults((r) => { const { [page]: _drop, ...rest } = r; void _drop; return rest })
+                      setSelected(null)
+                    }}
+                  >
+                    ⟳
+                  </button>
+                  <button type="button" className={btn} aria-label="Fullscreen preview" onClick={fullscreen}>⛶</button>
+                </div>
               </div>
             </section>
 
             <section className={styles.panel} data-mobile-hidden={mobilePanel !== 'text'} aria-label="Extracted text">
               <div className={styles.panelHeader}>
-                <strong>Extracted text</strong>
+                <span className={styles.panelTitle}>
+                  <FacetedGlyph kind="edit" size={14} />
+                  <strong>Extracted text</strong>
+                </span>
                 <span className={styles.spacer} />
-                <button type="button" className={btn} disabled={!result} onClick={() => copy(fullText, 'Page text')}>Copy page</button>
-                {pagesDone.length > 1 && <button type="button" className={btn} onClick={() => copy(plainText(donePages()), 'All pages')}>Copy all</button>}
+                <button type="button" className={btn} disabled={!result} onClick={() => copy(fullText, 'Page text')}>
+                  <FacetedGlyph kind="copy" size={12} />
+                  Copy page
+                </button>
+                {pagesDone.length > 1 && (
+                  <button type="button" className={btn} onClick={() => copy(plainText(donePages()), 'All pages')}>
+                    <FacetedGlyph kind="copy" size={12} />
+                    Copy all
+                  </button>
+                )}
               </div>
+
               <dl className={styles.stats} aria-label="Page statistics">
                 <Stat label="Lines" value={stats ? String(stats.lines) : '—'} />
                 <Stat label="Columns" value={stats ? String(stats.columns) : '—'} />
-                <Stat label="Model confidence" value={stats ? (stats.confidence === null ? 'PDF text' : `${(stats.confidence * 100).toFixed(1)}%`) : '—'} hint="Mean per-letter probability from the model. It is not measured accuracy." />
+                <Stat
+                  label="Model confidence"
+                  value={stats ? (stats.confidence === null ? 'PDF text' : `${(stats.confidence * 100).toFixed(1)}%`) : '—'}
+                  tone={stats ? confidenceTone(stats.confidence) : undefined}
+                  hint="Mean per-letter probability from the model. It is not measured accuracy."
+                />
                 <Stat label="Time" value={stats ? (result?.source === 'pdf-text' ? 'embedded' : `${(stats.time / 1000).toFixed(2)} s`) : '—'} />
                 <Stat label="Page" value={`${page} / ${doc.pages}`} />
                 <Stat label="Progress" value={job ? `${job.done}/${job.pages.length}` : `${pagesDone.length} read`} />
               </dl>
+
               <div className={styles.tabs} role="tablist" aria-label="Text views">
-                {(['text', 'lines', 'markdown', 'json'] as const).map((v) => (
-                  <button key={v} type="button" role="tab" aria-selected={view === v} className={btn} data-active={view === v} onClick={() => setView(v)}>
-                    {v === 'text' ? 'Full text' : v === 'lines' ? 'Line by line' : v === 'markdown' ? 'Markdown' : 'JSON'}
-                  </button>
-                ))}
-                <label className={styles.toggle} title="Show ك and ي (Arabic) instead of the model's Persian ک and ی">
-                  <input type="checkbox" checked={options.arabicForms} onChange={(e) => setOptions((o) => ({ ...o, arabicForms: e.target.checked }))} /> Arabic letters
+                <div className={styles.segmented}>
+                  {(['lines', 'text', 'markdown', 'json'] as const).map((v) => (
+                    <button
+                      key={v}
+                      type="button"
+                      role="tab"
+                      aria-selected={view === v}
+                      className={styles.segBtn}
+                      data-active={view === v}
+                      onClick={() => setView(v)}
+                    >
+                      {v === 'text' ? 'Full text' : v === 'lines' ? 'Line by line' : v === 'markdown' ? 'Markdown' : 'JSON'}
+                    </button>
+                  ))}
+                </div>
+                <label className={styles.togglePill} data-checked={options.arabicForms} title="Show ك and ي (Arabic) instead of the model's Persian ک and ی">
+                  <input type="checkbox" checked={options.arabicForms} onChange={(e) => setOptions((o) => ({ ...o, arabicForms: e.target.checked }))} />
+                  <span>Arabic letters</span>
                 </label>
+                {view === 'lines' && result && result.lines.length > 0 && (
+                  <label className={styles.lineSearch}>
+                    <FacetedGlyph kind="search" size={12} />
+                    <input
+                      type="search"
+                      value={lineQuery}
+                      onChange={(e) => setLineQuery(e.target.value)}
+                      placeholder="Filter lines…"
+                      aria-label="Filter extracted lines"
+                    />
+                  </label>
+                )}
               </div>
+
               <div className={styles.output} ref={linesBox}>
                 {!result ? (
-                  <p className={styles.placeholder}>{job?.current === page ? `Reading this page · ${job.stage}…` : 'Extract this page to see its text here.'}</p>
+                  <div className={styles.emptyOutput}>
+                    <span className={styles.emptyOutputIcon}>
+                      <FacetedGlyph kind="sparkles" size={20} />
+                    </span>
+                    <p className={styles.placeholder}>
+                      {job?.current === page ? `Reading this page · ${job.stage}…` : 'Extract this page to see its text here.'}
+                    </p>
+                    {!job && previewKey && (
+                      <button type="button" className={accent} onClick={() => run([page])}>
+                        Extract page {page}
+                      </button>
+                    )}
+                  </div>
                 ) : result.lines.length === 0 ? (
                   <p className={styles.placeholder}>No text lines were found on this page.</p>
                 ) : view === 'lines' ? (
-                  order.map((i) => {
-                    const line = result.lines[i]!
-                    return (
-                      <div key={i} id={`ocr-line-${i}`} className={styles.line} data-selected={selected === i} onClick={() => selectLine(i, 'text')}>
-                        <div className={styles.lineMeta}>
-                          <span>#{i + 1}</span>
-                          <span style={{ color: ROLE_COLORS[line.role] }}>{ROLE_LABELS[line.role]}</span>
-                          {line.reader === 'english' && <span>English reader</span>}
-                          <span className={styles.spacer} />
-                          <span title="Model confidence (not measured accuracy)">{line.confidence === null ? 'PDF text' : `${(line.confidence * 100).toFixed(1)}%`}</span>
-                          <button type="button" className={styles.miniButton} aria-label={`Copy line ${i + 1}`} onClick={(e) => { e.stopPropagation(); copy(form(line.text), `Line ${i + 1}`) }}>Copy</button>
+                  filteredOrder.length === 0 ? (
+                    <p className={styles.placeholder}>No lines match “{lineQuery}”.</p>
+                  ) : (
+                    filteredOrder.map((i) => {
+                      const line = result.lines[i]!
+                      const tone = confidenceTone(line.confidence)
+                      const accentColor = ROLE_COLORS[line.role] ?? COLUMN_COLORS[Math.max(0, (line as OcrLine & { column?: number }).column ?? 0) % COLUMN_COLORS.length]
+                      return (
+                        <div
+                          key={i}
+                          id={`ocr-line-${i}`}
+                          className={styles.line}
+                          data-selected={selected === i}
+                          style={{ ['--line-accent' as string]: accentColor }}
+                          onClick={() => selectLine(i, 'text')}
+                        >
+                          <div className={styles.lineMeta}>
+                            <span className={styles.lineIndex}>#{i + 1}</span>
+                            <span className={styles.roleTag} style={{ color: ROLE_COLORS[line.role] }}>{ROLE_LABELS[line.role]}</span>
+                            {line.reader === 'english' && <span className={styles.readerTag}>English</span>}
+                            <span className={styles.spacer} />
+                            <span className={styles.confBadge} data-tone={tone} title="Model confidence (not measured accuracy)">
+                              {line.confidence === null ? 'PDF text' : `${(line.confidence * 100).toFixed(1)}%`}
+                            </span>
+                            <button
+                              type="button"
+                              className={styles.miniButton}
+                              aria-label={`Copy line ${i + 1}`}
+                              onClick={(e) => { e.stopPropagation(); copy(form(line.text), `Line ${i + 1}`) }}
+                            >
+                              Copy
+                            </button>
+                          </div>
+                          <textarea
+                            aria-label={`Edit line ${i + 1}`}
+                            dir="auto"
+                            rows={1}
+                            value={form(line.text)}
+                            onFocus={() => selectLine(i, 'text')}
+                            onChange={(e) => void edit(i, e.target.value)}
+                            className={styles.lineText}
+                            lang={options.arabicForms ? 'ar' : 'fa'}
+                          />
                         </div>
-                        <textarea aria-label={`Edit line ${i + 1}`} dir="auto" rows={1} value={form(line.text)} onFocus={() => selectLine(i, 'text')}
-                          onChange={(e) => void edit(i, e.target.value)} className={styles.lineText} lang={options.arabicForms ? 'ar' : 'fa'} />
-                      </div>
-                    )
-                  })
+                      )
+                    })
+                  )
                 ) : (
                   <pre dir={view === 'json' ? 'ltr' : 'rtl'} className={styles.fullText} lang={view === 'json' ? undefined : options.arabicForms ? 'ar' : 'fa'}>
-                    {view === 'text' ? fullText : view === 'markdown' ? markdown([options.arabicForms ? { ...result, lines: result.lines.map((l) => ({ ...l, text: arabicLetterForms(l.text) })) } : result]) : JSON.stringify({ ...result, lines: result.lines.map((l) => ({ ...l, text: form(l.text) })) }, null, 2)}
+                    {view === 'text'
+                      ? fullText
+                      : view === 'markdown'
+                        ? markdown([options.arabicForms ? { ...result, lines: result.lines.map((l) => ({ ...l, text: arabicLetterForms(l.text) })) } : result])
+                        : JSON.stringify({ ...result, lines: result.lines.map((l) => ({ ...l, text: form(l.text) })) }, null, 2)}
                   </pre>
                 )}
               </div>
+
               <div className={styles.panelFooter}>
-                <span className={styles.exportLabel}>Export {pagesDone.length ? `${pagesDone.length} page${pagesDone.length > 1 ? 's' : ''}` : ''}</span>
+                <span className={styles.exportLabel}>
+                  <FacetedGlyph kind="download" size={12} />
+                  Export {pagesDone.length ? `${pagesDone.length} page${pagesDone.length > 1 ? 's' : ''}` : ''}
+                </span>
                 {([['txt', 'TXT'], ['md', 'MD'], ['json', 'JSON'], ['html', 'HTML'], ['docx', 'DOCX'], ['epub', 'EPUB'], ['pdf', 'Searchable PDF']] as const).map(([f, label]) => (
-                  <button key={f} type="button" className={btn} disabled={!pagesDone.length || !!exporting || (f === 'pdf' && !pagesDone.some((n) => results[n]?.source === 'ocr'))} onClick={() => exportAs(f)}>
+                  <button
+                    key={f}
+                    type="button"
+                    className={f === 'pdf' ? accent : btn}
+                    disabled={!pagesDone.length || !!exporting || (f === 'pdf' && !pagesDone.some((n) => results[n]?.source === 'ocr'))}
+                    onClick={() => exportAs(f)}
+                  >
                     {exporting === f ? '…' : label}
                   </button>
                 ))}
@@ -561,14 +877,61 @@ export function OcrWorkbench({ toolbarTarget, onStatusChange }: { toolbarTarget?
           </div>
         </>
       )}
-      <p className={styles.privacy}><FacetedGlyph kind="lock" size={11} /> Runs on this device. Documents and text are never uploaded; only the open-source models are downloaded once from Hugging Face.</p>
+
+      {portalReady && settingsOpen && createPortal(
+        <div
+          className={styles.drawerBackdrop}
+          role="dialog"
+          aria-modal="true"
+          aria-label="OCR Studio settings"
+          onClick={(e) => { if (e.target === e.currentTarget) setSettingsOpen(false) }}
+        >
+          <div className={styles.drawerCard}>
+            <div className={styles.drawerHeader}>
+              <div className={styles.drawerTitle}>
+                <FacetedGlyph kind="sliders" size={16} />
+                <div>
+                  <strong>OCR Engine &amp; Model Settings</strong>
+                  <small>Changes apply to your next page extraction</small>
+                </div>
+              </div>
+              <button
+                type="button"
+                className={btn}
+                aria-label="Close settings"
+                onClick={() => setSettingsOpen(false)}
+              >
+                <FacetedGlyph kind="close" size={13} />
+                Close
+              </button>
+            </div>
+            <ModelsCard
+              models={models}
+              options={options}
+              setOptions={setOptions}
+              lowMemory={lowMemory}
+              coreBytes={coreBytes}
+              extraBytes={extraBytes}
+              toDownload={toDownload}
+              onClear={clearModels}
+              offline={offline}
+              compact
+            />
+          </div>
+        </div>,
+        document.body,
+      )}
+
+      <p className={styles.privacy}>
+        <FacetedGlyph kind="lock" size={11} /> Runs on this device. Documents and text are never uploaded; only the open-source models are downloaded once from Hugging Face.
+      </p>
     </div>
   )
 }
 
-function Stat({ label, value, hint }: { label: string; value: string; hint?: string }) {
+function Stat({ label, value, hint, tone }: { label: string; value: string; hint?: string; tone?: 'high' | 'mid' | 'low' | 'native' }) {
   return (
-    <div className="liquid-glass-control rounded-xl px-2.5 py-2" title={hint}>
+    <div className={styles.statTile} title={hint} data-tone={tone}>
       <dt>{label}</dt>
       <dd className="tabular-nums">{value}</dd>
     </div>
@@ -577,8 +940,8 @@ function Stat({ label, value, hint }: { label: string; value: string; hint?: str
 
 function ModelsCard({ models, options, setOptions, lowMemory, coreBytes, extraBytes, toDownload, onClear, offline, compact }: {
   models: ModelState
-  options: OcrOptions & { native: boolean; autoOrient: boolean; arabicForms: boolean }
-  setOptions: (fn: (o: OcrOptions & { native: boolean; autoOrient: boolean; arabicForms: boolean }) => OcrOptions & { native: boolean; autoOrient: boolean; arabicForms: boolean }) => void
+  options: FullOcrOptions
+  setOptions: (fn: (o: FullOcrOptions) => FullOcrOptions) => void
   lowMemory: boolean
   coreBytes: number
   extraBytes: number
@@ -587,27 +950,69 @@ function ModelsCard({ models, options, setOptions, lowMemory, coreBytes, extraBy
   offline: 'off' | 'ready' | 'unsupported'
   compact?: boolean
 }) {
-  const opt = (key: keyof typeof options, label: string, detail: string, disabled = false) => (
-    <label className={styles.option} data-disabled={disabled}>
-      <input type="checkbox" checked={!!options[key]} disabled={disabled} onChange={(e) => setOptions((o) => ({ ...o, [key]: e.target.checked }))} />
-      <span><strong>{label}</strong><small>{detail}</small></span>
+  const opt = (key: keyof FullOcrOptions, label: string, detail: string, badge?: string, disabled = false) => (
+    <label className={styles.option} data-checked={!!options[key]} data-disabled={disabled}>
+      <input
+        type="checkbox"
+        checked={!!options[key]}
+        disabled={disabled}
+        onChange={(e) => setOptions((o) => ({ ...o, [key]: e.target.checked }))}
+      />
+      <span className={styles.switchTrack} aria-hidden="true">
+        <i />
+      </span>
+      <span className={styles.optionText}>
+        <span className={styles.optionHead}>
+          <strong>{label}</strong>
+          {badge && <em className={styles.sizePill}>{badge}</em>}
+        </span>
+        <small>{detail}</small>
+      </span>
     </label>
   )
   const cachedAll = models.cached.includes('reader') && models.cached.includes('lines')
   return (
     <div className={compact ? styles.modelsCompact : styles.models}>
       <div className={styles.modelsHead}>
-        <strong>Ketab OCR models</strong>
-        <span>{cachedAll ? 'Saved on this device' : `${formatBytes(coreBytes)} download on first use`}{extraBytes ? ` · +${formatBytes(extraBytes)} optional` : ''}</span>
+        <div className={styles.modelsHeadRow}>
+          <span className={styles.modelsTitle}>
+            <FacetedGlyph kind="cpu" size={15} />
+            <strong>Ketab OCR Engine</strong>
+          </span>
+          <span className={styles.cachePill} data-ready={cachedAll}>
+            {cachedAll ? 'Cached locally' : `${formatBytes(coreBytes)} core`}
+          </span>
+        </div>
+        <span>
+          {cachedAll ? 'Core models saved on this device' : `${formatBytes(coreBytes)} download on first use`}
+          {extraBytes ? ` · +${formatBytes(extraBytes)} optional` : ''}
+          {offline === 'ready' ? ' · Offline ready' : ''}
+        </span>
       </div>
-      {opt('native', 'Use the PDF’s own text when it has one', 'Born-digital pages are not re-read by OCR (as upstream Ketab OCR does).')}
-      {opt('autoOrient', 'Detect page orientation', 'Turns sideways or upside-down scans upright before reading (slower).')}
-      {opt('english', 'English line reader', `${formatBytes(MODEL_INFO.english.bytes)} · for small or blurry Latin lines`)}
-      {opt('couplets', 'Couplet model', `${formatBytes(MODEL_INFO.couplets.bytes)} · pairs verse halves the rules miss`)}
-      {opt('layout', 'Layout regions (tables, captions, figures)', lowMemory ? 'Not available on this device: needs a desktop with at least 4 GB memory.' : `${formatBytes(MODEL_INFO.layout.bytes)} · desktop only, about 5–15 s per page`, lowMemory)}
+
+      <div className={styles.optionList}>
+        {opt('native', 'Use embedded PDF text', 'Born-digital pages are read directly without re-running OCR.', 'Fast')}
+        {opt('autoOrient', 'Auto-detect orientation', 'Turns sideways or upside-down scans upright before reading (slower).')}
+        {opt('english', 'English line reader', 'Dedicated reader for small or blurry Latin lines.', formatBytes(MODEL_INFO.english.bytes))}
+        {opt('couplets', 'Poetry couplet model', 'Pairs Persian/Arabic verse halves automatically.', formatBytes(MODEL_INFO.couplets.bytes))}
+        {opt(
+          'layout',
+          'Layout regions (tables & figures)',
+          lowMemory ? 'Needs a desktop device with at least 4 GB RAM.' : 'Detects tables, captions, and figures (~5–15 s/page).',
+          formatBytes(MODEL_INFO.layout.bytes),
+          lowMemory,
+        )}
+      </div>
+
       <div className={styles.modelsFoot}>
-        <span>{toDownload ? `Next run downloads ${formatBytes(toDownload)}` : 'All selected models are on this device'}{offline === 'ready' ? ' · works offline' : ''}</span>
-        {models.cached.length > 0 && <button type="button" className={btn} onClick={onClear}>Remove models</button>}
+        <span>
+          {toDownload ? `Next run downloads ${formatBytes(toDownload)}` : 'All selected models are ready on this device'}
+        </span>
+        {models.cached.length > 0 && (
+          <button type="button" className={btn} onClick={onClear}>
+            Remove models
+          </button>
+        )}
       </div>
     </div>
   )
