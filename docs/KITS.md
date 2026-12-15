@@ -1,6 +1,6 @@
 # Kits
 
-Kits adds 566 browser tools at `/kits`, using AIHubTools' existing fonts, orange accent and Liquid Glass surfaces in a dedicated application layout. The inventory includes Meeting Studio and [17 online Social Media Tools](MONID.md) alongside the 548 unique tool routes observed across Jellykit's public categories. Tool names describe their function; processors, UI and copy are implemented in this repository. No Jellykit source code, branding or hosted tool embeds are used.
+Kits adds 550 browser tools at `/kits`, using AIHubTools' existing fonts, orange accent and Liquid Glass surfaces in a dedicated application layout. The inventory includes Meeting Studio and Ketab OCR Studio alongside the 548 unique tool routes observed across Jellykit's public categories. Tool names describe their function; processors, UI and copy are implemented in this repository. No Jellykit source code, branding or hosted tool embeds are used.
 
 ## Routes and modules
 
@@ -17,9 +17,9 @@ Kits is independent of the external resource seeds. No database migration, API k
 
 ## Application layout
 
-All 566 tool routes use `KitsShell` and `KitToolFrame`. Kits keeps the site's primary navbar above a workspace with rounded collapsible navigation, a compact tool header, action bar and status bar. The shell measures the navbar height so editors fit the remaining viewport on desktop and mobile. The public footer appears below the directory on `/kits`. Promotions and the floating chat widget stay hidden on Kits routes. The dashboard and sponsor announcement remain inside this shell.
+All 550 tool routes use `KitsShell` and `KitToolFrame`. Kits keeps the site's primary navbar above a workspace with rounded collapsible navigation, a compact tool header, action bar and status bar. The shell measures the navbar height so editors fit the remaining viewport on desktop and mobile. The public footer appears below the directory on `/kits`. Promotions and the floating chat widget stay hidden on Kits routes. The dashboard and sponsor announcement remain inside this shell.
 
-The sidebar contains the All kits collection and tool categories/shortcuts: featured tools, the current tool when different, and a link to the full category. Search finds any of the 566 tools. On mobile the sidebar becomes a dismissible drawer; desktop collapse state survives tool navigation. Upvote, bookmark and related-tool controls are available in the tool header. Main-site navigation stays in the navbar; Favorites and Recent are collection filters rather than duplicate sidebar links.
+The sidebar contains the All kits collection and tool categories/shortcuts: featured tools, the current tool when different, and a link to the full category. Search finds any of the 550 tools. On mobile the sidebar becomes a dismissible drawer; desktop collapse state survives tool navigation. Upvote, bookmark and related-tool controls are available in the tool header. Main-site navigation stays in the navbar; Favorites and Recent are collection filters rather than duplicate sidebar links.
 
 The All kits and category introductions reuse the AI Tools `ListingHeader`; category headers retain their existing vector icons. Collection/input choices reuse `ChipFilter`, and category sorting uses the same `Dropdown` as AI Tools. A shared `KitCard` applies the AI Tools card spacing, typography and action placement across the directory, categories, dashboard picks and profile. Cards have no category/pricing badge row. Featured cards keep their original `KitPreview` vector artwork without repeating the category icon beside the title. Kit cards show actual account upvotes rather than synthetic ratings. Dashboard sections and sponsor placement remain in place.
 

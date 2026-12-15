@@ -21,7 +21,6 @@ const profiles: Record<KitEngine, WorkbenchProfile> = {
   media: 'canvas',
   document: 'document',
   recorder: 'interactive',
-  'social-media': 'interactive',
   clock: 'interactive',
 }
 export function workbenchProfile(kit: Kit): WorkbenchProfile {
@@ -70,7 +69,6 @@ export const KIT_SIDEBAR_STARTERS: Record<string, string[]> = {
   files: ['file-inspector', 'zip-tool', 'batch-images'],
   utilities: ['scientific-calculator-pro', 'unit-converter'],
   business: ['invoice-generator', 'receipt-generator'],
-  'social-media': ['youtube-transcript-extractor', 'tiktok-video-search', 'reddit-search'],
   social: ['social-image-maker', 'social-character-counter'],
   security: ['password-generator', 'encrypt-text'],
   media: ['meeting-studio', 'audio-inspector', 'video-frames'],

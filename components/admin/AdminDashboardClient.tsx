@@ -10,7 +10,6 @@ import { FruitAvatar } from '@/components/ui/FruitAvatar'
 import { cn, formatNumber } from '@/lib/utils'
 import { BarTrendChart, HorizontalBreakdown, LineTrendChart, MiniSparkline } from '@/components/admin/AdminCharts'
 
-const MonidPanel = dynamic(() => import('./MonidPanel'), { ssr: false })
 const AdminCvQuotasSection = dynamic(
   () => import('@/components/admin/AdminCvQuotasSection').then((m) => m.AdminCvQuotasSection),
   { ssr: false, loading: () => <div className="p-8 text-center text-xs text-muted-foreground">Loading CV &amp; Portfolios…</div> }
@@ -4438,7 +4437,6 @@ export function AdminDashboardClient({
                 {/* 8. SECURITY */}
                 {section === 'security' && (
                   <div className="space-y-6">
-                    <MonidPanel />
                     <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
                       <KpiCard label="Rate-Limited (429)" value={formatNumber(data.overview.totals.rl429)} sub="Window + abuse limits" icon="alert" tone="orange" />
                       <KpiCard label="Anti-Bot Rejections (403)" value={formatNumber(data.overview.totals.bot403)} sub="Turnstile + origin + UA" icon="bot" tone="rose" />

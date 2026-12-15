@@ -1,6 +1,5 @@
 'use client'
 
-import { SocialLogo } from './social-media/SocialLogo'
 import Link from 'next/link'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { KIT_CATEGORIES, kitHref } from '@/lib/kits/catalog'
@@ -21,7 +20,6 @@ export function KitCard({
   headingLevel?: 2 | 3
 }) {
   const category = KIT_CATEGORIES.find((item) => item.slug === kit.category)!
-  const social = kit.engine === 'social-media'
   const Heading = headingLevel === 3 ? 'h3' : 'h2'
   return (
     <article
@@ -38,37 +36,26 @@ export function KitCard({
       />
       {preview && <KitPreview kit={kit} />}
       <div className="flex flex-1 flex-col p-5">
-        <div className={cn('relative mb-3 flex items-start', social ? 'gap-2.5' : 'gap-3.5')}>
+        <div className="relative mb-3 flex items-start gap-3.5">
           {!preview && (
-            <span className={cn(
-              'liquid-glass-control flex shrink-0 items-center justify-center rounded-xl text-brand-orange',
-              social ? 'h-11 w-11' : 'h-14 w-14',
-            )}>
-              {social ? <SocialLogo slug={kit.slug} /> : <FacetedGlyph kind={kit.slug === 'meeting-studio' ? 'meeting-camera' : category.icon} size={28} />}
+            <span className="liquid-glass-control flex h-14 w-14 shrink-0 items-center justify-center rounded-xl text-brand-orange">
+              <FacetedGlyph kind={kit.slug === 'meeting-studio' ? 'meeting-camera' : category.icon} size={28} />
             </span>
           )}
           <div className="min-w-0 flex-1">
             <Heading
-              className={cn(
-                'break-words font-heading font-bold text-foreground transition-colors group-hover:text-brand-orange',
-                social ? 'text-[15px] leading-snug tracking-tight' : 'line-clamp-2 text-base',
-              )}
+              className="line-clamp-2 break-words font-heading text-base font-bold text-foreground transition-colors group-hover:text-brand-orange"
               title={kit.name}
             >
               {kit.name}
             </Heading>
-            {(!social || !inputLabel) && (
-              <p className="mt-1 text-xs font-medium text-muted-foreground">
-                {social ? 'Online · Monid' : inputLabel ? `Works with ${inputLabel}` : 'Kits workspace'}
-              </p>
-            )}
+            <p className="mt-1 text-xs font-medium text-muted-foreground">
+              {inputLabel ? `Works with ${inputLabel}` : 'Kits workspace'}
+            </p>
           </div>
           <KitActions kit={kit} action="bookmark" className="relative z-20 -mr-1 -mt-1" />
         </div>
-        <p className={cn(
-          'mb-3 text-sm leading-relaxed text-muted-foreground',
-          social ? 'min-h-[2.85rem]' : 'h-[2.85rem] overflow-hidden line-clamp-2',
-        )}>
+        <p className="mb-3 h-[2.85rem] overflow-hidden line-clamp-2 text-sm leading-relaxed text-muted-foreground">
           {kit.description}
         </p>
         <div className="relative z-20 mt-auto flex items-center justify-between border-t border-border/50 pt-3">

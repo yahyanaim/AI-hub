@@ -1,4 +1,3 @@
-import { SocialLogo } from './social-media/SocialLogo'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { KIT_CATEGORIES } from '@/lib/kits/catalog'
 import type { Kit } from '@/lib/kits/types'
@@ -16,12 +15,7 @@ export function KitPreview({ kit }: { kit: Kit }) {
           <i className="h-1 w-1 rounded-full bg-muted-foreground/30" />
           <span className="ml-auto text-[8px] text-muted-foreground">{kit.name}</span>
         </div>
-        {kit.engine === 'social-media' ? (
-          <div className="flex h-16 items-center justify-center gap-3">
-            <SocialLogo slug={kit.slug} size={36} />
-            <FacetedGlyph kind="bar-chart" size={26} />
-          </div>
-        ) : ['images', 'social'].includes(kit.category) ? (
+        {['images', 'social'].includes(kit.category) ? (
           <svg viewBox="0 0 220 70" className="h-16 w-full rounded text-brand-orange" fill="none">
             <rect width="220" height="70" rx="4" fill="currentColor" opacity=".08" />
             <circle cx="160" cy="22" r="11" fill="currentColor" opacity=".4" />

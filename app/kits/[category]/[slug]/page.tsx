@@ -17,19 +17,15 @@ function buildKitDescription(kitName: string, categoryName: string, baseDesc: st
   return seoDescription(raw, baseDesc, 158)
 }
 
-function buildKitFaqs(kitName: string, categoryName: string, isOnline: boolean) {
+function buildKitFaqs(kitName: string, categoryName: string) {
   return [
     {
       q: `Is ${kitName} free to use on AIHubTools?`,
       a: `Yes. ${kitName} is completely free to use in the ${categoryName} Kits suite on AIHubTools with no paid subscription or watermarks.`,
     },
     {
-      q: isOnline
-        ? `How does ${kitName} process my request?`
-        : `Are my files private when using ${kitName}?`,
-      a: isOnline
-        ? `${kitName} fetches only the public URL or query you enter to generate your result, without storing your personal files.`
-        : `Yes. ${kitName} runs directly inside your browser so your files and text stay on your own device and are never uploaded to an external server.`,
+      q: `Are my files private when using ${kitName}?`,
+      a: `Yes. ${kitName} runs directly inside your browser so your files and text stay on your own device and are never uploaded to an external server.`,
     },
     {
       q: `Do I need to install software or create an account to use ${kitName}?`,
@@ -50,15 +46,10 @@ export async function generateMetadata({
   const categoryName = cat?.name ?? category
   const description = buildKitDescription(kit.name, categoryName, kit.description)
   const url = baseUrl + kitHref(kit)
-  const monidOnline =
-    process.env.MONID_ENABLED === 'true' && !!process.env.MONID_API_KEY?.trim()
   return {
     title: `${kit.name} — Free Online Tool`,
     description,
     keywords: kit.keywords,
-    ...(category === 'social-media' && !monidOnline
-      ? { robots: { index: false, follow: true } }
-      : {}),
     alternates: { canonical: url },
     openGraph: {
       title: `${kit.name} — Free ${categoryName} Kit | AIHubTools`,
@@ -85,8 +76,7 @@ export default async function KitPage({ params }: { params: Promise<{ category: 
   const cat = KIT_CATEGORIES.find((c) => c.slug === category)
   const categoryName = cat?.name ?? category
   const description = buildKitDescription(kit.name, categoryName, kit.description)
-  const isOnline = kit.engine === 'social-media'
-  const faqs = buildKitFaqs(kit.name, categoryName, isOnline)
+  const faqs = buildKitFaqs(kit.name, categoryName)
   const siblings = KITS.filter((item) => item.category === category && item.slug !== kit.slug)
   const startIdx = Math.max(0, KITS.findIndex((item) => item.slug === kit.slug)) % Math.max(1, siblings.length)
   const relatedKits = [...siblings.slice(startIdx), ...siblings.slice(0, startIdx)].slice(0, 6)
@@ -112,9 +102,7 @@ export default async function KitPage({ params }: { params: Promise<{ category: 
               </h2>
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs leading-relaxed">
                 <li>
-                  {isOnline
-                    ? `Paste the link or input required for ${kit.name} into the workspace above.`
-                    : `Select or drop your files/text into the ${kit.name} workspace above.`}
+                  Select or drop your files/text into the {kit.name} workspace above.
                 </li>
                 <li>Adjust any available options or settings to match your output needs.</li>
                 <li>

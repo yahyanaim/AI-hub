@@ -1,4 +1,3 @@
-import { isSocialSlug, socialTools } from './social-media/catalog'
 import inventory from './inventory.json'
 import type { Kit, KitEngine, KitField } from './types'
 
@@ -53,12 +52,6 @@ export const KIT_CATEGORIES = [
     description: 'Create documents and calculate business numbers.',
   },
   {
-    slug: 'social-media',
-    name: 'Social Media Tools',
-    icon: 'share',
-    description: 'Search YouTube, TikTok and Reddit online. Explore profiles, comments, transcripts and engagement.',
-  },
-  {
     slug: 'social',
     name: 'Social',
     icon: 'message',
@@ -99,7 +92,6 @@ const textExtras = set(
 const qr = set('qr-generator wifi-qr vcard-qr qr-scanner barcode-generator ean-barcode upc-barcode')
 
 function engineFor(slug: string, category: string): KitEngine {
-  if (category === 'social-media') return 'social-media'
   if (recorders.has(slug)) return 'recorder'
   if (clocks.has(slug)) return 'clock'
   if (docs.has(slug)) return 'document'
@@ -124,7 +116,6 @@ const descriptions: Record<KitEngine, string> = {
   security: 'Generate and process sensitive values on your own device.',
   media: 'Process audio and video locally. Large files can take longer.',
   document: 'Fill in your details and export a printable PDF document.',
-  'social-media': 'Explore public social content online.',
   recorder: 'Record on your device, preview and download your recording.',
   clock: 'Keep track of time directly in your browser.',
 }
@@ -134,10 +125,6 @@ const descriptionOverrides: Record<string, string> = {
 }
 export const KITS: Kit[] = inventory.map((item) => {
   const engine = engineFor(item.slug, item.category)
-  if (isSocialSlug(item.slug)) {
-    const tool = socialTools[item.slug]
-    return { ...item, engine, description: tool.description, keywords: [tool.platform, tool.group, 'online', 'Monid'] }
-  }
   if (item.slug === 'meeting-studio') return {
     ...item, engine,
     description: 'Record, transcribe and analyze meetings with AI. Edit transcripts and export notes, decisions and action items.',

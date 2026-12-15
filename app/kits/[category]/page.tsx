@@ -21,19 +21,11 @@ export async function generateMetadata({
   const category = KIT_CATEGORIES.find((c) => c.slug === slug)
   if (!category) return {}
   const count = KITS.filter((k) => k.category === slug).length
-  const title = slug === 'social-media' ? 'Social Media Tools — YouTube, TikTok & Reddit' : `${category.name} Kits`
-  const description =
-    slug === 'social-media'
-      ? `${count} free social media kits for YouTube, TikTok, and Reddit on AIHubTools: ${category.description}`
-      : `${count} free browser ${category.name.toLowerCase()} kits on AIHubTools: ${category.description} Runs privately on your device with no account required.`
-  const monidOnline =
-    process.env.MONID_ENABLED === 'true' && !!process.env.MONID_API_KEY?.trim()
+  const title = `${category.name} Kits`
+  const description = `${count} free browser ${category.name.toLowerCase()} kits on AIHubTools: ${category.description} Runs privately on your device with no account required.`
   return {
     title,
     description,
-    ...(slug === 'social-media' && !monidOnline
-      ? { robots: { index: false, follow: true } }
-      : {}),
     alternates: { canonical: `${baseUrl}/kits/${category.slug}` },
     openGraph: {
       title: `${title} | AIHubTools`,

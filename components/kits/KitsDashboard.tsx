@@ -8,7 +8,6 @@ import { getKit, KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
 import { handOffKitFiles, suggestedFileKits, validateKitFiles } from '@/lib/kits/file-handoff'
 import { useKitPreferences } from '@/lib/kits/preferences'
 import type { Kit } from '@/lib/kits/types'
-import { SocialLogo } from './social-media/SocialLogo'
 import { KitCard } from './KitCard'
 import styles from './kits.module.css'
 
@@ -22,7 +21,6 @@ const featured: Record<string, string[]> = {
   files: ['file-inspector', 'zip-tool'],
   utilities: ['scientific-calculator-pro', 'unit-converter'],
   business: ['invoice-generator', 'receipt-generator'],
-  'social-media': ['youtube-transcript-extractor', 'reddit-search'],
   social: ['social-image-maker', 'social-character-counter'],
   media: ['audio-inspector', 'video-frames'],
   security: ['password-generator', 'encrypt-text'],
@@ -59,7 +57,7 @@ function KitLink({ kit }: { kit: Kit }) {
       className="group flex min-w-0 items-center gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-secondary/70"
     >
       <span className="liquid-glass-control flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-brand-orange">
-        {kit.engine === 'social-media' ? <SocialLogo slug={kit.slug} size={20} /> : <FacetedGlyph kind={category.icon} size={16} />}
+        <FacetedGlyph kind={category.icon} size={16} />
       </span>
       <span className="min-w-0 flex-1 truncate text-xs font-semibold group-hover:text-brand-orange">
         {kit.name}

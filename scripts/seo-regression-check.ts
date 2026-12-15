@@ -22,9 +22,7 @@ async function main() {
     if (e.lastModified) assert(!Number.isNaN(new Date(e.lastModified).getTime()))
     assert(!/^\/(search|profile|submit|api|skills)(\/|$)/.test(u.pathname))
     if (!GUIDES_ENABLED) assert(!u.pathname.startsWith('/guides'))
-    if (process.env.MONID_ENABLED !== 'true' || !process.env.MONID_API_KEY?.trim()) {
-      assert(!/^\/kits\/social-media(\/|$)/.test(u.pathname), `Disabled social-media kit in sitemap: ${u.pathname}`)
-    }
+    assert(!/^\/kits\/social-media(\/|$)/.test(u.pathname), `Removed social-media kit in sitemap: ${u.pathname}`)
   }
   for (const path of ['', '/about', '/support', '/find-by-goal']) {
     assert.equal(entries.find(e => e.url === `${SITE_URL}${path}`)?.lastModified, undefined,

@@ -172,14 +172,8 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // NOTE: prompts intentionally omitted — no /prompts route exists yet.
   // Re-add when the route ships to avoid sitemap 404s.
 
-  const monidOnline =
-    process.env.MONID_ENABLED === 'true' && !!process.env.MONID_API_KEY?.trim()
-  const kitPages = KITS
-    .filter((kit) => monidOnline || kit.category !== 'social-media')
-    .map((kit) => ({ url: baseUrl + kitHref(kit), changeFrequency: 'monthly' as const, priority: 0.6 }))
-  const kitCategoryPages = KIT_CATEGORIES
-    .filter((category) => monidOnline || category.slug !== 'social-media')
-    .map((category) => ({ url: `${baseUrl}/kits/${category.slug}`, changeFrequency: 'weekly' as const, priority: 0.7 }))
+  const kitPages = KITS.map((kit) => ({ url: baseUrl + kitHref(kit), changeFrequency: 'monthly' as const, priority: 0.6 }))
+  const kitCategoryPages = KIT_CATEGORIES.map((category) => ({ url: `${baseUrl}/kits/${category.slug}`, changeFrequency: 'weekly' as const, priority: 0.7 }))
   const publicMentoringPages = [
     { url: `${baseUrl}/mentoring/englishcamp`, changeFrequency: 'weekly' as const, priority: 0.7 },
     { url: `${baseUrl}/mentoring/englishcamp/early-access`, changeFrequency: 'weekly' as const, priority: 0.8 },
