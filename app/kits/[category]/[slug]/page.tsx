@@ -3,7 +3,8 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { KitToolFrame } from '@/components/kits/KitToolFrame'
 import { getKit, KIT_CATEGORIES, KITS, kitHref } from '@/lib/kits/catalog'
-import { SITE_URL, SITE_HERO_IMAGE } from '@/lib/site'
+import { FLAGSHIP_KIT_SEO, kitSchemaCategory } from '@/lib/kits/seo-profiles'
+import { SITE_URL, buildItemOgImage } from '@/lib/site'
 import { safeJsonLd } from '@/lib/json-ld'
 import { breadcrumbJsonLd, seoDescription } from '@/lib/seo'
 
@@ -44,27 +45,33 @@ export async function generateMetadata({
   if (!kit || kit.category !== category) return {}
   const cat = KIT_CATEGORIES.find((c) => c.slug === category)
   const categoryName = cat?.name ?? category
-  const description = buildKitDescription(kit.name, categoryName, kit.description)
+  const flagship = FLAGSHIP_KIT_SEO[kit.slug]
+  const title = flagship?.title ?? `${kit.name} — Free Online Tool`
+  const description = flagship
+    ? seoDescription(flagship.description, kit.description, 158)
+    : buildKitDescription(kit.name, categoryName, kit.description)
+  const keywords = flagship ? [...new Set([...flagship.keywords, ...(kit.keywords ?? [])])] : kit.keywords
+  const ogImage = buildItemOgImage('kit', kit.slug)
   const url = baseUrl + kitHref(kit)
   return {
-    title: `${kit.name} — Free Online Tool`,
+    title,
     description,
-    keywords: kit.keywords,
+    keywords,
     alternates: { canonical: url },
     openGraph: {
-      title: `${kit.name} — Free ${categoryName} Kit | AIHubTools`,
+      title: `${title} | AIHubTools`,
       description,
       url,
       siteName: 'AIHubTools',
       type: 'website',
       locale: 'en_US',
-      images: [{ url: SITE_HERO_IMAGE, width: 1200, height: 630, alt: `${kit.name} on AIHubTools Kits` }],
+      images: [{ url: ogImage.url, width: ogImage.width, height: ogImage.height, type: 'image/png', alt: `${kit.name} on AIHubTools Kits` }],
     },
     twitter: {
       card: 'summary_large_image',
       title: `${kit.name} | AIHubTools Kits`,
       description,
-      images: [SITE_HERO_IMAGE],
+      images: [ogImage.url],
     },
   }
 }
@@ -75,8 +82,17 @@ export default async function KitPage({ params }: { params: Promise<{ category: 
   if (!kit || kit.category !== category) notFound()
   const cat = KIT_CATEGORIES.find((c) => c.slug === category)
   const categoryName = cat?.name ?? category
-  const description = buildKitDescription(kit.name, categoryName, kit.description)
-  const faqs = buildKitFaqs(kit.name, categoryName)
+  const flagship = FLAGSHIP_KIT_SEO[kit.slug]
+  const description = flagship
+    ? seoDescription(flagship.description, kit.description, 158)
+    : buildKitDescription(kit.name, categoryName, kit.description)
+  const faqs = flagship?.faqs ?? buildKitFaqs(kit.name, categoryName)
+  const steps = flagship?.steps ?? [
+    `Select or drop your files/text into the ${kit.name} workspace above.`,
+    'Adjust any available options or settings to match your output needs.',
+    'Preview the result immediately and copy or download the output — free on AIHubTools.',
+  ]
+  const ogImage = buildItemOgImage('kit', kit.slug)
   const siblings = KITS.filter((item) => item.category === category && item.slug !== kit.slug)
   const startIdx = Math.max(0, KITS.findIndex((item) => item.slug === kit.slug)) % Math.max(1, siblings.length)
   const relatedKits = [...siblings.slice(startIdx), ...siblings.slice(0, startIdx)].slice(0, 6)
@@ -96,18 +112,26 @@ export default async function KitPage({ params }: { params: Promise<{ category: 
             </span>
           </summary>
           <div className="mt-4 space-y-5 border-t border-border/60 pt-4 text-sm text-muted-foreground">
+            {flagship?.highlights && flagship.highlights.length > 0 && (
+              <div>
+                <h2 className="font-heading text-sm font-semibold text-foreground">
+                  Why use {kit.name} on AIHubTools
+                </h2>
+                <ul className="mt-2 list-disc space-y-1 pl-5 text-xs leading-relaxed">
+                  {flagship.highlights.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <div>
               <h2 className="font-heading text-sm font-semibold text-foreground">
                 How to use {kit.name}
               </h2>
               <ol className="mt-2 list-decimal space-y-1 pl-5 text-xs leading-relaxed">
-                <li>
-                  Select or drop your files/text into the {kit.name} workspace above.
-                </li>
-                <li>Adjust any available options or settings to match your output needs.</li>
-                <li>
-                  Preview the result immediately and copy or download the output — free on AIHubTools.
-                </li>
+                {steps.map((step) => (
+                  <li key={step}>{step}</li>
+                ))}
               </ol>
             </div>
             <div>
@@ -160,9 +184,13 @@ export default async function KitPage({ params }: { params: Promise<{ category: 
             name: kit.name,
             url: baseUrl + kitHref(kit),
             description,
-            applicationCategory: 'UtilitiesApplication',
+            applicationCategory: kitSchemaCategory(category),
             operatingSystem: 'Web browser',
+            browserRequirements: 'Requires JavaScript and a modern web browser',
             isAccessibleForFree: true,
+            screenshot: ogImage.url,
+            publisher: { '@id': `${baseUrl}/#organization` },
+            ...(flagship?.highlights?.length ? { featureList: flagship.highlights } : {}),
             offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
           }),
         }}

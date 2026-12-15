@@ -51,7 +51,7 @@ export function resolveOgImage(logoUrl?: string): { src: string; isLogo: boolean
  * text-heavy card cached by image CDNs and sharing platforms.
  */
 export function buildItemOgImage(
-  type: 'offer' | 'course' | 'tool' | 'devtool' | 'edittool',
+  type: 'offer' | 'course' | 'tool' | 'devtool' | 'edittool' | 'kit',
   slug: string
 ): { url: string; width: number; height: number } {
   return {
