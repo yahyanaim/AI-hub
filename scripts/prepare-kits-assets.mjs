@@ -31,4 +31,7 @@ const ort = path.resolve('node_modules/onnxruntime-web/dist')
 await mkdir(path.join(root, 'ocr'), { recursive: true })
 for (const name of ['ort.wasm.min.mjs', 'ort-wasm-simd-threaded.mjs', 'ort-wasm-simd-threaded.wasm'])
   await cp(path.join(ort, name), path.join(root, 'ocr', name))
-console.log('Prepared local PDF, media, meeting and OCR runtimes for Kits.')
+// Code Editor Studio (VS Code Monaco): self-hosted from this origin so KITS_CSP blocks zero CDN calls.
+const monacoVs = path.resolve('node_modules/monaco-editor/min/vs')
+await cp(monacoVs, path.join(root, 'monaco/vs'), { recursive: true })
+console.log('Prepared local PDF, media, meeting, OCR and Monaco VS Code runtimes for Kits.')

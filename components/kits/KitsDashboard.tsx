@@ -15,7 +15,7 @@ const featured: Record<string, string[]> = {
   images: ['photo-editor', 'image-watermark-remover'],
   pdf: ['esign-studio', 'ocr-studio'],
   data: ['spreadsheet-editor', 'csv-studio'],
-  developer: ['architecture-studio', 'regex-tester'],
+  developer: ['code-editor', 'architecture-studio'],
   text: ['word-editor', 'latex-editor'],
   design: ['ui-design-studio', 'presentation-editor'],
   files: ['file-inspector', 'zip-tool'],
@@ -26,6 +26,7 @@ const featured: Record<string, string[]> = {
   security: ['password-generator', 'encrypt-text'],
 }
 const quickActions = [
+  'code-editor',
   'ui-design-studio',
   'architecture-studio',
   'spreadsheet-editor',
@@ -40,12 +41,12 @@ const quickActions = [
   'image-watermark-remover',
 ]
 const essentials = [
+  'code-editor',
   'ui-design-studio',
   'architecture-studio',
   'word-editor',
   'spreadsheet-editor',
   'presentation-editor',
-  'invoice-generator',
 ]
 
 function KitLink({ kit }: { kit: Kit }) {

@@ -63,7 +63,7 @@ export const KIT_SIDEBAR_STARTERS: Record<string, string[]> = {
   images: ['photo-editor', 'image-watermark-remover', 'heic-to-jpg', 'screenshot-studio'],
   pdf: ['pdf-editor', 'esign-studio', 'ocr-studio', 'pdf-to-markdown', 'pdf-compress'],
   data: ['spreadsheet-editor', 'csv-studio', 'json-studio'],
-  developer: ['architecture-studio', 'regex-tester', 'diff-checker'],
+  developer: ['code-editor', 'architecture-studio', 'regex-tester', 'diff-checker'],
   text: ['word-editor', 'latex-editor', 'markdown-editor'],
   design: ['ui-design-studio', 'presentation-editor', 'color-tools', 'gradient-generator'],
   files: ['file-inspector', 'zip-tool', 'batch-images'],

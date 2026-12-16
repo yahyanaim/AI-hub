@@ -1,0 +1,957 @@
+.shell {
+  --ide-bg: #111318;
+  --ide-surface: #171a21;
+  --ide-elevated: #1e222c;
+  --ide-border: rgba(255, 255, 255, 0.08);
+  --ide-text: #f3f4f6;
+  --ide-muted: #9ca3af;
+  --ide-subtle: #6b7280;
+  --ide-accent: #ff6b00;
+  --ide-accent-soft: rgba(255, 107, 0, 0.16);
+  --ide-hover: rgba(255, 255, 255, 0.06);
+  --ide-tab-active: #111318;
+  --ide-tab-inactive: #181b23;
+
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: calc(100vh - 156px);
+  min-height: 620px;
+  background: var(--ide-bg);
+  color: var(--ide-text);
+  overflow: hidden;
+  font-size: 13px;
+}
+
+.shellLight {
+  --ide-bg: #ffffff;
+  --ide-surface: #f7f7f9;
+  --ide-elevated: #ffffff;
+  --ide-border: rgba(15, 23, 42, 0.1);
+  --ide-text: #111827;
+  --ide-muted: #4b5563;
+  --ide-subtle: #6b7280;
+  --ide-accent: #ff6b00;
+  --ide-accent-soft: rgba(255, 107, 0, 0.12);
+  --ide-hover: rgba(15, 23, 42, 0.05);
+  --ide-tab-active: #ffffff;
+  --ide-tab-inactive: #f1f2f5;
+}
+
+/* Top VS Code Command Strip */
+.commandBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  height: 40px;
+  padding: 0 12px;
+  background: var(--ide-surface);
+  border-bottom: 1px solid var(--ide-border);
+  flex-shrink: 0;
+}
+
+.commandLeft,
+.commandRight {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.brandPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--ide-accent-soft);
+  color: var(--ide-accent);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+}
+
+.templateSelect {
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--ide-border);
+  background: var(--ide-elevated);
+  color: var(--ide-text);
+  font-size: 12px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cmdBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 26px;
+  padding: 0 9px;
+  border-radius: 7px;
+  border: 1px solid var(--ide-border);
+  background: transparent;
+  color: var(--ide-text);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.cmdBtn:hover {
+  background: var(--ide-hover);
+  border-color: rgba(255, 107, 0, 0.4);
+}
+
+.cmdBtnActive {
+  background: var(--ide-accent-soft);
+  border-color: rgba(255, 107, 0, 0.45);
+  color: var(--ide-accent);
+}
+
+.cmdBtnPrimary {
+  background: var(--ide-accent);
+  border-color: var(--ide-accent);
+  color: #ffffff;
+}
+
+.cmdBtnPrimary:hover {
+  background: #e55f00;
+  border-color: #e55f00;
+  color: #ffffff;
+}
+
+/* Header Portal Buttons (rendered outside .shell in the light Liquid Glass header) */
+.portalBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.85);
+  color: #1f2937;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+}
+
+.portalBtn:hover {
+  background: #ffffff;
+  border-color: rgba(255, 107, 0, 0.5);
+  color: #ff6b00;
+}
+
+.portalBtnActive {
+  background: rgba(255, 107, 0, 0.12);
+  border-color: rgba(255, 107, 0, 0.45);
+  color: #d95300;
+}
+
+.portalBtnPrimary {
+  background: #ff6b00;
+  border-color: #ff6b00;
+  color: #ffffff;
+  box-shadow: 0 2px 8px rgba(255, 107, 0, 0.28);
+}
+
+.portalBtnPrimary:hover {
+  background: #e55f00;
+  border-color: #e55f00;
+  color: #ffffff;
+}
+
+/* Main 4-region VS Code Body */
+.ideBody {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Far-left Activity Bar */
+.activityBar {
+  width: 46px;
+  flex-shrink: 0;
+  background: var(--ide-surface);
+  border-right: 1px solid var(--ide-border);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 0;
+}
+
+.activityGroup {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+}
+
+.activityBtn {
+  position: relative;
+  width: 38px;
+  height: 36px;
+  border-radius: 9px;
+  border: none;
+  background: transparent;
+  color: var(--ide-muted);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: color 0.14s ease, background 0.14s ease;
+}
+
+.activityBtn:hover {
+  color: var(--ide-text);
+  background: var(--ide-hover);
+}
+
+.activityBtnActive {
+  color: var(--ide-accent);
+  background: var(--ide-accent-soft);
+}
+
+.activityBtnActive::before {
+  content: '';
+  position: absolute;
+  left: -4px;
+  top: 7px;
+  bottom: 7px;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--ide-accent);
+}
+
+/* Collapsible Left Sidebar */
+.sidebar {
+  width: 204px;
+  flex-shrink: 0;
+  background: var(--ide-surface);
+  border-right: 1px solid var(--ide-border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sidebarHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 34px;
+  padding: 0 10px 0 12px;
+  border-bottom: 1px solid var(--ide-border);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ide-muted);
+  flex-shrink: 0;
+}
+
+.sidebarHeaderActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.iconSmBtn {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--ide-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.iconSmBtn:hover {
+  background: var(--ide-hover);
+  color: var(--ide-text);
+}
+
+.sidebarScroll {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+}
+
+.fileRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--ide-text);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease;
+}
+
+.fileRow:hover {
+  background: var(--ide-hover);
+}
+
+.fileRowActive {
+  background: var(--ide-accent-soft);
+  color: var(--ide-text);
+  font-weight: 600;
+}
+
+.fileBadge {
+  width: 22px;
+  height: 17px;
+  border-radius: 4px;
+  font-size: 9px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #ffffff;
+}
+
+.fileName {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dirtyDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--ide-accent);
+  flex-shrink: 0;
+}
+
+.fileDeleteBtn {
+  opacity: 0;
+  width: 20px;
+  height: 20px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--ide-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.fileRow:hover .fileDeleteBtn {
+  opacity: 1;
+}
+
+.fileDeleteBtn:hover {
+  color: #ef4444;
+  background: rgba(239, 68, 68, 0.14);
+}
+
+.newFileForm {
+  display: flex;
+  gap: 4px;
+  padding: 4px 2px 8px;
+}
+
+.sidebarInput {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--ide-border);
+  background: var(--ide-bg);
+  color: var(--ide-text);
+  font-size: 12px;
+  outline: none;
+}
+
+.sidebarInput:focus {
+  border-color: var(--ide-accent);
+}
+
+.searchResultItem {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  padding: 6px 8px;
+  border-radius: 7px;
+  border: none;
+  background: transparent;
+  color: var(--ide-text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.searchResultItem:hover {
+  background: var(--ide-hover);
+}
+
+.searchResultMeta {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ide-accent);
+}
+
+.searchResultSnippet {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  color: var(--ide-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Center Workspace (Editor + Split Preview + Bottom Console) */
+.centerColumn {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ide-bg);
+}
+
+.tabBar {
+  display: flex;
+  align-items: stretch;
+  height: 35px;
+  background: var(--ide-surface);
+  border-bottom: 1px solid var(--ide-border);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 10px 0 12px;
+  border-right: 1px solid var(--ide-border);
+  border-top: 2px solid transparent;
+  background: var(--ide-tab-inactive);
+  color: var(--ide-muted);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  user-select: none;
+}
+
+.tab:hover {
+  color: var(--ide-text);
+}
+
+.tabActive {
+  background: var(--ide-tab-active);
+  border-top-color: var(--ide-accent);
+  color: var(--ide-text);
+  font-weight: 600;
+}
+
+.tabClose {
+  width: 18px;
+  height: 18px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.tabClose:hover {
+  opacity: 1;
+  background: var(--ide-hover);
+}
+
+.breadcrumbBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 26px;
+  padding: 0 12px;
+  background: var(--ide-bg);
+  border-bottom: 1px solid var(--ide-border);
+  font-size: 11.5px;
+  color: var(--ide-muted);
+  flex-shrink: 0;
+}
+
+.editorSplit {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  overflow: hidden;
+}
+
+.monacoPane {
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  position: relative;
+}
+
+.previewPane {
+  width: 38%;
+  min-width: 250px;
+  border-left: 1px solid var(--ide-border);
+  display: flex;
+  flex-direction: column;
+  background: #ffffff;
+}
+
+.previewHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 10px;
+  background: var(--ide-surface);
+  border-bottom: 1px solid var(--ide-border);
+  color: var(--ide-muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.previewFrame {
+  flex: 1;
+  width: 100%;
+  border: none;
+  background: #0f1117;
+}
+
+/* Bottom Console / Output Panel */
+.bottomPanel {
+  height: 162px;
+  flex-shrink: 0;
+  background: var(--ide-surface);
+  border-top: 1px solid var(--ide-border);
+  display: flex;
+  flex-direction: column;
+}
+
+.bottomHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 30px;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--ide-border);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--ide-muted);
+}
+
+.consoleBody {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px 12px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.consoleRow {
+  display: flex;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.04);
+}
+
+.consoleTime {
+  color: var(--ide-subtle);
+  flex-shrink: 0;
+}
+
+.consoleLog { color: var(--ide-text); }
+.consoleInfo { color: #38bdf8; }
+.consoleWarn { color: #f59e0b; }
+.consoleError { color: #f87171; }
+.consoleSystem { color: #fb923c; }
+
+/* Right AI Copilot Panel (DeepSeek / GLM) */
+.aiPanel {
+  width: 312px;
+  flex-shrink: 0;
+  background: var(--ide-surface);
+  border-left: 1px solid var(--ide-border);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.aiHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid var(--ide-border);
+  flex-shrink: 0;
+}
+
+.aiTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-weight: 700;
+  font-size: 12.5px;
+}
+
+.aiDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.65);
+}
+
+.modelPills {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  padding: 8px 10px 6px;
+  border-bottom: 1px solid var(--ide-border);
+}
+
+.modelPill {
+  height: 27px;
+  border-radius: 7px;
+  border: 1px solid var(--ide-border);
+  background: transparent;
+  color: var(--ide-muted);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.modelPill:hover {
+  color: var(--ide-text);
+  background: var(--ide-hover);
+}
+
+.modelPillActive {
+  background: var(--ide-accent-soft);
+  border-color: rgba(255, 107, 0, 0.55);
+  color: var(--ide-accent);
+}
+
+.quickActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--ide-border);
+}
+
+.quickChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--ide-border);
+  background: var(--ide-elevated);
+  color: var(--ide-text);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.quickChip:hover:not(:disabled) {
+  border-color: var(--ide-accent);
+  color: var(--ide-accent);
+}
+
+.quickChip:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.aiMessages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.aiEmpty {
+  padding: 14px 12px;
+  border-radius: 12px;
+  border: 1px dashed var(--ide-border);
+  background: rgba(255, 107, 0, 0.04);
+  font-size: 12px;
+  line-height: 1.55;
+  color: var(--ide-muted);
+}
+
+.aiEmpty strong {
+  color: var(--ide-text);
+}
+
+.msgBubble {
+  padding: 10px 11px;
+  border-radius: 11px;
+  border: 1px solid var(--ide-border);
+  font-size: 12.2px;
+  line-height: 1.55;
+  word-break: break-word;
+}
+
+.msgUser {
+  background: var(--ide-accent-soft);
+  border-color: rgba(255, 107, 0, 0.3);
+}
+
+.msgAssistant {
+  background: var(--ide-elevated);
+}
+
+.msgMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 5px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ide-muted);
+}
+
+.msgText {
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+.codeActionCard {
+  margin-top: 8px;
+  border-radius: 8px;
+  border: 1px solid var(--ide-border);
+  background: var(--ide-bg);
+  overflow: hidden;
+}
+
+.codeActionBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  background: rgba(255, 107, 0, 0.08);
+  border-bottom: 1px solid var(--ide-border);
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--ide-accent);
+}
+
+.codeActionBtns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.codeMiniBtn {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid rgba(255, 107, 0, 0.4);
+  background: var(--ide-accent);
+  color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.codeMiniBtnGhost {
+  padding: 2px 7px;
+  border-radius: 5px;
+  border: 1px solid var(--ide-border);
+  background: transparent;
+  color: var(--ide-text);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.codePreviewPre {
+  margin: 0;
+  padding: 8px;
+  max-height: 150px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ide-text);
+}
+
+.aiComposer {
+  padding: 9px 10px;
+  border-top: 1px solid var(--ide-border);
+  background: var(--ide-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.aiTextarea {
+  width: 100%;
+  min-height: 58px;
+  max-height: 120px;
+  resize: vertical;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--ide-border);
+  background: var(--ide-bg);
+  color: var(--ide-text);
+  font-size: 12.2px;
+  font-family: inherit;
+  outline: none;
+}
+
+.aiTextarea:focus {
+  border-color: var(--ide-accent);
+}
+
+.aiComposerFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.aiHint {
+  font-size: 10.5px;
+  color: var(--ide-subtle);
+}
+
+.settingsCard {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 6px 4px;
+  font-size: 12px;
+}
+
+.settingsLabel {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ide-muted);
+}
+
+.settingsHelp {
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--ide-subtle);
+}
+
+/* VS Code Status Bar */
+.statusBar {
+  height: 24px;
+  padding: 0 12px;
+  background: var(--ide-accent);
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11px;
+  font-weight: 600;
+  flex-shrink: 0;
+}
+
+.statusGroup {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.statusSelect {
+  background: rgba(255, 255, 255, 0.16);
+  color: #ffffff;
+  border: none;
+  border-radius: 4px;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 5px;
+  cursor: pointer;
+}
+
+.statusSelect option {
+  color: #111827;
+  background: #ffffff;
+}
+
+@media (max-width: 1100px) {
+  .aiPanel {
+    width: 300px;
+  }
+  .sidebar {
+    width: 196px;
+  }
+}
+
+@media (max-width: 860px) {
+  .shell {
+    height: auto;
+    min-height: 680px;
+  }
+  .ideBody {
+    flex-direction: column;
+  }
+  .activityBar {
+    width: 100%;
+    height: 40px;
+    flex-direction: row;
+    padding: 0 8px;
+    border-right: none;
+    border-bottom: 1px solid var(--ide-border);
+  }
+  .activityGroup {
+    flex-direction: row;
+    width: auto;
+  }
+  .sidebar,
+  .aiPanel,
+  .previewPane {
+    width: 100%;
+    max-height: 280px;
+    border-left: none;
+    border-right: none;
+    border-bottom: 1px solid var(--ide-border);
+  }
+  .monacoPane {
+    min-height: 360px;
+  }
+}

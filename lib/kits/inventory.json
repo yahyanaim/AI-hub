@@ -2808,5 +2808,10 @@
     "slug": "ui-design-studio",
     "name": "UI/UX Design Studio (Figma)",
     "category": "design"
+  },
+  {
+    "slug": "code-editor",
+    "name": "AI Code Editor (VS Code)",
+    "category": "developer"
   }
 ]

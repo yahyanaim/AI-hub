@@ -131,6 +131,14 @@ const ArchifyStudioWorkbench = dynamic(
     loading: () => <p className="p-6 text-sm text-muted-foreground">Opening Archify Conception Studio…</p>,
   },
 )
+const CodeEditorWorkbench = dynamic(
+  () =>
+    import('./developer/CodeEditorWorkbench').then((module) => module.CodeEditorWorkbench),
+  {
+    ssr: false,
+    loading: () => <p className="p-6 text-sm text-muted-foreground">Opening VS Code AI Studio…</p>,
+  },
+)
 
 export function KitToolFrame({ kit }: { kit: Kit }) {
   const category = KIT_CATEGORIES.find((item) => item.slug === kit.category)!
@@ -286,6 +294,8 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
           />
         ) : kit.slug === 'architecture-studio' ? (
           <ArchifyStudioWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
+        ) : kit.slug === 'code-editor' ? (
+          <CodeEditorWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
         ) : BUSINESS_DOCUMENT_SLUGS.includes(kit.slug) ? (
           <BusinessDocumentWorkbench
             key={kit.slug}

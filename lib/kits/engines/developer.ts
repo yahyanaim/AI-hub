@@ -252,7 +252,7 @@ function network(text: string, prefix: number) {
   }
 }
 export const DEVELOPER_SLUGS =
-  'architecture-studio css-formatter css-playground code-to-image unicode-inspector timestamp-converter mime-lookup url-cleaner utm-builder jwt-decoder base64 hash-generator uuid-generator jwt-generator regex-tester diff-checker regex-library base64-decode url-encoder url-decoder html-entities html-decode nanoid-generator sql-formatter sql-minifier yaml-formatter xml-formatter xml-validator cron-helper http-status user-agent browser-info keyboard-tester hex-encoder hex-decoder binary-converter ascii-converter octal-converter unicode-converter code-point-converter base32-encoder rot13 morse-code url-parser utm-cleaner query-string-builder query-string-parser http-client curl-converter curl-generator fetch-generator axios-generator httpie-generator http-headers-reference git-commands ascii-table gitignore-generator conventional-commit git-branch-name semver-calculator semver-parser github-url-parser sql-in-clause html-formatter html-minifier css-minifier html-playground javascript-playground regex-escape regex-splitter regex-match-extractor subnet-calculator cidr-splitter ip-range-to-cidr ipv6-calculator ip-converter chmod-calculator'.split(
+  'code-editor architecture-studio css-formatter css-playground code-to-image unicode-inspector timestamp-converter mime-lookup url-cleaner utm-builder jwt-decoder base64 hash-generator uuid-generator jwt-generator regex-tester diff-checker regex-library base64-decode url-encoder url-decoder html-entities html-decode nanoid-generator sql-formatter sql-minifier yaml-formatter xml-formatter xml-validator cron-helper http-status user-agent browser-info keyboard-tester hex-encoder hex-decoder binary-converter ascii-converter octal-converter unicode-converter code-point-converter base32-encoder rot13 morse-code url-parser utm-cleaner query-string-builder query-string-parser http-client curl-converter curl-generator fetch-generator axios-generator httpie-generator http-headers-reference git-commands ascii-table gitignore-generator conventional-commit git-branch-name semver-calculator semver-parser github-url-parser sql-in-clause html-formatter html-minifier css-minifier html-playground javascript-playground regex-escape regex-splitter regex-match-extractor subnet-calculator cidr-splitter ip-range-to-cidr ipv6-calculator ip-converter chmod-calculator'.split(
     ' ',
   )
 export async function runDeveloper(slug: string, input: KitInput): Promise<KitResult> {
@@ -867,6 +867,9 @@ export async function runDeveloper(slug: string, input: KitInput): Promise<KitRe
     }
     case 'architecture-studio': {
       return textResult(s || '{"diagram_type":"architecture","meta":{"title":"System Architecture"}}')
+    }
+    case 'code-editor': {
+      return textResult(s || '// AIHubTools VS Code Studio')
     }
   }
   // DOM-only tools and deliberate outbound requests are handled by the workspace runtime.

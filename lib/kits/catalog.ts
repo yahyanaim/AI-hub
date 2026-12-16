@@ -132,6 +132,8 @@ const descriptionOverrides: Record<string, string> = {
     'Create and edit PowerPoint (.pptx, .ppt) slide decks with themes, shapes, animations, and PDF or image export locally.',
   'architecture-studio':
     'Design software architecture, UML Class, ERD (MCD/MLD), Sequence, Lifecycle, and Workflow diagrams using Archify JSON-IR locally.',
+  'code-editor':
+    'Code in a browser VS Code IDE powered by Microsoft Monaco with multi-file explorer, live HTML/JS preview, ZIP export, and free DeepSeek / GLM AI Copilot.',
   'ui-design-studio':
     'Design interfaces, auto-layout frames, components, vector art, and interactive prototypes locally with FigCraft (.fig, .sketch, .figcraft).',
   'image-watermark-remover':

@@ -1254,6 +1254,43 @@ export const FLAGSHIP_KIT_SEO: Record<string, FlagshipKitSeo> = {
       },
     ],
   },
+  'code-editor': {
+    title: 'AI Code Editor (VS Code) — Free Browser IDE with DeepSeek & GLM Copilot',
+    description:
+      'Write, format, preview, and debug multi-file projects in a local VS Code Monaco browser IDE with free DeepSeek V3.2 / R1 and GLM-4.7 AI Copilot, live HTML/JS preview, and ZIP export.',
+    keywords: [
+      'online vs code editor free',
+      'browser ide monaco editor',
+      'free deepseek code assistant',
+      'free glm coding copilot',
+      'online html css js typescript editor',
+      'ai code editor browser no login',
+    ],
+    highlights: [
+      'Powered by Microsoft Monaco Editor (the official VS Code core), self-hosted locally with IntelliSense, minimap, multi-tabs, and Command Palette (F1).',
+      'Built-in free AI Code Copilot powered by DeepSeek V3.2 / R1 and GLM-4.7 (via NVIDIA NIM) plus optional OpenRouter BYOK.',
+      'Multi-file Workspace Explorer, project-wide search, sandboxed Live HTML/CSS/JS Preview, Console output, and 1-click ZIP export.',
+    ],
+    steps: [
+      'Open directly into the starter workspace or switch between Web App, TypeScript Service, and Python Pipeline templates.',
+      'Edit files with full VS Code shortcuts, click Run to test in the sandboxed Live Preview & Console, or ask DeepSeek / GLM Copilot to explain, fix, refactor, or write tests.',
+      'Apply AI-generated code directly into your file with 1 click (with full Ctrl/Cmd+Z undo) and export the whole project as a ZIP archive.',
+    ],
+    faqs: [
+      {
+        q: 'Which VS Code engine powers this browser IDE?',
+        a: 'It runs Microsoft Monaco Editor—the exact editor engine behind Visual Studio Code—self-hosted directly on AIHubTools for fast, zero-CDN performance.',
+      },
+      {
+        q: 'Which free AI models are available in the Code Copilot?',
+        a: 'You can switch between DeepSeek (V3.2 / R1) and GLM-4.7 for free through our rate-limited NVIDIA NIM gateway, or optionally enter your own free OpenRouter API key in Settings.',
+      },
+      {
+        q: 'Where are my project files saved?',
+        a: 'Your workspace files stay locally in your browser storage and can be exported anytime as a .zip file with zero account required.',
+      },
+    ],
+  },
   'pdf-watermark-remover': {
     title: 'Free PDF Watermark Remover — Strip Text Overlays & Clean Scans Locally',
     description:
