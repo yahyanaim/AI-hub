@@ -47,6 +47,13 @@ export function suggestedFileKits(files: Pick<File, 'name' | 'type'>[]): string[
     return ['spreadsheet-editor', 'xlsx-to-pdf']
   if (every('application/vnd.openxmlformats-officedocument.wordprocessingml', /\.docx$/i))
     return ['word-editor', 'docx-to-pdf']
+  if (
+    every(
+      'application/vnd.openxmlformats-officedocument.presentationml',
+      /\.(pptx|ppt|ppsx|potx|deckcraft)$/i,
+    )
+  )
+    return ['presentation-editor', 'pptx-to-pdf']
   if (every('audio/', /\.(mp3|wav|ogg|flac|m4a|aac)$/i))
     return ['meeting-studio', 'audio-inspector', 'audio-trimmer', 'audio-waveform']
   if (every('video/', /\.(mp4|mov|webm|mkv|avi)$/i))

@@ -125,6 +125,7 @@ const SHAPES = {
   currency: 'M10 0h4v3h5v4h-8l-1 2 1 1h5l4 3v5l-4 3h-2v3h-4v-3H5v-4h8l1-2-1-1H8l-4-3V6l4-3h2z',
   'fit-width': 'M0 12l6-6v4h12V6l6 6-6 6v-4H6v4z',
   rtl: 'M1 4h22v3H1zM9 10h14v3H9zM6 9L0 14l6 5v-3h17v-4H6z',
+  slides: 'M1 2h22v15H1zm3 3v9h16V5zm6 1.5l6.5 3.5-6.5 3.5zM10 17h4v3h4v2H6v-2h4z',
 } as const
 
 export type FacetedGlyphKind = keyof typeof SHAPES

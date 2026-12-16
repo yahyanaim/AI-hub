@@ -43,6 +43,17 @@ const APPS = [
     bgLight: '#f6f7fb',
     bgDark: '#13141a',
   },
+  {
+    id: 'deckcraft',
+    title: 'DeckCraft',
+    version: '0.20.0-aihub1',
+    zipName: 'deckcraft-web-0.20.0-aihub1.zip',
+    sha256: '41bb0a38c3475ff156bdee9d8a9f361a7f9fc7e884f1f4571cc09cc7fbf3b824',
+    url: `${RELEASE_BASE}/deckcraft-web-0.20.0-aihub1.zip`,
+    canvasId: 'deckcraft_canvas',
+    bgLight: '#f6f7fb',
+    bgDark: '#13141a',
+  },
 ]
 
 const CACHE_DIR = path.resolve('.next/cache/craft')

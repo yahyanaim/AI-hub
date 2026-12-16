@@ -78,7 +78,7 @@ async function main() {
     configurable: true,
     value: new URL('https://kits-tests.invalid/'),
   })
-  check(KITS.length === 559, 'Verified 559-tool inventory')
+  check(KITS.length === 560, 'Verified 560-tool inventory')
   check(new Set(KITS.map((k) => k.slug)).size === KITS.length, 'Unique slugs')
   check(new Set(KITS.map(kitHref)).size === KITS.length, 'Unique URLs')
   for (const kit of KITS) {
@@ -119,6 +119,10 @@ async function main() {
   check(
     suggestedFileKits([handoffFile])[0] === 'csv-studio',
     'Uppercase extensions work without a MIME type',
+  )
+  check(
+    suggestedFileKits([new File(['PK'], 'pitch.pptx')])[0] === 'presentation-editor',
+    'PPTX files suggest presentation-editor first',
   )
   const originalNow = Date.now
   try {

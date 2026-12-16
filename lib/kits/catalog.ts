@@ -128,6 +128,8 @@ const descriptionOverrides: Record<string, string> = {
     'Create and edit Excel (.xlsx) and CSV spreadsheets with live formulas (SUM, AVERAGE, IF) and export locally.',
   'word-editor':
     'Write and edit Word (.docx) documents with headings, tables, Arabic RTL support, and export to DOCX or PDF.',
+  'presentation-editor':
+    'Create and edit PowerPoint (.pptx, .ppt) slide decks with themes, shapes, animations, and PDF or image export locally.',
   'image-watermark-remover':
     'Brush over watermarks, logos, or date stamps on any photo and erase them cleanly on your device.',
   'heic-to-jpg':

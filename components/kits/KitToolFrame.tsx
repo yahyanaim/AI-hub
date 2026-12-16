@@ -241,6 +241,12 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
               liteLabel="Quick Lite Editor"
             />
           )
+        ) : kit.slug === 'presentation-editor' ? (
+          <CraftWasmWorkbench
+            app="deckcraft"
+            toolbarTarget={toolbar}
+            onStatusChange={setStatus}
+          />
         ) : kit.slug === 'image-watermark-remover' ? (
           <WatermarkRemoverWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
         ) : kit.slug === 'latex-editor' ? (

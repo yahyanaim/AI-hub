@@ -998,6 +998,41 @@ export const FLAGSHIP_KIT_SEO: Record<string, FlagshipKitSeo> = {
       },
     ],
   },
+  'presentation-editor': {
+    title: 'Free Online PowerPoint & Slide Editor (.pptx / .ppt) — Edit & Present Locally',
+    description:
+      'Open, create, and edit PowerPoint (.pptx, .ppt, .potx, .ppsx) slide decks in your browser with themes, shapes, charts, speaker notes, presenter mode, and PDF export. Zero uploads.',
+    keywords: [
+      'online powerpoint editor free',
+      'edit pptx in browser',
+      'free slide deck editor no sign up',
+      'local powerpoint alternative wasm',
+    ],
+    highlights: [
+      'Opens and saves real Microsoft PowerPoint (.pptx) presentations and imports legacy .ppt, .pot, and .pps decks locally.',
+      'Full slide studio with master themes, layouts, vector shapes, charts, transitions, animations, speaker notes, and presenter view.',
+      'Export finished decks to .pptx, PDF, PNG/JPEG slide images, animated GIFs, or text outlines directly on your device.',
+    ],
+    steps: [
+      'Click "Choose presentation" to open a .pptx/.ppt file, or click "Create blank presentation" to start fresh.',
+      'Add slides, apply themes, insert shapes, images, tables, or speaker notes, and preview in slideshow mode.',
+      'Save back to .pptx or export your slides to PDF, PNG, or GIF without uploading a single byte.',
+    ],
+    faqs: [
+      {
+        q: 'Can I open and edit real Microsoft PowerPoint (.pptx and .ppt) files?',
+        a: 'Yes. PowerPoint & Slide Editor runs DeckCraft WebAssembly locally to open, edit, and save .pptx files and import legacy .ppt presentations.',
+      },
+      {
+        q: 'Can I present slides fullscreen or export my presentation to PDF?',
+        a: 'Yes. You can launch fullscreen slideshow & presenter mode and export slides to PDF, PNG, JPEG, or animated GIF locally.',
+      },
+      {
+        q: 'Are my confidential pitch decks or slides uploaded to a server?',
+        a: 'No. The entire WebAssembly studio runs 100% locally in your browser with zero file uploads and no sign-up required.',
+      },
+    ],
+  },
   'image-watermark-remover': {
     title: 'Free Image Watermark & Object Remover — Brush Erase Locally',
     description:

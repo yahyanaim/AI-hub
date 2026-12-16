@@ -65,7 +65,7 @@ export const KIT_SIDEBAR_STARTERS: Record<string, string[]> = {
   data: ['spreadsheet-editor', 'csv-studio', 'json-studio'],
   developer: ['regex-tester', 'diff-checker'],
   text: ['word-editor', 'latex-editor', 'markdown-editor'],
-  design: ['color-tools', 'gradient-generator'],
+  design: ['presentation-editor', 'color-tools', 'gradient-generator'],
   files: ['file-inspector', 'zip-tool', 'batch-images'],
   utilities: ['scientific-calculator-pro', 'unit-converter'],
   business: ['invoice-generator', 'receipt-generator'],

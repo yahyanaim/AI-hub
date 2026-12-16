@@ -17,7 +17,7 @@ const featured: Record<string, string[]> = {
   data: ['spreadsheet-editor', 'csv-studio'],
   developer: ['regex-tester', 'diff-checker'],
   text: ['word-editor', 'latex-editor'],
-  design: ['color-tools', 'gradient-generator'],
+  design: ['presentation-editor', 'color-tools'],
   files: ['file-inspector', 'zip-tool'],
   utilities: ['scientific-calculator-pro', 'unit-converter'],
   business: ['invoice-generator', 'receipt-generator'],
@@ -29,6 +29,7 @@ const quickActions = [
   'esign-studio',
   'spreadsheet-editor',
   'word-editor',
+  'presentation-editor',
   'ocr-studio',
   'latex-editor',
   'pdf-to-markdown',
@@ -37,15 +38,14 @@ const quickActions = [
   'heic-to-jpg',
   'xlsx-to-pdf',
   'pdf-merge',
-  'image-compress',
 ]
 const essentials = [
   'esign-studio',
   'spreadsheet-editor',
   'word-editor',
+  'presentation-editor',
   'ocr-studio',
   'latex-editor',
-  'meeting-studio',
 ]
 
 function KitLink({ kit }: { kit: Kit }) {

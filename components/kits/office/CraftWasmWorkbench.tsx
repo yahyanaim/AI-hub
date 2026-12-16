@@ -7,15 +7,15 @@ import { takeKitFiles } from '@/lib/kits/file-handoff'
 import { JellyDropStage, jellyStageStyles } from '../JellyDropStage'
 import styles from './office.module.css'
 
-export type CraftAppId = 'wordcraft' | 'pdfcraft' | 'gridcraft'
+export type CraftAppId = 'wordcraft' | 'pdfcraft' | 'gridcraft' | 'deckcraft'
 
 const CONFIG: Record<
   CraftAppId,
   {
     slug: string
     name: string
-    tone: 'text' | 'pdf' | 'data'
-    icon: 'edit' | 'file' | 'table'
+    tone: 'text' | 'pdf' | 'data' | 'brand'
+    icon: 'edit' | 'file' | 'table' | 'slides'
     accept: string
     tip: string
     title: string
@@ -70,6 +70,21 @@ const CONFIG: Record<
     blankLabel: 'Create blank workbook',
     belowNote: 'Drop .xlsx, .xls, .ods, or .csv files here · No upload · AIHubTools Liquid Glass Edition',
     iframeSrc: '/craft-assets/gridcraft/index.html?v=aihub3',
+  },
+  deckcraft: {
+    slug: 'presentation-editor',
+    name: 'DeckCraft',
+    tone: 'brand',
+    icon: 'slides',
+    accept: '.pptx,.ppt,.ppsx,.potx,.deckcraft',
+    tip: '',
+    title: 'Edit PowerPoint presentations right in your browser',
+    subtitle:
+      'Open any .pptx or .ppt deck, or start a blank presentation with themes, shapes, charts, speaker notes, presenter mode, and PDF export.',
+    buttonLabel: 'Choose presentation',
+    blankLabel: 'Create blank presentation',
+    belowNote: 'Drop .pptx, .ppt, .ppsx, or .potx files here · No upload · AIHubTools Liquid Glass Edition',
+    iframeSrc: '/craft-assets/deckcraft/index.html?v=aihub1&embedded=1&blank=1',
   },
 }
 
@@ -174,7 +189,15 @@ export function CraftWasmWorkbench({
         const url = URL.createObjectURL(blob)
         const a = document.createElement('a')
         a.href = url
-        a.download = msg.name || (app === 'wordcraft' ? 'document.docx' : 'document.pdf')
+        a.download =
+          msg.name ||
+          (app === 'wordcraft'
+            ? 'document.docx'
+            : app === 'gridcraft'
+              ? 'workbook.xlsx'
+              : app === 'deckcraft'
+                ? 'presentation.pptx'
+                : 'document.pdf')
         a.click()
         setTimeout(() => URL.revokeObjectURL(url), 1000)
         onStatusChange?.(`Saved ${a.download} locally`)
