@@ -210,17 +210,17 @@ export const ARCHIFY_TEMPLATES: Record<ArchifyDiagramType, { label: string; badg
         ],
       },
       components: [
-        { id: 'user', type: 'external', label: 'Client App', sublabel: 'Web / Mobile', pos: [40, 248], size: [120, 58] },
-        { id: 'guardrail', type: 'security', label: 'API Guardrail', sublabel: 'Auth + Rate Limit', tag: 'JWT + WAF', pos: [200, 248], size: [134, 58] },
-        { id: 'orchestrator', type: 'backend', label: 'Orchestrator', sublabel: 'Service Router', pos: [380, 248], size: [138, 60] },
-        { id: 'cache', type: 'database', label: 'Semantic Cache', sublabel: 'Redis Cluster', pos: [380, 112], size: [138, 56] },
-        { id: 'retriever', type: 'backend', label: 'Hybrid Retriever', sublabel: 'BM25 + Dense', pos: [565, 248], size: [140, 60] },
-        { id: 'vectordb', type: 'database', label: 'Vector Store', sublabel: 'pgvector / Qdrant', tag: 'HNSW', pos: [565, 364], size: [140, 56] },
-        { id: 'llm', type: 'cloud', label: 'LLM Gateway', sublabel: 'Streaming API', pos: [755, 248], size: [134, 60] },
-        { id: 'sources', type: 'external', label: 'Documents', sublabel: 'PDF / Docs / DB', pos: [140, 478], size: [130, 56] },
-        { id: 'loader', type: 'backend', label: 'Parser', sublabel: 'OCR + Extract', pos: [320, 478], size: [124, 56] },
-        { id: 'chunker', type: 'backend', label: 'Chunker', sublabel: 'Semantic Split', pos: [490, 478], size: [124, 56] },
-        { id: 'embedder', type: 'cloud', label: 'Embedder', sublabel: 'Vector Model', pos: [665, 478], size: [130, 56] },
+        { id: 'user', type: 'external', label: 'Client App', sublabel: 'Web / Mobile', pos: [36, 252], size: [128, 60] },
+        { id: 'guardrail', type: 'security', label: 'API Guardrail', sublabel: 'Auth + Rate Limit', tag: 'JWT + WAF', pos: [246, 252], size: [144, 60] },
+        { id: 'orchestrator', type: 'backend', label: 'Orchestrator', sublabel: 'Service Router', pos: [474, 252], size: [146, 60] },
+        { id: 'cache', type: 'database', label: 'Semantic Cache', sublabel: 'Redis Cluster', pos: [474, 114], size: [146, 58] },
+        { id: 'retriever', type: 'backend', label: 'Hybrid Retriever', sublabel: 'BM25 + Dense', pos: [704, 252], size: [148, 60] },
+        { id: 'vectordb', type: 'database', label: 'Vector Store', sublabel: 'pgvector / Qdrant', tag: 'HNSW', pos: [704, 378], size: [148, 58] },
+        { id: 'llm', type: 'cloud', label: 'LLM Gateway', sublabel: 'Streaming API', pos: [936, 252], size: [142, 60] },
+        { id: 'sources', type: 'external', label: 'Documents', sublabel: 'PDF / Docs / DB', pos: [110, 506], size: [136, 58] },
+        { id: 'loader', type: 'backend', label: 'Parser', sublabel: 'OCR + Extract', pos: [330, 506], size: [134, 58] },
+        { id: 'chunker', type: 'backend', label: 'Chunker', sublabel: 'Semantic Split', pos: [548, 506], size: [134, 58] },
+        { id: 'embedder', type: 'cloud', label: 'Embedder', sublabel: 'Vector Model', pos: [766, 506], size: [136, 58] },
       ],
       boundaries: [
         { kind: 'region', label: 'Query Runtime Zone', wraps: ['guardrail', 'orchestrator', 'cache', 'retriever', 'llm'] },
@@ -661,29 +661,58 @@ function edgePath(
   const fs = fromSide || (Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : dy >= 0 ? 'bottom' : 'top')
   const ts = toSide || (Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'left' : 'right') : dy >= 0 ? 'top' : 'bottom')
 
-  const pt = (n: ArchifyCompiledNode, side: string): [number, number] => {
-    if (side === 'top') return [n.x + n.w / 2, n.y]
-    if (side === 'bottom') return [n.x + n.w / 2, n.y + n.h]
-    if (side === 'left') return [n.x, n.y + n.h / 2]
-    return [n.x + n.w, n.y + n.h / 2]
+  // Slight endpoint inset keeps arrowheads crisp right at the card border without overlapping stroke
+  const pt = (n: ArchifyCompiledNode, side: string, pad = 0): [number, number] => {
+    if (side === 'top') return [n.x + n.w / 2, n.y - pad]
+    if (side === 'bottom') return [n.x + n.w / 2, n.y + n.h + pad]
+    if (side === 'left') return [n.x - pad, n.y + n.h / 2]
+    return [n.x + n.w + pad, n.y + n.h / 2]
   }
-  const [x1, y1] = pt(a, fs)
-  const [x2, y2] = pt(b, ts)
+  const [x1, y1] = pt(a, fs, 1)
+  const [x2, y2] = pt(b, ts, 3)
 
+  // Clean horizontal routing (straight line when aligned, rounded orthogonal elbow when stepped)
   if (fs === 'right' || fs === 'left') {
     const midX = (x1 + x2) / 2
+    if (Math.abs(y1 - y2) <= 4) {
+      return {
+        d: `M ${x1} ${y1} L ${x2} ${y2}`,
+        lx: midX,
+        ly: y1 - 12,
+      }
+    }
+    const r = Math.min(10, Math.abs(x2 - x1) / 4, Math.abs(y2 - y1) / 2)
+    const dirX = x2 >= x1 ? 1 : -1
+    const dirY = y2 >= y1 ? 1 : -1
     return {
-      d: `M ${x1} ${y1} C ${midX} ${y1}, ${midX} ${y2}, ${x2} ${y2}`,
+      d: `M ${x1} ${y1} L ${midX - dirX * r} ${y1} Q ${midX} ${y1} ${midX} ${y1 + dirY * r} L ${midX} ${y2 - dirY * r} Q ${midX} ${y2} ${midX + dirX * r} ${y2} L ${x2} ${y2}`,
       lx: midX,
-      ly: (y1 + y2) / 2 - 7,
+      ly: (y1 + y2) / 2,
     }
   }
+
+  // Clean vertical routing (straight line when aligned, rounded orthogonal elbow when stepped)
   const midY = (y1 + y2) / 2
-  return {
-    d: `M ${x1} ${y1} C ${x1} ${midY}, ${x2} ${midY}, ${x2} ${y2}`,
-    lx: (x1 + x2) / 2,
-    ly: midY - 7,
+  if (Math.abs(x1 - x2) <= 4) {
+    return {
+      d: `M ${x1} ${y1} L ${x2} ${y2}`,
+      lx: x1,
+      ly: midY,
+    }
   }
+  const r = Math.min(10, Math.abs(y2 - y1) / 4, Math.abs(x2 - x1) / 2)
+  const dirY = y2 >= y1 ? 1 : -1
+  const dirX = x2 >= x1 ? 1 : -1
+  return {
+    d: `M ${x1} ${y1} L ${x1} ${midY - dirY * r} Q ${x1} ${midY} ${x1 + dirX * r} ${midY} L ${x2 - dirX * r} ${midY} Q ${x2} ${midY} ${x2} ${midY + dirY * r} L ${x2} ${y2}`,
+    lx: (x1 + x2) / 2,
+    ly: midY - 12,
+  }
+}
+
+function renderEdgeLabel(lx: number, ly: number, label: string, bg: string, border: string, color: string): string {
+  const pillW = Math.max(36, Math.round(label.length * 6.4 + 14))
+  return `<rect x="${lx - pillW / 2}" y="${ly - 9.5}" width="${pillW}" height="18" rx="6" fill="${bg}" stroke="${border}" stroke-width="0.9" /><text x="${lx}" y="${ly + 3}" text-anchor="middle" fill="${color}" font-size="10" font-weight="700">${esc(label)}</text>`
 }
 
 export function compileArchifyDiagram(
@@ -712,14 +741,29 @@ export function compileArchifyDiagram(
     comps.forEach((c, idx) => {
       const col = idx % 4
       const row = Math.floor(idx / 4)
-      const [x, y] = c.pos ?? [60 + col * 210, 90 + row * 140]
-      const [w, h] = c.size ?? [142, 60]
+      const [x, y] = c.pos ?? [60 + col * 230, 114 + row * 145]
+      const [w, h] = c.size ?? [144, 60]
       nodes.push({ id: c.id, label: c.label, sublabel: c.sublabel, kind: c.type, x, y, w, h })
     })
     const nodeMap = new Map(nodes.map((n) => [n.id, n]))
+
+    // Guarantee safe vertical clearance below the title/subtitle header (even for saved or AI-generated docs)
+    const minHeaderClearance = doc.meta.subtitle ? 74 : 52
+    let minContentY = nodes.length ? Math.min(...nodes.map((n) => n.y)) : minHeaderClearance
+    for (const b of doc.boundaries ?? []) {
+      const wrapped = b.wraps.map((id) => nodeMap.get(id)).filter((n): n is ArchifyCompiledNode => Boolean(n))
+      if (wrapped.length) {
+        minContentY = Math.min(minContentY, Math.min(...wrapped.map((n) => n.y)) - 42)
+      }
+    }
+    if (minContentY < minHeaderClearance) {
+      const shiftY = Math.ceil(minHeaderClearance - minContentY)
+      for (const n of nodes) n.y += shiftY
+    }
+
     if (nodes.length) {
-      width = Math.max(940, Math.max(...nodes.map((n) => n.x + n.w)) + 70)
-      height = Math.max(540, Math.max(...nodes.map((n) => n.y + n.h)) + 70)
+      width = Math.max(980, Math.max(...nodes.map((n) => n.x + n.w)) + 64)
+      height = Math.max(560, Math.max(...nodes.map((n) => n.y + n.h)) + 64)
     }
 
     // Boundaries
@@ -728,13 +772,13 @@ export function compileArchifyDiagram(
       if (!wrapped.length) continue
       const pad = 26
       const minX = Math.min(...wrapped.map((n) => n.x)) - pad
-      const minY = Math.min(...wrapped.map((n) => n.y)) - pad - 14
+      const minY = Math.min(...wrapped.map((n) => n.y)) - pad - 16
       const maxX = Math.max(...wrapped.map((n) => n.x + n.w)) + pad
       const maxY = Math.max(...wrapped.map((n) => n.y + n.h)) + pad
       layers.push(
         `<g class="archify-boundary">
           <rect x="${minX}" y="${minY}" width="${maxX - minX}" height="${maxY - minY}" rx="16" fill="${pal.boundaryBg}" stroke="${pal.boundaryBorder}" stroke-width="1.5" stroke-dasharray="6 5" />
-          <text x="${minX + 14}" y="${minY + 18}" fill="${pal.accent}" font-size="11" font-weight="700" letter-spacing="0.06em">${esc(b.label.toUpperCase())}</text>
+          <text x="${minX + 14}" y="${minY + 18}" fill="${pal.accent}" font-size="10.5" font-weight="800" letter-spacing="0.06em">${esc(b.label.toUpperCase())}</text>
         </g>`,
       )
     }
@@ -762,8 +806,8 @@ export function compileArchifyDiagram(
       const op = edgeOpacityFor(conn.from, conn.to)
       layers.push(
         `<g opacity="${op}">
-          <path d="${d}" fill="none" stroke="${stroke}" stroke-width="${conn.variant === 'emphasis' ? 2.2 : 1.6}" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="${marker}" ${isSignal ? 'class="signal-edge"' : ''} />
-          ${conn.label ? `<rect x="${lx - conn.label.length * 3.4 - 6}" y="${ly - 10}" width="${conn.label.length * 6.8 + 12}" height="17" rx="6" fill="${pal.bg}" opacity="0.92" /><text x="${lx}" y="${ly + 2}" text-anchor="middle" fill="${pal.muted}" font-size="10.5" font-weight="600">${esc(conn.label)}</text>` : ''}
+          <path d="${d}" fill="none" stroke="${stroke}" stroke-width="${conn.variant === 'emphasis' ? 2 : 1.6}" stroke-linecap="round" stroke-linejoin="round" ${dash ? `stroke-dasharray="${dash}"` : ''} marker-end="${marker}" ${isSignal ? 'class="signal-edge"' : ''} />
+          ${conn.label ? renderEdgeLabel(lx, ly, conn.label, pal.cardBg, pal.cardBorder, pal.muted) : ''}
         </g>`,
       )
     }
@@ -785,8 +829,8 @@ export function compileArchifyDiagram(
     }
   } else if (doc.diagram_type === 'erd') {
     const entities = doc.entities ?? []
-    const colW = 280
-    const rowH = 225
+    const colW = 332
+    const rowH = 232
     entities.forEach((ent, idx) => {
       const col = ent.col ?? idx % 3
       const row = ent.row ?? Math.floor(idx / 3)
@@ -797,7 +841,7 @@ export function compileArchifyDiagram(
         sublabel: ent.tag,
         kind: 'entity',
         x: 50 + col * colW,
-        y: 64 + row * rowH,
+        y: 80 + row * rowH,
         w: 224,
         h,
       })
@@ -805,7 +849,7 @@ export function compileArchifyDiagram(
     const nodeMap = new Map(nodes.map((n) => [n.id, n]))
     if (nodes.length) {
       width = Math.max(920, Math.max(...nodes.map((n) => n.x + n.w)) + 60)
-      height = Math.max(520, Math.max(...nodes.map((n) => n.y + n.h)) + 60)
+      height = Math.max(540, Math.max(...nodes.map((n) => n.y + n.h)) + 60)
     }
 
     for (const rel of doc.relationships ?? []) {
@@ -818,8 +862,8 @@ export function compileArchifyDiagram(
       const lbl = [rel.cardinality, rel.label].filter(Boolean).join(' · ')
       layers.push(
         `<g opacity="${op}">
-          <path d="${d}" fill="none" stroke="${pal.edgeEmphasis}" stroke-width="1.8" ${rel.optional ? 'stroke-dasharray="5 4"' : ''} marker-end="url(#arrow-accent)" ${isSignal ? 'class="signal-edge"' : ''} />
-          ${lbl ? `<rect x="${lx - lbl.length * 3.3 - 6}" y="${ly - 10}" width="${lbl.length * 6.6 + 12}" height="17" rx="6" fill="${pal.bg}" /><text x="${lx}" y="${ly + 2}" text-anchor="middle" fill="${pal.accent}" font-size="10" font-weight="700">${esc(lbl)}</text>` : ''}
+          <path d="${d}" fill="none" stroke="${pal.edgeEmphasis}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" ${rel.optional ? 'stroke-dasharray="5 4"' : ''} marker-end="url(#arrow-accent)" ${isSignal ? 'class="signal-edge"' : ''} />
+          ${lbl ? renderEdgeLabel(lx, ly, lbl, pal.cardBg, pal.cardBorder, pal.accent) : ''}
         </g>`,
       )
     }
@@ -865,7 +909,7 @@ export function compileArchifyDiagram(
         sublabel: t.kind,
         kind: t.kind,
         x: 48 + col * colW,
-        y: 56 + row * rowH,
+        y: 80 + row * rowH,
         w: 244,
         h: Math.max(82, h),
       })
@@ -873,7 +917,7 @@ export function compileArchifyDiagram(
     const nodeMap = new Map(nodes.map((n) => [n.id, n]))
     if (nodes.length) {
       width = Math.max(920, Math.max(...nodes.map((n) => n.x + n.w)) + 60)
-      height = Math.max(580, Math.max(...nodes.map((n) => n.y + n.h)) + 60)
+      height = Math.max(600, Math.max(...nodes.map((n) => n.y + n.h)) + 60)
     }
 
     for (const r of doc.relations ?? []) {
@@ -886,8 +930,8 @@ export function compileArchifyDiagram(
       const marker = r.kind === 'extends' || r.kind === 'implements' ? 'url(#arrow-inherit)' : 'url(#arrow-accent)'
       layers.push(
         `<g opacity="${edgeOpacityFor(r.from, r.to)}">
-          <path d="${d}" fill="none" stroke="${pal.edgeEmphasis}" stroke-width="1.7" ${dashed ? 'stroke-dasharray="5 4"' : ''} marker-end="${marker}" ${isSignal ? 'class="signal-edge"' : ''} />
-          ${r.label ? `<rect x="${lx - r.label.length * 3.3 - 5}" y="${ly - 10}" width="${r.label.length * 6.6 + 10}" height="16" rx="5" fill="${pal.bg}" /><text x="${lx}" y="${ly + 2}" text-anchor="middle" fill="${pal.muted}" font-size="10" font-weight="600">${esc(r.label)}</text>` : ''}
+          <path d="${d}" fill="none" stroke="${pal.edgeEmphasis}" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${dashed ? 'stroke-dasharray="5 4"' : ''} marker-end="${marker}" ${isSignal ? 'class="signal-edge"' : ''} />
+          ${r.label ? renderEdgeLabel(lx, ly, r.label, pal.cardBg, pal.cardBorder, pal.muted) : ''}
         </g>`,
       )
     }
@@ -933,7 +977,7 @@ export function compileArchifyDiagram(
     const spacing = 185
     const startX = 64
     width = Math.max(920, startX * 2 + Math.max(1, participants.length - 1) * spacing + 140)
-    height = Math.max(460, 145 + messages.length * 44 + 60)
+    height = Math.max(500, 175 + messages.length * 44 + 50)
 
     participants.forEach((p, idx) => {
       nodes.push({
@@ -942,7 +986,7 @@ export function compileArchifyDiagram(
         sublabel: p.sublabel,
         kind: p.type,
         x: startX + idx * spacing,
-        y: 36,
+        y: 78,
         w: 130,
         h: 52,
       })
@@ -970,7 +1014,7 @@ export function compileArchifyDiagram(
       const b = nodeMap.get(m.to)
       if (!a || !b) return
       edgeLinks.push({ from: m.from, to: m.to, label: m.label })
-      const y = 128 + idx * 44
+      const y = 166 + idx * 44
       const x1 = a.x + a.w / 2
       const x2 = b.x + b.w / 2
       const stroke =
@@ -986,9 +1030,8 @@ export function compileArchifyDiagram(
       layers.push(
         `<g opacity="${edgeOpacityFor(m.from, m.to)}">
           <circle cx="${x1}" cy="${y}" r="3.5" fill="${stroke}" />
-          <line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${stroke}" stroke-width="${m.variant === 'emphasis' ? 2.2 : 1.6}" ${dashed ? 'stroke-dasharray="5 4"' : ''} marker-end="${marker}" ${isSignal ? 'class="signal-edge"' : ''} />
-          <rect x="${mid - m.label.length * 3.3 - 6}" y="${y - 20}" width="${m.label.length * 6.6 + 12}" height="16" rx="5" fill="${pal.bg}" />
-          <text x="${mid}" y="${y - 8}" text-anchor="middle" fill="${pal.text}" font-size="10.5" font-weight="600">${esc(m.label)}</text>
+          <line x1="${x1}" y1="${y}" x2="${x2}" y2="${y}" stroke="${stroke}" stroke-width="${m.variant === 'emphasis' ? 2 : 1.6}" ${dashed ? 'stroke-dasharray="5 4"' : ''} marker-end="${marker}" ${isSignal ? 'class="signal-edge"' : ''} />
+          ${renderEdgeLabel(mid, y - 14, m.label, pal.cardBg, pal.cardBorder, pal.text)}
         </g>`,
       )
     })
@@ -1110,14 +1153,14 @@ export function compileArchifyDiagram(
     <pattern id="archify-grid" width="24" height="24" patternUnits="userSpaceOnUse">
       <path d="M 24 0 L 0 0 0 24" fill="none" stroke="${pal.grid}" stroke-width="1"/>
     </pattern>
-    <marker id="arrow-default" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="${pal.edge}"/>
+    <marker id="arrow-default" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="${pal.edge}"/>
     </marker>
-    <marker id="arrow-accent" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="${pal.edgeEmphasis}"/>
+    <marker id="arrow-accent" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="${pal.edgeEmphasis}"/>
     </marker>
-    <marker id="arrow-sec" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
-      <path d="M 0 1 L 10 5 L 0 9 z" fill="${pal.edgeSecurity}"/>
+    <marker id="arrow-sec" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 1 1.5 L 9 5 L 1 8.5 z" fill="${pal.edgeSecurity}"/>
     </marker>
     <marker id="arrow-inherit" viewBox="0 0 12 12" refX="11" refY="6" markerWidth="8.5" markerHeight="8.5" orient="auto-start-reverse">
       <path d="M 1 1 L 11 6 L 1 11 z" fill="${pal.bg}" stroke="${pal.edgeEmphasis}" stroke-width="1.5"/>

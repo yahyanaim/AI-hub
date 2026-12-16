@@ -32,7 +32,7 @@ import {
 } from '@/lib/kits/archify/engine'
 import styles from './archify-studio.module.css'
 
-const STORAGE_KEY = 'aihub-archify-studio-doc:v2'
+const STORAGE_KEY = 'aihub-archify-studio-doc:v3'
 
 const MODEL_META: Array<{ id: ArchifyDiagramType; short: string }> = [
   { id: 'architecture', short: 'Architecture' },
