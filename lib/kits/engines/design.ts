@@ -12,7 +12,7 @@ import {
 import { canvas, ctx, loadImage } from './image'
 
 export const DESIGN_SLUGS =
-  'presentation-editor color-tools gradient-generator svg-tools palette-generator css-shadow border-radius contrast-checker font-pairing font-inspector svg-optimizer svg-inspector text-shadow-generator glassmorphism-generator neumorphism-generator neo-brutalism-generator css-button-generator css-blob-generator css-noise-generator qr-generator wifi-qr vcard-qr qr-scanner barcode-generator ean-barcode upc-barcode'.split(
+  'ui-design-studio presentation-editor color-tools gradient-generator svg-tools palette-generator css-shadow border-radius contrast-checker font-pairing font-inspector svg-optimizer svg-inspector text-shadow-generator glassmorphism-generator neumorphism-generator neo-brutalism-generator css-button-generator css-blob-generator css-noise-generator qr-generator wifi-qr vcard-qr qr-scanner barcode-generator ean-barcode upc-barcode'.split(
     ' ',
   )
 function color(value: string): [number, number, number] {
@@ -557,8 +557,8 @@ export async function runDesign(slug: string, input: KitInput): Promise<KitResul
       'image',
     )
   }
-  if (slug === 'presentation-editor') {
-    const content = (await inputText(input)).trim() || 'Slide 1'
+  if (slug === 'presentation-editor' || slug === 'ui-design-studio') {
+    const content = (await inputText(input)).trim() || 'Canvas 1'
     return { html: `<section><p>${escapeHtml(content)}</p></section>`, text: content }
   }
   throw new Error(`Unknown design operation: ${slug}`)

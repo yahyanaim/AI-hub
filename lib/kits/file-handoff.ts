@@ -54,6 +54,8 @@ export function suggestedFileKits(files: Pick<File, 'name' | 'type'>[]): string[
     )
   )
     return ['presentation-editor', 'pptx-to-pdf']
+  if (every('application/octet-stream', /\.(fig|figcraft|sketch)$/i))
+    return ['ui-design-studio', 'file-inspector']
   if (every('audio/', /\.(mp3|wav|ogg|flac|m4a|aac)$/i))
     return ['meeting-studio', 'audio-inspector', 'audio-trimmer', 'audio-waveform']
   if (every('video/', /\.(mp4|mov|webm|mkv|avi)$/i))

@@ -130,6 +130,10 @@ const descriptionOverrides: Record<string, string> = {
     'Write and edit Word (.docx) documents with headings, tables, Arabic RTL support, and export to DOCX or PDF.',
   'presentation-editor':
     'Create and edit PowerPoint (.pptx, .ppt) slide decks with themes, shapes, animations, and PDF or image export locally.',
+  'architecture-studio':
+    'Design software architecture, UML Class, ERD (MCD/MLD), Sequence, Lifecycle, and Workflow diagrams using Archify JSON-IR locally.',
+  'ui-design-studio':
+    'Design interfaces, auto-layout frames, components, vector art, and interactive prototypes locally with FigCraft (.fig, .sketch, .figcraft).',
   'image-watermark-remover':
     'Brush over watermarks, logos, or date stamps on any photo and erase them cleanly on your device.',
   'heic-to-jpg':

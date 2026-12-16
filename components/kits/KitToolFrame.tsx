@@ -123,6 +123,14 @@ const TiScientificCalculatorWorkbench = dynamic(
     loading: () => <p className="p-6 text-sm text-muted-foreground">Opening TI-84 Pro Calculator…</p>,
   },
 )
+const ArchifyStudioWorkbench = dynamic(
+  () =>
+    import('./developer/ArchifyStudioWorkbench').then((module) => module.ArchifyStudioWorkbench),
+  {
+    ssr: false,
+    loading: () => <p className="p-6 text-sm text-muted-foreground">Opening Archify Conception Studio…</p>,
+  },
+)
 
 export function KitToolFrame({ kit }: { kit: Kit }) {
   const category = KIT_CATEGORIES.find((item) => item.slug === kit.category)!
@@ -269,6 +277,15 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
             toolbarTarget={toolbar}
             onStatusChange={setStatus}
           />
+        ) : kit.slug === 'ui-design-studio' ? (
+          <CraftWasmWorkbench
+            key="figcraft"
+            app="figcraft"
+            toolbarTarget={toolbar}
+            onStatusChange={setStatus}
+          />
+        ) : kit.slug === 'architecture-studio' ? (
+          <ArchifyStudioWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
         ) : BUSINESS_DOCUMENT_SLUGS.includes(kit.slug) ? (
           <BusinessDocumentWorkbench
             key={kit.slug}

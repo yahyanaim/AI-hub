@@ -54,6 +54,17 @@ const APPS = [
     bgLight: '#f6f7fb',
     bgDark: '#13141a',
   },
+  {
+    id: 'figcraft',
+    title: 'FigCraft',
+    version: '0.21.0-aihub1',
+    zipName: 'figcraft-web-0.21.0-aihub1.zip',
+    sha256: '21bb30083791dff94f9e3e84d79430d3e73b2bf981407d19c87a4b6660025fe7',
+    url: `${RELEASE_BASE}/figcraft-web-0.21.0-aihub1.zip`,
+    canvasId: 'figcraft_canvas',
+    bgLight: '#f6f7fb',
+    bgDark: '#13141a',
+  },
 ]
 
 const CACHE_DIR = path.resolve('.next/cache/craft')

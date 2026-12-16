@@ -6,7 +6,7 @@ import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { takeKitFiles } from '@/lib/kits/file-handoff'
 import styles from './office.module.css'
 
-export type CraftAppId = 'wordcraft' | 'pdfcraft' | 'gridcraft' | 'deckcraft'
+export type CraftAppId = 'wordcraft' | 'pdfcraft' | 'gridcraft' | 'deckcraft' | 'figcraft'
 
 const CONFIG: Record<
   CraftAppId,
@@ -40,6 +40,12 @@ const CONFIG: Record<
     name: 'DeckCraft',
     accept: '.pptx,.ppt,.ppsx,.potx,.deckcraft',
     iframeSrc: '/craft-assets/deckcraft/index.html?v=aihub1&embedded=1&blank=1',
+  },
+  figcraft: {
+    slug: 'ui-design-studio',
+    name: 'FigCraft',
+    accept: '.fig,.figcraft,.sketch,.svg,.json',
+    iframeSrc: '/craft-assets/figcraft/index.html?v=aihub1',
   },
 }
 
@@ -139,7 +145,9 @@ export function CraftWasmWorkbench({
               ? 'workbook.xlsx'
               : app === 'deckcraft'
                 ? 'presentation.pptx'
-                : 'document.pdf')
+                : app === 'figcraft'
+                  ? 'design.figcraft'
+                  : 'document.pdf')
         a.click()
         setTimeout(() => URL.revokeObjectURL(url), 1000)
         onStatusChange?.(`Saved ${a.download} locally`)

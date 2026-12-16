@@ -2798,5 +2798,15 @@
     "slug": "presentation-editor",
     "name": "PowerPoint & Slide Editor",
     "category": "design"
+  },
+  {
+    "slug": "architecture-studio",
+    "name": "Archify Conception Studio",
+    "category": "developer"
+  },
+  {
+    "slug": "ui-design-studio",
+    "name": "UI/UX Design Studio (Figma)",
+    "category": "design"
   }
 ]

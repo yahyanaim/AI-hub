@@ -15,9 +15,9 @@ const featured: Record<string, string[]> = {
   images: ['photo-editor', 'image-watermark-remover'],
   pdf: ['esign-studio', 'ocr-studio'],
   data: ['spreadsheet-editor', 'csv-studio'],
-  developer: ['regex-tester', 'diff-checker'],
+  developer: ['architecture-studio', 'regex-tester'],
   text: ['word-editor', 'latex-editor'],
-  design: ['presentation-editor', 'color-tools'],
+  design: ['ui-design-studio', 'presentation-editor'],
   files: ['file-inspector', 'zip-tool'],
   utilities: ['scientific-calculator-pro', 'unit-converter'],
   business: ['invoice-generator', 'receipt-generator'],
@@ -26,26 +26,26 @@ const featured: Record<string, string[]> = {
   security: ['password-generator', 'encrypt-text'],
 }
 const quickActions = [
-  'esign-studio',
+  'ui-design-studio',
+  'architecture-studio',
   'spreadsheet-editor',
   'word-editor',
   'presentation-editor',
+  'invoice-generator',
+  'scientific-calculator-pro',
+  'esign-studio',
   'ocr-studio',
   'latex-editor',
   'pdf-to-markdown',
-  'pdf-to-excel',
   'image-watermark-remover',
-  'heic-to-jpg',
-  'xlsx-to-pdf',
-  'pdf-merge',
 ]
 const essentials = [
-  'esign-studio',
-  'spreadsheet-editor',
+  'ui-design-studio',
+  'architecture-studio',
   'word-editor',
+  'spreadsheet-editor',
   'presentation-editor',
-  'ocr-studio',
-  'latex-editor',
+  'invoice-generator',
 ]
 
 function KitLink({ kit }: { kit: Kit }) {
