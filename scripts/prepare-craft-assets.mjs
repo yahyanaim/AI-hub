@@ -228,7 +228,9 @@ async function prepareApp(app) {
   if (!valid) {
     console.log(`Downloading ${app.title} v${app.version} WASM bundle (first build only)…`)
     const res = await fetch(app.url, { signal: AbortSignal.timeout(240000) })
-    if (!res.ok || !res.body) throw new Error(`${app.title} download failed: HTTP ${res.status}`)
+    if (!res.ok || !res.body) {
+      throw new Error(`${app.title} download failed: HTTP ${res.status} (${app.url})`)
+    }
     await pipeline(Readable.fromWeb(res.body), createWriteStream(archive))
     const actual = await digest(archive)
     if (actual !== app.sha256) {
