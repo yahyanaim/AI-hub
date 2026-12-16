@@ -64,6 +64,10 @@ export function TiScientificCalculatorWorkbench({
 
   const inputRef = useRef<HTMLInputElement>(null)
   const canvasRef = useRef<HTMLCanvasElement>(null)
+  const studioCanvasRef = useRef<HTMLCanvasElement>(null)
+  const studioWrapRef = useRef<HTMLDivElement>(null)
+  const dragRef = useRef<{ startX: number; startY: number; bounds: { xMin: number; xMax: number; yMin: number; yMax: number } } | null>(null)
+  const [studioSize, setStudioSize] = useState({ w: 620, h: 240 })
 
   const displayResult = useMemo(() => {
     if (error) return error
@@ -157,142 +161,242 @@ export function TiScientificCalculatorWorkbench({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [clearAll, evaluateCurrent, histCursor, history, screenView])
 
-  // Draw 2D Graph on TI LCD Canvas
-  useEffect(() => {
-    if (screenView !== 'graph') return
-    const canvas = canvasRef.current
-    if (!canvas) return
-    const ctx = canvas.getContext('2d')
-    if (!ctx) return
+  // Shared 2D graph renderer for both the TI LCD and the large Live Graph Studio canvas
+  const renderGraphToCanvas = useCallback(
+    (canvas: HTMLCanvasElement, variant: 'lcd' | 'studio') => {
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
 
-    const dpr = window.devicePixelRatio || 1
-    const w = canvas.clientWidth || 380
-    const h = canvas.clientHeight || 164
-    canvas.width = Math.round(w * dpr)
-    canvas.height = Math.round(h * dpr)
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      const dpr = window.devicePixelRatio || 1
+      const w = Math.max(200, canvas.clientWidth || (variant === 'studio' ? studioSize.w : 380))
+      const h = Math.max(100, canvas.clientHeight || (variant === 'studio' ? studioSize.h : 102))
+      canvas.width = Math.round(w * dpr)
+      canvas.height = Math.round(h * dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
 
-    const { xMin, xMax, yMin, yMax } = winBounds
-    const toPxX = (x: number) => ((x - xMin) / (xMax - xMin)) * w
-    const toPxY = (y: number) => h - ((y - yMin) / (yMax - yMin)) * h
+      const { xMin, xMax, yMin, yMax } = winBounds
+      if (xMax <= xMin || yMax <= yMin) return
+      const toPxX = (x: number) => ((x - xMin) / (xMax - xMin)) * w
+      const toPxY = (y: number) => h - ((y - yMin) / (yMax - yMin)) * h
 
-    // LCD background
-    ctx.fillStyle = '#e3ece5'
-    ctx.fillRect(0, 0, w, h)
+      // Background
+      if (variant === 'lcd') {
+        ctx.fillStyle = '#e3ece5'
+      } else {
+        ctx.fillStyle = '#fafbfd'
+      }
+      ctx.fillRect(0, 0, w, h)
 
-    // Subtle grid
-    ctx.strokeStyle = 'rgba(20, 38, 28, 0.11)'
-    ctx.lineWidth = 1
-    const stepX = Math.max(1, Math.round((xMax - xMin) / 10))
-    const stepY = Math.max(1, Math.round((yMax - yMin) / 6))
-    for (let x = Math.ceil(xMin / stepX) * stepX; x <= xMax; x += stepX) {
-      const px = Math.round(toPxX(x)) + 0.5
-      ctx.beginPath()
-      ctx.moveTo(px, 0)
-      ctx.lineTo(px, h)
-      ctx.stroke()
-    }
-    for (let y = Math.ceil(yMin / stepY) * stepY; y <= yMax; y += stepY) {
-      const py = Math.round(toPxY(y)) + 0.5
-      ctx.beginPath()
-      ctx.moveTo(0, py)
-      ctx.lineTo(w, py)
-      ctx.stroke()
-    }
+      // Nice grid step calculation
+      const niceStep = (span: number, targetLines: number) => {
+        const raw = span / targetLines
+        const pow = Math.pow(10, Math.floor(Math.log10(Math.max(raw, 1e-6))))
+        const norm = raw / pow
+        if (norm < 1.5) return pow
+        if (norm < 3.5) return 2 * pow
+        if (norm < 7.5) return 5 * pow
+        return 10 * pow
+      }
+      const stepX = niceStep(xMax - xMin, variant === 'studio' ? 12 : 8)
+      const stepY = niceStep(yMax - yMin, variant === 'studio' ? 7 : 5)
 
-    // Axes
-    ctx.strokeStyle = '#1f3328'
-    ctx.lineWidth = 1.5
-    if (xMin <= 0 && xMax >= 0) {
-      const zx = toPxX(0)
-      ctx.beginPath()
-      ctx.moveTo(zx, 0)
-      ctx.lineTo(zx, h)
-      ctx.stroke()
-    }
-    if (yMin <= 0 && yMax >= 0) {
-      const zy = toPxY(0)
-      ctx.beginPath()
-      ctx.moveTo(0, zy)
-      ctx.lineTo(w, zy)
-      ctx.stroke()
-    }
+      // Grid lines
+      ctx.strokeStyle = variant === 'lcd' ? 'rgba(20, 38, 28, 0.11)' : 'rgba(15, 23, 42, 0.07)'
+      ctx.lineWidth = 1
+      for (let x = Math.ceil(xMin / stepX) * stepX; x <= xMax + 1e-9; x += stepX) {
+        const px = Math.round(toPxX(x)) + 0.5
+        ctx.beginPath()
+        ctx.moveTo(px, 0)
+        ctx.lineTo(px, h)
+        ctx.stroke()
+      }
+      for (let y = Math.ceil(yMin / stepY) * stepY; y <= yMax + 1e-9; y += stepY) {
+        const py = Math.round(toPxY(y)) + 0.5
+        ctx.beginPath()
+        ctx.moveTo(0, py)
+        ctx.lineTo(w, py)
+        ctx.stroke()
+      }
 
-    // Curves Y1..Y4
-    yExprs.forEach((fnStr, idx) => {
-      const trimmed = fnStr.trim()
-      if (!trimmed) return
-      ctx.strokeStyle = PLOT_COLORS[idx % PLOT_COLORS.length]!
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      let started = false
-      let lastY = 0
-      const samples = Math.max(240, Math.round(w))
-      for (let i = 0; i <= samples; i++) {
-        const x = xMin + (i / samples) * (xMax - xMin)
+      // Axes
+      ctx.strokeStyle = variant === 'lcd' ? '#1f3328' : 'rgba(15, 23, 42, 0.42)'
+      ctx.lineWidth = 1.5
+      const zx = xMin <= 0 && xMax >= 0 ? toPxX(0) : -1
+      const zy = yMin <= 0 && yMax >= 0 ? toPxY(0) : -1
+      if (zx >= 0) {
+        ctx.beginPath()
+        ctx.moveTo(zx, 0)
+        ctx.lineTo(zx, h)
+        ctx.stroke()
+      }
+      if (zy >= 0) {
+        ctx.beginPath()
+        ctx.moveTo(0, zy)
+        ctx.lineTo(w, zy)
+        ctx.stroke()
+      }
+
+      // Axis tick numbers on Studio canvas
+      if (variant === 'studio') {
+        ctx.fillStyle = '#64748b'
+        ctx.font = '600 10px ui-monospace, SFMono-Regular, Menlo, monospace'
+        const xAxisLabelY = zy >= 12 && zy <= h - 16 ? zy + 13 : h - 6
+        const yAxisLabelX = zx >= 28 && zx <= w - 34 ? zx + 6 : 6
+        for (let x = Math.ceil(xMin / stepX) * stepX; x <= xMax + 1e-9; x += stepX) {
+          if (Math.abs(x) < stepX * 0.05) continue
+          const px = toPxX(x)
+          if (px < 18 || px > w - 18) continue
+          ctx.fillText(String(Number(x.toPrecision(3))), px - 8, xAxisLabelY)
+        }
+        for (let y = Math.ceil(yMin / stepY) * stepY; y <= yMax + 1e-9; y += stepY) {
+          if (Math.abs(y) < stepY * 0.05) continue
+          const py = toPxY(y)
+          if (py < 14 || py > h - 12) continue
+          ctx.fillText(String(Number(y.toPrecision(3))), yAxisLabelX, py + 3)
+        }
+      }
+
+      // Curves Y1..Y4
+      yExprs.forEach((fnStr, idx) => {
+        const trimmed = fnStr.trim()
+        if (!trimmed) return
+        ctx.strokeStyle = PLOT_COLORS[idx % PLOT_COLORS.length]!
+        ctx.lineWidth = variant === 'studio' ? 2.4 : 2
+        ctx.beginPath()
+        let started = false
+        let lastY = 0
+        const samples = Math.max(variant === 'studio' ? 420 : 240, Math.round(w * 1.2))
+        for (let i = 0; i <= samples; i++) {
+          const x = xMin + (i / samples) * (xMax - xMin)
+          try {
+            const y = evaluateTiExpression(trimmed, {
+              angleMode,
+              ans: resultVal,
+              mem: memory,
+              vars: { x, X: x },
+            })
+            if (!Number.isFinite(y) || Math.abs(y) > (yMax - yMin) * 8) {
+              started = false
+              continue
+            }
+            const px = toPxX(x)
+            const py = toPxY(y)
+            if (started && Math.abs(py - lastY) > h * 0.9) {
+              ctx.moveTo(px, py)
+            } else if (!started) {
+              ctx.moveTo(px, py)
+              started = true
+            } else {
+              ctx.lineTo(px, py)
+            }
+            lastY = py
+          } catch {
+            started = false
+          }
+        }
+        ctx.stroke()
+      })
+
+      // Trace crosshair on active curve
+      const activeIdx = yExprs[traceFnIdx]?.trim()
+        ? traceFnIdx
+        : Math.max(0, yExprs.findIndex((fn) => fn.trim().length > 0))
+      const activeFn = yExprs[activeIdx]?.trim()
+      if (activeFn) {
         try {
-          const y = evaluateTiExpression(trimmed, {
+          const ty = evaluateTiExpression(activeFn, {
             angleMode,
             ans: resultVal,
             mem: memory,
-            vars: { x, X: x },
+            vars: { x: traceX, X: traceX },
           })
-          if (!Number.isFinite(y) || Math.abs(y) > (yMax - yMin) * 8) {
-            started = false
-            continue
-          }
-          const px = toPxX(x)
-          const py = toPxY(y)
-          if (started && Math.abs(py - lastY) > h * 0.9) {
-            ctx.moveTo(px, py)
-          } else if (!started) {
-            ctx.moveTo(px, py)
-            started = true
-          } else {
-            ctx.lineTo(px, py)
-          }
-          lastY = py
-        } catch {
-          started = false
-        }
-      }
-      ctx.stroke()
-    })
+          if (Number.isFinite(ty)) {
+            const px = toPxX(traceX)
+            const py = toPxY(ty)
+            ctx.save()
+            ctx.setLineDash([4, 4])
+            ctx.strokeStyle = 'rgba(255, 107, 0, 0.72)'
+            ctx.lineWidth = 1.1
+            ctx.beginPath()
+            ctx.moveTo(px, 0)
+            ctx.lineTo(px, h)
+            ctx.moveTo(0, py)
+            ctx.lineTo(w, py)
+            ctx.stroke()
+            ctx.restore()
 
-    // Trace crosshair on active curve
-    const activeFn = yExprs[traceFnIdx]?.trim()
-    if (activeFn) {
-      try {
-        const ty = evaluateTiExpression(activeFn, {
-          angleMode,
-          ans: resultVal,
-          mem: memory,
-          vars: { x: traceX, X: traceX },
-        })
-        if (Number.isFinite(ty)) {
-          const px = toPxX(traceX)
-          const py = toPxY(ty)
-          ctx.strokeStyle = 'rgba(255, 107, 0, 0.7)'
-          ctx.lineWidth = 1
-          ctx.beginPath()
-          ctx.moveTo(px, 0)
-          ctx.lineTo(px, h)
-          ctx.moveTo(0, py)
-          ctx.lineTo(w, py)
-          ctx.stroke()
-          ctx.fillStyle = '#ff6b00'
-          ctx.beginPath()
-          ctx.arc(px, py, 4, 0, Math.PI * 2)
-          ctx.fill()
-          ctx.fillStyle = 'rgba(20, 32, 26, 0.88)'
-          ctx.fillRect(6, h - 20, Math.min(w - 12, 235), 16)
-          ctx.fillStyle = '#f0faf2'
-          ctx.font = 'bold 10px monospace'
-          ctx.fillText(`Y${traceFnIdx + 1}: X=${Number(traceX.toFixed(3))}  Y=${Number(ty.toFixed(4))}`, 10, h - 9)
-        }
-      } catch {}
+            ctx.fillStyle = PLOT_COLORS[activeIdx % PLOT_COLORS.length]!
+            ctx.beginPath()
+            ctx.arc(px, py, variant === 'studio' ? 5 : 4, 0, Math.PI * 2)
+            ctx.fill()
+            ctx.strokeStyle = '#ffffff'
+            ctx.lineWidth = 1.8
+            ctx.stroke()
+
+            if (variant === 'lcd') {
+              ctx.fillStyle = 'rgba(20, 32, 26, 0.88)'
+              ctx.fillRect(6, h - 20, Math.min(w - 12, 235), 16)
+              ctx.fillStyle = '#f0faf2'
+              ctx.font = 'bold 10px monospace'
+              ctx.fillText(`Y${activeIdx + 1}: X=${Number(traceX.toFixed(3))}  Y=${Number(ty.toFixed(4))}`, 10, h - 9)
+            }
+          }
+        } catch {}
+      }
+    },
+    [angleMode, memory, resultVal, studioSize.h, studioSize.w, traceFnIdx, traceX, winBounds, yExprs],
+  )
+
+  // Track large Studio Canvas container size cleanly
+  useEffect(() => {
+    const el = studioWrapRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver((entries) => {
+      const rect = entries[0]?.contentRect
+      if (rect && rect.width > 0 && rect.height > 0) {
+        setStudioSize({ w: Math.round(rect.width), h: Math.round(rect.height) })
+      }
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+
+  // Draw small TI LCD Graph when LCD is in Graph mode
+  useEffect(() => {
+    if (screenView !== 'graph' || !canvasRef.current) return
+    renderGraphToCanvas(canvasRef.current, 'lcd')
+  }, [renderGraphToCanvas, screenView])
+
+  // Always draw large Studio Live Graph Canvas on the right
+  useEffect(() => {
+    if (!studioCanvasRef.current) return
+    renderGraphToCanvas(studioCanvasRef.current, 'studio')
+  }, [renderGraphToCanvas])
+
+  const liveTraceReadout = useMemo(() => {
+    const activeIdx = yExprs[traceFnIdx]?.trim()
+      ? traceFnIdx
+      : Math.max(0, yExprs.findIndex((fn) => fn.trim().length > 0))
+    const fn = yExprs[activeIdx]?.trim()
+    if (!fn) return 'No active curve'
+    try {
+      const y = evaluateTiExpression(fn, { angleMode, ans: resultVal, mem: memory, vars: { x: traceX, X: traceX } })
+      if (!Number.isFinite(y)) return `Y${activeIdx + 1}(${Number(traceX.toFixed(2))}) = undefined`
+      return `Y${activeIdx + 1}: (${Number(traceX.toFixed(2))}, ${Number(y.toFixed(3))})`
+    } catch {
+      return `Y${activeIdx + 1}: syntax error`
     }
-  }, [angleMode, memory, resultVal, screenView, traceFnIdx, traceX, winBounds, yExprs])
+  }, [angleMode, memory, resultVal, traceFnIdx, traceX, yExprs])
+
+  const exportGraphPng = useCallback(() => {
+    const canvas = studioCanvasRef.current
+    if (!canvas) return
+    const a = document.createElement('a')
+    a.href = canvas.toDataURL('image/png')
+    a.download = 'aihubtools-ti84-graph.png'
+    a.click()
+    onStatusChange?.('Exported graph canvas as PNG')
+  }, [onStatusChange])
 
   const zoomGraph = (factor: number) => {
     setWinBounds((w) => {
@@ -818,28 +922,132 @@ export function TiScientificCalculatorWorkbench({
           </div>
         </section>
 
-        {/* RIGHT: LIQUID GLASS COMPANION DECK */}
-        <aside className={styles.sidePanel} aria-label="Calculator tools and history">
-          <div className={styles.sideTabs}>
-            {(
-              [
-                ['history', 'History'],
-                ['graph', 'Y= Graph'],
-                ['solver', 'Solver & Stat'],
-                ['constants', 'Constants'],
-              ] as [SideTab, string][]
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                className={styles.sideTab}
-                data-active={sideTab === id}
-                onClick={() => setSideTab(id)}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+        {/* RIGHT: LIVE GRAPH CANVAS + LIQUID GLASS COMPANION DECK */}
+        <div className={styles.rightStudio}>
+          {/* Always-visible Interactive High-DPI Graphing Canvas */}
+          <section className={styles.graphStudioCard} aria-label="Interactive Function Graphing Canvas">
+            <div className={styles.graphStudioHeader}>
+              <div className={styles.graphTitleGroup}>
+                <span className="text-xs font-extrabold tracking-tight text-foreground">
+                  Live Graph Canvas
+                </span>
+                <span className={styles.graphLiveBadge}>{liveTraceReadout}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-1">
+                <button type="button" className={styles.chip} onClick={() => zoomGraph(0.7)} title="Zoom In">
+                  +
+                </button>
+                <button type="button" className={styles.chip} onClick={() => zoomGraph(1.4)} title="Zoom Out">
+                  −
+                </button>
+                <button
+                  type="button"
+                  className={styles.chip}
+                  onClick={() => setWinBounds({ xMin: -10, xMax: 10, yMin: -6, yMax: 6 })}
+                >
+                  Reset
+                </button>
+                <button
+                  type="button"
+                  className={styles.chip}
+                  onClick={() => {
+                    setAngleMode('RAD')
+                    setYExprs(['sin(x)', 'cos(x)', '0.2x', ''])
+                    setWinBounds({ xMin: -6.28, xMax: 6.28, yMin: -2.5, yMax: 2.5 })
+                  }}
+                >
+                  Trig
+                </button>
+                <button type="button" className={`${styles.chip} ${styles.chipActive}`} onClick={exportGraphPng}>
+                  PNG
+                </button>
+              </div>
+            </div>
+
+            <div ref={studioWrapRef} className={styles.graphCanvasWrap}>
+              <canvas
+                ref={studioCanvasRef}
+                className={styles.studioCanvas}
+                aria-label="Interactive 2D mathematical function graph canvas"
+                onPointerDown={(e) => {
+                  e.currentTarget.setPointerCapture(e.pointerId)
+                  dragRef.current = { startX: e.clientX, startY: e.clientY, bounds: { ...winBounds } }
+                }}
+                onPointerMove={(e) => {
+                  const rect = e.currentTarget.getBoundingClientRect()
+                  if (dragRef.current) {
+                    const dxPx = e.clientX - dragRef.current.startX
+                    const dyPx = e.clientY - dragRef.current.startY
+                    const { xMin, xMax, yMin, yMax } = dragRef.current.bounds
+                    const dx = (dxPx / Math.max(1, rect.width)) * (xMax - xMin)
+                    const dy = (dyPx / Math.max(1, rect.height)) * (yMax - yMin)
+                    setWinBounds({
+                      xMin: Number((xMin - dx).toPrecision(5)),
+                      xMax: Number((xMax - dx).toPrecision(5)),
+                      yMin: Number((yMin + dy).toPrecision(5)),
+                      yMax: Number((yMax + dy).toPrecision(5)),
+                    })
+                    return
+                  }
+                  const ratio = Math.min(1, Math.max(0, (e.clientX - rect.left) / Math.max(1, rect.width)))
+                  setTraceX(Number((winBounds.xMin + ratio * (winBounds.xMax - winBounds.xMin)).toPrecision(4)))
+                }}
+                onPointerUp={() => {
+                  dragRef.current = null
+                }}
+                onPointerCancel={() => {
+                  dragRef.current = null
+                }}
+                onWheel={(e) => {
+                  e.preventDefault()
+                  zoomGraph(e.deltaY > 0 ? 1.15 : 0.87)
+                }}
+              />
+            </div>
+
+            {/* Quick Inline Function Inputs (Y1 & Y2) */}
+            <div className={styles.graphQuickBar}>
+              {[0, 1].map((idx) => (
+                <label key={idx} className={styles.graphFnPill}>
+                  <span className={styles.graphFnDot} style={{ background: PLOT_COLORS[idx] }} />
+                  <span className="font-mono text-[11px] font-extrabold" style={{ color: PLOT_COLORS[idx] }}>
+                    Y{idx + 1}=
+                  </span>
+                  <input
+                    type="text"
+                    value={yExprs[idx] ?? ''}
+                    onFocus={() => setTraceFnIdx(idx)}
+                    onChange={(e) => setYExprs((prev) => prev.map((v, i) => (i === idx ? e.target.value : v)))}
+                    placeholder={idx === 0 ? 'e.g. sin(x) or x^3/12 - 2x' : 'e.g. 0.25x^2 - 2'}
+                    className={styles.graphFnInput}
+                  />
+                </label>
+              ))}
+            </div>
+          </section>
+
+          {/* Lower Companion Deck (History / Y= & Window / Solver & Stat / Constants) */}
+          <aside className={styles.sidePanel} aria-label="Calculator tools and history">
+            <div className={styles.sideTabs}>
+              {(
+                [
+                  ['history', 'History'],
+                  ['graph', 'Y= & Window'],
+                  ['solver', 'Solver & Stat'],
+                  ['constants', 'Constants'],
+                ] as [SideTab, string][]
+              ).map(([id, label]) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={styles.sideTab}
+                  data-active={sideTab === id}
+                  onClick={() => setSideTab(id)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
 
           <div className={styles.sideBody}>
             {sideTab === 'history' && (
@@ -1071,7 +1279,8 @@ export function TiScientificCalculatorWorkbench({
               </>
             )}
           </div>
-        </aside>
+          </aside>
+        </div>
       </div>
     </>
   )

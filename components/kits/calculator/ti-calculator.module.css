@@ -1,16 +1,21 @@
 .layout {
   display: grid;
-  grid-template-columns: minmax(340px, 440px) minmax(300px, 1fr);
-  gap: 18px;
-  padding: 16px;
-  align-items: start;
-  max-width: 1180px;
+  grid-template-columns: minmax(340px, 416px) minmax(0, 1fr);
+  gap: 14px;
+  padding: 10px 14px 12px;
+  align-items: stretch;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow-y: auto;
+  max-width: 1360px;
   margin: 0 auto;
 }
 
 @media (max-width: 960px) {
   .layout {
     grid-template-columns: 1fr;
+    height: auto;
     padding: 10px;
   }
 }
@@ -18,12 +23,13 @@
 /* Authentic Texas Instruments TI-84 Plus CE Chassis */
 .tiBody {
   position: relative;
-  border-radius: 26px 26px 36px 36px;
-  padding: 12px 14px 16px;
+  align-self: start;
+  border-radius: 24px 24px 32px 32px;
+  padding: 9px 12px 12px;
   background: linear-gradient(168deg, #2b2f3a 0%, #1d2028 45%, #15171e 100%);
   border: 1.5px solid rgba(255, 255, 255, 0.14);
   box-shadow:
-    0 28px 56px -22px rgba(15, 23, 42, 0.58),
+    0 24px 48px -20px rgba(15, 23, 42, 0.54),
     0 4px 12px rgba(15, 23, 42, 0.25),
     inset 0 2px 1px rgba(255, 255, 255, 0.16),
     inset 0 -4px 10px rgba(0, 0, 0, 0.45);
@@ -35,7 +41,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 6px 7px;
+  padding: 0 5px 5px;
 }
 
 .brandTitle {
@@ -62,19 +68,19 @@
 
 /* Recessed Gloss Bezel & Backlit TI LCD Screen */
 .screenBezel {
-  border-radius: 14px;
-  padding: 6px;
+  border-radius: 13px;
+  padding: 5px;
   background: linear-gradient(180deg, #0b0d12 0%, #161922 100%);
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.7);
-  margin-bottom: 8px;
+  margin-bottom: 6px;
 }
 
 .lcd {
-  border-radius: 9px;
+  border-radius: 8px;
   background: linear-gradient(180deg, #e7efe8 0%, #dae5dc 100%);
   color: #131c17;
-  min-height: 148px;
+  min-height: 118px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -120,17 +126,17 @@
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 8px 10px;
-  gap: 4px;
+  padding: 6px 9px;
+  gap: 3px;
 }
 
 .lcdHistory {
   display: flex;
   flex-direction: column;
-  gap: 3px;
-  max-height: 78px;
+  gap: 2px;
+  max-height: 46px;
   overflow-y: auto;
-  font-size: 11px;
+  font-size: 10.5px;
   color: #3b4f44;
 }
 
@@ -164,7 +170,7 @@
 }
 
 .lcdResult {
-  font-size: 22px;
+  font-size: 19px;
   font-weight: 800;
   letter-spacing: -0.02em;
   color: #0b140f;
@@ -175,7 +181,7 @@
 }
 
 .lcdError {
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   color: #b91c1c;
   text-align: right;
@@ -184,7 +190,7 @@
 
 .graphCanvas {
   width: 100%;
-  height: 124px;
+  height: 102px;
   display: block;
   cursor: crosshair;
 }
@@ -193,8 +199,8 @@
 .topRow {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 5px;
-  margin-bottom: 6px;
+  gap: 4px;
+  margin-bottom: 4px;
 }
 
 .keyWrap {
@@ -205,12 +211,12 @@
 }
 
 .secondLegend {
-  font-size: 8px;
+  font-size: 7.5px;
   font-weight: 700;
   color: #ff9447;
   letter-spacing: 0.02em;
-  height: 10px;
-  line-height: 10px;
+  height: 9px;
+  line-height: 9px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -237,11 +243,11 @@
 }
 
 .keyGraph {
-  height: 24px;
-  border-radius: 7px 7px 9px 9px;
+  height: 21px;
+  border-radius: 6px 6px 8px 8px;
   background: linear-gradient(180deg, #b8c0cf 0%, #8e97a8 100%);
   color: #14171f;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
 }
 
@@ -254,24 +260,24 @@
 .upperCluster {
   display: grid;
   grid-template-columns: 3fr 2fr;
-  gap: 6px;
-  margin-bottom: 5px;
+  gap: 5px;
+  margin-bottom: 4px;
   align-items: end;
 }
 
 .upperLeft {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
+  gap: 4px;
 }
 
 .dpadBox {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 21px);
-  gap: 3px;
-  padding: 4px;
-  border-radius: 16px;
+  grid-template-rows: repeat(3, 18px);
+  gap: 2.5px;
+  padding: 3px;
+  border-radius: 14px;
   background: radial-gradient(circle, #2a2f3c 0%, #191c24 100%);
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
@@ -305,15 +311,15 @@
 .mainGrid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 4px 5px;
+  gap: 2.5px 5px;
 }
 
 .key2nd {
-  height: 25px;
-  border-radius: 7px;
+  height: 22px;
+  border-radius: 6px;
   background: linear-gradient(180deg, #ff7d1a 0%, #e05300 100%);
   color: #ffffff;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 800;
 }
 
@@ -324,20 +330,20 @@
 }
 
 .keyAlpha {
-  height: 25px;
-  border-radius: 7px;
+  height: 22px;
+  border-radius: 6px;
   background: linear-gradient(180deg, #4f7765 0%, #375749 100%);
   color: #ffffff;
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 800;
 }
 
 .keyDark {
-  height: 25px;
-  border-radius: 7px;
+  height: 22px;
+  border-radius: 6px;
   background: linear-gradient(180deg, #3c4150 0%, #2a2e3a 100%);
   color: #f4f5f8;
-  font-size: 10.5px;
+  font-size: 10px;
 }
 
 .keyDark:hover {
@@ -345,11 +351,11 @@
 }
 
 .keyNum {
-  height: 29px;
-  border-radius: 8px;
+  height: 25px;
+  border-radius: 7px;
   background: linear-gradient(180deg, #ffffff 0%, #e5e8f0 100%);
   color: #14171f;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
 }
 
@@ -358,26 +364,147 @@
 }
 
 .keyOp {
-  height: 29px;
-  border-radius: 8px;
+  height: 25px;
+  border-radius: 7px;
   background: linear-gradient(180deg, #747d91 0%, #586073 100%);
   color: #ffffff;
-  font-size: 14px;
+  font-size: 13.5px;
   font-weight: 800;
 }
 
 .keyEnter {
-  height: 29px;
-  border-radius: 8px;
+  height: 25px;
+  border-radius: 7px;
   background: linear-gradient(180deg, #ff7900 0%, #d95400 100%);
   color: #ffffff;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: 900;
   letter-spacing: 0.04em;
 }
 
+/* Right Studio Column: Always-Visible Graph Canvas + Companion Deck */
+.rightStudio {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+}
+
+.graphStudioCard {
+  flex: 1.2 1 300px;
+  min-height: 280px;
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--card) 94%, transparent) 0%,
+    color-mix(in srgb, var(--card) 80%, transparent) 100%
+  );
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  box-shadow:
+    0 16px 36px -22px rgba(15, 23, 42, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.graphStudioHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+.graphTitleGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.graphLiveBadge {
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgba(255, 107, 0, 0.12);
+  color: #d95300;
+  border: 1px solid rgba(255, 107, 0, 0.28);
+  white-space: nowrap;
+}
+
+.graphCanvasWrap {
+  position: relative;
+  flex: 1;
+  min-height: 190px;
+  width: 100%;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(248, 250, 252, 0.85) 100%);
+}
+
+.studioCanvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.graphQuickBar {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding: 8px 12px;
+  border-top: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: color-mix(in srgb, var(--background) 65%, transparent);
+}
+
+@media (max-width: 640px) {
+  .graphQuickBar {
+    grid-template-columns: 1fr;
+  }
+}
+
+.graphFnPill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+}
+
+.graphFnDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.graphFnInput {
+  width: 100%;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--foreground);
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  font-weight: 600;
+}
+
 /* Right Liquid Glass Companion Panel */
 .sidePanel {
+  flex: 1 1 220px;
+  min-height: 210px;
   border-radius: 20px;
   border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
   background: linear-gradient(
@@ -399,14 +526,15 @@
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
-  padding: 8px;
+  padding: 7px 8px;
   border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  flex-shrink: 0;
 }
 
 .sideTab {
   border: 0;
   border-radius: 10px;
-  padding: 7px 8px;
+  padding: 6px 8px;
   font-size: 11.5px;
   font-weight: 700;
   background: transparent;
@@ -421,11 +549,12 @@
 }
 
 .sideBody {
-  padding: 14px;
+  flex: 1;
+  min-height: 0;
+  padding: 11px 13px;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-height: 620px;
+  gap: 10px;
   overflow-y: auto;
 }
 
