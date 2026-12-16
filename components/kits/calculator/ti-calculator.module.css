@@ -1,6 +1,7 @@
 .layout {
   display: grid;
   grid-template-columns: minmax(360px, 430px) minmax(0, 1fr);
+  grid-template-rows: minmax(100%, auto);
   gap: 16px;
   padding: 12px 16px;
   align-items: stretch;
@@ -15,21 +16,21 @@
 @media (max-width: 960px) {
   .layout {
     grid-template-columns: 1fr;
+    grid-template-rows: auto;
     height: auto;
     padding: 10px;
   }
 }
 
-/* Authentic Texas Instruments TI-84 Plus CE Chassis — full balanced height */
+/* Authentic Texas Instruments TI-84 Plus CE Chassis — never clips or overflows its own keys */
 .tiBody {
   position: relative;
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  height: 100%;
-  min-height: 620px;
+  min-height: max-content;
   border-radius: 26px 26px 34px 34px;
-  padding: 12px 14px 15px;
+  padding: clamp(9px, 1.3dvh, 13px) 14px clamp(14px, 1.8dvh, 18px);
   background: linear-gradient(168deg, #2b2f3a 0%, #1d2028 45%, #15171e 100%);
   border: 1.5px solid rgba(255, 255, 255, 0.14);
   box-shadow:
@@ -45,7 +46,7 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 0 5px 7px;
+  padding: 0 5px clamp(4px, 0.8dvh, 7px);
   flex-shrink: 0;
 }
 
@@ -74,15 +75,15 @@
 /* Recessed Gloss Bezel & Backlit TI LCD Screen */
 .screenBezel {
   border-radius: 14px;
-  padding: 6px;
+  padding: 5px;
   background: linear-gradient(180deg, #0b0d12 0%, #161922 100%);
   border: 1px solid rgba(255, 255, 255, 0.09);
   box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.7);
-  margin-bottom: 8px;
-  flex: 1 1 152px;
+  margin-bottom: clamp(5px, 0.9dvh, 8px);
+  flex: 1 1 116px;
   display: flex;
   flex-direction: column;
-  min-height: 142px;
+  min-height: 98px;
   max-height: 205px;
 }
 
@@ -91,7 +92,7 @@
   border-radius: 9px;
   background: linear-gradient(180deg, #e7efe8 0%, #dae5dc 100%);
   color: #131c17;
-  min-height: 132px;
+  min-height: 88px;
   display: flex;
   flex-direction: column;
   overflow: hidden;
@@ -211,7 +212,8 @@
   display: grid;
   grid-template-columns: repeat(5, 1fr);
   gap: 5px;
-  margin-bottom: 6px;
+  margin-bottom: clamp(4px, 0.65dvh, 6px);
+  flex-shrink: 0;
 }
 
 .keyWrap {
@@ -254,7 +256,7 @@
 }
 
 .keyGraph {
-  height: 24px;
+  height: clamp(20px, 2.65dvh, 24px);
   border-radius: 7px 7px 9px 9px;
   background: linear-gradient(180deg, #b8c0cf 0%, #8e97a8 100%);
   color: #14171f;
@@ -272,8 +274,9 @@
   display: grid;
   grid-template-columns: 3fr 2fr;
   gap: 6px;
-  margin-bottom: 6px;
+  margin-bottom: clamp(4px, 0.65dvh, 6px);
   align-items: end;
+  flex-shrink: 0;
 }
 
 .upperLeft {
@@ -285,7 +288,7 @@
 .dpadBox {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  grid-template-rows: repeat(3, 21px);
+  grid-template-rows: repeat(3, clamp(17px, 2.3dvh, 21px));
   gap: 3px;
   padding: 4px;
   border-radius: 15px;
@@ -322,11 +325,12 @@
 .mainGrid {
   display: grid;
   grid-template-columns: repeat(5, 1fr);
-  gap: 4px 6px;
+  gap: clamp(2px, 0.45dvh, 4px) 6px;
+  flex-shrink: 0;
 }
 
 .key2nd {
-  height: 26px;
+  height: clamp(22px, 2.9dvh, 26px);
   border-radius: 7px;
   background: linear-gradient(180deg, #ff7d1a 0%, #e05300 100%);
   color: #ffffff;
@@ -341,7 +345,7 @@
 }
 
 .keyAlpha {
-  height: 26px;
+  height: clamp(22px, 2.9dvh, 26px);
   border-radius: 7px;
   background: linear-gradient(180deg, #4f7765 0%, #375749 100%);
   color: #ffffff;
@@ -350,7 +354,7 @@
 }
 
 .keyDark {
-  height: 26px;
+  height: clamp(22px, 2.9dvh, 26px);
   border-radius: 7px;
   background: linear-gradient(180deg, #3c4150 0%, #2a2e3a 100%);
   color: #f4f5f8;
@@ -362,11 +366,11 @@
 }
 
 .keyNum {
-  height: 30px;
+  height: clamp(25px, 3.3dvh, 30px);
   border-radius: 8px;
   background: linear-gradient(180deg, #ffffff 0%, #e5e8f0 100%);
   color: #14171f;
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 800;
 }
 
@@ -375,16 +379,16 @@
 }
 
 .keyOp {
-  height: 30px;
+  height: clamp(25px, 3.3dvh, 30px);
   border-radius: 8px;
   background: linear-gradient(180deg, #747d91 0%, #586073 100%);
   color: #ffffff;
-  font-size: 14.5px;
+  font-size: 14px;
   font-weight: 800;
 }
 
 .keyEnter {
-  height: 30px;
+  height: clamp(25px, 3.3dvh, 30px);
   border-radius: 8px;
   background: linear-gradient(180deg, #ff7900 0%, #d95400 100%);
   color: #ffffff;
@@ -400,7 +404,6 @@
   gap: 12px;
   min-width: 0;
   min-height: 0;
-  height: 100%;
 }
 
 .graphStudioCard {
@@ -615,4 +618,65 @@
   border-color: rgba(255, 107, 0, 0.6);
   background: rgba(255, 107, 0, 0.14);
   color: #ff6b00;
+}
+
+/* Compact laptop height (e.g. 1366x768) so entire TI-84 + dark bottom bezel fits without scrolling */
+@media (max-height: 820px) {
+  .layout {
+    padding: 8px 14px;
+    gap: 12px;
+  }
+  .tiBody {
+    padding: 8px 12px 13px;
+  }
+  .brandBar {
+    padding: 0 4px 4px;
+  }
+  .screenBezel {
+    min-height: 86px;
+    margin-bottom: 4px;
+    padding: 4px;
+  }
+  .lcd {
+    min-height: 78px;
+  }
+  .lcdBody {
+    padding: 5px 8px;
+    gap: 2px;
+  }
+  .lcdResult {
+    font-size: 18px;
+  }
+  .secondLegend {
+    font-size: 7.5px;
+    height: 8.5px;
+    line-height: 8.5px;
+  }
+  .keyWrap {
+    gap: 1px;
+  }
+  .topRow,
+  .upperCluster {
+    margin-bottom: 3px;
+  }
+  .mainGrid {
+    gap: 2px 5px;
+  }
+  .keyGraph {
+    height: 20px;
+  }
+  .dpadBox {
+    grid-template-rows: repeat(3, 17px);
+    padding: 3px;
+  }
+  .key2nd,
+  .keyAlpha,
+  .keyDark {
+    height: 21px;
+  }
+  .keyNum,
+  .keyOp,
+  .keyEnter {
+    height: 24px;
+  }
 }
