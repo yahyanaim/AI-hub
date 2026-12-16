@@ -200,6 +200,7 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
             />
           ) : (
             <CraftWasmWorkbench
+              key="gridcraft"
               app="gridcraft"
               toolbarTarget={toolbar}
               onStatusChange={setStatus}
@@ -216,6 +217,7 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
             />
           ) : (
             <CraftWasmWorkbench
+              key="wordcraft"
               app="wordcraft"
               toolbarTarget={toolbar}
               onStatusChange={setStatus}
@@ -234,6 +236,7 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
             />
           ) : (
             <CraftWasmWorkbench
+              key="pdfcraft"
               app="pdfcraft"
               toolbarTarget={toolbar}
               onStatusChange={setStatus}
@@ -243,6 +246,7 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
           )
         ) : kit.slug === 'presentation-editor' ? (
           <CraftWasmWorkbench
+            key="deckcraft"
             app="deckcraft"
             toolbarTarget={toolbar}
             onStatusChange={setStatus}

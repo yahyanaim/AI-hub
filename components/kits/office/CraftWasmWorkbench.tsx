@@ -4,7 +4,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { FacetedGlyph } from '@/components/ui/FacetedGlyph'
 import { takeKitFiles } from '@/lib/kits/file-handoff'
-import { JellyDropStage, jellyStageStyles } from '../JellyDropStage'
 import styles from './office.module.css'
 
 export type CraftAppId = 'wordcraft' | 'pdfcraft' | 'gridcraft' | 'deckcraft'
@@ -14,76 +13,32 @@ const CONFIG: Record<
   {
     slug: string
     name: string
-    tone: 'text' | 'pdf' | 'data' | 'brand'
-    icon: 'edit' | 'file' | 'table' | 'slides'
     accept: string
-    tip: string
-    title: string
-    subtitle: string
-    buttonLabel: string
-    blankLabel: string
-    belowNote: string
     iframeSrc: string
   }
 > = {
   wordcraft: {
     slug: 'word-editor',
     name: 'WordCraft',
-    tone: 'text',
-    icon: 'edit',
     accept: '.docx,.rtf,.odt,.md,.txt',
-    tip: '',
-    title: 'Edit Word documents right in your browser',
-    subtitle:
-      'Open an existing .docx, RTF, or Markdown file, or start a blank document with full Word-style formatting, tables, styles, and PDF export.',
-    buttonLabel: 'Choose document',
-    blankLabel: 'Create blank document',
-    belowNote: 'Drop .docx, RTF, ODT, or Markdown files here · No upload · AIHubTools Liquid Glass Edition',
     iframeSrc: '/craft-assets/wordcraft/index.html?v=aihub3',
   },
   pdfcraft: {
     slug: 'pdf-editor',
     name: 'PdfCraft',
-    tone: 'pdf',
-    icon: 'file',
     accept: 'application/pdf,.pdf',
-    tip: '',
-    title: 'Edit, annotate & sign PDFs locally',
-    subtitle:
-      'Open any PDF to edit text, annotate, fill forms, sign, organize pages, or run local OCR directly in your browser.',
-    buttonLabel: 'Choose PDF',
-    blankLabel: 'Open blank workspace',
-    belowNote: 'Drop a PDF here · No upload · AIHubTools Liquid Glass Edition',
     iframeSrc: '/craft-assets/pdfcraft/index.html?v=aihub5',
   },
   gridcraft: {
     slug: 'spreadsheet-editor',
     name: 'GridCraft',
-    tone: 'data',
-    icon: 'table',
     accept: '.xlsx,.xls,.ods,.csv,.tsv',
-    tip: '',
-    title: 'Edit Excel spreadsheets & formulas locally',
-    subtitle:
-      'Open any .xlsx, .xls, ODS, or CSV workbook, or start a blank spreadsheet with full Excel formulas, charts, pivot tables, and PDF export.',
-    buttonLabel: 'Choose spreadsheet',
-    blankLabel: 'Create blank workbook',
-    belowNote: 'Drop .xlsx, .xls, .ods, or .csv files here · No upload · AIHubTools Liquid Glass Edition',
     iframeSrc: '/craft-assets/gridcraft/index.html?v=aihub3',
   },
   deckcraft: {
     slug: 'presentation-editor',
     name: 'DeckCraft',
-    tone: 'brand',
-    icon: 'slides',
     accept: '.pptx,.ppt,.ppsx,.potx,.deckcraft',
-    tip: '',
-    title: 'Edit PowerPoint presentations right in your browser',
-    subtitle:
-      'Open any .pptx or .ppt deck, or start a blank presentation with themes, shapes, charts, speaker notes, presenter mode, and PDF export.',
-    buttonLabel: 'Choose presentation',
-    blankLabel: 'Create blank presentation',
-    belowNote: 'Drop .pptx, .ppt, .ppsx, or .potx files here · No upload · AIHubTools Liquid Glass Edition',
     iframeSrc: '/craft-assets/deckcraft/index.html?v=aihub1&embedded=1&blank=1',
   },
 }
@@ -102,7 +57,6 @@ export function CraftWasmWorkbench({
   liteLabel?: string
 }) {
   const cfg = CONFIG[app]
-  const [launched, setLaunched] = useState(false)
   const [hostMode, setHostMode] = useState(false)
   const [ready, setReady] = useState(false)
   const [error, setError] = useState('')
@@ -134,38 +88,26 @@ export function CraftWasmWorkbench({
     (file: File) => {
       setError('')
       pendingFile.current = file
-      if (launched && ready && hostMode) {
+      if (ready && hostMode) {
         void sendFileToIframe(file)
         pendingFile.current = null
       } else {
         setHostMode(true)
         setReady(false)
-        setLaunched(true)
         onStatusChange?.(`Loading ${cfg.name} to open ${file.name}…`)
       }
     },
-    [cfg.name, hostMode, launched, onStatusChange, ready, sendFileToIframe],
+    [cfg.name, hostMode, onStatusChange, ready, sendFileToIframe],
   )
 
   useEffect(() => {
     const incoming = takeKitFiles(cfg.slug)
-    if (incoming.length && incoming[0]) openFile(incoming[0])
-  }, [cfg.slug, openFile])
-
-  useEffect(() => {
-    const onPaste = (event: ClipboardEvent) => {
-      if (launched) return
-      const target = event.target as HTMLElement | null
-      if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) return
-      const file = Array.from(event.clipboardData?.files ?? [])[0]
-      if (file) {
-        event.preventDefault()
-        openFile(file)
-      }
+    if (incoming.length && incoming[0]) {
+      openFile(incoming[0])
+    } else {
+      onStatusChange?.(`Loading ${cfg.name} locally…`)
     }
-    window.addEventListener('paste', onPaste)
-    return () => window.removeEventListener('paste', onPaste)
-  }, [launched, openFile])
+  }, [cfg.name, cfg.slug, onStatusChange, openFile])
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -217,19 +159,17 @@ export function CraftWasmWorkbench({
         <FacetedGlyph kind="folder" size={13} />
         Open file
       </button>
-      {launched && (
-        <button
-          type="button"
-          className={styles.btn}
-          onClick={() => {
-            const el = iframeRef.current
-            if (el?.requestFullscreen) void el.requestFullscreen().catch(() => {})
-          }}
-        >
-          <FacetedGlyph kind="expand" size={12} />
-          Fullscreen
-        </button>
-      )}
+      <button
+        type="button"
+        className={styles.btn}
+        onClick={() => {
+          const el = iframeRef.current
+          if (el?.requestFullscreen) void el.requestFullscreen().catch(() => {})
+        }}
+      >
+        <FacetedGlyph kind="expand" size={12} />
+        Fullscreen
+      </button>
       {onSwitchLite && (
         <button type="button" className={styles.btn} onClick={onSwitchLite} title={`Switch to ${liteLabel}`}>
           {liteLabel}
@@ -239,7 +179,7 @@ export function CraftWasmWorkbench({
   )
 
   return (
-    <div className={styles.root} data-empty={!launched} style={launched ? { padding: 0, gap: 0 } : undefined}>
+    <div className={styles.root} data-empty={false} style={{ padding: 0, gap: 0 }}>
       {toolbarTarget ? createPortal(headerControls, toolbarTarget) : null}
       <input
         ref={fileInput}
@@ -266,55 +206,17 @@ export function CraftWasmWorkbench({
         </div>
       )}
 
-      {!launched ? (
-        <JellyDropStage
-          tone={cfg.tone}
-          icon={cfg.icon}
-          tip={cfg.tip}
-          title={cfg.title}
-          subtitle={cfg.subtitle}
-          buttonLabel={cfg.buttonLabel}
-          onPick={() => fileInput.current?.click()}
-          onDropFiles={(dropped) => {
-            if (dropped[0]) openFile(dropped[0])
-          }}
-          belowActions={
-            <>
-              <button
-                type="button"
-                className={jellyStageStyles.subtleBtn}
-                onClick={() => {
-                  setError('')
-                  setHostMode(false)
-                  setReady(false)
-                  setLaunched(true)
-                  onStatusChange?.(`Loading ${cfg.name} locally…`)
-                }}
-              >
-                {cfg.blankLabel}
-              </button>
-              {onSwitchLite && (
-                <button type="button" className={jellyStageStyles.subtleBtn} onClick={onSwitchLite}>
-                  {liteLabel}
-                </button>
-              )}
-            </>
-          }
-          belowNote={cfg.belowNote}
-        />
-      ) : (
-        <iframe
-          ref={iframeRef}
-          key={`${app}-${hostMode ? 'host' : 'standalone'}`}
-          src={hostMode ? `${cfg.iframeSrc}&host=parent` : cfg.iframeSrc}
-          title={`${cfg.name}${dirty ? ' (unsaved changes)' : ''}`}
-          className="h-full w-full flex-1 border-0"
-          style={{ minHeight: 'calc(100dvh - 9.5rem)' }}
-          sandbox="allow-scripts allow-same-origin allow-downloads allow-popups"
-          allow="fullscreen; clipboard-read; clipboard-write"
-          allowFullScreen
-        />
-      )}
+      <iframe
+        ref={iframeRef}
+        key={`${app}-${hostMode ? 'host' : 'standalone'}`}
+        src={hostMode ? `${cfg.iframeSrc}&host=parent` : cfg.iframeSrc}
+        title={`${cfg.name}${dirty ? ' (unsaved changes)' : ''}`}
+        className="h-full w-full flex-1 border-0"
+        style={{ minHeight: 'calc(100dvh - 9.5rem)' }}
+        sandbox="allow-scripts allow-same-origin allow-downloads allow-popups"
+        allow="fullscreen; clipboard-read; clipboard-write"
+        allowFullScreen
+      />
     </div>
   )
 }
