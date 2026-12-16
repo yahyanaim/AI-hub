@@ -7,18 +7,20 @@ import { takeKitFiles } from '@/lib/kits/file-handoff'
 import { JellyDropStage, jellyStageStyles } from '../JellyDropStage'
 import styles from './office.module.css'
 
-export type CraftAppId = 'wordcraft' | 'pdfcraft'
+export type CraftAppId = 'wordcraft' | 'pdfcraft' | 'gridcraft'
 
 const CONFIG: Record<
   CraftAppId,
   {
     slug: string
     name: string
-    tone: 'text' | 'pdf'
+    tone: 'text' | 'pdf' | 'data'
+    icon: 'edit' | 'file' | 'table'
     accept: string
     tip: string
     title: string
     subtitle: string
+    buttonLabel: string
     blankLabel: string
     belowNote: string
     iframeSrc: string
@@ -28,27 +30,46 @@ const CONFIG: Record<
     slug: 'word-editor',
     name: 'WordCraft',
     tone: 'text',
+    icon: 'edit',
     accept: '.docx,.rtf,.odt,.md,.txt',
     tip: '',
     title: 'Edit Word documents right in your browser',
     subtitle:
-      'Open an existing .docx, RTF, or Markdown file, or start a blank document with full Word-style formatting, tables, and PDF export.',
+      'Open an existing .docx, RTF, or Markdown file, or start a blank document with full Word-style formatting, tables, styles, and PDF export.',
+    buttonLabel: 'Choose document',
     blankLabel: 'Create blank document',
-    belowNote: 'Drop .docx, RTF, ODT, or Markdown files here · No upload · Downloads local engine once (~42 MB)',
-    iframeSrc: '/craft-assets/wordcraft/index.html',
+    belowNote: 'Drop .docx, RTF, ODT, or Markdown files here · No upload · AIHubTools Liquid Glass Edition',
+    iframeSrc: '/craft-assets/wordcraft/index.html?v=aihub3',
   },
   pdfcraft: {
     slug: 'pdf-editor',
     name: 'PdfCraft',
     tone: 'pdf',
+    icon: 'file',
     accept: 'application/pdf,.pdf',
     tip: '',
     title: 'Edit, annotate & sign PDFs locally',
     subtitle:
       'Open any PDF to edit text, annotate, fill forms, sign, organize pages, or run local OCR directly in your browser.',
+    buttonLabel: 'Choose PDF',
     blankLabel: 'Open blank workspace',
-    belowNote: 'Drop a PDF here · No upload · Downloads local engine once (~38 MB)',
-    iframeSrc: '/craft-assets/pdfcraft/index.html',
+    belowNote: 'Drop a PDF here · No upload · AIHubTools Liquid Glass Edition',
+    iframeSrc: '/craft-assets/pdfcraft/index.html?v=aihub5',
+  },
+  gridcraft: {
+    slug: 'spreadsheet-editor',
+    name: 'GridCraft',
+    tone: 'data',
+    icon: 'table',
+    accept: '.xlsx,.xls,.ods,.csv,.tsv',
+    tip: '',
+    title: 'Edit Excel spreadsheets & formulas locally',
+    subtitle:
+      'Open any .xlsx, .xls, ODS, or CSV workbook, or start a blank spreadsheet with full Excel formulas, charts, pivot tables, and PDF export.',
+    buttonLabel: 'Choose spreadsheet',
+    blankLabel: 'Create blank workbook',
+    belowNote: 'Drop .xlsx, .xls, .ods, or .csv files here · No upload · AIHubTools Liquid Glass Edition',
+    iframeSrc: '/craft-assets/gridcraft/index.html?v=aihub3',
   },
 }
 
@@ -170,7 +191,7 @@ export function CraftWasmWorkbench({
   const headerControls = (
     <div className={styles.headerActions}>
       <button type="button" className={styles.btn} onClick={() => fileInput.current?.click()}>
-        <FacetedGlyph kind="upload" size={13} />
+        <FacetedGlyph kind="folder" size={13} />
         Open file
       </button>
       {launched && (
@@ -182,6 +203,7 @@ export function CraftWasmWorkbench({
             if (el?.requestFullscreen) void el.requestFullscreen().catch(() => {})
           }}
         >
+          <FacetedGlyph kind="expand" size={12} />
           Fullscreen
         </button>
       )}
@@ -224,11 +246,11 @@ export function CraftWasmWorkbench({
       {!launched ? (
         <JellyDropStage
           tone={cfg.tone}
-          icon={app === 'wordcraft' ? 'edit' : 'file'}
+          icon={cfg.icon}
           tip={cfg.tip}
           title={cfg.title}
           subtitle={cfg.subtitle}
-          buttonLabel={app === 'wordcraft' ? 'Choose document' : 'Choose PDF'}
+          buttonLabel={cfg.buttonLabel}
           onPick={() => fileInput.current?.click()}
           onDropFiles={(dropped) => {
             if (dropped[0]) openFile(dropped[0])
@@ -261,7 +283,7 @@ export function CraftWasmWorkbench({
         <iframe
           ref={iframeRef}
           key={`${app}-${hostMode ? 'host' : 'standalone'}`}
-          src={hostMode ? `${cfg.iframeSrc}?host=parent` : cfg.iframeSrc}
+          src={hostMode ? `${cfg.iframeSrc}&host=parent` : cfg.iframeSrc}
           title={`${cfg.name}${dirty ? ' (unsaved changes)' : ''}`}
           className="h-full w-full flex-1 border-0"
           style={{ minHeight: 'calc(100dvh - 9.5rem)' }}

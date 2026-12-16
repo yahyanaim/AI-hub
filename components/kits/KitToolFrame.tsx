@@ -111,10 +111,10 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
   const [relatedOpen, setRelatedOpen] = useState(false)
   const [status, setStatus] = useState('Ready')
   const [toolbar, setToolbar] = useState<HTMLDivElement | null>(null)
-  const [useCraftWasm, setUseCraftWasm] = useState(false)
+  const [useLiteCraft, setUseLiteCraft] = useState(false)
   const requestTool = kit.slug === 'http-client'
   useEffect(() => {
-    setUseCraftWasm(false)
+    setUseLiteCraft(false)
     saveKitList(
       RECENT_KITS,
       [kit.slug, ...readKitList(RECENT_KITS).filter((slug) => slug !== kit.slug)].slice(0, 24),
@@ -192,39 +192,53 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
         ) : kit.slug === 'esign-studio' ? (
           <ESignStudioWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
         ) : kit.slug === 'spreadsheet-editor' ? (
-          <SpreadsheetEditorWorkbench toolbarTarget={toolbar} onStatusChange={setStatus} />
+          useLiteCraft ? (
+            <SpreadsheetEditorWorkbench
+              toolbarTarget={toolbar}
+              onStatusChange={setStatus}
+              onSwitchCraft={() => setUseLiteCraft(false)}
+            />
+          ) : (
+            <CraftWasmWorkbench
+              app="gridcraft"
+              toolbarTarget={toolbar}
+              onStatusChange={setStatus}
+              onSwitchLite={() => setUseLiteCraft(true)}
+              liteLabel="Quick Lite Editor"
+            />
+          )
         ) : kit.slug === 'word-editor' ? (
-          useCraftWasm ? (
+          useLiteCraft ? (
+            <WordEditorWorkbench
+              toolbarTarget={toolbar}
+              onStatusChange={setStatus}
+              onSwitchCraft={() => setUseLiteCraft(false)}
+            />
+          ) : (
             <CraftWasmWorkbench
               app="wordcraft"
               toolbarTarget={toolbar}
               onStatusChange={setStatus}
-              onSwitchLite={() => setUseCraftWasm(false)}
-              liteLabel="Liquid Glass Editor"
-            />
-          ) : (
-            <WordEditorWorkbench
-              toolbarTarget={toolbar}
-              onStatusChange={setStatus}
-              onSwitchCraft={() => setUseCraftWasm(true)}
+              onSwitchLite={() => setUseLiteCraft(true)}
+              liteLabel="Quick Lite Editor"
             />
           )
         ) : kit.slug === 'pdf-editor' ? (
-          useCraftWasm ? (
-            <CraftWasmWorkbench
-              app="pdfcraft"
-              toolbarTarget={toolbar}
-              onStatusChange={setStatus}
-              onSwitchLite={() => setUseCraftWasm(false)}
-              liteLabel="Liquid Glass Editor"
-            />
-          ) : (
+          useLiteCraft ? (
             <PdfEditorWorkbench
               key={kit.slug}
               kit={kit}
               toolbarTarget={toolbar}
               onStatusChange={setStatus}
-              onSwitchCraft={() => setUseCraftWasm(true)}
+              onSwitchCraft={() => setUseLiteCraft(false)}
+            />
+          ) : (
+            <CraftWasmWorkbench
+              app="pdfcraft"
+              toolbarTarget={toolbar}
+              onStatusChange={setStatus}
+              onSwitchLite={() => setUseLiteCraft(true)}
+              liteLabel="Quick Lite Editor"
             />
           )
         ) : kit.slug === 'image-watermark-remover' ? (

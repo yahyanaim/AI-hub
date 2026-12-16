@@ -7,34 +7,47 @@ import { pipeline } from 'node:stream/promises'
 import { createGzip } from 'node:zlib'
 import path from 'node:path'
 
+const RELEASE_BASE = 'https://github.com/yahyanaim/AI-hub/releases/download/craft-aihub-v1'
+
 const APPS = [
   {
     id: 'wordcraft',
     title: 'WordCraft',
-    version: '0.21.0',
-    zipName: 'wordcraft-web-0.21.0.zip',
-    sha256: '56bb1f196094694004d5439115df44375d40f852d810f1506e2b443fa4451b3f',
-    url: 'https://github.com/storytold/wordcraft/releases/download/v0.21.0/wordcraft-web-0.21.0.zip',
+    version: '0.21.0-aihub1',
+    zipName: 'wordcraft-web-0.21.0-aihub1.zip',
+    sha256: 'f86b8d1cbadcdb8927e610a42a618b361bf5e3a8fb4d2b4d71e09fc5dfa36e44',
+    url: `${RELEASE_BASE}/wordcraft-web-0.21.0-aihub1.zip`,
     canvasId: 'wordcraft_canvas',
-    bgLight: '#f4f4f5',
-    bgDark: '#18181b',
+    bgLight: '#f6f7fb',
+    bgDark: '#13141a',
   },
   {
     id: 'pdfcraft',
     title: 'PdfCraft',
-    version: '0.23.2',
-    zipName: 'pdfcraft-web-0.23.2.zip',
-    sha256: 'b5e754838b000e4ad1633cfe9f73b268a3a1dc905ffcfbfdbadd530c9358dedb',
-    url: 'https://github.com/storytold/pdfcraft/releases/download/v0.23.2/pdfcraft-web-0.23.2.zip',
+    version: '0.23.1-aihub3',
+    zipName: 'pdfcraft-web-0.23.1-aihub3.zip',
+    sha256: '5d71d01534435cd657fced9aeb6bf6eafff8b796668d13d60076c23cfc2edacd',
+    url: `${RELEASE_BASE}/pdfcraft-web-0.23.1-aihub3.zip`,
     canvasId: 'pdfcraft',
-    bgLight: '#f1f1f3',
-    bgDark: '#19191c',
+    bgLight: '#f6f7fb',
+    bgDark: '#13141a',
+  },
+  {
+    id: 'gridcraft',
+    title: 'GridCraft',
+    version: '0.20.0-aihub1',
+    zipName: 'gridcraft-web-0.20.0-aihub1.zip',
+    sha256: 'b3545064c0af8aaf9698fa1db044b6f1cfaf2c8a430904ccc41155ae8f481919',
+    url: `${RELEASE_BASE}/gridcraft-web-0.20.0-aihub1.zip`,
+    canvasId: 'gridcraft_canvas',
+    bgLight: '#f6f7fb',
+    bgDark: '#13141a',
   },
 ]
 
 const CACHE_DIR = path.resolve('.next/cache/craft')
 const OUT_ROOT = path.resolve('public/craft-assets')
-const STAMP_VERSION = 'aihub-craft-v2'
+const STAMP_VERSION = 'aihub-craft-v3-liquid-glass'
 
 async function digest(file) {
   const hash = createHash('sha256')
@@ -56,24 +69,65 @@ function buildLoaderHtml({ id, title, jsFile, wasmGzFile, wasmGzBytes, canvasId,
   <title>${title} — AIHubTools</title>
   ${extraHead}
   <style>
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: ${bgLight}; font-family: system-ui, -apple-system, sans-serif; }
-    @media (prefers-color-scheme: dark) { html, body { background: ${bgDark}; color: #e4e4e7; } }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: ${bgLight}; font-family: Inter, system-ui, -apple-system, sans-serif; }
+    @media (prefers-color-scheme: dark) { html, body { background: ${bgDark}; color: #f4f4f6; } }
     canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
-    #craft_loader { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; z-index: 10; pointer-events: none; transition: opacity 0.25s ease; }
+    #craft_loader {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      z-index: 10; pointer-events: none; transition: opacity 0.28s ease;
+      background:
+        radial-gradient(circle at 22% 18%, rgba(255, 107, 0, 0.08), transparent 44%),
+        radial-gradient(circle at 78% 82%, rgba(255, 171, 50, 0.08), transparent 46%),
+        ${bgLight};
+    }
     #craft_loader.done { opacity: 0; }
-    .loader-title { font-size: 15px; font-weight: 700; color: #18181b; }
-    .loader-sub { font-size: 12px; color: #71717a; }
-    .loader-bar { width: 220px; height: 6px; border-radius: 999px; background: rgba(113,113,122,0.2); overflow: hidden; }
-    .loader-fill { width: 8%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ff7b1a, #e55600); transition: width 0.15s ease; }
-    @media (prefers-color-scheme: dark) { .loader-title { color: #f4f4f5; } .loader-sub { color: #a1a1aa; } }
+    .loader-card {
+      display: flex; flex-direction: column; align-items: center; gap: 12px;
+      padding: 26px 32px; border-radius: 20px;
+      background: linear-gradient(145deg, rgba(255,255,255,0.86) 0%, rgba(255,255,255,0.62) 100%);
+      border: 1px solid rgba(15, 23, 42, 0.09);
+      box-shadow: 0 20px 44px -22px rgba(15, 23, 42, 0.18), inset 0 1.5px 0 rgba(255,255,255,0.96);
+      backdrop-filter: blur(22px) saturate(190%);
+      -webkit-backdrop-filter: blur(22px) saturate(190%);
+    }
+    .loader-title { font-size: 15px; font-weight: 700; letter-spacing: -0.02em; color: #18181b; }
+    .loader-sub { font-size: 12px; color: #525866; }
+    .loader-bar { width: 240px; height: 7px; border-radius: 999px; background: rgba(255, 107, 0, 0.14); overflow: hidden; }
+    .loader-fill { width: 10%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, #ffab32, #ff6b00, #d95400); transition: width 0.15s ease; }
+    @media (prefers-color-scheme: dark) {
+      #craft_loader {
+        background:
+          radial-gradient(circle at 22% 18%, rgba(255, 121, 0, 0.12), transparent 44%),
+          ${bgDark};
+      }
+      .loader-card {
+        background: linear-gradient(145deg, rgba(30,33,44,0.88) 0%, rgba(22,24,32,0.72) 100%);
+        border-color: rgba(255,255,255,0.12);
+        box-shadow: 0 24px 48px -20px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.12);
+      }
+      .loader-title { color: #f4f4f6; }
+      .loader-sub { color: #a4a8b8; }
+    }
   </style>
 </head>
 <body>
   <canvas id="${canvasId}"></canvas>
   <div id="craft_loader" role="status" aria-live="polite">
-    <div class="loader-title">Loading ${title}…</div>
-    <div class="loader-bar"><div id="craft_fill" class="loader-fill"></div></div>
-    <div id="craft_sub" class="loader-sub">Preparing local WebAssembly engine (${mb} MB once, cached offline)…</div>
+    <div class="loader-card">
+      <svg width="36" height="36" viewBox="-1 -1 26 26" fill="none" aria-hidden="true">
+        <defs><clipPath id="lg-glyph"><path d="M3 0h12l7 7v17H3zm12 1v7h6zM6 11v3h12v-3zM6 17v3h10v-3z" clip-rule="evenodd"/></clipPath></defs>
+        <g clip-path="url(#lg-glyph)">
+          <path d="M-1-1h26v26H-1z" fill="#FF7900"/>
+          <path d="m-1-1 15 1-5 14z" fill="#FFD17A"/>
+          <path d="m14 0 11 0-16 14z" fill="#FFAB32"/>
+          <path d="m9 14 16-14v25z" fill="#ED5900"/>
+          <path d="m-1 25 10-11 16 11z" fill="#BB3700"/>
+        </g>
+      </svg>
+      <div class="loader-title">Opening ${title} · AIHubTools</div>
+      <div class="loader-bar"><div id="craft_fill" class="loader-fill"></div></div>
+      <div id="craft_sub" class="loader-sub">Loading local WebAssembly studio (${mb} MB once, cached offline)…</div>
+    </div>
   </div>
   <script type="module">
     import init, * as bindings from './${jsFile}';
@@ -82,7 +136,7 @@ function buildLoaderHtml({ id, title, jsFile, wasmGzFile, wasmGzBytes, canvasId,
     const loader = document.getElementById('craft_loader');
 
     async function loadWasmBytes() {
-      const cacheName = 'aihub-craft-v1';
+      const cacheName = 'aihub-craft-v3';
       const url = new URL('./${wasmGzFile}', import.meta.url).href;
       let res = null;
       try {
@@ -120,7 +174,7 @@ function buildLoaderHtml({ id, title, jsFile, wasmGzFile, wasmGzBytes, canvasId,
       }
 
       if (fill) fill.style.width = '98%';
-      if (sub) sub.textContent = 'Compiling WebAssembly locally…';
+      if (sub) sub.textContent = 'Starting Liquid Glass studio…';
 
       if (typeof DecompressionStream === 'function' && res.body) {
         const decompressed = res.body.pipeThrough(new DecompressionStream('gzip'));
@@ -202,7 +256,7 @@ async function prepareApp(app) {
     throw new Error(`Unexpected ${app.title} bundle structure: missing js/wasm files.`)
   }
 
-  // Compress the >100 MB raw WASM into a <48 MB .wasm.gz so static hosting stays fast and within limits.
+  // Compress raw WASM into .wasm.gz so static hosting stays fast and well under Vercel's 100 MB per-file cap.
   const wasmSrc = path.join(outDir, wasmFile)
   const wasmGzFile = `${wasmFile}.gz`
   const wasmGzDest = path.join(outDir, wasmGzFile)

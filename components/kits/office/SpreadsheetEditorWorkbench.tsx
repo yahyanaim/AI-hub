@@ -85,9 +85,11 @@ function padForEditing(wb: WorkbookData): WorkbookData {
 export function SpreadsheetEditorWorkbench({
   toolbarTarget,
   onStatusChange,
+  onSwitchCraft,
 }: {
   toolbarTarget?: HTMLElement | null
   onStatusChange?: (status: string) => void
+  onSwitchCraft?: () => void
 }) {
   const [opened, setOpened] = useState(false)
   const [workbook, setWorkbook] = useState<WorkbookData>(() => padForEditing(TEMPLATES.budget!))
@@ -292,6 +294,17 @@ export function SpreadsheetEditorWorkbench({
 
   const headerBar = (
     <div className={styles.headerActions}>
+      {onSwitchCraft && (
+        <button
+          type="button"
+          className={styles.btn}
+          onClick={onSwitchCraft}
+          title="Switch to full GridCraft WASM engine"
+        >
+          <FacetedGlyph kind="cpu" size={13} />
+          GridCraft Studio
+        </button>
+      )}
       <button type="button" className={styles.btn} onClick={() => fileInput.current?.click()}>
         <FacetedGlyph kind="folder" size={13} />
         Open .xlsx / .csv
