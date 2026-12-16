@@ -1,139 +1,319 @@
+/* Archify Conception Studio — Interactive Infinite Canvas + Inspector */
 .studio {
-  display: grid;
-  grid-template-columns: minmax(300px, 360px) minmax(420px, 1fr);
-  gap: 12px;
-  padding: 12px;
-  min-height: calc(100dvh - 10rem);
-}
-
-@media (max-width: 1024px) {
-  .studio {
-    grid-template-columns: 1fr;
-    padding: 8px;
-  }
-}
-
-.panel {
   display: flex;
   flex-direction: column;
-  border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
-  background: linear-gradient(
-    145deg,
-    color-mix(in srgb, var(--card) 92%, transparent) 0%,
-    color-mix(in srgb, var(--card) 75%, transparent) 100%
-  );
-  backdrop-filter: blur(18px) saturate(160%);
-  -webkit-backdrop-filter: blur(18px) saturate(160%);
-  box-shadow:
-    0 12px 28px -20px rgba(15, 23, 42, 0.2),
-    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  width: 100%;
+  height: 100%;
+  min-height: 0;
   overflow: hidden;
-  max-height: calc(100dvh - 11.2rem);
+  background: color-mix(in srgb, var(--background) 92%, var(--muted));
 }
 
-.panelHead {
+/* Top 44px Model & Style Strip */
+.topBar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 10px 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
-  font-size: 12px;
-  font-weight: 700;
+  padding: 6px 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 82%, transparent);
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  backdrop-filter: blur(16px);
   flex-shrink: 0;
 }
 
-.panelBody {
-  flex: 1;
-  overflow-y: auto;
-  padding: 12px;
+.modelStrip {
   display: flex;
-  flex-direction: column;
-  gap: 10px;
+  align-items: center;
+  gap: 4px;
+  overflow-x: auto;
 }
 
-.tabs {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+.modelBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted-foreground);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.14s ease;
+}
+
+.modelBtn:hover {
+  background: color-mix(in srgb, var(--muted) 70%, transparent);
+  color: var(--foreground);
+}
+
+.modelBtnActive {
+  background: rgba(255, 107, 0, 0.12);
+  border-color: rgba(255, 107, 0, 0.42);
+  color: #e05300;
+  font-weight: 700;
+}
+
+.topControls {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.selectPill {
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  background: color-mix(in srgb, var(--background) 85%, transparent);
+  color: var(--foreground);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* Main Canvas + Right Inspector Split */
+.bodySplit {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Dominant Interactive Canvas Stage */
+.canvasStage {
+  position: relative;
+  flex: 1;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  cursor: grab;
+  user-select: none;
+  background-color: #f8fafc;
+  background-image: radial-gradient(rgba(15, 23, 42, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.canvasStageDark {
+  background-color: #0e1117;
+  background-image: radial-gradient(rgba(255, 255, 255, 0.13) 1px, transparent 1px);
+}
+
+.canvasStageGrabbing {
+  cursor: grabbing;
+}
+
+.canvasTransform {
+  position: absolute;
+  top: 0;
+  left: 0;
+  transform-origin: 0 0;
+  will-change: transform;
+}
+
+.canvasSvgHost {
+  border-radius: 16px;
+  overflow: hidden;
+  box-shadow:
+    0 24px 56px -22px rgba(15, 23, 42, 0.34),
+    0 0 0 1px rgba(15, 23, 42, 0.08);
+}
+
+.canvasSvgHost svg {
+  display: block;
+}
+
+.canvasSvgHost :global([data-node-id]) {
+  cursor: pointer;
+  transition: filter 0.12s ease;
+}
+
+.canvasSvgHost :global([data-node-id]:hover) {
+  filter: drop-shadow(0 0 6px rgba(255, 107, 0, 0.45));
+}
+
+/* Floating Overlays on Canvas */
+.floatingTopLeft {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  right: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: none;
+  z-index: 10;
+}
+
+.floatingGroup {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
   gap: 4px;
-  padding: 3px;
-  border-radius: 10px;
-  background: color-mix(in srgb, var(--muted) 65%, transparent);
+  padding: 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(14px);
+  box-shadow: 0 8px 24px -10px rgba(15, 23, 42, 0.2);
+  pointer-events: auto;
+}
+
+.canvasStageDark .floatingGroup {
+  background: rgba(20, 24, 34, 0.88);
+  border-color: rgba(255, 255, 255, 0.12);
+}
+
+.floatingBottom {
+  position: absolute;
+  bottom: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 7px;
+  border-radius: 13px;
+  border: 1px solid rgba(15, 23, 42, 0.12);
+  background: rgba(255, 255, 255, 0.92);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 12px 30px -10px rgba(15, 23, 42, 0.25);
+  z-index: 10;
+}
+
+.canvasStageDark .floatingBottom {
+  background: rgba(20, 24, 34, 0.94);
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.canvasStageDark .floatingGroup .chip,
+.canvasStageDark .floatingBottom .chip {
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.16);
+  color: #e2e8f0;
+}
+
+.canvasStageDark .floatingGroup .chipActive,
+.canvasStageDark .floatingBottom .chipActive {
+  background: rgba(255, 107, 0, 0.24);
+  border-color: rgba(255, 107, 0, 0.65);
+  color: #ff9447;
+}
+
+.canvasStageDark .floatingGroup input {
+  color: #f1f5f9;
+}
+
+.dockDivider {
+  width: 1px;
+  height: 18px;
+  background: color-mix(in srgb, var(--border) 90%, transparent);
+  margin: 0 2px;
+}
+
+.dragHint {
+  position: absolute;
+  bottom: 16px;
+  left: 14px;
+  padding: 4px 9px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.72);
+  color: #f8fafc;
+  font-size: 10.5px;
+  font-weight: 600;
+  pointer-events: none;
+  z-index: 9;
+}
+
+/* Right Collapsible Inspector / AI / JSON Drawer */
+.inspector {
+  width: 326px;
+  flex-shrink: 0;
+  border-left: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.inspectorTabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  padding: 8px 10px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  flex-shrink: 0;
 }
 
 .tabBtn {
-  border: 0;
+  border: 1px solid transparent;
   border-radius: 8px;
-  padding: 6px 10px;
+  padding: 6px 6px;
   font-size: 11.5px;
   font-weight: 700;
   background: transparent;
   color: var(--muted-foreground);
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+}
+
+.tabBtn:hover {
+  color: var(--foreground);
 }
 
 .tabBtn[data-active='true'] {
-  background: var(--card);
-  color: #ff6b00;
-  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.12);
+  background: rgba(255, 107, 0, 0.12);
+  border-color: rgba(255, 107, 0, 0.35);
+  color: #e05300;
 }
 
-.typeGrid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-
-.typeBtn {
+.inspectorBody {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 11px 12px;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
-  padding: 8px 10px;
-  border-radius: 11px;
-  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
-  background: color-mix(in srgb, var(--background) 82%, transparent);
-  text-align: left;
-  cursor: pointer;
-  transition: all 0.14s ease;
+  gap: 11px;
 }
 
-.typeBtn:hover {
-  border-color: rgba(255, 107, 0, 0.5);
-}
-
-.typeBtn[data-active='true'] {
-  border-color: #ff6b00;
-  background: rgba(255, 107, 0, 0.1);
-}
-
-.jsonArea {
-  width: 100%;
-  flex: 1;
-  min-height: 360px;
+.sectionCard {
   border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
-  background: color-mix(in srgb, var(--background) 92%, transparent);
-  color: var(--foreground);
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11.5px;
-  line-height: 1.5;
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  background: color-mix(in srgb, var(--background) 78%, transparent);
   padding: 10px;
-  resize: vertical;
-  outline: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.jsonArea:focus {
-  border-color: #ff6b00;
-  box-shadow: 0 0 0 2px rgba(255, 107, 0, 0.16);
+.sectionTitle {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted-foreground);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
 }
 
 .input {
   width: 100%;
-  border-radius: 9px;
+  border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
-  background: color-mix(in srgb, var(--background) 88%, transparent);
+  background: color-mix(in srgb, var(--card) 96%, transparent);
   color: var(--foreground);
   font-size: 12px;
   padding: 6px 9px;
@@ -142,89 +322,107 @@
 
 .input:focus {
   border-color: #ff6b00;
+  box-shadow: 0 0 0 2px rgba(255, 107, 0, 0.14);
 }
 
-.stageToolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 8px 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 78%, transparent);
-}
-
-.stageViewport {
+.jsonArea {
+  width: 100%;
   flex: 1;
-  overflow: auto;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  background: color-mix(in srgb, var(--muted) 32%, var(--background));
+  min-height: 360px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  background: color-mix(in srgb, var(--background) 96%, transparent);
+  color: var(--foreground);
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.5;
+  padding: 9px;
+  resize: none;
+  outline: none;
 }
 
-.svgWrap {
-  border-radius: 14px;
-  overflow: auto;
-  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
-  box-shadow: 0 18px 40px -24px rgba(15, 23, 42, 0.35);
-}
-
-.svgInner {
-  transform-origin: top left;
-}
-
-.svgInner svg {
-  display: block;
-}
-
-.cardsGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
-  gap: 10px;
-}
-
-.insightCard {
-  border-radius: 12px;
-  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
-  background: color-mix(in srgb, var(--card) 90%, transparent);
-  padding: 10px 12px;
-  font-size: 11.5px;
+.jsonArea:focus {
+  border-color: #ff6b00;
 }
 
 .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-size: 11px;
   font-weight: 700;
   padding: 5px 9px;
-  border-radius: 9px;
+  border-radius: 8px;
   border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
-  background: color-mix(in srgb, var(--card) 92%, transparent);
+  background: color-mix(in srgb, var(--card) 95%, transparent);
   color: var(--foreground);
   cursor: pointer;
+  white-space: nowrap;
 }
 
 .chip:hover {
   border-color: #ff6b00;
-  color: #ff6b00;
+  color: #e05300;
 }
 
 .chipActive {
-  border-color: rgba(255, 107, 0, 0.65);
-  background: rgba(255, 107, 0, 0.14);
-  color: #ff6b00;
+  border-color: rgba(255, 107, 0, 0.55);
+  background: rgba(255, 107, 0, 0.13);
+  color: #e05300;
 }
 
 .btnPrimary {
   display: inline-flex;
   align-items: center;
+  justify-content: center;
   gap: 5px;
   padding: 6px 12px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 107, 0, 0.55);
+  border-radius: 9px;
+  border: 1px solid #e8590c;
   background: linear-gradient(135deg, #ff7900 0%, #e8590c 100%);
   color: #ffffff;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 700;
   cursor: pointer;
+  white-space: nowrap;
+}
+
+.btnPrimary:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.btnPrimary:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.promptChip {
+  text-align: left;
+  padding: 7px 9px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--border) 88%, transparent);
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  color: var(--foreground);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: border-color 0.14s ease;
+}
+
+.promptChip:hover {
+  border-color: #ff6b00;
+}
+
+@media (max-width: 980px) {
+  .bodySplit {
+    flex-direction: column;
+  }
+  .canvasStage {
+    min-height: 360px;
+  }
+  .inspector {
+    width: 100%;
+    height: 300px;
+    border-left: none;
+    border-top: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  }
 }

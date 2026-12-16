@@ -1,174 +1,315 @@
+/* Authentic VS Code Dark Modern / Antigravity IDE Shell */
 .shell {
-  --ide-bg: #111318;
-  --ide-surface: #171a21;
-  --ide-elevated: #1e222c;
-  --ide-border: rgba(255, 255, 255, 0.08);
-  --ide-text: #f3f4f6;
-  --ide-muted: #9ca3af;
-  --ide-subtle: #6b7280;
-  --ide-accent: #ff6b00;
-  --ide-accent-soft: rgba(255, 107, 0, 0.16);
-  --ide-hover: rgba(255, 255, 255, 0.06);
-  --ide-tab-active: #111318;
-  --ide-tab-inactive: #181b23;
+  --vsc-chrome: #181818;
+  --vsc-editor: #1f1f1f;
+  --vsc-elevated: #222222;
+  --vsc-input: #2a2a2a;
+  --vsc-border: #2b2b2b;
+  --vsc-border-strong: #3c3c3c;
+  --vsc-text: #cccccc;
+  --vsc-text-bright: #ffffff;
+  --vsc-muted: #8b949e;
+  --vsc-subtle: #6e7681;
+  --vsc-hover: rgba(255, 255, 255, 0.06);
+  --vsc-selection: rgba(0, 120, 212, 0.28);
+  --vsc-accent: #0078d4;
+  --vsc-accent-hover: #1a86d9;
+  --vsc-accent-soft: rgba(0, 120, 212, 0.16);
+  --vsc-tab-inactive: #181818;
+  --vsc-tab-active: #1f1f1f;
 
+  position: relative;
   display: flex;
   flex-direction: column;
   width: 100%;
-  height: calc(100vh - 156px);
-  min-height: 620px;
-  background: var(--ide-bg);
-  color: var(--ide-text);
+  height: 100%;
+  min-height: 0;
+  background: var(--vsc-chrome);
+  color: var(--vsc-text);
   overflow: hidden;
-  font-size: 13px;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Inter, Roboto, sans-serif;
+  font-size: 12.5px;
 }
 
 .shellLight {
-  --ide-bg: #ffffff;
-  --ide-surface: #f7f7f9;
-  --ide-elevated: #ffffff;
-  --ide-border: rgba(15, 23, 42, 0.1);
-  --ide-text: #111827;
-  --ide-muted: #4b5563;
-  --ide-subtle: #6b7280;
-  --ide-accent: #ff6b00;
-  --ide-accent-soft: rgba(255, 107, 0, 0.12);
-  --ide-hover: rgba(15, 23, 42, 0.05);
-  --ide-tab-active: #ffffff;
-  --ide-tab-inactive: #f1f2f5;
+  --vsc-chrome: #f8f8f8;
+  --vsc-editor: #ffffff;
+  --vsc-elevated: #ffffff;
+  --vsc-input: #f3f3f3;
+  --vsc-border: #e5e5e5;
+  --vsc-border-strong: #d4d4d4;
+  --vsc-text: #3b3b3b;
+  --vsc-text-bright: #111111;
+  --vsc-muted: #616161;
+  --vsc-subtle: #767676;
+  --vsc-hover: rgba(0, 0, 0, 0.05);
+  --vsc-selection: rgba(0, 120, 212, 0.15);
+  --vsc-accent: #005fb8;
+  --vsc-accent-hover: #00529e;
+  --vsc-accent-soft: rgba(0, 95, 184, 0.1);
+  --vsc-tab-inactive: #f3f3f3;
+  --vsc-tab-active: #ffffff;
 }
 
-/* Top VS Code Command Strip */
-.commandBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  height: 40px;
-  padding: 0 12px;
-  background: var(--ide-surface);
-  border-bottom: 1px solid var(--ide-border);
-  flex-shrink: 0;
-}
-
-.commandLeft,
-.commandRight {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-}
-
-.brandPill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--ide-accent-soft);
-  color: var(--ide-accent);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
-  white-space: nowrap;
-}
-
-.templateSelect {
-  height: 26px;
-  padding: 0 8px;
-  border-radius: 7px;
-  border: 1px solid var(--ide-border);
-  background: var(--ide-elevated);
-  color: var(--ide-text);
-  font-size: 12px;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.cmdBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  height: 26px;
-  padding: 0 9px;
-  border-radius: 7px;
-  border: 1px solid var(--ide-border);
-  background: transparent;
-  color: var(--ide-text);
-  font-size: 11.5px;
-  font-weight: 600;
-  cursor: pointer;
-  white-space: nowrap;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
-}
-
-.cmdBtn:hover {
-  background: var(--ide-hover);
-  border-color: rgba(255, 107, 0, 0.4);
-}
-
-.cmdBtnActive {
-  background: var(--ide-accent-soft);
-  border-color: rgba(255, 107, 0, 0.45);
-  color: var(--ide-accent);
-}
-
-.cmdBtnPrimary {
-  background: var(--ide-accent);
-  border-color: var(--ide-accent);
-  color: #ffffff;
-}
-
-.cmdBtnPrimary:hover {
-  background: #e55f00;
-  border-color: #e55f00;
-  color: #ffffff;
-}
-
-/* Header Portal Buttons (rendered outside .shell in the light Liquid Glass header) */
+/* Header Portal Buttons (minimal, rendered in outer Liquid Glass bar) */
 .portalBtn {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 30px;
-  padding: 0 11px;
-  border-radius: 9px;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 8px;
   border: 1px solid rgba(15, 23, 42, 0.12);
   background: rgba(255, 255, 255, 0.85);
   color: #1f2937;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
   white-space: nowrap;
-  transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+  transition: all 0.14s ease;
 }
 
 .portalBtn:hover {
   background: #ffffff;
-  border-color: rgba(255, 107, 0, 0.5);
-  color: #ff6b00;
-}
-
-.portalBtnActive {
-  background: rgba(255, 107, 0, 0.12);
-  border-color: rgba(255, 107, 0, 0.45);
-  color: #d95300;
+  border-color: rgba(0, 120, 212, 0.45);
+  color: #005fb8;
 }
 
 .portalBtnPrimary {
-  background: #ff6b00;
-  border-color: #ff6b00;
+  background: #0078d4;
+  border-color: #0078d4;
   color: #ffffff;
-  box-shadow: 0 2px 8px rgba(255, 107, 0, 0.28);
 }
 
 .portalBtnPrimary:hover {
-  background: #e55f00;
-  border-color: #e55f00;
+  background: #0066b8;
+  border-color: #0066b8;
   color: #ffffff;
 }
 
-/* Main 4-region VS Code Body */
+/* 1. Authentic VS Code / Antigravity 35px Title Bar */
+.titleBar {
+  display: grid;
+  grid-template-columns: 1fr minmax(220px, 420px) 1fr;
+  align-items: center;
+  gap: 8px;
+  height: 35px;
+  padding: 0 10px;
+  background: var(--vsc-chrome);
+  border-bottom: 1px solid var(--vsc-border);
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.titleLeft {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.vscMark {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 4px;
+  color: var(--vsc-accent);
+  flex-shrink: 0;
+}
+
+.menuWrap {
+  position: relative;
+}
+
+.menuBtn {
+  height: 24px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vsc-text);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.menuBtn:hover,
+.menuBtnOpen {
+  background: var(--vsc-hover);
+  color: var(--vsc-text-bright);
+}
+
+.menuDropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  min-width: 205px;
+  padding: 4px;
+  border-radius: 6px;
+  background: var(--vsc-elevated);
+  border: 1px solid var(--vsc-border-strong);
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.menuItem {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 5px 10px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--vsc-text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.menuItem:hover {
+  background: var(--vsc-accent);
+  color: #ffffff;
+}
+
+.menuShortcut {
+  font-size: 10.5px;
+  opacity: 0.72;
+}
+
+.menuSep {
+  height: 1px;
+  margin: 3px 6px;
+  background: var(--vsc-border);
+}
+
+/* Center Command Search Pill (exact VS Code / Antigravity Command Center) */
+.commandCenter {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  height: 24px;
+  width: 100%;
+  padding: 0 10px;
+  border-radius: 6px;
+  border: 1px solid var(--vsc-border-strong);
+  background: var(--vsc-input);
+  color: var(--vsc-muted);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+
+.commandCenter:hover {
+  border-color: var(--vsc-accent);
+  color: var(--vsc-text-bright);
+}
+
+.commandKbd {
+  margin-left: auto;
+  padding: 0 5px;
+  border-radius: 4px;
+  border: 1px solid var(--vsc-border-strong);
+  font-size: 10px;
+  color: var(--vsc-subtle);
+}
+
+.titleRight {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.layoutToggleBtn {
+  width: 26px;
+  height: 24px;
+  border-radius: 4px;
+  border: none;
+  background: transparent;
+  color: var(--vsc-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.layoutToggleBtn:hover {
+  background: var(--vsc-hover);
+  color: var(--vsc-text-bright);
+}
+
+.layoutToggleBtnActive {
+  color: var(--vsc-text-bright);
+  background: var(--vsc-hover);
+}
+
+/* Quick Open Palette Modal (⌘P) */
+.paletteOverlay {
+  position: absolute;
+  inset: 35px 0 0 0;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 12px;
+  z-index: 50;
+}
+
+.paletteModal {
+  width: min(540px, 92%);
+  border-radius: 8px;
+  background: var(--vsc-elevated);
+  border: 1px solid var(--vsc-border-strong);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55);
+  overflow: hidden;
+}
+
+.paletteInput {
+  width: 100%;
+  height: 36px;
+  padding: 0 12px;
+  border: none;
+  border-bottom: 1px solid var(--vsc-border);
+  background: var(--vsc-input);
+  color: var(--vsc-text-bright);
+  font-size: 13px;
+  outline: none;
+}
+
+.paletteList {
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 4px;
+}
+
+.paletteRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--vsc-text);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.paletteRow:hover {
+  background: var(--vsc-accent);
+  color: #ffffff;
+}
+
+/* 2. Main IDE Body */
 .ideBody {
   display: flex;
   flex: 1;
@@ -176,102 +317,129 @@
   overflow: hidden;
 }
 
-/* Far-left Activity Bar */
+/* 48px VS Code Activity Bar */
 .activityBar {
-  width: 46px;
+  width: 48px;
   flex-shrink: 0;
-  background: var(--ide-surface);
-  border-right: 1px solid var(--ide-border);
+  background: var(--vsc-chrome);
+  border-right: 1px solid var(--vsc-border);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  padding: 8px 0;
+  padding: 4px 0;
 }
 
 .activityGroup {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
   width: 100%;
 }
 
 .activityBtn {
   position: relative;
-  width: 38px;
-  height: 36px;
-  border-radius: 9px;
+  width: 48px;
+  height: 44px;
   border: none;
   background: transparent;
-  color: var(--ide-muted);
+  color: var(--vsc-muted);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  transition: color 0.14s ease, background 0.14s ease;
+  transition: color 0.12s ease;
 }
 
 .activityBtn:hover {
-  color: var(--ide-text);
-  background: var(--ide-hover);
+  color: var(--vsc-text-bright);
 }
 
 .activityBtnActive {
-  color: var(--ide-accent);
-  background: var(--ide-accent-soft);
+  color: var(--vsc-text-bright);
 }
 
 .activityBtnActive::before {
   content: '';
   position: absolute;
-  left: -4px;
-  top: 7px;
-  bottom: 7px;
-  width: 3px;
-  border-radius: 0 3px 3px 0;
-  background: var(--ide-accent);
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: var(--vsc-text-bright);
 }
 
-/* Collapsible Left Sidebar */
+.activityBadge {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--vsc-accent);
+  color: #ffffff;
+  font-size: 9.5px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Primary Left Sidebar (224px) */
 .sidebar {
-  width: 204px;
+  width: 224px;
   flex-shrink: 0;
-  background: var(--ide-surface);
-  border-right: 1px solid var(--ide-border);
+  background: var(--vsc-chrome);
+  border-right: 1px solid var(--vsc-border);
   display: flex;
   flex-direction: column;
   min-height: 0;
+  user-select: none;
 }
 
 .sidebarHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 34px;
-  padding: 0 10px 0 12px;
-  border-bottom: 1px solid var(--ide-border);
+  height: 35px;
+  padding: 0 8px 0 14px;
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 500;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--ide-muted);
+  color: var(--vsc-muted);
   flex-shrink: 0;
 }
 
-.sidebarHeaderActions {
+.sectionBar {
   display: flex;
   align-items: center;
-  gap: 2px;
+  justify-content: space-between;
+  height: 24px;
+  padding: 0 6px 0 8px;
+  border-top: 1px solid var(--vsc-border);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: var(--vsc-text);
+  flex-shrink: 0;
+}
+
+.sectionActions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
 }
 
 .iconSmBtn {
-  width: 24px;
-  height: 24px;
-  border-radius: 6px;
+  width: 22px;
+  height: 22px;
+  border-radius: 4px;
   border: none;
   background: transparent;
-  color: var(--ide-muted);
+  color: var(--vsc-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -279,53 +447,70 @@
 }
 
 .iconSmBtn:hover {
-  background: var(--ide-hover);
-  color: var(--ide-text);
+  background: var(--vsc-hover);
+  color: var(--vsc-text-bright);
 }
 
 .sidebarScroll {
   flex: 1;
   overflow-y: auto;
-  padding: 6px;
+  padding: 2px 0 8px;
+}
+
+.folderRow {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  height: 24px;
+  padding: 0 10px;
+  border: none;
+  background: transparent;
+  color: var(--vsc-text);
+  font-size: 12.5px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.folderRow:hover {
+  background: var(--vsc-hover);
 }
 
 .fileRow {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 6px;
   width: 100%;
-  padding: 6px 8px;
-  border-radius: 7px;
+  height: 24px;
+  padding: 0 8px 0 18px;
   border: none;
   background: transparent;
-  color: var(--ide-text);
+  color: var(--vsc-text);
   font-size: 12.5px;
   text-align: left;
   cursor: pointer;
-  transition: background 0.12s ease;
+}
+
+.fileRowNested {
+  padding-left: 30px;
 }
 
 .fileRow:hover {
-  background: var(--ide-hover);
+  background: var(--vsc-hover);
 }
 
 .fileRowActive {
-  background: var(--ide-accent-soft);
-  color: var(--ide-text);
-  font-weight: 600;
+  background: var(--vsc-selection);
+  color: var(--vsc-text-bright);
 }
 
-.fileBadge {
-  width: 22px;
-  height: 17px;
-  border-radius: 4px;
-  font-size: 9px;
+.fileExtGlyph {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
   font-weight: 800;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  width: 18px;
+  text-align: center;
   flex-shrink: 0;
-  color: #ffffff;
 }
 
 .fileName {
@@ -336,22 +521,21 @@
   white-space: nowrap;
 }
 
-.dirtyDot {
-  width: 6px;
-  height: 6px;
-  border-radius: 999px;
-  background: var(--ide-accent);
+.gitM {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #e2c08d;
   flex-shrink: 0;
 }
 
 .fileDeleteBtn {
   opacity: 0;
-  width: 20px;
-  height: 20px;
+  width: 18px;
+  height: 18px;
   border: none;
-  border-radius: 5px;
+  border-radius: 3px;
   background: transparent;
-  color: var(--ide-muted);
+  color: var(--vsc-muted);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -363,108 +547,114 @@
 }
 
 .fileDeleteBtn:hover {
-  color: #ef4444;
-  background: rgba(239, 68, 68, 0.14);
+  color: #f48771;
+  background: rgba(244, 135, 113, 0.14);
 }
 
-.newFileForm {
+.sidebarPad {
+  padding: 8px 10px;
   display: flex;
-  gap: 4px;
-  padding: 4px 2px 8px;
+  flex-direction: column;
+  gap: 8px;
 }
 
 .sidebarInput {
   width: 100%;
-  height: 28px;
+  height: 26px;
   padding: 0 8px;
-  border-radius: 7px;
-  border: 1px solid var(--ide-border);
-  background: var(--ide-bg);
-  color: var(--ide-text);
+  border-radius: 4px;
+  border: 1px solid var(--vsc-border-strong);
+  background: var(--vsc-input);
+  color: var(--vsc-text-bright);
   font-size: 12px;
   outline: none;
 }
 
 .sidebarInput:focus {
-  border-color: var(--ide-accent);
+  border-color: var(--vsc-accent);
 }
 
-.searchResultItem {
+.templateCard {
   display: flex;
   flex-direction: column;
   gap: 2px;
   width: 100%;
-  padding: 6px 8px;
-  border-radius: 7px;
-  border: none;
-  background: transparent;
-  color: var(--ide-text);
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid var(--vsc-border);
+  background: var(--vsc-elevated);
+  color: var(--vsc-text);
   text-align: left;
   cursor: pointer;
 }
 
-.searchResultItem:hover {
-  background: var(--ide-hover);
+.templateCard:hover {
+  border-color: var(--vsc-accent);
 }
 
-.searchResultMeta {
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--ide-accent);
+.templateCardActive {
+  border-color: var(--vsc-accent);
+  background: var(--vsc-accent-soft);
 }
 
-.searchResultSnippet {
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  color: var(--ide-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-/* Center Workspace (Editor + Split Preview + Bottom Console) */
+/* 3. Center Editor Area */
 .centerColumn {
   flex: 1;
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--ide-bg);
+  background: var(--vsc-editor);
 }
 
-.tabBar {
+.tabBarRow {
   display: flex;
   align-items: stretch;
+  justify-content: space-between;
   height: 35px;
-  background: var(--ide-surface);
-  border-bottom: 1px solid var(--ide-border);
-  overflow-x: auto;
+  background: var(--vsc-chrome);
+  border-bottom: 1px solid var(--vsc-border);
   flex-shrink: 0;
+}
+
+.tabStrip {
+  display: flex;
+  align-items: stretch;
+  overflow-x: auto;
+  flex: 1;
+  min-width: 0;
 }
 
 .tab {
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  padding: 0 10px 0 12px;
-  border-right: 1px solid var(--ide-border);
-  border-top: 2px solid transparent;
-  background: var(--ide-tab-inactive);
-  color: var(--ide-muted);
-  font-size: 12px;
+  gap: 6px;
+  padding: 0 8px 0 11px;
+  border-right: 1px solid var(--vsc-border);
+  border-top: 1px solid transparent;
+  background: var(--vsc-tab-inactive);
+  color: var(--vsc-muted);
+  font-size: 12.5px;
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
 }
 
 .tab:hover {
-  color: var(--ide-text);
+  background: var(--vsc-hover);
+  color: var(--vsc-text-bright);
 }
 
 .tabActive {
-  background: var(--ide-tab-active);
-  border-top-color: var(--ide-accent);
-  color: var(--ide-text);
-  font-weight: 600;
+  background: var(--vsc-tab-active);
+  border-top-color: var(--vsc-accent);
+  color: var(--vsc-text-bright);
+}
+
+.tabDirtyDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--vsc-text);
 }
 
 .tabClose {
@@ -478,24 +668,31 @@
   align-items: center;
   justify-content: center;
   cursor: pointer;
-  opacity: 0.7;
+  opacity: 0.65;
 }
 
 .tabClose:hover {
   opacity: 1;
-  background: var(--ide-hover);
+  background: var(--vsc-hover);
+}
+
+.editorTabActions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  flex-shrink: 0;
 }
 
 .breadcrumbBar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 26px;
+  height: 22px;
   padding: 0 12px;
-  background: var(--ide-bg);
-  border-bottom: 1px solid var(--ide-border);
+  background: var(--vsc-editor);
   font-size: 11.5px;
-  color: var(--ide-muted);
+  color: var(--vsc-muted);
   flex-shrink: 0;
 }
 
@@ -515,8 +712,8 @@
 
 .previewPane {
   width: 38%;
-  min-width: 250px;
-  border-left: 1px solid var(--ide-border);
+  min-width: 260px;
+  border-left: 1px solid var(--vsc-border);
   display: flex;
   flex-direction: column;
   background: #ffffff;
@@ -526,15 +723,13 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 30px;
+  height: 28px;
   padding: 0 10px;
-  background: var(--ide-surface);
-  border-bottom: 1px solid var(--ide-border);
-  color: var(--ide-muted);
+  background: var(--vsc-chrome);
+  border-bottom: 1px solid var(--vsc-border);
+  color: var(--vsc-muted);
   font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
+  font-weight: 600;
 }
 
 .previewFrame {
@@ -544,12 +739,12 @@
   background: #0f1117;
 }
 
-/* Bottom Console / Output Panel */
+/* 4. Authentic Bottom VS Code Panel (PROBLEMS | CONSOLE | TERMINAL) */
 .bottomPanel {
-  height: 162px;
+  height: 172px;
   flex-shrink: 0;
-  background: var(--ide-surface);
-  border-top: 1px solid var(--ide-border);
+  background: var(--vsc-chrome);
+  border-top: 1px solid var(--vsc-border);
   display: flex;
   flex-direction: column;
 }
@@ -558,14 +753,60 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 30px;
+  height: 32px;
   padding: 0 10px;
-  border-bottom: 1px solid var(--ide-border);
+  border-bottom: 1px solid var(--vsc-border);
+  flex-shrink: 0;
+}
+
+.panelTabs {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 100%;
+}
+
+.panelTab {
+  position: relative;
+  height: 100%;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  color: var(--vsc-muted);
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  font-weight: 600;
+  letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: var(--ide-muted);
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.panelTab:hover {
+  color: var(--vsc-text-bright);
+}
+
+.panelTabActive {
+  color: var(--vsc-text-bright);
+}
+
+.panelTabActive::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 1.5px;
+  background: var(--vsc-accent);
+}
+
+.countPill {
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--vsc-input);
+  color: var(--vsc-text);
+  font-size: 10px;
 }
 
 .consoleBody {
@@ -574,33 +815,51 @@
   padding: 8px 12px;
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   font-size: 12px;
-  line-height: 1.5;
+  line-height: 1.55;
 }
 
 .consoleRow {
   display: flex;
   gap: 8px;
-  padding: 2px 0;
-  border-bottom: 1px dashed rgba(255, 255, 255, 0.04);
+  padding: 1px 0;
 }
 
-.consoleTime {
-  color: var(--ide-subtle);
+.consoleTime { color: var(--vsc-subtle); flex-shrink: 0; }
+.consoleLog { color: var(--vsc-text); }
+.consoleInfo { color: #3794ff; }
+.consoleWarn { color: #cca700; }
+.consoleError { color: #f48771; }
+.consoleSystem { color: #4ec9b0; }
+
+.termPromptRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.termPrompt {
+  color: #4ec9b0;
+  font-weight: 700;
   flex-shrink: 0;
 }
 
-.consoleLog { color: var(--ide-text); }
-.consoleInfo { color: #38bdf8; }
-.consoleWarn { color: #f59e0b; }
-.consoleError { color: #f87171; }
-.consoleSystem { color: #fb923c; }
+.termInput {
+  flex: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--vsc-text-bright);
+  font-family: inherit;
+  font-size: 12px;
+}
 
-/* Right AI Copilot Panel (DeepSeek / GLM) */
+/* 5. Secondary Right Sidebar — Antigravity / VS Code AI Agent Panel */
 .aiPanel {
-  width: 312px;
+  width: 332px;
   flex-shrink: 0;
-  background: var(--ide-surface);
-  border-left: 1px solid var(--ide-border);
+  background: var(--vsc-chrome);
+  border-left: 1px solid var(--vsc-border);
   display: flex;
   flex-direction: column;
   min-height: 0;
@@ -610,348 +869,380 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 9px 12px;
-  border-bottom: 1px solid var(--ide-border);
+  height: 35px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--vsc-border);
   flex-shrink: 0;
 }
 
-.aiTitleGroup {
+.aiHeaderTitle {
   display: flex;
   align-items: center;
   gap: 7px;
-  font-weight: 700;
-  font-size: 12.5px;
-}
-
-.aiDot {
-  width: 8px;
-  height: 8px;
-  border-radius: 999px;
-  background: #22c55e;
-  box-shadow: 0 0 8px rgba(34, 197, 94, 0.65);
-}
-
-.modelPills {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px;
-  padding: 8px 10px 6px;
-  border-bottom: 1px solid var(--ide-border);
-}
-
-.modelPill {
-  height: 27px;
-  border-radius: 7px;
-  border: 1px solid var(--ide-border);
-  background: transparent;
-  color: var(--ide-muted);
-  font-size: 11px;
-  font-weight: 700;
-  cursor: pointer;
-  transition: all 0.14s ease;
-}
-
-.modelPill:hover {
-  color: var(--ide-text);
-  background: var(--ide-hover);
-}
-
-.modelPillActive {
-  background: var(--ide-accent-soft);
-  border-color: rgba(255, 107, 0, 0.55);
-  color: var(--ide-accent);
-}
-
-.quickActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--ide-border);
-}
-
-.quickChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  border-radius: 999px;
-  border: 1px solid var(--ide-border);
-  background: var(--ide-elevated);
-  color: var(--ide-text);
-  font-size: 11px;
+  font-size: 12px;
   font-weight: 600;
-  cursor: pointer;
-  transition: border-color 0.14s ease, color 0.14s ease;
+  color: var(--vsc-text-bright);
 }
 
-.quickChip:hover:not(:disabled) {
-  border-color: var(--ide-accent);
-  color: var(--ide-accent);
-}
-
-.quickChip:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
+.statusDot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: #3fb950;
 }
 
 .aiMessages {
   flex: 1;
   overflow-y: auto;
-  padding: 10px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 12px;
 }
 
-.aiEmpty {
-  padding: 14px 12px;
-  border-radius: 12px;
-  border: 1px dashed var(--ide-border);
-  background: rgba(255, 107, 0, 0.04);
-  font-size: 12px;
-  line-height: 1.55;
-  color: var(--ide-muted);
-}
-
-.aiEmpty strong {
-  color: var(--ide-text);
-}
-
-.msgBubble {
-  padding: 10px 11px;
-  border-radius: 11px;
-  border: 1px solid var(--ide-border);
-  font-size: 12.2px;
-  line-height: 1.55;
-  word-break: break-word;
-}
-
-.msgUser {
-  background: var(--ide-accent-soft);
-  border-color: rgba(255, 107, 0, 0.3);
-}
-
-.msgAssistant {
-  background: var(--ide-elevated);
-}
-
-.msgMeta {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  margin-bottom: 5px;
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--ide-muted);
-}
-
-.msgText {
-  white-space: pre-wrap;
-  margin: 0;
-}
-
-.codeActionCard {
-  margin-top: 8px;
-  border-radius: 8px;
-  border: 1px solid var(--ide-border);
-  background: var(--ide-bg);
-  overflow: hidden;
-}
-
-.codeActionBar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 5px 8px;
-  background: rgba(255, 107, 0, 0.08);
-  border-bottom: 1px solid var(--ide-border);
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--ide-accent);
-}
-
-.codeActionBtns {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.codeMiniBtn {
-  padding: 2px 7px;
-  border-radius: 5px;
-  border: 1px solid rgba(255, 107, 0, 0.4);
-  background: var(--ide-accent);
-  color: #ffffff;
-  font-size: 10.5px;
-  font-weight: 700;
-  cursor: pointer;
-}
-
-.codeMiniBtnGhost {
-  padding: 2px 7px;
-  border-radius: 5px;
-  border: 1px solid var(--ide-border);
-  background: transparent;
-  color: var(--ide-text);
-  font-size: 10.5px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.codePreviewPre {
-  margin: 0;
-  padding: 8px;
-  max-height: 150px;
-  overflow: auto;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-  line-height: 1.45;
-  color: var(--ide-text);
-}
-
-.aiComposer {
-  padding: 9px 10px;
-  border-top: 1px solid var(--ide-border);
-  background: var(--ide-surface);
+.aiWelcome {
+  margin-top: 10px;
+  padding: 14px;
+  border-radius: 10px;
+  border: 1px solid var(--vsc-border);
+  background: var(--vsc-elevated);
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  flex-shrink: 0;
-}
-
-.aiTextarea {
-  width: 100%;
-  min-height: 58px;
-  max-height: 120px;
-  resize: vertical;
-  padding: 8px 10px;
-  border-radius: 9px;
-  border: 1px solid var(--ide-border);
-  background: var(--ide-bg);
-  color: var(--ide-text);
-  font-size: 12.2px;
-  font-family: inherit;
-  outline: none;
-}
-
-.aiTextarea:focus {
-  border-color: var(--ide-accent);
-}
-
-.aiComposerFooter {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
   gap: 8px;
 }
 
-.aiHint {
-  font-size: 10.5px;
-  color: var(--ide-subtle);
-}
-
-.settingsCard {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding: 6px 4px;
-  font-size: 12px;
-}
-
-.settingsLabel {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 11.5px;
+.aiWelcomeTitle {
+  font-size: 13.5px;
   font-weight: 600;
-  color: var(--ide-muted);
+  color: var(--vsc-text-bright);
 }
 
-.settingsHelp {
+.aiWelcomeSub {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--vsc-muted);
+  margin: 0;
+}
+
+.suggestionGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.suggestionBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--vsc-border-strong);
+  background: var(--vsc-chrome);
+  color: var(--vsc-text);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+  text-align: left;
+  transition: border-color 0.14s ease, color 0.14s ease;
+}
+
+.suggestionBtn:hover:not(:disabled) {
+  border-color: var(--vsc-accent);
+  color: var(--vsc-text-bright);
+}
+
+.msgUserCard {
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: var(--vsc-elevated);
+  border: 1px solid var(--vsc-border-strong);
+  color: var(--vsc-text-bright);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+
+.msgAssistantWrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.58;
+  color: var(--vsc-text);
+}
+
+.msgMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--vsc-muted);
+}
+
+.msgBodyText {
+  white-space: pre-wrap;
+  margin: 0;
+  word-break: break-word;
+}
+
+.codeBlockCard {
+  border-radius: 7px;
+  border: 1px solid var(--vsc-border-strong);
+  background: var(--vsc-editor);
+  overflow: hidden;
+}
+
+.codeBlockHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 4px 8px;
+  background: var(--vsc-elevated);
+  border-bottom: 1px solid var(--vsc-border);
   font-size: 11px;
-  line-height: 1.45;
-  color: var(--ide-subtle);
+  color: var(--vsc-muted);
 }
 
-/* VS Code Status Bar */
-.statusBar {
-  height: 24px;
-  padding: 0 12px;
-  background: var(--ide-accent);
+.codeBlockActions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.applyBtn {
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: none;
+  background: var(--vsc-accent);
   color: #ffffff;
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.applyBtn:hover {
+  background: var(--vsc-accent-hover);
+}
+
+.ghostMiniBtn {
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--vsc-border-strong);
+  background: transparent;
+  color: var(--vsc-text);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.ghostMiniBtn:hover {
+  background: var(--vsc-hover);
+}
+
+.codeBlockPre {
+  margin: 0;
+  padding: 8px 10px;
+  max-height: 160px;
+  overflow: auto;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 11px;
+  line-height: 1.48;
+  color: var(--vsc-text);
+}
+
+/* Antigravity-style Floating Composer Card */
+.composerOuter {
+  padding: 8px 10px 10px;
+  flex-shrink: 0;
+}
+
+.composerCard {
+  border-radius: 10px;
+  border: 1px solid var(--vsc-border-strong);
+  background: var(--vsc-elevated);
+  padding: 7px 9px 7px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  transition: border-color 0.14s ease;
+}
+
+.composerCard:focus-within {
+  border-color: var(--vsc-accent);
+}
+
+.contextChips {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.fileContextPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 5px;
+  background: var(--vsc-input);
+  border: 1px solid var(--vsc-border-strong);
+  color: var(--vsc-text);
+  font-size: 10.5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.miniActionPill {
+  padding: 2px 6px;
+  border-radius: 5px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--vsc-muted);
+  font-size: 10.5px;
+  cursor: pointer;
+}
+
+.miniActionPill:hover:not(:disabled) {
+  background: var(--vsc-hover);
+  color: var(--vsc-text-bright);
+}
+
+.composerTextarea {
+  width: 100%;
+  min-height: 46px;
+  max-height: 110px;
+  resize: none;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--vsc-text-bright);
+  font-size: 12.5px;
+  font-family: inherit;
+  line-height: 1.45;
+}
+
+.composerFooter {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.modelSelect {
+  height: 24px;
+  max-width: 190px;
+  padding: 0 6px;
+  border-radius: 5px;
+  border: 1px solid var(--vsc-border-strong);
+  background: var(--vsc-chrome);
+  color: var(--vsc-text);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  outline: none;
+}
+
+.sendCircleBtn {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  border: none;
+  background: var(--vsc-accent);
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.sendCircleBtn:hover:not(:disabled) {
+  background: var(--vsc-accent-hover);
+}
+
+.sendCircleBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* 6. Authentic 22px VS Code Dark Modern Status Bar */
+.statusBar {
+  height: 22px;
+  background: var(--vsc-chrome);
+  border-top: 1px solid var(--vsc-border);
+  color: var(--vsc-muted);
   display: flex;
   align-items: center;
   justify-content: space-between;
   font-size: 11px;
-  font-weight: 600;
   flex-shrink: 0;
+  user-select: none;
 }
 
-.statusGroup {
+.statusLeft,
+.statusRight {
   display: flex;
   align-items: center;
-  gap: 14px;
+  height: 100%;
 }
 
-.statusSelect {
-  background: rgba(255, 255, 255, 0.16);
+.statusRemote {
+  height: 100%;
+  padding: 0 9px;
+  background: var(--vsc-accent);
   color: #ffffff;
-  border: none;
-  border-radius: 4px;
-  font-size: 11px;
   font-weight: 700;
-  padding: 1px 5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.statusBtn {
+  height: 100%;
+  padding: 0 8px;
+  border: none;
+  background: transparent;
+  color: var(--vsc-muted);
+  font-size: 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   cursor: pointer;
 }
 
-.statusSelect option {
-  color: #111827;
-  background: #ffffff;
+.statusBtn:hover {
+  background: var(--vsc-hover);
+  color: var(--vsc-text-bright);
+}
+
+.statusLangSelect {
+  height: 100%;
+  padding: 0 6px;
+  border: none;
+  background: transparent;
+  color: var(--vsc-muted);
+  font-size: 11px;
+  cursor: pointer;
+  outline: none;
+}
+
+.statusLangSelect:hover {
+  background: var(--vsc-hover);
+  color: var(--vsc-text-bright);
+}
+
+.statusLangSelect option {
+  background: #1f1f1f;
+  color: #ffffff;
 }
 
 @media (max-width: 1100px) {
-  .aiPanel {
-    width: 300px;
-  }
-  .sidebar {
-    width: 196px;
-  }
+  .aiPanel { width: 292px; }
+  .sidebar { width: 192px; }
+  .titleBar { grid-template-columns: auto 1fr auto; }
 }
 
 @media (max-width: 860px) {
-  .shell {
-    height: auto;
-    min-height: 680px;
-  }
-  .ideBody {
-    flex-direction: column;
-  }
-  .activityBar {
-    width: 100%;
-    height: 40px;
-    flex-direction: row;
-    padding: 0 8px;
-    border-right: none;
-    border-bottom: 1px solid var(--ide-border);
-  }
-  .activityGroup {
-    flex-direction: row;
-    width: auto;
-  }
-  .sidebar,
-  .aiPanel,
-  .previewPane {
-    width: 100%;
-    max-height: 280px;
-    border-left: none;
-    border-right: none;
-    border-bottom: 1px solid var(--ide-border);
-  }
-  .monacoPane {
-    min-height: 360px;
-  }
+  .ideBody { flex-direction: column; overflow-y: auto; }
+  .activityBar { width: 100%; height: 40px; flex-direction: row; border-right: none; border-bottom: 1px solid var(--vsc-border); }
+  .activityGroup { flex-direction: row; width: auto; }
+  .sidebar, .aiPanel, .previewPane { width: 100%; max-height: 280px; border: none; border-bottom: 1px solid var(--vsc-border); }
+  .monacoPane { min-height: 340px; }
 }

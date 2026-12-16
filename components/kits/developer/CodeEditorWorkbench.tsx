@@ -5,29 +5,34 @@ import { createPortal } from 'react-dom'
 import Editor, { loader, type BeforeMount, type OnMount } from '@monaco-editor/react'
 import type { editor as MonacoEditor } from 'monaco-editor'
 import {
-  Bot,
+  AlertCircle,
+  AlertTriangle,
+  ArrowUp,
+  Blocks,
   Check,
+  ChevronDown,
+  ChevronRight,
   Code2,
+  Columns2,
   Copy,
   Download,
-  Eye,
   FilePlus2,
   Files,
-  FolderOpen,
+  GitBranch,
+  Moon,
+  PanelBottom,
+  PanelLeft,
+  PanelRight,
   Play,
+  Plus,
   RotateCcw,
-  Save,
   Search,
-  Send,
   Settings,
   Sparkles,
   Sun,
-  Moon,
-  Terminal,
   Trash2,
   Upload,
   Wand2,
-  WrapText,
   X,
 } from 'lucide-react'
 import {
@@ -50,13 +55,23 @@ import {
 } from '@/lib/kits/code-editor/workspace'
 import styles from './code-editor.module.css'
 
-// Self-host Monaco VS Code runtime from /kits-assets/monaco/vs (zero CDN, strict KITS_CSP compliant).
+// Self-host Microsoft Monaco VS Code core locally (zero CDN, 100% KITS_CSP compliant).
 loader.config({ paths: { vs: '/kits-assets/monaco/vs' } })
 
 const WORKSPACE_STORAGE_KEY = 'aihubtools-code-studio-workspace-v1'
 const BYOK_STORAGE_KEY = 'aihubtools-code-studio-byok-v1'
 
-type SidebarTab = 'explorer' | 'search' | 'settings'
+type SidebarTab = 'explorer' | 'search' | 'scm' | 'templates' | 'settings'
+type BottomTab = 'problems' | 'console' | 'terminal'
+type MenuName = 'file' | 'edit' | 'view' | 'run' | null
+
+interface DiagnosticItem {
+  file: string
+  line: number
+  col: number
+  severity: 'error' | 'warning'
+  message: string
+}
 
 interface Props {
   toolbarTarget: HTMLDivElement | null
@@ -85,12 +100,7 @@ function loadSavedWorkspace(): IdeFile[] | null {
 }
 
 function loadSavedByok(): ByokSettings {
-  const fallback: ByokSettings = {
-    enabled: false,
-    provider: 'openrouter',
-    apiKey: '',
-    customModel: '',
-  }
+  const fallback: ByokSettings = { enabled: false, provider: 'openrouter', apiKey: '', customModel: '' }
   if (typeof window === 'undefined') return fallback
   try {
     const raw = window.localStorage.getItem(BYOK_STORAGE_KEY)
@@ -108,7 +118,7 @@ function loadSavedByok(): ByokSettings {
 }
 
 function stripFencedBlocksForSummary(markdown: string): string {
-  return markdown.replace(/```[a-zA-Z0-9_+-]*\n[\s\S]*?```/g, '\n[Code block attached below]\n').trim()
+  return markdown.replace(/```[a-zA-Z0-9_+-]*\n[\s\S]*?```/g, '').trim()
 }
 
 export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
@@ -122,30 +132,42 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
     return initial[0]?.id ?? ''
   })
   const [template, setTemplate] = useState<StarterTemplateId>('web-app')
+
+  // Layout visibility (VS Code / Antigravity defaults)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [sidebarTab, setSidebarTab] = useState<SidebarTab>('explorer')
+  const [bottomOpen, setBottomOpen] = useState(true)
+  const [bottomTab, setBottomTab] = useState<BottomTab>('terminal')
   const [previewOpen, setPreviewOpen] = useState(false)
   const [aiOpen, setAiOpen] = useState(true)
-  const [consoleOpen, setConsoleOpen] = useState(true)
   const [darkTheme, setDarkTheme] = useState(true)
-  const [wordWrap, setWordWrap] = useState(true)
+  const [wordWrap, setWordWrap] = useState(false)
   const [minimap, setMinimap] = useState(false)
+  const [srcFolderOpen, setSrcFolderOpen] = useState(true)
+  const [openMenu, setOpenMenu] = useState<MenuName>(null)
+  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [paletteQuery, setPaletteQuery] = useState('')
 
   const [creatingFile, setCreatingFile] = useState(false)
   const [newFilePath, setNewFilePath] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [cursorPos, setCursorPos] = useState({ line: 1, col: 1 })
   const [runNonce, setRunNonce] = useState(1)
+  const [diagnostics, setDiagnostics] = useState<DiagnosticItem[]>([])
   const [consoleLogs, setConsoleLogs] = useState<ConsoleEntry[]>([
     {
       id: 'boot-1',
       level: 'system',
-      text: 'VS Code Monaco engine loaded locally · Free DeepSeek / GLM Copilot ready.',
+      text: 'VS Code Monaco runtime ready · Press ⌘P for Quick Open or F1 for Command Palette.',
       time: formatClockNow(),
     },
   ])
+  const [termLines, setTermLines] = useState<string[]>([
+    'AIHubTools Workspace Terminal (browser sandbox). Type "help" to list commands.',
+  ])
+  const [termCmd, setTermCmd] = useState('')
 
-  // AI Copilot state
+  // AI Agent state
   const [modelPref, setModelPref] = useState<ModelPreference>('deepseek')
   const [aiServerReady, setAiServerReady] = useState<boolean | null>(null)
   const [aiPrompt, setAiPrompt] = useState('')
@@ -156,6 +178,7 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
   const [byok, setByok] = useState<ByokSettings>(() => loadSavedByok())
 
   const editorRef = useRef<MonacoEditor.IStandaloneCodeEditor | null>(null)
+  const monacoRef = useRef<Parameters<BeforeMount>[0] | null>(null)
   const fileUploadRef = useRef<HTMLInputElement | null>(null)
   const aiScrollRef = useRef<HTMLDivElement | null>(null)
 
@@ -164,54 +187,55 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
     [files, activeFileId],
   )
 
+  const modifiedFiles = useMemo(
+    () => files.filter((f) => f.content !== f.savedContent),
+    [files],
+  )
+
   const previewHtml = useMemo(
     () => buildSandboxedPreviewHtml(files, runNonce),
     [files, runNonce],
   )
 
+  const errorCount = useMemo(() => diagnostics.filter((d) => d.severity === 'error').length, [diagnostics])
+  const warningCount = useMemo(() => diagnostics.filter((d) => d.severity === 'warning').length, [diagnostics])
+
   useEffect(() => {
     onStatusChange(
       activeFile
-        ? `${activeFile.path} · ${activeFile.language.toUpperCase()} · VS Code Monaco + AI Copilot`
+        ? `${activeFile.path} · ${activeFile.language.toUpperCase()} · VS Code Monaco + AI Agent`
         : 'AI Code Editor (VS Code) ready',
     )
   }, [activeFile, onStatusChange])
 
-  // Persist workspace locally
   useEffect(() => {
     try {
       window.localStorage.setItem(WORKSPACE_STORAGE_KEY, JSON.stringify(files))
-    } catch {
-      // Ignore quota errors
-    }
+    } catch {}
   }, [files])
 
-  // Persist BYOK locally (never sent to AIHubTools server)
   useEffect(() => {
     try {
       window.localStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(byok))
-    } catch {
-      // Ignore storage errors
-    }
+    } catch {}
   }, [byok])
 
-  // Check if server AI key is configured
   useEffect(() => {
-    let active = true
+    let alive = true
     fetch('/api/kits/code-ai', { cache: 'no-store' })
       .then((res) => (res.ok ? res.json() : null))
       .then((data: { serverReady?: boolean } | null) => {
-        if (active && data) setAiServerReady(Boolean(data.serverReady))
+        if (alive && data) setAiServerReady(Boolean(data.serverReady))
       })
       .catch(() => {
-        if (active) setAiServerReady(false)
+        if (alive) setAiServerReady(false)
       })
     return () => {
-      active = false
+      alive = false
     }
   }, [])
 
-  // Receive sandboxed preview console messages
+  // Receive sandboxed preview console logs
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
       const data = event.data as {
@@ -237,12 +261,19 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
     return () => window.removeEventListener('message', onMessage)
   }, [runNonce])
 
-  // Auto-scroll AI panel when messages arrive
   useEffect(() => {
     if (aiScrollRef.current) {
       aiScrollRef.current.scrollTop = aiScrollRef.current.scrollHeight
     }
   }, [aiMessages, aiLoading])
+
+  // Close menus on outside click
+  useEffect(() => {
+    if (!openMenu) return
+    const close = () => setOpenMenu(null)
+    window.addEventListener('click', close)
+    return () => window.removeEventListener('click', close)
+  }, [openMenu])
 
   const appendLog = useCallback((level: ConsoleEntry['level'], text: string) => {
     setConsoleLogs((prev) => [
@@ -256,54 +287,73 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
     ])
   }, [])
 
+  // Authentic VS Code Dark Modern & Light Modern Monaco themes
   const handleBeforeMount: BeforeMount = useCallback((monaco) => {
-    monaco.editor.defineTheme('aihub-vs-dark', {
+    monacoRef.current = monaco
+    monaco.editor.defineTheme('vscode-dark-modern', {
       base: 'vs-dark',
       inherit: true,
       rules: [
-        { token: 'comment', foreground: '6b7280', fontStyle: 'italic' },
-        { token: 'keyword', foreground: 'ff8533', fontStyle: 'bold' },
-        { token: 'string', foreground: '86efac' },
-        { token: 'number', foreground: 'fcd34d' },
-        { token: 'type', foreground: '60a5fa' },
+        { token: 'comment', foreground: '6a9955' },
+        { token: 'keyword', foreground: '569cd6' },
+        { token: 'keyword.control', foreground: 'c586c0' },
+        { token: 'string', foreground: 'ce9178' },
+        { token: 'number', foreground: 'b5cea8' },
+        { token: 'type', foreground: '4ec9b0' },
+        { token: 'identifier', foreground: '9cdcfe' },
+        { token: 'function', foreground: 'dcdcaa' },
       ],
       colors: {
-        'editor.background': '#111318',
-        'editor.foreground': '#f3f4f6',
-        'editor.lineHighlightBackground': '#1a1e28',
-        'editorCursor.foreground': '#ff6b00',
-        'editor.selectionBackground': '#ff6b0038',
-        'editorLineNumber.foreground': '#4b5563',
-        'editorLineNumber.activeForeground': '#ff6b00',
-        'editorIndentGuide.background1': '#232836',
-        'editorGutter.background': '#111318',
+        'editor.background': '#1f1f1f',
+        'editor.foreground': '#cccccc',
+        'editor.lineHighlightBackground': '#282828',
+        'editorCursor.foreground': '#aeafad',
+        'editor.selectionBackground': '#264f78',
+        'editorLineNumber.foreground': '#6e7681',
+        'editorLineNumber.activeForeground': '#cccccc',
+        'editorIndentGuide.background1': '#2d2d2d',
+        'editorGutter.background': '#1f1f1f',
       },
     })
-    monaco.editor.defineTheme('aihub-vs-light', {
+    monaco.editor.defineTheme('vscode-light-modern', {
       base: 'vs',
       inherit: true,
       rules: [
-        { token: 'comment', foreground: '6b7280', fontStyle: 'italic' },
-        { token: 'keyword', foreground: 'd95300', fontStyle: 'bold' },
-        { token: 'string', foreground: '15803d' },
-        { token: 'number', foreground: 'b45309' },
+        { token: 'comment', foreground: '008000' },
+        { token: 'keyword', foreground: '0000ff' },
+        { token: 'string', foreground: 'a31515' },
+        { token: 'number', foreground: '098658' },
+        { token: 'type', foreground: '267f99' },
       ],
       colors: {
         'editor.background': '#ffffff',
-        'editor.foreground': '#111827',
-        'editor.lineHighlightBackground': '#fff7f2',
-        'editorCursor.foreground': '#ff6b00',
-        'editor.selectionBackground': '#ff6b002b',
-        'editorLineNumber.foreground': '#9ca3af',
-        'editorLineNumber.activeForeground': '#ff6b00',
+        'editor.foreground': '#3b3b3b',
+        'editor.lineHighlightBackground': '#f5f5f5',
+        'editorCursor.foreground': '#000000',
+        'editor.selectionBackground': '#add6ff',
+        'editorLineNumber.foreground': '#6e7681',
+        'editorLineNumber.activeForeground': '#171184',
       },
     })
   }, [])
 
-  const handleEditorMount: OnMount = useCallback((editor) => {
+  const handleEditorMount: OnMount = useCallback((editor, monaco) => {
     editorRef.current = editor
+    monacoRef.current = monaco
     editor.onDidChangeCursorPosition((e) => {
       setCursorPos({ line: e.position.lineNumber, col: e.position.column })
+    })
+    monaco.editor.onDidChangeMarkers(() => {
+      const all = monaco.editor.getModelMarkers({})
+      setDiagnostics(
+        all.slice(0, 40).map((m: MonacoEditor.IMarker) => ({
+          file: m.resource.path.replace(/^\/+/, ''),
+          line: m.startLineNumber,
+          col: m.startColumn,
+          severity: m.severity >= 8 ? 'error' : 'warning',
+          message: m.message,
+        })),
+      )
     })
   }, [])
 
@@ -344,7 +394,7 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
 
   const handleSave = useCallback(() => {
     setFiles((prev) => prev.map((f) => ({ ...f, savedContent: f.content })))
-    appendLog('system', `Saved ${files.length} workspace file(s) locally in browser storage.`)
+    appendLog('system', `Saved ${files.length} workspace file(s).`)
   }, [appendLog, files.length])
 
   const togglePreview = useCallback(() => {
@@ -362,7 +412,8 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
     if (typeof window !== 'undefined' && window.innerWidth < 1520) {
       setSidebarOpen(false)
     }
-    setConsoleOpen(true)
+    setBottomOpen(true)
+    setBottomTab('console')
     setRunNonce((n) => n + 1)
     appendLog('system', `Running preview & JS runtime (${activeFile?.path ?? 'workspace'})…`)
   }, [activeFile?.path, appendLog])
@@ -398,24 +449,21 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
       openFile(created.id)
       setCreatingFile(false)
       setNewFilePath('')
-      appendLog('info', `Created ${clean}`)
     },
-    [appendLog, files, newFilePath, openFile],
+    [files, newFilePath, openFile],
   )
 
   const handleDeleteFile = useCallback(
     (id: string) => {
       if (files.length <= 1) return
-      const target = files.find((f) => f.id === id)
       setFiles((prev) => prev.filter((f) => f.id !== id))
       setOpenTabs((prev) => prev.filter((item) => item !== id))
       if (activeFileId === id) {
         const next = files.find((f) => f.id !== id)
         if (next) setActiveFileId(next.id)
       }
-      if (target) appendLog('warn', `Deleted ${target.path}`)
     },
-    [activeFileId, appendLog, files],
+    [activeFileId, files],
   )
 
   const handleUploadFiles = useCallback(
@@ -436,10 +484,9 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
         setFiles((prev) => [...prev, ...added])
         const first = added[0]
         if (first) openFile(first.id)
-        appendLog('info', `Imported ${added.length} local file(s) into workspace.`)
       }
     },
-    [appendLog, openFile],
+    [openFile],
   )
 
   const handleTemplateSwitch = useCallback(
@@ -449,9 +496,9 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
       setFiles(nextFiles)
       setOpenTabs(nextFiles.slice(0, 3).map((f) => f.id))
       setActiveFileId(nextFiles[0]?.id ?? '')
-      setPreviewOpen(nextTemplate === 'web-app')
+      setPreviewOpen(false)
       setRunNonce((n) => n + 1)
-      appendLog('system', `Loaded starter template: ${nextTemplate}`)
+      appendLog('system', `Switched workspace template → ${nextTemplate}`)
     },
     [appendLog],
   )
@@ -464,27 +511,104 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
     a.download = `aihubtools-vscode-${template}.zip`
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    appendLog('system', `Exported ${files.length} files to aihubtools-vscode-${template}.zip`)
-  }, [appendLog, files, template])
+  }, [files, template])
 
-  // Keyboard shortcuts (Ctrl/Cmd+S, Ctrl/Cmd+Enter)
+  // Keyboard shortcuts (⌘S, ⌘P, ⌘B, ⌘J, ⌘Enter)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 's') {
         e.preventDefault()
         handleSave()
-      } else if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-        if (document.activeElement?.tagName !== 'TEXTAREA') {
-          e.preventDefault()
-          handleRun()
-        }
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'p') {
+        e.preventDefault()
+        setPaletteOpen((v) => !v)
+        setPaletteQuery('')
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') {
+        e.preventDefault()
+        setSidebarOpen((v) => !v)
+      } else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'j') {
+        e.preventDefault()
+        setBottomOpen((v) => !v)
+      } else if (e.key === 'Escape' && paletteOpen) {
+        setPaletteOpen(false)
       }
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [handleRun, handleSave])
+  }, [handleSave, paletteOpen])
 
-  // Project-wide search matches
+  // Interactive browser terminal command handler
+  const runTerminalCommand = (raw: string) => {
+    const cmd = raw.trim()
+    if (!cmd) return
+    const [head, ...rest] = cmd.split(/\s+/)
+    const arg = rest.join(' ')
+    const pushOut = (...lines: string[]) =>
+      setTermLines((prev) => [...prev.slice(-120), `$ ${cmd}`, ...lines])
+
+    if (head === 'clear') {
+      setTermLines([])
+    } else if (head === 'help') {
+      pushOut(
+        'Available commands: ls, cat <file>, touch <file>, rm <file>, run, save, zip, theme, clear',
+      )
+    } else if (head === 'ls') {
+      pushOut(files.map((f) => f.path).join('   '))
+    } else if (head === 'cat') {
+      const target = files.find((f) => f.path === arg || f.path.endsWith(`/${arg}`))
+      pushOut(target ? target.content.slice(0, 600) : `cat: ${arg || '(missing file)'}: No such file`)
+    } else if (head === 'touch') {
+      if (!arg) {
+        pushOut('Usage: touch src/example.ts')
+      } else {
+        const created: IdeFile = {
+          id: `term-${Date.now()}`,
+          path: arg.replace(/^\/+/, ''),
+          language: detectLanguageFromPath(arg),
+          content: '',
+          savedContent: '',
+        }
+        setFiles((prev) => [...prev, created])
+        openFile(created.id)
+        pushOut(`Created ${created.path}`)
+      }
+    } else if (head === 'rm') {
+      const target = files.find((f) => f.path === arg)
+      if (!target) pushOut(`rm: ${arg}: No such file`)
+      else if (files.length <= 1) pushOut('Cannot remove the last file in workspace.')
+      else {
+        handleDeleteFile(target.id)
+        pushOut(`Removed ${target.path}`)
+      }
+    } else if (head === 'run') {
+      handleRun()
+      pushOut('Launched sandboxed live preview & JS runtime.')
+    } else if (head === 'save') {
+      handleSave()
+      pushOut('Workspace saved locally.')
+    } else if (head === 'zip') {
+      handleExportZip()
+      pushOut('Exported project ZIP archive.')
+    } else if (head === 'theme') {
+      setDarkTheme((v) => !v)
+      pushOut(`Switched to ${darkTheme ? 'Light' : 'Dark'} Modern theme.`)
+    } else {
+      pushOut(`bash: ${head}: command not found (type "help")`)
+    }
+    setTermCmd('')
+  }
+
+  // Group files into src/ folder + root files for realistic VS Code Explorer tree
+  const { srcFiles, rootFiles } = useMemo(() => {
+    const src: IdeFile[] = []
+    const root: IdeFile[] = []
+    for (const f of files) {
+      if (f.path.startsWith('src/')) src.push(f)
+      else root.push(f)
+    }
+    return { srcFiles: src, rootFiles: root }
+  }, [files])
+
   const searchMatches = useMemo(() => {
     const q = searchQuery.trim().toLowerCase()
     if (q.length < 2) return []
@@ -502,7 +626,7 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
     return hits
   }, [files, searchQuery])
 
-  const jumpToSearchHit = useCallback(
+  const jumpToLine = useCallback(
     (fileId: string, line: number) => {
       openFile(fileId)
       setTimeout(() => {
@@ -514,7 +638,6 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
     [openFile],
   )
 
-  // Apply or Insert AI code directly into Monaco (preserves Undo stack!)
   const applyCodeToFile = useCallback(
     (block: AiCodeBlock, mode: 'replace' | 'insert') => {
       if (!activeFile) return
@@ -523,25 +646,20 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
         const model = editor.getModel()
         if (model) {
           if (mode === 'replace') {
-            editor.executeEdits('ai-copilot', [
+            editor.executeEdits('ai-agent', [
               { range: model.getFullModelRange(), text: block.code, forceMoveMarkers: true },
             ])
           } else {
             const sel = editor.getSelection()
             if (sel) {
-              editor.executeEdits('ai-copilot', [
+              editor.executeEdits('ai-agent', [
                 { range: sel, text: block.code, forceMoveMarkers: true },
               ])
             }
           }
           editor.pushUndoStop()
           editor.focus()
-          appendLog(
-            'system',
-            mode === 'replace'
-              ? `Applied AI code to ${activeFile.path} (press Ctrl/Cmd+Z to undo).`
-              : `Inserted AI snippet into ${activeFile.path}.`,
-          )
+          appendLog('system', `Applied AI code to ${activeFile.path} (⌘Z to undo).`)
           return
         }
       }
@@ -558,7 +676,7 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
 
       const promptText = (overridePrompt ?? aiPrompt).trim()
       if ((action === 'chat' || action === 'generate') && promptText.length < 2) {
-        setAiError('Type a coding prompt or click one of the quick actions above.')
+        setAiError('Type an instruction or click a quick action.')
         return
       }
 
@@ -573,22 +691,18 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
       const userBubbleText =
         action === 'chat'
           ? promptText
-          : `${action.toUpperCase()} · ${file.path}${selection ? ' (selection)' : ''}${promptText ? ` — ${promptText}` : ''}`
+          : `${action[0]?.toUpperCase()}${action.slice(1)} ${file.path}${selection ? ' (selection)' : ''}${promptText ? ` — ${promptText}` : ''}`
 
-      const userMsg: AiMessage = {
-        id: `u-${Date.now()}`,
-        role: 'user',
-        content: userBubbleText,
-        time: formatClockNow(),
-      }
-      setAiMessages((prev) => [...prev, userMsg])
+      setAiMessages((prev) => [
+        ...prev,
+        { id: `u-${Date.now()}`, role: 'user', content: userBubbleText, time: formatClockNow() },
+      ])
       setAiPrompt('')
       setAiError(null)
       setAiLoading(true)
       setAiOpen(true)
 
       try {
-        // Optional BYOK direct browser call to OpenRouter (user's own key stays local)
         if (byok.enabled && byok.apiKey.trim()) {
           const orModel =
             byok.customModel.trim() ||
@@ -597,17 +711,6 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
               : modelPref === 'auto'
                 ? 'openrouter/free'
                 : 'deepseek/deepseek-r1:free')
-
-          const taskInstruction =
-            promptText ||
-            (action === 'explain'
-              ? `Explain ${file.path} clearly.`
-              : action === 'fix'
-                ? `Fix bugs in ${file.path} and return the full fixed file in a single fenced code block.`
-                : action === 'refactor'
-                  ? `Refactor ${file.path} cleanly and return the full file in a single fenced code block.`
-                  : `Write unit tests for ${file.path} in a single fenced code block.`)
-
           const res = await fetch('https://openrouter.ai/api/v1/chat/completions', {
             method: 'POST',
             headers: {
@@ -624,27 +727,22 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
                 {
                   role: 'system',
                   content:
-                    'You are a concise VS Code AI coding assistant. Include complete updated code inside a single fenced markdown block when proposing edits.',
+                    'You are a concise VS Code AI coding agent. Include complete updated code inside a single fenced markdown block when proposing edits.',
                 },
                 {
                   role: 'user',
-                  content: `File: ${file.path} (${file.language})\n${selection ? `Selection:\n\`\`\`${file.language}\n${selection}\n\`\`\`\n` : ''}\nFull file:\n\`\`\`${file.language}\n${file.content.slice(0, 20000)}\n\`\`\`\n\nTask: ${taskInstruction}`,
+                  content: `File: ${file.path} (${file.language})\n${selection ? `Selection:\n\`\`\`${file.language}\n${selection}\n\`\`\`\n` : ''}\nFull file:\n\`\`\`${file.language}\n${file.content.slice(0, 20000)}\n\`\`\`\n\nTask: ${promptText || action}`,
                 },
               ],
             }),
           })
           if (!res.ok) {
             const errTxt = (await res.text().catch(() => '')).slice(0, 180)
-            throw new Error(`OpenRouter BYOK error (${res.status}): ${errTxt || 'Check your API key or model ID.'}`)
+            throw new Error(`OpenRouter BYOK error (${res.status}): ${errTxt || 'Check API key'}`)
           }
-          const data = (await res.json()) as {
-            model?: string
-            choices?: Array<{ message?: { content?: string } }>
-          }
-          const reply = (data.choices?.[0]?.message?.content ?? '')
-            .replace(/<think>[\s\S]*?<\/think>\s*/gi, '')
-            .trim()
-          if (!reply) throw new Error('OpenRouter returned an empty response.')
+          const data = (await res.json()) as { model?: string; choices?: Array<{ message?: { content?: string } }> }
+          const reply = (data.choices?.[0]?.message?.content ?? '').replace(/<think>[\s\S]*?<\/think>\s*/gi, '').trim()
+          if (!reply) throw new Error('Empty response from OpenRouter.')
           setAiMessages((prev) => [
             ...prev,
             {
@@ -660,12 +758,6 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
           return
         }
 
-        // Default: AIHubTools Free Server Copilot (DeepSeek V3.2 / R1 & GLM-4.7 via NVIDIA NIM)
-        const historyPayload = aiMessages.slice(-4).map((m) => ({
-          role: m.role,
-          content: m.content.slice(0, 3000),
-        }))
-
         const res = await fetch('/api/kits/code-ai', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
@@ -677,7 +769,7 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
             language: file.language,
             code: file.content,
             selection,
-            history: historyPayload,
+            history: aiMessages.slice(-4).map((m) => ({ role: m.role, content: m.content.slice(0, 3000) })),
           }),
         })
         const data = (await res.json().catch(() => ({}))) as {
@@ -703,22 +795,22 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
           },
         ])
       } catch (err) {
-        const message = err instanceof Error ? err.message : 'Unable to reach AI Copilot.'
+        const message = err instanceof Error ? err.message : 'Unable to reach AI Agent.'
         setAiError(message)
-        appendLog('error', `AI Copilot: ${message}`)
       } finally {
         setAiLoading(false)
       }
     },
-    [activeFile, aiLoading, aiMessages, aiPrompt, appendLog, byok, modelPref],
+    [activeFile, aiLoading, aiMessages, aiPrompt, byok, modelPref],
   )
 
   const handleCopyBlock = useCallback((id: string, code: string) => {
     void navigator.clipboard?.writeText(code)
     setCopiedId(id)
-    setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 1600)
+    setTimeout(() => setCopiedId((curr) => (curr === id ? null : curr)), 1500)
   }, [])
 
+  // Minimal unobtrusive header portal controls
   const portalToolbar = toolbarTarget
     ? createPortal(
         <div className="flex items-center gap-1.5">
@@ -726,42 +818,44 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
             type="button"
             onClick={handleRun}
             className={`${styles.portalBtn} ${styles.portalBtnPrimary}`}
-            title="Run preview & console (Ctrl/Cmd+Enter)"
+            title="Run Live Preview"
           >
             <Play size={12} />
             <span>Run</span>
           </button>
           <button
             type="button"
-            onClick={togglePreview}
-            className={`${styles.portalBtn} ${previewOpen ? styles.portalBtnActive : ''}`}
-            title="Toggle Live Preview"
-          >
-            <Eye size={12} />
-            <span>Preview</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setAiOpen((v) => !v)}
-            className={`${styles.portalBtn} ${aiOpen ? styles.portalBtnActive : ''}`}
-            title="Toggle DeepSeek / GLM AI Copilot"
-          >
-            <Sparkles size={12} />
-            <span>AI Copilot</span>
-          </button>
-          <button
-            type="button"
             onClick={handleExportZip}
             className={styles.portalBtn}
-            title="Download workspace as ZIP"
+            title="Download workspace ZIP"
           >
             <Download size={12} />
-            <span>ZIP</span>
+            <span>Export ZIP</span>
           </button>
         </div>,
         toolbarTarget,
       )
     : null
+
+  const paletteItems = useMemo(() => {
+    const q = paletteQuery.trim().toLowerCase()
+    const fileItems = files.map((f) => ({
+      id: `open-${f.id}`,
+      label: f.path,
+      meta: f.language,
+      run: () => openFile(f.id),
+    }))
+    const commands = [
+      { id: 'cmd-run', label: '> Run Live Preview & Console', meta: 'Command', run: handleRun },
+      { id: 'cmd-format', label: '> Format Active Document', meta: 'Command', run: handleFormat },
+      { id: 'cmd-theme', label: `> Switch to ${darkTheme ? 'Light' : 'Dark'} Modern Theme`, meta: 'Theme', run: () => setDarkTheme((v) => !v) },
+      { id: 'cmd-zip', label: '> Export Workspace as ZIP', meta: 'Export', run: handleExportZip },
+      { id: 'tpl-web', label: '> Load Template: Web App (HTML/CSS/JS)', meta: 'Template', run: () => handleTemplateSwitch('web-app') },
+      { id: 'tpl-ts', label: '> Load Template: TypeScript Service', meta: 'Template', run: () => handleTemplateSwitch('typescript-api') },
+      { id: 'tpl-py', label: '> Load Template: Python Pipeline', meta: 'Template', run: () => handleTemplateSwitch('python-ml') },
+    ]
+    return [...fileItems, ...commands].filter((item) => !q || item.label.toLowerCase().includes(q))
+  }, [darkTheme, files, handleExportZip, handleFormat, handleRun, handleTemplateSwitch, openFile, paletteQuery])
 
   return (
     <div className={`${styles.shell} ${darkTheme ? '' : styles.shellLight}`}>
@@ -777,68 +871,318 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
         }}
       />
 
-      {/* Top IDE Command Bar */}
-      <div className={styles.commandBar}>
-        <div className={styles.commandLeft}>
-          <span className={styles.brandPill}>
-            <Code2 size={12} />
-            VS Code Monaco
+      {/* 1. Authentic VS Code / Antigravity Title Bar */}
+      <div className={styles.titleBar}>
+        <div className={styles.titleLeft} onClick={(e) => e.stopPropagation()}>
+          <span className={styles.vscMark} title="AIHubTools VS Code">
+            <Code2 size={16} />
           </span>
-          <select
-            aria-label="Starter template"
-            value={template}
-            onChange={(e) => handleTemplateSwitch(e.target.value as StarterTemplateId)}
-            className={styles.templateSelect}
-          >
-            <option value="web-app">Template: Web App (HTML/CSS/JS)</option>
-            <option value="typescript-api">Template: TypeScript Service</option>
-            <option value="python-ml">Template: Python Pipeline</option>
-          </select>
-          <button type="button" onClick={handleSave} className={styles.cmdBtn} title="Save workspace (Ctrl/Cmd+S)">
-            <Save size={12} />
-            <span>Save</span>
-          </button>
-          <button type="button" onClick={handleFormat} className={styles.cmdBtn} title="Format document">
-            <Wand2 size={12} />
-            <span>Format</span>
-          </button>
+
+          {/* File Menu */}
+          <div className={styles.menuWrap}>
+            <button
+              type="button"
+              className={`${styles.menuBtn} ${openMenu === 'file' ? styles.menuBtnOpen : ''}`}
+              onClick={() => setOpenMenu((m) => (m === 'file' ? null : 'file'))}
+            >
+              File
+            </button>
+            {openMenu === 'file' && (
+              <div className={styles.menuDropdown}>
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    setSidebarTab('explorer')
+                    setSidebarOpen(true)
+                    setCreatingFile(true)
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span>New File…</span>
+                  <span className={styles.menuShortcut}>⌥N</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    fileUploadRef.current?.click()
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span>Open Local File…</span>
+                </button>
+                <div className={styles.menuSep} />
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    handleSave()
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span>Save All</span>
+                  <span className={styles.menuShortcut}>⌘S</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    handleExportZip()
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span>Export Project (.zip)</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Edit Menu */}
+          <div className={styles.menuWrap}>
+            <button
+              type="button"
+              className={`${styles.menuBtn} ${openMenu === 'edit' ? styles.menuBtnOpen : ''}`}
+              onClick={() => setOpenMenu((m) => (m === 'edit' ? null : 'edit'))}
+            >
+              Edit
+            </button>
+            {openMenu === 'edit' && (
+              <div className={styles.menuDropdown}>
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    handleFormat()
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span>Format Document</span>
+                  <span className={styles.menuShortcut}>⇧⌥F</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    editorRef.current?.trigger('menu', 'actions.find', null)
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span>Find in File</span>
+                  <span className={styles.menuShortcut}>⌘F</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    setSidebarTab('search')
+                    setSidebarOpen(true)
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span>Find in Files</span>
+                  <span className={styles.menuShortcut}>⇧⌘F</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* View Menu */}
+          <div className={styles.menuWrap}>
+            <button
+              type="button"
+              className={`${styles.menuBtn} ${openMenu === 'view' ? styles.menuBtnOpen : ''}`}
+              onClick={() => setOpenMenu((m) => (m === 'view' ? null : 'view'))}
+            >
+              View
+            </button>
+            {openMenu === 'view' && (
+              <div className={styles.menuDropdown}>
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    setPaletteOpen(true)
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span>Command Palette…</span>
+                  <span className={styles.menuShortcut}>⌘P</span>
+                </button>
+                <div className={styles.menuSep} />
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    setWordWrap((v) => !v)
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span>{wordWrap ? '✓ ' : ''}Word Wrap</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    setMinimap((v) => !v)
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span>{minimap ? '✓ ' : ''}Minimap</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    setDarkTheme((v) => !v)
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span>Theme: {darkTheme ? 'Light Modern' : 'Dark Modern'}</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {/* Run Menu */}
+          <div className={styles.menuWrap}>
+            <button
+              type="button"
+              className={`${styles.menuBtn} ${openMenu === 'run' ? styles.menuBtnOpen : ''}`}
+              onClick={() => setOpenMenu((m) => (m === 'run' ? null : 'run'))}
+            >
+              Run
+            </button>
+            {openMenu === 'run' && (
+              <div className={styles.menuDropdown}>
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    handleRun()
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span>Run Live Preview</span>
+                  <span className={styles.menuShortcut}>F5</span>
+                </button>
+                <button
+                  type="button"
+                  className={styles.menuItem}
+                  onClick={() => {
+                    setBottomOpen(true)
+                    setBottomTab('terminal')
+                    setOpenMenu(null)
+                  }}
+                >
+                  <span>Open Terminal</span>
+                  <span className={styles.menuShortcut}>⌘J</span>
+                </button>
+              </div>
+            )}
+          </div>
         </div>
 
-        <div className={styles.commandRight}>
+        {/* Center Command Search Pill (⌘P) */}
+        <button
+          type="button"
+          className={styles.commandCenter}
+          onClick={() => {
+            setPaletteOpen(true)
+            setPaletteQuery('')
+          }}
+        >
+          <Search size={12} />
+          <span>aihubtools-workspace</span>
+          <span className={styles.commandKbd}>⌘P</span>
+        </button>
+
+        {/* Right Window Layout Controls */}
+        <div className={styles.titleRight}>
           <button
             type="button"
-            onClick={() => setWordWrap((v) => !v)}
-            className={`${styles.cmdBtn} ${wordWrap ? styles.cmdBtnActive : ''}`}
-            title="Toggle Word Wrap"
+            className={`${styles.layoutToggleBtn} ${sidebarOpen ? styles.layoutToggleBtnActive : ''}`}
+            title="Toggle Primary Side Bar (⌘B)"
+            aria-label="Toggle Primary Side Bar"
+            onClick={() => setSidebarOpen((v) => !v)}
           >
-            <WrapText size={12} />
-            <span>Wrap</span>
+            <PanelLeft size={15} />
           </button>
           <button
             type="button"
-            onClick={() => setConsoleOpen((v) => !v)}
-            className={`${styles.cmdBtn} ${consoleOpen ? styles.cmdBtnActive : ''}`}
-            title="Toggle Console Panel"
+            className={`${styles.layoutToggleBtn} ${bottomOpen ? styles.layoutToggleBtnActive : ''}`}
+            title="Toggle Panel (⌘J)"
+            aria-label="Toggle Bottom Panel"
+            onClick={() => setBottomOpen((v) => !v)}
           >
-            <Terminal size={12} />
-            <span>Console</span>
+            <PanelBottom size={15} />
           </button>
           <button
             type="button"
+            className={`${styles.layoutToggleBtn} ${previewOpen ? styles.layoutToggleBtnActive : ''}`}
+            title="Toggle Live Split Preview"
+            aria-label="Toggle Split Preview"
+            onClick={togglePreview}
+          >
+            <Columns2 size={15} />
+          </button>
+          <button
+            type="button"
+            className={`${styles.layoutToggleBtn} ${aiOpen ? styles.layoutToggleBtnActive : ''}`}
+            title="Toggle AI Agent Sidebar"
+            aria-label="Toggle AI Agent Sidebar"
+            onClick={() => setAiOpen((v) => !v)}
+          >
+            <PanelRight size={15} />
+          </button>
+          <button
+            type="button"
+            className={styles.layoutToggleBtn}
+            title="Switch Dark / Light Modern Theme"
+            aria-label="Switch Theme"
             onClick={() => setDarkTheme((v) => !v)}
-            className={styles.cmdBtn}
-            title="Toggle VS Code Dark / Light theme"
           >
-            {darkTheme ? <Sun size={12} /> : <Moon size={12} />}
-            <span>{darkTheme ? 'Light' : 'Dark'}</span>
+            {darkTheme ? <Sun size={14} /> : <Moon size={14} />}
           </button>
         </div>
       </div>
 
-      {/* Main VS Code 4-Column Layout */}
+      {/* Quick Open Command Palette Overlay (⌘P) */}
+      {paletteOpen && (
+        <div className={styles.paletteOverlay} onClick={() => setPaletteOpen(false)}>
+          <div className={styles.paletteModal} onClick={(e) => e.stopPropagation()}>
+            <input
+              autoFocus
+              type="text"
+              value={paletteQuery}
+              onChange={(e) => setPaletteQuery(e.target.value)}
+              placeholder="Search files by name or run a command…"
+              className={styles.paletteInput}
+            />
+            <div className={styles.paletteList}>
+              {paletteItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={styles.paletteRow}
+                  onClick={() => {
+                    item.run()
+                    setPaletteOpen(false)
+                  }}
+                >
+                  <span>{item.label}</span>
+                  <span style={{ opacity: 0.65, fontSize: 11 }}>{item.meta}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 2. Main IDE Body */}
       <div className={styles.ideBody}>
-        {/* 1. Activity Bar */}
-        <aside className={styles.activityBar} aria-label="IDE Activity Bar">
+        {/* Activity Bar */}
+        <aside className={styles.activityBar} aria-label="Activity Bar">
           <div className={styles.activityGroup}>
             <button
               type="button"
@@ -853,12 +1197,12 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
                 }
               }}
             >
-              <Files size={18} />
+              <Files size={20} strokeWidth={1.6} />
             </button>
             <button
               type="button"
-              title="Search across files"
-              aria-label="Search across files"
+              title="Search"
+              aria-label="Search"
               className={`${styles.activityBtn} ${sidebarOpen && sidebarTab === 'search' ? styles.activityBtnActive : ''}`}
               onClick={() => {
                 if (sidebarOpen && sidebarTab === 'search') setSidebarOpen(false)
@@ -868,33 +1212,46 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
                 }
               }}
             >
-              <Search size={18} />
+              <Search size={20} strokeWidth={1.6} />
             </button>
             <button
               type="button"
-              title="AI Copilot (DeepSeek / GLM)"
-              aria-label="Toggle AI Copilot"
-              className={`${styles.activityBtn} ${aiOpen ? styles.activityBtnActive : ''}`}
-              onClick={() => setAiOpen((v) => !v)}
+              title="Source Control"
+              aria-label="Source Control"
+              className={`${styles.activityBtn} ${sidebarOpen && sidebarTab === 'scm' ? styles.activityBtnActive : ''}`}
+              onClick={() => {
+                if (sidebarOpen && sidebarTab === 'scm') setSidebarOpen(false)
+                else {
+                  setSidebarTab('scm')
+                  setSidebarOpen(true)
+                }
+              }}
             >
-              <Bot size={18} />
+              <GitBranch size={20} strokeWidth={1.6} />
+              {modifiedFiles.length > 0 && <span className={styles.activityBadge}>{modifiedFiles.length}</span>}
             </button>
             <button
               type="button"
-              title="Live Preview"
-              aria-label="Toggle Live Preview"
-              className={`${styles.activityBtn} ${previewOpen ? styles.activityBtnActive : ''}`}
-              onClick={togglePreview}
+              title="Starter Templates"
+              aria-label="Templates"
+              className={`${styles.activityBtn} ${sidebarOpen && sidebarTab === 'templates' ? styles.activityBtnActive : ''}`}
+              onClick={() => {
+                if (sidebarOpen && sidebarTab === 'templates') setSidebarOpen(false)
+                else {
+                  setSidebarTab('templates')
+                  setSidebarOpen(true)
+                }
+              }}
             >
-              <Eye size={18} />
+              <Blocks size={20} strokeWidth={1.6} />
             </button>
           </div>
 
           <div className={styles.activityGroup}>
             <button
               type="button"
-              title="AI API Settings (Free NVIDIA NIM / OpenRouter BYOK)"
-              aria-label="AI Settings"
+              title="Settings & API Key"
+              aria-label="Settings"
               className={`${styles.activityBtn} ${sidebarOpen && sidebarTab === 'settings' ? styles.activityBtnActive : ''}`}
               onClick={() => {
                 if (sidebarOpen && sidebarTab === 'settings') setSidebarOpen(false)
@@ -904,69 +1261,117 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
                 }
               }}
             >
-              <Settings size={18} />
+              <Settings size={20} strokeWidth={1.6} />
             </button>
           </div>
         </aside>
 
-        {/* 2. Collapsible Left Sidebar */}
+        {/* Primary Left Sidebar */}
         {sidebarOpen && (
-          <aside className={styles.sidebar} aria-label="Workspace sidebar">
+          <aside className={styles.sidebar} aria-label="Primary Sidebar">
             {sidebarTab === 'explorer' && (
               <>
                 <div className={styles.sidebarHeader}>
-                  <span className="flex items-center gap-1.5">
-                    <FolderOpen size={13} />
-                    Explorer
+                  <span>Explorer</span>
+                </div>
+                <div className={styles.sectionBar}>
+                  <span className="flex items-center gap-1 truncate">
+                    <ChevronDown size={13} />
+                    AIHUBTOOLS-WORKSPACE
                   </span>
-                  <div className={styles.sidebarHeaderActions}>
+                  <div className={styles.sectionActions}>
                     <button
                       type="button"
                       className={styles.iconSmBtn}
-                      title="New file"
-                      aria-label="New file"
+                      title="New File"
+                      aria-label="New File"
                       onClick={() => setCreatingFile((v) => !v)}
                     >
-                      <FilePlus2 size={14} />
+                      <FilePlus2 size={13} />
                     </button>
                     <button
                       type="button"
                       className={styles.iconSmBtn}
-                      title="Upload local files"
-                      aria-label="Upload local files"
+                      title="Import Local Files"
+                      aria-label="Import Local Files"
                       onClick={() => fileUploadRef.current?.click()}
                     >
-                      <Upload size={14} />
+                      <Upload size={13} />
                     </button>
                     <button
                       type="button"
                       className={styles.iconSmBtn}
-                      title="Reset workspace"
-                      aria-label="Reset workspace"
+                      title="Reset Workspace"
+                      aria-label="Reset Workspace"
                       onClick={() => handleTemplateSwitch(template)}
                     >
-                      <RotateCcw size={13} />
+                      <RotateCcw size={12} />
                     </button>
                   </div>
                 </div>
                 <div className={styles.sidebarScroll}>
                   {creatingFile && (
-                    <form onSubmit={handleCreateFile} className={styles.newFileForm}>
+                    <form onSubmit={handleCreateFile} className="flex gap-1 px-2 py-1.5">
                       <input
                         autoFocus
                         type="text"
-                        placeholder="src/component.tsx"
+                        placeholder="src/module.ts"
                         value={newFilePath}
                         onChange={(e) => setNewFilePath(e.target.value)}
                         className={styles.sidebarInput}
                       />
-                      <button type="submit" className={`${styles.cmdBtn} ${styles.cmdBtnPrimary}`}>
-                        Add
-                      </button>
                     </form>
                   )}
 
-                  {files.map((file) => {
+                  {srcFiles.length > 0 && (
+                    <>
+                      <button
+                        type="button"
+                        className={styles.folderRow}
+                        onClick={() => setSrcFolderOpen((v) => !v)}
+                      >
+                        {srcFolderOpen ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+                        <span>src</span>
+                      </button>
+                      {srcFolderOpen &&
+                        srcFiles.map((file) => {
+                          const badge = fileBadgeText(file.path)
+                          const isDirty = file.content !== file.savedContent
+                          const isActive = activeFile?.id === file.id
+                          return (
+                            <div
+                              key={file.id}
+                              role="button"
+                              tabIndex={0}
+                              onClick={() => openFile(file.id)}
+                              onKeyDown={(e) => e.key === 'Enter' && openFile(file.id)}
+                              className={`${styles.fileRow} ${styles.fileRowNested} ${isActive ? styles.fileRowActive : ''}`}
+                            >
+                              <span className={styles.fileExtGlyph} style={{ color: badge.color }}>
+                                {badge.text}
+                              </span>
+                              <span className={styles.fileName}>{file.path.replace(/^src\//, '')}</span>
+                              {isDirty && <span className={styles.gitM}>M</span>}
+                              {files.length > 1 && (
+                                <button
+                                  type="button"
+                                  className={styles.fileDeleteBtn}
+                                  aria-label={`Delete ${file.path}`}
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    handleDeleteFile(file.id)
+                                  }}
+                                >
+                                  <Trash2 size={11} />
+                                </button>
+                              )}
+                            </div>
+                          )
+                        })}
+                    </>
+                  )}
+
+                  {rootFiles.map((file) => {
                     const badge = fileBadgeText(file.path)
                     const isDirty = file.content !== file.savedContent
                     const isActive = activeFile?.id === file.id
@@ -976,33 +1381,25 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
                         role="button"
                         tabIndex={0}
                         onClick={() => openFile(file.id)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault()
-                            openFile(file.id)
-                          }
-                        }}
+                        onKeyDown={(e) => e.key === 'Enter' && openFile(file.id)}
                         className={`${styles.fileRow} ${isActive ? styles.fileRowActive : ''}`}
                       >
-                        <span className={styles.fileBadge} style={{ background: badge.color }}>
+                        <span className={styles.fileExtGlyph} style={{ color: badge.color }}>
                           {badge.text}
                         </span>
-                        <span className={styles.fileName} title={file.path}>
-                          {file.path}
-                        </span>
-                        {isDirty && <span className={styles.dirtyDot} title="Unsaved changes" />}
+                        <span className={styles.fileName}>{file.path}</span>
+                        {isDirty && <span className={styles.gitM}>M</span>}
                         {files.length > 1 && (
                           <button
                             type="button"
                             className={styles.fileDeleteBtn}
-                            title={`Delete ${file.path}`}
                             aria-label={`Delete ${file.path}`}
                             onClick={(e) => {
                               e.stopPropagation()
                               handleDeleteFile(file.id)
                             }}
                           >
-                            <Trash2 size={12} />
+                            <Trash2 size={11} />
                           </button>
                         )}
                       </div>
@@ -1015,37 +1412,87 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
             {sidebarTab === 'search' && (
               <>
                 <div className={styles.sidebarHeader}>
-                  <span>Search Workspace</span>
+                  <span>Search</span>
                 </div>
-                <div className={styles.sidebarScroll}>
+                <div className={styles.sidebarPad}>
                   <input
                     type="search"
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
-                    placeholder="Find text across files…"
+                    placeholder="Search across files…"
                     className={styles.sidebarInput}
                   />
-                  <div className="mt-2 flex flex-col gap-1">
-                    {searchQuery.trim().length < 2 ? (
-                      <p className={styles.settingsHelp}>Type at least 2 characters to search all project files.</p>
-                    ) : searchMatches.length === 0 ? (
-                      <p className={styles.settingsHelp}>No matches found.</p>
-                    ) : (
-                      searchMatches.map((hit, idx) => (
-                        <button
-                          key={`${hit.fileId}-${hit.line}-${idx}`}
-                          type="button"
-                          className={styles.searchResultItem}
-                          onClick={() => jumpToSearchHit(hit.fileId, hit.line)}
-                        >
-                          <span className={styles.searchResultMeta}>
-                            {hit.path}:{hit.line}
-                          </span>
-                          <span className={styles.searchResultSnippet}>{hit.snippet}</span>
-                        </button>
-                      ))
-                    )}
-                  </div>
+                  {searchMatches.map((hit, idx) => (
+                    <button
+                      key={`${hit.fileId}-${hit.line}-${idx}`}
+                      type="button"
+                      className="flex flex-col rounded px-2 py-1 text-left hover:bg-white/5"
+                      onClick={() => jumpToLine(hit.fileId, hit.line)}
+                    >
+                      <span style={{ fontSize: 11, color: '#3794ff', fontWeight: 600 }}>
+                        {hit.path}:{hit.line}
+                      </span>
+                      <span className="truncate font-mono text-[11px] opacity-75">{hit.snippet}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
+
+            {sidebarTab === 'scm' && (
+              <>
+                <div className={styles.sidebarHeader}>
+                  <span>Source Control</span>
+                </div>
+                <div className={styles.sidebarPad}>
+                  <p className="text-[11.5px] opacity-75">
+                    {modifiedFiles.length === 0
+                      ? 'Working tree clean (all files saved locally).'
+                      : `${modifiedFiles.length} unsaved file(s):`}
+                  </p>
+                  {modifiedFiles.map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      className={styles.fileRow}
+                      onClick={() => openFile(f.id)}
+                    >
+                      <span className={styles.fileName}>{f.path}</span>
+                      <span className={styles.gitM}>M</span>
+                    </button>
+                  ))}
+                  {modifiedFiles.length > 0 && (
+                    <button type="button" className={styles.applyBtn} onClick={handleSave}>
+                      Save Checkpoint (⌘S)
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
+
+            {sidebarTab === 'templates' && (
+              <>
+                <div className={styles.sidebarHeader}>
+                  <span>Starter Templates</span>
+                </div>
+                <div className={styles.sidebarPad}>
+                  {(
+                    [
+                      ['web-app', 'Web App Starter', 'HTML · CSS · Interactive JS + Live Preview'],
+                      ['typescript-api', 'TypeScript Service', 'Typed registry, unit tests & package.json'],
+                      ['python-ml', 'Python Pipeline', 'Dataclasses, ranking pipeline & README'],
+                    ] as [StarterTemplateId, string, string][]
+                  ).map(([id, title, desc]) => (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`${styles.templateCard} ${template === id ? styles.templateCardActive : ''}`}
+                      onClick={() => handleTemplateSwitch(id)}
+                    >
+                      <strong className="text-xs">{title}</strong>
+                      <span className="text-[11px] opacity-70">{desc}</span>
+                    </button>
+                  ))}
                 </div>
               </>
             )}
@@ -1053,136 +1500,119 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
             {sidebarTab === 'settings' && (
               <>
                 <div className={styles.sidebarHeader}>
-                  <span>IDE &amp; AI Settings</span>
+                  <span>Settings</span>
                 </div>
-                <div className={styles.sidebarScroll}>
-                  <div className={styles.settingsCard}>
-                    <label className="flex items-center justify-between gap-2 text-xs">
-                      <span>Show Minimap</span>
+                <div className={styles.sidebarPad}>
+                  <label className="flex items-center justify-between text-xs">
+                    <span>Word Wrap</span>
+                    <input type="checkbox" checked={wordWrap} onChange={(e) => setWordWrap(e.target.checked)} />
+                  </label>
+                  <label className="flex items-center justify-between text-xs">
+                    <span>Minimap</span>
+                    <input type="checkbox" checked={minimap} onChange={(e) => setMinimap(e.target.checked)} />
+                  </label>
+                  <div className={styles.menuSep} />
+                  <div className="text-xs font-semibold">AI Agent Provider</div>
+                  <p className="text-[11px] opacity-70">
+                    Uses AIHubTools free <strong>NVIDIA NIM</strong> gateway (DeepSeek / GLM) by default. Optionally
+                    connect your own OpenRouter key below:
+                  </p>
+                  <label className="flex items-center justify-between text-xs">
+                    <span>Use OpenRouter BYOK</span>
+                    <input
+                      type="checkbox"
+                      checked={byok.enabled}
+                      onChange={(e) => setByok((p) => ({ ...p, enabled: e.target.checked }))}
+                    />
+                  </label>
+                  {byok.enabled && (
+                    <>
                       <input
-                        type="checkbox"
-                        checked={minimap}
-                        onChange={(e) => setMinimap(e.target.checked)}
+                        type="password"
+                        autoComplete="off"
+                        placeholder="sk-or-v1-..."
+                        value={byok.apiKey}
+                        onChange={(e) => setByok((p) => ({ ...p, apiKey: e.target.value }))}
+                        className={styles.sidebarInput}
                       />
-                    </label>
-                    <label className="flex items-center justify-between gap-2 text-xs">
-                      <span>Word Wrap</span>
                       <input
-                        type="checkbox"
-                        checked={wordWrap}
-                        onChange={(e) => setWordWrap(e.target.checked)}
+                        type="text"
+                        placeholder="deepseek/deepseek-r1:free"
+                        value={byok.customModel}
+                        onChange={(e) => setByok((p) => ({ ...p, customModel: e.target.value }))}
+                        className={styles.sidebarInput}
                       />
-                    </label>
-
-                    <hr style={{ borderColor: 'var(--ide-border)' }} />
-
-                    <div className="font-semibold text-xs">Free AI Provider</div>
-                    <p className={styles.settingsHelp}>
-                      Built-in Copilot uses <strong>NVIDIA NIM (Free DeepSeek V3.2 / R1 &amp; GLM-4.7)</strong> with
-                      zero sign-up. Optionally use your own free OpenRouter API key below (stays in your browser).
-                    </p>
-
-                    <label className="flex items-center justify-between gap-2 text-xs">
-                      <span>Use own OpenRouter Key (BYOK)</span>
-                      <input
-                        type="checkbox"
-                        checked={byok.enabled}
-                        onChange={(e) => setByok((prev) => ({ ...prev, enabled: e.target.checked }))}
-                      />
-                    </label>
-
-                    {byok.enabled && (
-                      <>
-                        <label className={styles.settingsLabel}>
-                          OpenRouter API Key
-                          <input
-                            type="password"
-                            autoComplete="off"
-                            placeholder="sk-or-v1-..."
-                            value={byok.apiKey}
-                            onChange={(e) => setByok((prev) => ({ ...prev, apiKey: e.target.value }))}
-                            className={styles.sidebarInput}
-                          />
-                        </label>
-                        <label className={styles.settingsLabel}>
-                          Optional Model ID
-                          <input
-                            type="text"
-                            placeholder="deepseek/deepseek-r1:free"
-                            value={byok.customModel}
-                            onChange={(e) => setByok((prev) => ({ ...prev, customModel: e.target.value }))}
-                            className={styles.sidebarInput}
-                          />
-                        </label>
-                        <p className={styles.settingsHelp}>
-                          Stored only in your browser localStorage. Calls OpenRouter directly over HTTPS.
-                        </p>
-                      </>
-                    )}
-                  </div>
+                    </>
+                  )}
                 </div>
               </>
             )}
           </aside>
         )}
 
-        {/* 3. Center Editor + Live Preview + Bottom Console */}
+        {/* 3. Center Editor + Preview + Bottom Panel */}
         <div className={styles.centerColumn}>
-          {/* Open Tabs */}
-          <div className={styles.tabBar} role="tablist" aria-label="Open editor tabs">
-            {openTabs.map((tabId) => {
-              const file = files.find((f) => f.id === tabId)
-              if (!file) return null
-              const badge = fileBadgeText(file.path)
-              const isActive = activeFile?.id === file.id
-              const isDirty = file.content !== file.savedContent
-              return (
-                <div
-                  key={file.id}
-                  role="tab"
-                  aria-selected={isActive}
-                  tabIndex={0}
-                  onClick={() => setActiveFileId(file.id)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault()
-                      setActiveFileId(file.id)
-                    }
-                  }}
-                  className={`${styles.tab} ${isActive ? styles.tabActive : ''}`}
-                >
-                  <span className={styles.fileBadge} style={{ background: badge.color }}>
-                    {badge.text}
-                  </span>
-                  <span>{file.path.split('/').pop()}</span>
-                  {isDirty && <span className={styles.dirtyDot} />}
-                  {openTabs.length > 1 && (
-                    <button
-                      type="button"
-                      className={styles.tabClose}
-                      aria-label={`Close ${file.path}`}
-                      onClick={(e) => {
-                        e.stopPropagation()
-                        closeTab(file.id)
-                      }}
-                    >
-                      <X size={12} />
-                    </button>
-                  )}
-                </div>
-              )
-            })}
+          <div className={styles.tabBarRow}>
+            <div className={styles.tabStrip} role="tablist" aria-label="Editor tabs">
+              {openTabs.map((tabId) => {
+                const file = files.find((f) => f.id === tabId)
+                if (!file) return null
+                const badge = fileBadgeText(file.path)
+                const isActive = activeFile?.id === file.id
+                const isDirty = file.content !== file.savedContent
+                return (
+                  <div
+                    key={file.id}
+                    role="tab"
+                    aria-selected={isActive}
+                    tabIndex={0}
+                    onClick={() => setActiveFileId(file.id)}
+                    onKeyDown={(e) => e.key === 'Enter' && setActiveFileId(file.id)}
+                    className={`${styles.tab} ${isActive ? styles.tabActive : ''}`}
+                  >
+                    <span className={styles.fileExtGlyph} style={{ color: badge.color }}>
+                      {badge.text}
+                    </span>
+                    <span>{file.path.split('/').pop()}</span>
+                    {isDirty && <span className={styles.tabDirtyDot} />}
+                    {openTabs.length > 1 && (
+                      <button
+                        type="button"
+                        className={styles.tabClose}
+                        aria-label={`Close ${file.path}`}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          closeTab(file.id)
+                        }}
+                      >
+                        <X size={12} />
+                      </button>
+                    )}
+                  </div>
+                )
+              })}
+            </div>
+
+            <div className={styles.editorTabActions}>
+              <button type="button" className={styles.iconSmBtn} title="Run Preview" onClick={handleRun}>
+                <Play size={13} />
+              </button>
+              <button type="button" className={styles.iconSmBtn} title="Format Document" onClick={handleFormat}>
+                <Wand2 size={13} />
+              </button>
+              <button type="button" className={styles.iconSmBtn} title="Split Live Preview" onClick={togglePreview}>
+                <Columns2 size={13} />
+              </button>
+            </div>
           </div>
 
-          {/* Breadcrumb Strip */}
           {activeFile && (
             <div className={styles.breadcrumbBar}>
-              <span>{activeFile.path.replaceAll('/', ' › ')}</span>
-              <span>Press F1 for VS Code Command Palette</span>
+              <span>{activeFile.path.replaceAll('/', '  ›  ')}</span>
+              <span style={{ opacity: 0.65 }}>F1 Command Palette · ⌘P Quick Open</span>
             </div>
           )}
 
-          {/* Monaco + Optional Split Live Preview */}
           <div className={styles.editorSplit}>
             <div className={styles.monacoPane}>
               {activeFile && (
@@ -1190,27 +1620,27 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
                   path={activeFile.path}
                   language={activeFile.language}
                   value={activeFile.content}
-                  theme={darkTheme ? 'aihub-vs-dark' : 'aihub-vs-light'}
+                  theme={darkTheme ? 'vscode-dark-modern' : 'vscode-light-modern'}
                   beforeMount={handleBeforeMount}
                   onMount={handleEditorMount}
                   onChange={updateActiveContent}
                   loading={
-                    <div className="flex h-full items-center justify-center text-xs text-muted-foreground">
+                    <div className="flex h-full items-center justify-center text-xs opacity-65">
                       Loading VS Code Monaco Engine…
                     </div>
                   }
                   options={{
                     fontSize: 13.5,
-                    fontFamily: 'ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace',
+                    lineHeight: 21,
+                    fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace",
                     minimap: { enabled: minimap },
                     wordWrap: wordWrap ? 'on' : 'off',
                     smoothScrolling: true,
                     cursorBlinking: 'smooth',
-                    cursorSmoothCaretAnimation: 'on',
                     bracketPairColorization: { enabled: true },
                     automaticLayout: true,
                     tabSize: 2,
-                    padding: { top: 12, bottom: 12 },
+                    padding: { top: 8, bottom: 8 },
                     scrollBeyondLastLine: false,
                   }}
                 />
@@ -1220,15 +1650,12 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
             {previewOpen && (
               <div className={styles.previewPane}>
                 <div className={styles.previewHeader}>
-                  <span className="flex items-center gap-1.5">
-                    <Eye size={12} />
-                    Live Preview (Sandboxed)
-                  </span>
+                  <span>Simple Browser — Live Preview</span>
                   <div className="flex items-center gap-1">
                     <button
                       type="button"
                       className={styles.iconSmBtn}
-                      title="Refresh Preview"
+                      title="Reload"
                       onClick={() => setRunNonce((n) => n + 1)}
                     >
                       <RotateCcw size={12} />
@@ -1236,7 +1663,7 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
                     <button
                       type="button"
                       className={styles.iconSmBtn}
-                      title="Hide Preview"
+                      title="Close Preview"
                       onClick={() => setPreviewOpen(false)}
                     >
                       <X size={12} />
@@ -1245,7 +1672,7 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
                 </div>
                 <iframe
                   key={runNonce}
-                  title="AIHubTools Live Code Preview"
+                  title="VS Code Live Preview"
                   sandbox="allow-scripts"
                   srcDoc={previewHtml}
                   className={styles.previewFrame}
@@ -1254,36 +1681,77 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
             )}
           </div>
 
-          {/* Bottom Output / Console Panel */}
-          {consoleOpen && (
+          {/* 4. Bottom Panel (PROBLEMS | CONSOLE | TERMINAL) */}
+          {bottomOpen && (
             <div className={styles.bottomPanel}>
               <div className={styles.bottomHeader}>
-                <span className="flex items-center gap-1.5">
-                  <Terminal size={12} />
-                  Console &amp; Output ({consoleLogs.length})
-                </span>
+                <div className={styles.panelTabs}>
+                  <button
+                    type="button"
+                    className={`${styles.panelTab} ${bottomTab === 'problems' ? styles.panelTabActive : ''}`}
+                    onClick={() => setBottomTab('problems')}
+                  >
+                    Problems
+                    <span className={styles.countPill}>{diagnostics.length}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.panelTab} ${bottomTab === 'console' ? styles.panelTabActive : ''}`}
+                    onClick={() => setBottomTab('console')}
+                  >
+                    Output &amp; Console
+                    <span className={styles.countPill}>{consoleLogs.length}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`${styles.panelTab} ${bottomTab === 'terminal' ? styles.panelTabActive : ''}`}
+                    onClick={() => setBottomTab('terminal')}
+                  >
+                    Terminal
+                  </button>
+                </div>
                 <div className="flex items-center gap-1">
                   <button
                     type="button"
-                    className={styles.cmdBtn}
-                    onClick={() => setConsoleLogs([])}
+                    className={styles.iconSmBtn}
+                    title="Clear"
+                    onClick={() => {
+                      if (bottomTab === 'terminal') setTermLines([])
+                      else if (bottomTab === 'console') setConsoleLogs([])
+                    }}
                   >
-                    Clear
+                    <Trash2 size={12} />
                   </button>
                   <button
                     type="button"
                     className={styles.iconSmBtn}
-                    aria-label="Close Console"
-                    onClick={() => setConsoleOpen(false)}
+                    aria-label="Close Panel"
+                    onClick={() => setBottomOpen(false)}
                   >
-                    <X size={12} />
+                    <X size={13} />
                   </button>
                 </div>
               </div>
+
               <div className={styles.consoleBody}>
-                {consoleLogs.length === 0 ? (
-                  <div className={styles.consoleTime}>Console cleared. Press Run to execute preview scripts.</div>
-                ) : (
+                {bottomTab === 'problems' &&
+                  (diagnostics.length === 0 ? (
+                    <div className={styles.consoleTime}>No problems have been detected in the workspace.</div>
+                  ) : (
+                    diagnostics.map((d, idx) => (
+                      <div key={idx} className={styles.consoleRow}>
+                        <span className={d.severity === 'error' ? styles.consoleError : styles.consoleWarn}>
+                          {d.severity === 'error' ? '✕' : '⚠'}
+                        </span>
+                        <span className={styles.consoleLog}>{d.message}</span>
+                        <span className={styles.consoleTime}>
+                          {d.file} [{d.line}, {d.col}]
+                        </span>
+                      </div>
+                    ))
+                  ))}
+
+                {bottomTab === 'console' &&
                   consoleLogs.map((entry) => {
                     const cls =
                       entry.level === 'error'
@@ -1301,45 +1769,69 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
                         <span className={cls}>{entry.text}</span>
                       </div>
                     )
-                  })
+                  })}
+
+                {bottomTab === 'terminal' && (
+                  <>
+                    {termLines.map((line, i) => (
+                      <div key={i} className={line.startsWith('$ ') ? styles.consoleInfo : styles.consoleLog}>
+                        {line}
+                      </div>
+                    ))}
+                    <form
+                      className={styles.termPromptRow}
+                      onSubmit={(e) => {
+                        e.preventDefault()
+                        runTerminalCommand(termCmd)
+                      }}
+                    >
+                      <span className={styles.termPrompt}>aihub@vscode:~/workspace $</span>
+                      <input
+                        type="text"
+                        value={termCmd}
+                        onChange={(e) => setTermCmd(e.target.value)}
+                        placeholder="help, ls, run, cat index.html…"
+                        className={styles.termInput}
+                      />
+                    </form>
+                  </>
                 )}
               </div>
             </div>
           )}
         </div>
 
-        {/* 4. Right AI Copilot Panel (DeepSeek / GLM) */}
+        {/* 5. Antigravity / VS Code Secondary AI Agent Sidebar */}
         {aiOpen && (
-          <aside className={styles.aiPanel} aria-label="AI Code Copilot">
+          <aside className={styles.aiPanel} aria-label="AI Coding Agent">
             <div className={styles.aiHeader}>
-              <div className={styles.aiTitleGroup}>
+              <div className={styles.aiHeaderTitle}>
+                <Sparkles size={13} style={{ color: '#3794ff' }} />
+                <span>Agent</span>
                 <span
-                  className={styles.aiDot}
+                  className={styles.statusDot}
                   style={{
-                    background: byok.enabled && byok.apiKey ? '#38bdf8' : aiServerReady === false ? '#f59e0b' : '#22c55e',
+                    background: byok.enabled && byok.apiKey ? '#3794ff' : aiServerReady === false ? '#cca700' : '#3fb950',
                   }}
                 />
-                <span>AI Code Copilot</span>
               </div>
-              <div className="flex items-center gap-1">
-                {aiMessages.length > 0 && (
-                  <button
-                    type="button"
-                    className={styles.iconSmBtn}
-                    title="Clear chat"
-                    onClick={() => {
-                      setAiMessages([])
-                      setAiError(null)
-                    }}
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                )}
+              <div className="flex items-center gap-0.5">
                 <button
                   type="button"
                   className={styles.iconSmBtn}
-                  title="Close Copilot"
-                  aria-label="Close AI Copilot"
+                  title="New Thread"
+                  onClick={() => {
+                    setAiMessages([])
+                    setAiError(null)
+                  }}
+                >
+                  <Plus size={14} />
+                </button>
+                <button
+                  type="button"
+                  className={styles.iconSmBtn}
+                  title="Close Agent Panel"
+                  aria-label="Close Agent Panel"
                   onClick={() => setAiOpen(false)}
                 >
                   <X size={14} />
@@ -1347,213 +1839,246 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
               </div>
             </div>
 
-            {/* Free Model Preference Selector */}
-            <div className={styles.modelPills} role="group" aria-label="Free AI Model">
-              <button
-                type="button"
-                className={`${styles.modelPill} ${modelPref === 'deepseek' ? styles.modelPillActive : ''}`}
-                onClick={() => setModelPref('deepseek')}
-              >
-                DeepSeek
-              </button>
-              <button
-                type="button"
-                className={`${styles.modelPill} ${modelPref === 'glm' ? styles.modelPillActive : ''}`}
-                onClick={() => setModelPref('glm')}
-              >
-                GLM-4.7
-              </button>
-              <button
-                type="button"
-                className={`${styles.modelPill} ${modelPref === 'auto' ? styles.modelPillActive : ''}`}
-                onClick={() => setModelPref('auto')}
-              >
-                Auto Free
-              </button>
-            </div>
-
-            {/* 1-Click Coding Actions */}
-            <div className={styles.quickActions}>
-              <button
-                type="button"
-                disabled={aiLoading}
-                className={styles.quickChip}
-                onClick={() => void sendAiRequest('explain')}
-              >
-                <Sparkles size={11} />
-                Explain
-              </button>
-              <button
-                type="button"
-                disabled={aiLoading}
-                className={styles.quickChip}
-                onClick={() => void sendAiRequest('fix')}
-              >
-                Fix Bugs
-              </button>
-              <button
-                type="button"
-                disabled={aiLoading}
-                className={styles.quickChip}
-                onClick={() => void sendAiRequest('refactor')}
-              >
-                Refactor
-              </button>
-              <button
-                type="button"
-                disabled={aiLoading}
-                className={styles.quickChip}
-                onClick={() => void sendAiRequest('tests')}
-              >
-                Write Tests
-              </button>
-            </div>
-
-            {/* Messages Feed */}
             <div ref={aiScrollRef} className={styles.aiMessages}>
               {aiMessages.length === 0 && (
-                <div className={styles.aiEmpty}>
-                  <strong>Free DeepSeek &amp; GLM Copilot</strong>
-                  <p className="mt-1 mb-0">
-                    Powered by <strong>NVIDIA NIM</strong> (free serverless tier) with automatic DeepSeek V3.2 / R1
-                    &amp; GLM-4.7 routing. Select code or ask a question — apply generated edits with 1 click.
+                <div className={styles.aiWelcome}>
+                  <div className={styles.aiWelcomeTitle}>Build with DeepSeek &amp; GLM</div>
+                  <p className={styles.aiWelcomeSub}>
+                    Ask about <code>{activeFile?.path}</code>, debug errors, refactor, or generate code — apply changes
+                    directly to Monaco with 1 click.
                   </p>
-                  <p className="mt-2 mb-0">
-                    Need unlimited personal quota? Open <strong>Settings (⚙)</strong> to plug in your own free
-                    OpenRouter API key.
-                  </p>
+                  <div className={styles.suggestionGrid}>
+                    <button
+                      type="button"
+                      disabled={aiLoading}
+                      className={styles.suggestionBtn}
+                      onClick={() => void sendAiRequest('explain')}
+                    >
+                      <Sparkles size={12} style={{ color: '#3794ff' }} />
+                      Explain file
+                    </button>
+                    <button
+                      type="button"
+                      disabled={aiLoading}
+                      className={styles.suggestionBtn}
+                      onClick={() => void sendAiRequest('fix')}
+                    >
+                      <AlertCircle size={12} style={{ color: '#f48771' }} />
+                      Fix bugs
+                    </button>
+                    <button
+                      type="button"
+                      disabled={aiLoading}
+                      className={styles.suggestionBtn}
+                      onClick={() => void sendAiRequest('refactor')}
+                    >
+                      <Wand2 size={12} style={{ color: '#4ec9b0' }} />
+                      Refactor
+                    </button>
+                    <button
+                      type="button"
+                      disabled={aiLoading}
+                      className={styles.suggestionBtn}
+                      onClick={() => void sendAiRequest('tests')}
+                    >
+                      <Check size={12} style={{ color: '#dcdcaa' }} />
+                      Write tests
+                    </button>
+                  </div>
                 </div>
               )}
 
-              {aiMessages.map((msg) => (
-                <div
-                  key={msg.id}
-                  className={`${styles.msgBubble} ${msg.role === 'user' ? styles.msgUser : styles.msgAssistant}`}
-                >
-                  <div className={styles.msgMeta}>
-                    <span>
-                      {msg.role === 'user'
-                        ? 'You'
-                        : `${msg.modelLabel || 'Copilot'} · ${msg.provider || 'Free AI'}`}
-                    </span>
-                    <span>{msg.time}</span>
+              {aiMessages.map((msg) =>
+                msg.role === 'user' ? (
+                  <div key={msg.id} className={styles.msgUserCard}>
+                    {msg.content}
                   </div>
-                  <p className={styles.msgText}>
-                    {msg.role === 'assistant' && msg.codeBlock
-                      ? stripFencedBlocksForSummary(msg.content)
-                      : msg.content}
-                  </p>
-
-                  {msg.role === 'assistant' && msg.codeBlock && (
-                    <div className={styles.codeActionCard}>
-                      <div className={styles.codeActionBar}>
-                        <span>{msg.codeBlock.language || activeFile?.language || 'code'}</span>
-                        <div className={styles.codeActionBtns}>
-                          <button
-                            type="button"
-                            className={styles.codeMiniBtn}
-                            onClick={() => applyCodeToFile(msg.codeBlock!, 'replace')}
-                          >
-                            Apply File
-                          </button>
-                          <button
-                            type="button"
-                            className={styles.codeMiniBtnGhost}
-                            onClick={() => applyCodeToFile(msg.codeBlock!, 'insert')}
-                          >
-                            Insert
-                          </button>
-                          <button
-                            type="button"
-                            className={styles.codeMiniBtnGhost}
-                            onClick={() => handleCopyBlock(msg.id, msg.codeBlock!.code)}
-                          >
-                            {copiedId === msg.id ? <Check size={11} /> : <Copy size={11} />}
-                          </button>
-                        </div>
-                      </div>
-                      <pre className={styles.codePreviewPre}>{msg.codeBlock.code}</pre>
+                ) : (
+                  <div key={msg.id} className={styles.msgAssistantWrap}>
+                    <div className={styles.msgMetaRow}>
+                      <span>
+                        {msg.modelLabel || 'Agent'} · {msg.provider || 'Free'}
+                      </span>
+                      <span>{msg.time}</span>
                     </div>
-                  )}
-                </div>
-              ))}
+                    {(!msg.codeBlock || stripFencedBlocksForSummary(msg.content)) && (
+                      <p className={styles.msgBodyText}>
+                        {msg.codeBlock ? stripFencedBlocksForSummary(msg.content) : msg.content}
+                      </p>
+                    )}
+                    {msg.codeBlock && (
+                      <div className={styles.codeBlockCard}>
+                        <div className={styles.codeBlockHead}>
+                          <span>{msg.codeBlock.language || activeFile?.language || 'code'}</span>
+                          <div className={styles.codeBlockActions}>
+                            <button
+                              type="button"
+                              className={styles.applyBtn}
+                              onClick={() => applyCodeToFile(msg.codeBlock!, 'replace')}
+                            >
+                              Apply
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.ghostMiniBtn}
+                              onClick={() => applyCodeToFile(msg.codeBlock!, 'insert')}
+                            >
+                              Insert
+                            </button>
+                            <button
+                              type="button"
+                              className={styles.ghostMiniBtn}
+                              onClick={() => handleCopyBlock(msg.id, msg.codeBlock!.code)}
+                            >
+                              {copiedId === msg.id ? <Check size={11} /> : <Copy size={11} />}
+                            </button>
+                          </div>
+                        </div>
+                        <pre className={styles.codeBlockPre}>{msg.codeBlock.code}</pre>
+                      </div>
+                    )}
+                  </div>
+                ),
+              )}
 
               {aiLoading && (
-                <div className={`${styles.msgBubble} ${styles.msgAssistant}`}>
-                  <div className={styles.msgMeta}>
-                    <span>{modelPref === 'glm' ? 'GLM-4.7' : 'DeepSeek'} thinking…</span>
+                <div className={styles.msgAssistantWrap}>
+                  <div className={styles.msgMetaRow}>
+                    <span>Thinking with {modelPref === 'glm' ? 'GLM-4.7' : 'DeepSeek'}…</span>
                   </div>
-                  <p className={styles.msgText}>Analyzing {activeFile?.path} and generating clean code…</p>
                 </div>
               )}
 
               {aiError && (
-                <div
-                  className={styles.msgBubble}
-                  style={{ borderColor: 'rgba(239, 68, 68, 0.45)', background: 'rgba(239, 68, 68, 0.1)' }}
-                >
-                  <p className={styles.msgText} style={{ color: '#fca5a5' }}>
-                    {aiError}
-                  </p>
+                <div className={styles.msgUserCard} style={{ borderColor: '#f48771', color: '#f48771' }}>
+                  {aiError}
                 </div>
               )}
             </div>
 
-            {/* Prompt Composer */}
+            {/* Antigravity-style Bottom Composer */}
             <form
-              className={styles.aiComposer}
+              className={styles.composerOuter}
               onSubmit={(e) => {
                 e.preventDefault()
                 void sendAiRequest('chat')
               }}
             >
-              <textarea
-                value={aiPrompt}
-                onChange={(e) => setAiPrompt(e.target.value)}
-                onKeyDown={(e) => {
-                  if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
-                    e.preventDefault()
-                    void sendAiRequest('chat')
-                  }
-                }}
-                placeholder={`Ask ${modelPref === 'glm' ? 'GLM-4.7' : 'DeepSeek'} about ${activeFile?.path ?? 'your code'}…`}
-                className={styles.aiTextarea}
-                disabled={aiLoading}
-              />
-              <div className={styles.aiComposerFooter}>
-                <span className={styles.aiHint}>
-                  {byok.enabled && byok.apiKey ? 'OpenRouter BYOK' : 'Free NVIDIA NIM · Ctrl+Enter'}
-                </span>
-                <button
-                  type="submit"
-                  disabled={aiLoading || aiPrompt.trim().length < 2}
-                  className={`${styles.cmdBtn} ${styles.cmdBtnPrimary}`}
-                >
-                  <Send size={12} />
-                  <span>{aiLoading ? 'Working…' : 'Ask AI'}</span>
-                </button>
+              <div className={styles.composerCard}>
+                <div className={styles.contextChips}>
+                  {activeFile && <span className={styles.fileContextPill}>@ {activeFile.path}</span>}
+                  <button
+                    type="button"
+                    disabled={aiLoading}
+                    className={styles.miniActionPill}
+                    onClick={() => void sendAiRequest('explain')}
+                  >
+                    Explain
+                  </button>
+                  <button
+                    type="button"
+                    disabled={aiLoading}
+                    className={styles.miniActionPill}
+                    onClick={() => void sendAiRequest('fix')}
+                  >
+                    Fix
+                  </button>
+                  <button
+                    type="button"
+                    disabled={aiLoading}
+                    className={styles.miniActionPill}
+                    onClick={() => void sendAiRequest('refactor')}
+                  >
+                    Refactor
+                  </button>
+                </div>
+
+                <textarea
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault()
+                      void sendAiRequest('chat')
+                    }
+                  }}
+                  placeholder="Ask anything, Enter to send…"
+                  className={styles.composerTextarea}
+                  disabled={aiLoading}
+                />
+
+                <div className={styles.composerFooter}>
+                  <select
+                    aria-label="AI Model"
+                    value={modelPref}
+                    onChange={(e) => setModelPref(e.target.value as ModelPreference)}
+                    className={styles.modelSelect}
+                  >
+                    <option value="deepseek">DeepSeek V3.2 / R1 (Free)</option>
+                    <option value="glm">GLM-4.7 (Free)</option>
+                    <option value="auto">Auto Best (Free)</option>
+                  </select>
+                  <button
+                    type="submit"
+                    disabled={aiLoading || aiPrompt.trim().length < 2}
+                    className={styles.sendCircleBtn}
+                    title="Send to AI Agent"
+                    aria-label="Send to AI Agent"
+                  >
+                    <ArrowUp size={14} />
+                  </button>
+                </div>
               </div>
             </form>
           </aside>
         )}
       </div>
 
-      {/* Bottom VS Code Status Bar */}
+      {/* 6. Authentic 22px VS Code Dark Modern Status Bar */}
       <div className={styles.statusBar}>
-        <div className={styles.statusGroup}>
-          <span>AIHubTools VS Code</span>
-          <span>
+        <div className={styles.statusLeft}>
+          <span className={styles.statusRemote} title="Local Browser Workspace">
+            &gt;&lt;
+          </span>
+          <button
+            type="button"
+            className={styles.statusBtn}
+            onClick={() => {
+              setSidebarTab('scm')
+              setSidebarOpen(true)
+            }}
+          >
+            <GitBranch size={11} />
+            <span>main{modifiedFiles.length > 0 ? '*' : ''}</span>
+          </button>
+          <button
+            type="button"
+            className={styles.statusBtn}
+            onClick={() => {
+              setBottomOpen(true)
+              setBottomTab('problems')
+            }}
+          >
+            <AlertCircle size={11} />
+            <span>{errorCount}</span>
+            <AlertTriangle size={11} />
+            <span>{warningCount}</span>
+          </button>
+        </div>
+
+        <div className={styles.statusRight}>
+          <span className={styles.statusBtn}>
             Ln {cursorPos.line}, Col {cursorPos.col}
           </span>
-          <span>UTF-8</span>
-        </div>
-        <div className={styles.statusGroup}>
+          <span className={styles.statusBtn}>Spaces: 2</span>
+          <span className={styles.statusBtn}>UTF-8</span>
+          <span className={styles.statusBtn}>LF</span>
           {activeFile && (
             <select
-              aria-label="Editor language"
+              aria-label="Select Language Mode"
               value={activeFile.language}
               onChange={(e) => updateActiveLanguage(e.target.value)}
-              className={styles.statusSelect}
+              className={styles.statusLangSelect}
             >
               {SUPPORTED_LANGUAGES.map((lang) => (
                 <option key={lang.id} value={lang.id}>
@@ -1562,7 +2087,10 @@ export function CodeEditorWorkbench({ toolbarTarget, onStatusChange }: Props) {
               ))}
             </select>
           )}
-          <span>{byok.enabled && byok.apiKey ? 'BYOK OpenRouter' : `AI: ${modelPref.toUpperCase()} Free`}</span>
+          <button type="button" className={styles.statusBtn} onClick={() => setAiOpen((v) => !v)}>
+            <Sparkles size={11} />
+            <span>{byok.enabled && byok.apiKey ? 'BYOK' : 'Copilot'}</span>
+          </button>
         </div>
       </div>
     </div>
