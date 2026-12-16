@@ -13,6 +13,7 @@ import { KitActions } from './KitActions'
 import styles from './workbench.module.css'
 import { IMAGE_TOOL_WORKBENCH_SLUGS } from '@/lib/kits/image-tools/config'
 import { FILE_TOOL_WORKBENCH_SLUGS } from '@/lib/kits/file-tools/fields'
+import { BUSINESS_DOCUMENT_SLUGS } from '@/lib/kits/document-parity/model'
 const OcrWorkbench = dynamic(
   () => import('./ocr/OcrWorkbench').then((module) => module.OcrWorkbench),
   { ssr: false, loading: () => <p className="p-6 text-sm text-muted-foreground">Opening OCR Studio…</p> },
@@ -103,6 +104,23 @@ const WatermarkRemoverWorkbench = dynamic(
   {
     ssr: false,
     loading: () => <p className="p-6 text-sm text-muted-foreground">Opening Watermark Remover…</p>,
+  },
+)
+const BusinessDocumentWorkbench = dynamic(
+  () => import('./business/BusinessDocumentWorkbench').then((module) => module.BusinessDocumentWorkbench),
+  {
+    ssr: false,
+    loading: () => <p className="p-6 text-sm text-muted-foreground">Opening Document Studio…</p>,
+  },
+)
+const TiScientificCalculatorWorkbench = dynamic(
+  () =>
+    import('./calculator/TiScientificCalculatorWorkbench').then(
+      (module) => module.TiScientificCalculatorWorkbench,
+    ),
+  {
+    ssr: false,
+    loading: () => <p className="p-6 text-sm text-muted-foreground">Opening TI-84 Pro Calculator…</p>,
   },
 )
 
@@ -248,6 +266,19 @@ export function KitToolFrame({ kit }: { kit: Kit }) {
           <CraftWasmWorkbench
             key="deckcraft"
             app="deckcraft"
+            toolbarTarget={toolbar}
+            onStatusChange={setStatus}
+          />
+        ) : BUSINESS_DOCUMENT_SLUGS.includes(kit.slug) ? (
+          <BusinessDocumentWorkbench
+            key={kit.slug}
+            slug={kit.slug}
+            toolbarTarget={toolbar}
+            onStatusChange={setStatus}
+          />
+        ) : kit.slug === 'scientific-calculator-pro' || kit.slug === 'scientific-calculator' ? (
+          <TiScientificCalculatorWorkbench
+            key={kit.slug}
             toolbarTarget={toolbar}
             onStatusChange={setStatus}
           />

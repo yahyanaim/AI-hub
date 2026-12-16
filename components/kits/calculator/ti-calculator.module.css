@@ -1,0 +1,478 @@
+.layout {
+  display: grid;
+  grid-template-columns: minmax(340px, 440px) minmax(300px, 1fr);
+  gap: 18px;
+  padding: 16px;
+  align-items: start;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+@media (max-width: 960px) {
+  .layout {
+    grid-template-columns: 1fr;
+    padding: 10px;
+  }
+}
+
+/* Authentic Texas Instruments TI-84 Plus CE Chassis */
+.tiBody {
+  position: relative;
+  border-radius: 26px 26px 36px 36px;
+  padding: 12px 14px 16px;
+  background: linear-gradient(168deg, #2b2f3a 0%, #1d2028 45%, #15171e 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.14);
+  box-shadow:
+    0 28px 56px -22px rgba(15, 23, 42, 0.58),
+    0 4px 12px rgba(15, 23, 42, 0.25),
+    inset 0 2px 1px rgba(255, 255, 255, 0.16),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.45);
+  color: #f4f4f6;
+  user-select: none;
+}
+
+.brandBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 6px 7px;
+}
+
+.brandTitle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #e4e7f0;
+}
+
+.brandModel {
+  font-size: 10.5px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  color: #ff8a33;
+  background: rgba(255, 107, 0, 0.14);
+  border: 1px solid rgba(255, 107, 0, 0.35);
+  padding: 2px 7px;
+  border-radius: 999px;
+}
+
+/* Recessed Gloss Bezel & Backlit TI LCD Screen */
+.screenBezel {
+  border-radius: 14px;
+  padding: 6px;
+  background: linear-gradient(180deg, #0b0d12 0%, #161922 100%);
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  box-shadow: inset 0 3px 10px rgba(0, 0, 0, 0.7);
+  margin-bottom: 8px;
+}
+
+.lcd {
+  border-radius: 9px;
+  background: linear-gradient(180deg, #e7efe8 0%, #dae5dc 100%);
+  color: #131c17;
+  min-height: 148px;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 1px solid rgba(19, 28, 23, 0.22);
+  box-shadow: inset 0 2px 6px rgba(19, 28, 23, 0.16);
+  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.lcdStatus {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 4px 8px;
+  background: #1b2822;
+  color: #dcebe0;
+  font-size: 9.5px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.lcdPills {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.lcdPill {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.lcdPillAccent {
+  padding: 1px 5px;
+  border-radius: 4px;
+  background: #ff6b00;
+  color: #ffffff;
+}
+
+.lcdBody {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: 8px 10px;
+  gap: 4px;
+}
+
+.lcdHistory {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  max-height: 78px;
+  overflow-y: auto;
+  font-size: 11px;
+  color: #3b4f44;
+}
+
+.lcdHistRow {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-bottom: 1px dotted rgba(19, 28, 23, 0.14);
+  padding-bottom: 2px;
+}
+
+.lcdInput {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  outline: none;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #101914;
+  padding: 2px 0;
+}
+
+.lcdResultRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid rgba(19, 28, 23, 0.15);
+  padding-top: 4px;
+}
+
+.lcdResult {
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  color: #0b140f;
+  text-align: right;
+  flex: 1;
+  overflow-x: auto;
+  white-space: nowrap;
+}
+
+.lcdError {
+  font-size: 13px;
+  font-weight: 800;
+  color: #b91c1c;
+  text-align: right;
+  flex: 1;
+}
+
+.graphCanvas {
+  width: 100%;
+  height: 124px;
+  display: block;
+  cursor: crosshair;
+}
+
+/* Top 5 TI Graphing Function Keys */
+.topRow {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 5px;
+  margin-bottom: 6px;
+}
+
+.keyWrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1px;
+}
+
+.secondLegend {
+  font-size: 8px;
+  font-weight: 700;
+  color: #ff9447;
+  letter-spacing: 0.02em;
+  height: 10px;
+  line-height: 10px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.keyBase {
+  width: 100%;
+  border: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  transition: transform 0.06s ease, filter 0.12s ease;
+  box-shadow:
+    0 3px 0 rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.2);
+}
+
+.keyBase:active {
+  transform: translateY(2px);
+  box-shadow: 0 1px 0 rgba(0, 0, 0, 0.5);
+}
+
+.keyGraph {
+  height: 24px;
+  border-radius: 7px 7px 9px 9px;
+  background: linear-gradient(180deg, #b8c0cf 0%, #8e97a8 100%);
+  color: #14171f;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.keyGraph[data-active='true'] {
+  background: linear-gradient(180deg, #ff8533 0%, #e8590c 100%);
+  color: #ffffff;
+}
+
+/* Upper Control Cluster + Classic TI 4-way D-Pad */
+.upperCluster {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 6px;
+  margin-bottom: 5px;
+  align-items: end;
+}
+
+.upperLeft {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+
+.dpadBox {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 21px);
+  gap: 3px;
+  padding: 4px;
+  border-radius: 16px;
+  background: radial-gradient(circle, #2a2f3c 0%, #191c24 100%);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: inset 0 2px 6px rgba(0, 0, 0, 0.5);
+}
+
+.dpadBtn {
+  border: 0;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #4b5263 0%, #343947 100%);
+  color: #f4f4f6;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.45);
+}
+
+.dpadBtn:hover {
+  background: linear-gradient(180deg, #ff7900 0%, #d95400 100%);
+}
+
+.dpadCenter {
+  border-radius: 999px;
+  background: #20242e;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Main 5-Column TI Key Matrix */
+.mainGrid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px 5px;
+}
+
+.key2nd {
+  height: 25px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #ff7d1a 0%, #e05300 100%);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+.key2nd[data-active='true'] {
+  box-shadow:
+    0 0 0 2px #ffd17a,
+    0 3px 0 rgba(0, 0, 0, 0.5);
+}
+
+.keyAlpha {
+  height: 25px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #4f7765 0%, #375749 100%);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 800;
+}
+
+.keyDark {
+  height: 25px;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #3c4150 0%, #2a2e3a 100%);
+  color: #f4f5f8;
+  font-size: 10.5px;
+}
+
+.keyDark:hover {
+  filter: brightness(1.14);
+}
+
+.keyNum {
+  height: 29px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ffffff 0%, #e5e8f0 100%);
+  color: #14171f;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.keyNum:hover {
+  background: linear-gradient(180deg, #fff6ee 0%, #ffe6d1 100%);
+}
+
+.keyOp {
+  height: 29px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #747d91 0%, #586073 100%);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.keyEnter {
+  height: 29px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #ff7900 0%, #d95400 100%);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
+}
+
+/* Right Liquid Glass Companion Panel */
+.sidePanel {
+  border-radius: 20px;
+  border: 1px solid color-mix(in srgb, var(--border) 85%, transparent);
+  background: linear-gradient(
+    145deg,
+    color-mix(in srgb, var(--card) 92%, transparent) 0%,
+    color-mix(in srgb, var(--card) 75%, transparent) 100%
+  );
+  backdrop-filter: blur(18px) saturate(165%);
+  -webkit-backdrop-filter: blur(18px) saturate(165%);
+  box-shadow:
+    0 16px 36px -22px rgba(15, 23, 42, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.sideTabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  padding: 8px;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+}
+
+.sideTab {
+  border: 0;
+  border-radius: 10px;
+  padding: 7px 8px;
+  font-size: 11.5px;
+  font-weight: 700;
+  background: transparent;
+  color: var(--muted-foreground);
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+
+.sideTab[data-active='true'] {
+  background: rgba(255, 107, 0, 0.13);
+  color: #ff6b00;
+}
+
+.sideBody {
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 620px;
+  overflow-y: auto;
+}
+
+.histItem {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--border) 80%, transparent);
+  background: color-mix(in srgb, var(--background) 78%, transparent);
+}
+
+.input {
+  width: 100%;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  background: color-mix(in srgb, var(--background) 88%, transparent);
+  color: var(--foreground);
+  font-size: 12.5px;
+  padding: 7px 10px;
+  outline: none;
+}
+
+.input:focus {
+  border-color: #ff6b00;
+  box-shadow: 0 0 0 2px rgba(255, 107, 0, 0.16);
+}
+
+.chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 9px;
+  border-radius: 9px;
+  border: 1px solid color-mix(in srgb, var(--border) 90%, transparent);
+  background: color-mix(in srgb, var(--card) 92%, transparent);
+  color: var(--foreground);
+  cursor: pointer;
+}
+
+.chip:hover {
+  border-color: #ff6b00;
+  color: #ff6b00;
+}
+
+.chipActive {
+  border-color: rgba(255, 107, 0, 0.6);
+  background: rgba(255, 107, 0, 0.14);
+  color: #ff6b00;
+}
